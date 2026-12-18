@@ -1479,34 +1479,40 @@
             
             <div class="auth-mode-tabs">
                 <button type="button" class="auth-mode-btn active" id="btnModeLogin" onclick="toggleMemberAuthMode('login')">
-                    <i class="fa-solid fa-right-to-bracket"></i> Masuk Akun
+                    <i class="fa-solid fa-right-to-bracket"></i> <span class="lang-en">Sign In</span><span class="lang-id">Masuk Akun</span>
                 </button>
                 <button type="button" class="auth-mode-btn" id="btnModeRegister" onclick="toggleMemberAuthMode('register')">
-                    <i class="fa-solid fa-user-plus"></i> Daftar Gratis
+                    <i class="fa-solid fa-user-plus"></i> <span class="lang-en">Free Sign Up</span><span class="lang-id">Daftar Gratis</span>
                 </button>
             </div>
-            <form id="free-register-form" style="display:none; flex-direction:column; align-items:stretch; width:100%; gap:12px;">
-                <div class="input-group" style="margin:0;">
-                    <label>Gamertag / Nama *</label>
-                    <input type="text" id="reg-gamertag" required placeholder="Contoh: SteveMC">
+            <form id="free-register-form" style="display:none; flex-direction:column; align-items:stretch; width:100%;">
+                <div class="form-group">
+                    <label><span class="lang-en">Gamertag / Name *</span><span class="lang-id">Gamertag / Nama *</span></label>
+                    <input type="text" id="reg-gamertag" required placeholder="SteveMC">
                 </div>
-                <div class="input-group" style="margin:0;">
-                    <label>Email Aktif *</label>
+                <div class="form-group">
+                    <label><span class="lang-en">Active Email *</span><span class="lang-id">Email Aktif *</span></label>
                     <input type="email" id="reg-email" required placeholder="nama@email.com">
                 </div>
-                <div class="input-group" style="margin:0;">
-                    <label>Password (min. 6 karakter) *</label>
-                    <input type="password" id="reg-password" required minlength="6" placeholder="Buat password akun">
+                <div class="form-group">
+                    <label><span class="lang-en">Password (min. 6 chars) *</span><span class="lang-id">Password (min. 6 karakter) *</span></label>
+                    <div class="pwd-wrapper">
+                        <input type="password" id="reg-password" required minlength="6" placeholder="••••••••">
+                        <i class="fa-solid fa-eye pwd-toggle" onclick="togglePassword('reg-password', this)"></i>
+                    </div>
                 </div>
-                <div class="input-group" style="margin:0;">
-                    <label>Discord (opsional)</label>
-                    <input type="text" id="reg-discord" placeholder="Contoh: steve#1234">
+                <div class="form-group">
+                    <label><span class="lang-en">Discord (optional)</span><span class="lang-id">Discord (opsional)</span></label>
+                    <input type="text" id="reg-discord" placeholder="steve#1234">
                 </div>
-                <button type="submit" class="btn-submit" id="btn-free-register">
-                    <i class="fa-solid fa-sparkles"></i> Buat Free Account
+                <button type="submit" class="btn btn-gradient w-full" id="btn-free-register" style="margin-top:0.5rem;">
+                    <i class="fa-solid fa-user-plus"></i>
+                    <span class="lang-en">Create Free Account</span>
+                    <span class="lang-id">Buat Akun Gratis</span>
                 </button>
-                <p style="font-size:0.74rem; color:#94a3b8; text-align:center; line-height:1.5;">
-                    Akun gratis langsung aktif untuk klaim addon gratis &amp; checkout addon. Binding Google dilakukan setelah login dari menu Profil.
+                <p style="font-size:0.74rem; color:var(--text-muted); text-align:center; line-height:1.5; margin-top:0.85rem;">
+                    <span class="lang-en">Free accounts activate immediately to claim free addons &amp; purchase addons. Google binding is available inside your Profile after login.</span>
+                    <span class="lang-id">Akun gratis langsung aktif untuk klaim addon gratis &amp; checkout addon. Binding Google dilakukan setelah login dari menu Profil.</span>
                 </p>
                 <div id="register-msg" class="msg-box msg-error"></div>
             </form>
@@ -1530,9 +1536,11 @@
                 </button>
                 <div id="login-msg" class="msg-box msg-error"></div>
             </form>
-            <div style="display:flex;align-items:center;gap:12px;margin:1.2rem 0 .85rem;color:var(--text-muted);font-size:.7rem;"><span style="flex:1;height:1px;background:var(--border-light);"></span>OR / ATAU<span style="flex:1;height:1px;background:var(--border-light);"></span></div>
-            <div id="google-login-button" style="display:flex;justify-content:center;min-height:42px;"></div>
-            <p style="text-align:center;font-size:.69rem;color:var(--text-muted);margin-top:.65rem;line-height:1.5;"><span class="lang-en">Use your linked Google account. Owner access is recognized automatically; member accounts must be linked from the dashboard first.</span><span class="lang-id">Gunakan akun Google yang terhubung. Akses Owner dikenali otomatis; akun member harus dihubungkan melalui dashboard terlebih dahulu.</span></p>
+            <div id="google-login-wrapper">
+                <div style="display:flex;align-items:center;gap:12px;margin:1.2rem 0 .85rem;color:var(--text-muted);font-size:.7rem;"><span style="flex:1;height:1px;background:var(--border-light);"></span>OR / ATAU<span style="flex:1;height:1px;background:var(--border-light);"></span></div>
+                <div id="google-login-button" style="display:flex;justify-content:center;min-height:42px;"></div>
+                <p style="text-align:center;font-size:.69rem;color:var(--text-muted);margin-top:.65rem;line-height:1.5;"><span class="lang-en">Use your linked Google account. Owner access is recognized automatically; member accounts must be linked from the dashboard first.</span><span class="lang-id">Gunakan akun Google yang terhubung. Akses Owner dikenali otomatis; akun member harus dihubungkan melalui dashboard terlebih dahulu.</span></p>
+            </div>
             <p id="login-backend-warning" role="alert" style="display:none;color:#fda4af;text-align:center;font-size:.76rem;line-height:1.55;margin-top:.8rem;"></p>
             <p style="font-size:.62rem;color:var(--text-muted);text-align:center;margin-top:.8rem;opacity:.7;">Portal Security v6.3</p>
         </div>
@@ -4242,8 +4250,10 @@
         const regForm = document.getElementById("free-register-form");
         const btnL = document.getElementById("btnModeLogin");
         const btnR = document.getElementById("btnModeRegister");
+        const googleWrap = document.getElementById("google-login-wrapper");
         if (loginForm) loginForm.style.display = isReg ? "none" : "flex";
         if (regForm) regForm.style.display = isReg ? "flex" : "none";
+        if (googleWrap) googleWrap.style.display = isReg ? "none" : "block";
         if (btnL) btnL.classList.toggle("active", !isReg);
         if (btnR) btnR.classList.toggle("active", isReg);
     };
