@@ -442,5 +442,42 @@
     charTarget.dispatchEvent(new Event('input'));
 </script>
 
+
+<!-- Synchronized Language Switcher (heraclaus_lang) -->
+<style>
+  .hera-lang-fab {
+    position: fixed; bottom: 16px; right: 16px; z-index: 9999;
+    padding: 8px 13px; border-radius: 999px;
+    background: rgba(13, 20, 36, 0.9); border: 1px solid rgba(99, 102, 241, 0.5);
+    color: #e2e8f0; font: 700 12px/1 'Inter', system-ui, sans-serif;
+    cursor: pointer; backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  .hera-lang-fab:hover { border-color: #818cf8; color: #fff; }
+</style>
+<button type="button" class="hera-lang-fab" id="heraLangFab" onclick="heraToggleLangSync()">ID ⇄ EN</button>
+<script>
+  (function () {
+    function applySync(lang) {
+      const next = lang === "en" ? "en" : "id";
+      document.documentElement.lang = next;
+      document.body.classList.remove("lang-id", "lang-en");
+      document.body.classList.add("lang-" + next);
+      const b = document.getElementById("heraLangFab");
+      if (b) b.textContent = next === "en" ? "EN ⇄ ID" : "ID ⇄ EN";
+    }
+    window.heraToggleLangSync = function () {
+      const curr = (localStorage.getItem("heraclaus_lang") || "id").toLowerCase();
+      const next = curr === "en" ? "id" : "en";
+      try { localStorage.setItem("heraclaus_lang", next); } catch (_) {}
+      applySync(next);
+    };
+    try { applySync(localStorage.getItem("heraclaus_lang") || "id"); } catch (_) { applySync("id"); }
+    window.addEventListener("storage", function (e) {
+      if (e.key === "heraclaus_lang" && (e.newValue === "id" || e.newValue === "en")) applySync(e.newValue);
+    });
+  })();
+</script>
+
 </body>
 </html>

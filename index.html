@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <style>
         :root {
             --bg: #060a13;
@@ -471,6 +472,21 @@
             font-weight: 500; margin-right: 6px;
         }
 
+    
+        .stats-visual-grid {
+            display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center;
+        }
+        .country-chart-wrap {
+            position: relative; width: 150px; height: 150px; margin: 0 auto;
+        }
+        .flag-img {
+            width: 22px; height: 16px; object-fit: cover; border-radius: 3px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4); flex-shrink: 0;
+        }
+        @media (max-width: 520px) {
+            .stats-visual-grid { grid-template-columns: 1fr; }
+        }
+
     </style>
 </head>
 <body>
@@ -622,8 +638,13 @@
                             <span>Hari Ini</span>
                         </div>
                     </div>
-                    <div class="country-list" id="countryList">
-                        <div style="color:var(--muted); font-size:0.86rem;">Belum ada data kunjungan negara yang tercatat.</div>
+                    <div class="stats-visual-grid">
+                        <div class="country-chart-wrap">
+                            <canvas id="countryChart"></canvas>
+                        </div>
+                        <div class="country-list" id="countryList">
+                            <div style="color:var(--muted); font-size:0.86rem;">Belum ada data kunjungan negara yang tercatat.</div>
+                        </div>
                     </div>
                 </div>
 
@@ -1094,21 +1115,61 @@
                 box.innerHTML = `<div style="color:var(--muted); font-size:0.86rem;">Belum ada riwayat kunjungan yang tercatat. Data negara akan terisi otomatis saat pengunjung membuka halaman.</div>`;
                 return;
             }
+            const palette = ["#6366f1", "#38bdf8", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#f43f5e"];
             const maxCount = Math.max(...countries.map(c => c.count), 1);
             const totalC = countries.reduce((s, c) => s + Number(c.count || 0), 0) || 1;
-            box.innerHTML = countries.map(c => {
+            box.innerHTML = countries.map((c, idx) => {
+                const cc = String(c.code || "ID").toLowerCase();
                 const pct = Math.round((c.count / totalC) * 100);
-                const w = Math.max(6, Math.round((c.count / maxCount) * 100));
+                const w = Math.max(8, Math.round((c.count / maxCount) * 100));
+                const color = palette[idx % palette.length];
                 return `
                     <div class="country-row">
                         <div class="country-top">
-                            <span class="country-name"><span>${HeraStore.countryFlag(c.code)}</span> ${HeraStore.escapeHtml(HeraStore.countryName(c.code))}</span>
-                            <span style="color:var(--muted);">${c.count.toLocaleString("id-ID")} (${pct}%)</span>
+                            <span class="country-name">
+                                <img class="flag-img" src="https://flagcdn.com/48x36/${cc}.png" alt="${HeraStore.escapeHtml(c.code)}" onerror="this.style.display='none'">
+                                ${HeraStore.escapeHtml(HeraStore.countryName(c.code))}
+                            </span>
+                            <span style="color:#e2e8f0; font-family:'JetBrains Mono',monospace; font-size:0.78rem;">${c.count.toLocaleString("id-ID")} (${pct}%)</span>
                         </div>
-                        <div class="bar-track"><div class="bar-fill" style="width:${w}%;"></div></div>
+                        <div class="bar-track"><div class="bar-fill" style="width:${w}%; background:${color};"></div></div>
                     </div>
                 `;
             }).join("");
+
+            // Render Chart.js doughnut chart
+            const canvas = document.getElementById("countryChart");
+            if (canvas && typeof Chart !== "undefined") {
+                if (window._heraCountryChart) window._heraCountryChart.destroy();
+                window._heraCountryChart = new Chart(canvas, {
+                    type: "doughnut",
+                    data: {
+                        labels: countries.map(c => HeraStore.countryName(c.code)),
+                        datasets: [{
+                            data: countries.map(c => c.count),
+                            backgroundColor: countries.map((_, i) => palette[i % palette.length]),
+                            borderColor: "#0d1424",
+                            borderWidth: 2,
+                            hoverOffset: 5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "66%",
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: "#0b1120",
+                                titleColor: "#fff",
+                                bodyColor: "#cbd5e1",
+                                borderColor: "rgba(99,102,241,0.45)",
+                                borderWidth: 1
+                            }
+                        }
+                    }
+                });
+            }
         }
 
         // Filter events
