@@ -33,14 +33,14 @@ create table if not exists public.member_google_links (
 
 create index if not exists idx_google_links_email_lower on public.member_google_links (lower(heraclaus_email));
 
--- 3. Sessions (pengganti Apps Script CacheService, persisten & tahan restart)
+-- 3. Login credentials (database-backed; no automatic login timeout)
 create table if not exists public.app_sessions (
     token_hash      text primary key,
     session_type    text not null check (session_type in ('member', 'admin')),
     member_id       bigint references public.members(id) on delete cascade,
     member_email    text,
     fingerprint     text,                      -- hash password member atau admin epoch
-    expires_at      timestamptz not null,
+    expires_at      timestamptz,
     created_at      timestamptz not null default now()
 );
 

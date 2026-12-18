@@ -2760,10 +2760,10 @@
                         style="max-width: 36rem; border-color: rgba(244, 63, 94, 0.3); background: rgba(244, 63, 94, 0.05);">
                         <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem;">
                             <span class="lang-en">Reissue signed HERA2 licenses for approved members. Old activation keys
-                                will stop working in the new add-on. Configure the RSA private key in Apps Script
+                                will stop working in the new add-on. Configure the RSA private key in Supabase Secrets
                                 before using this action.</span>
                             <span class="lang-id">Terbitkan ulang lisensi HERA2 bertanda tangan untuk member APPROVED.
-                                Kunci aktivasi lama tidak berlaku di addon baru. Atur RSA private key di Apps Script
+                                Kunci aktivasi lama tidak berlaku di addon baru. Atur RSA private key di Supabase Secrets
                                 sebelum menjalankan proses ini.</span>
                         </p>
                         <form id="admin-regen-global-form">
@@ -2855,26 +2855,10 @@
         if (window.location.pathname.endsWith('.html')) window.history.replaceState(null, '', window.location.pathname.replace(/index\.html$/, '').replace(/\.html$/, '') + window.location.search + window.location.hash);
         document.querySelectorAll('a').forEach(a => { let h = a.getAttribute('href'); if (h && h.includes('.html')) a.setAttribute('href', h.replace('index.html', '/').replace(/\.html$/, '')); });
 
-        const GOOGLE_SCRIPT_URL = (window.HERA_CONFIG && window.HERA_CONFIG.API_URL || "");
+        const HERA_API_URL = (window.HERA_CONFIG && window.HERA_CONFIG.API_URL || "");
         const GOOGLE_OAUTH_CLIENT_ID = "577180714230-0bmcac66dmibo3de7ddkjnrr9il0gt0u.apps.googleusercontent.com";
         let ownerAuthBound = false;
-        let memberExpiryTimer = null;
-        function scheduleMemberExpiry(data) {
-            if (memberExpiryTimer) clearTimeout(memberExpiryTimer);
-            const delay = Number(data.expiresAt) - Date.now();
-            if (!Number.isFinite(delay)) return;
-            memberExpiryTimer = setTimeout(() => {
-                try {
-                    const current = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
-                    if (current && current.role === 'user' && current.memberToken === data.memberToken && Date.now() >= Number(current.expiresAt)) {
-                        sessionStorage.removeItem('heraclaus_session');
-                        showToast(t('Your session has expired. Please sign in again.', 'Sesi kamu sudah berakhir. Silakan login lagi.'), true);
-                        setTimeout(() => location.reload(), 1200);
-                    }
-                } catch (_) { sessionStorage.removeItem('heraclaus_session'); location.reload(); }
-            }, Math.max(0, Math.min(delay + 150, 2147483647)));
-        }
-
+        
         function updateGoogleLinkDisplay(data) {
             const connected = !!data.googleLinked;
             const status = document.getElementById('google-link-status');
@@ -2893,8 +2877,9 @@
         function handleMemberAccessError(message) {
             const text = String(message || 'Request failed');
             showToast(text, true);
-            if (/member session expired|session expired or unauthorized/i.test(text)) {
-                sessionStorage.removeItem('heraclaus_session');
+            if (/member.*(invalid|inactive|unauthorized|no longer active)|session expired or unauthorized/i.test(text)) {
+                localStorage.removeItem('heraclaus_auth');
+                if (window.HeraStore) HeraStore.clearMemberSession();
                 setTimeout(() => location.reload(), 1000);
             }
         }
@@ -2919,7 +2904,7 @@
                 document.getElementById('owner-binding-confirm-email').textContent = email;
                 document.getElementById('owner-binding-confirm-title').textContent = t('Confirm Google Owner', 'Konfirmasi Google Owner');
                 document.getElementById('owner-binding-confirm-description').textContent = t('Permanently authorize this Google account as the only Heraclaus Owner?', 'Jadikan akun Google ini sebagai satu-satunya Owner Heraclaus secara permanen?');
-                document.getElementById('owner-binding-confirm-warning').textContent = t('Password login will be disabled. Changing Owner will require manual recovery through Apps Script.', 'Login password akan dinonaktifkan. Mengganti Owner memerlukan pemulihan manual melalui Apps Script.');
+                document.getElementById('owner-binding-confirm-warning').textContent = t('Password login will be disabled. Changing Owner will require manual recovery through Supabase database settings.', 'Login password akan dinonaktifkan. Mengganti Owner memerlukan pemulihan manual melalui pengaturan database Supabase.');
                 accept.textContent = t('Confirm Owner', 'Konfirmasi Owner');
                 cancel.textContent = t('Cancel', 'Batal');
                 const finish = approved => {
@@ -2949,7 +2934,7 @@
             const adminDashboardActive = document.getElementById('admin-dashboard').classList.contains('active');
             const isBinding = document.getElementById('user-dashboard').classList.contains('active');
             const message = document.getElementById(isBinding ? 'google-link-message' : 'login-msg');
-            const session = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
+            const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
             let request;
             if (adminDashboardActive) {
                 const keyInput = document.getElementById('owner-confirm-password');
@@ -2981,7 +2966,7 @@
                 request = {action:'google_login',idToken};
             }
             try {
-                const res = await fetch(GOOGLE_SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(request)});
+                const res = await fetch(HERA_API_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(request)});
                 const data = await res.json();
                 if (data.status !== 'success') throw new Error(data.message || 'Google authentication failed');
                 if (adminDashboardActive) {
@@ -2990,7 +2975,8 @@
                     session.ownerBound = true;
                     session.ownerGoogleEmail = data.ownerGoogleEmail;
                     session.authMethod = 'google';
-                    sessionStorage.setItem('heraclaus_session', JSON.stringify(session));
+                    session.expiresAt = null;
+                    localStorage.setItem('heraclaus_auth', JSON.stringify(session));
                     renderOwnerGoogleStatus(session);
                     updateAdminAuthMode(true);
                     setOwnerBindingFeedback('', false);
@@ -2998,12 +2984,12 @@
                 } else if (isBinding) {
                     session.googleLinked = data.googleLinked;
                     session.googleEmail = data.googleEmail;
-                    sessionStorage.setItem('heraclaus_session', JSON.stringify(session));
+                    localStorage.setItem('heraclaus_auth', JSON.stringify(session));
                     updateGoogleLinkDisplay(session);
                     showToast(t('Google account linked successfully!', 'Akun Google berhasil dihubungkan!'));
                 } else {
-                    if (data.role !== 'admin' && data.role !== 'user') throw new Error('Unsupported Google account role. Update the Apps Script backend.');
-                    sessionStorage.setItem('heraclaus_session', JSON.stringify(data));
+                    if (data.role !== 'admin' && data.role !== 'user') throw new Error('Unsupported Google account role. Update the Supabase Edge Function.');
+                    localStorage.setItem('heraclaus_auth', JSON.stringify(data));
                     if (data.role === 'admin') {
                         showAdminDashboard(data);
                         showToast(t('Owner Google access granted!', 'Akses Google Owner berhasil!'));
@@ -3020,7 +3006,7 @@
         }
 
         window.unlinkGoogleAccount = async function() {
-            const session = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
+            const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
             const portalKeyField = document.getElementById('google-portal-key');
             if (!session || session.role !== 'user' || !portalKeyField.value.trim()) {
                 showToast(t('Enter your current Heraclaus password first.', 'Masukkan password Heraclaus saat ini terlebih dahulu.'), true);
@@ -3030,11 +3016,11 @@
             const key = portalKeyField.value.trim();
             portalKeyField.value = '';
             try {
-                const res = await fetch(GOOGLE_SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'google_unbind',memberToken:session.memberToken,portalKey:key})});
+                const res = await fetch(HERA_API_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'google_unbind',memberToken:session.memberToken,portalKey:key})});
                 const data = await res.json();
                 if (data.status !== 'success') throw new Error(data.message || 'Could not disconnect Google');
                 session.googleLinked = false; session.googleEmail = '';
-                sessionStorage.setItem('heraclaus_session', JSON.stringify(session));
+                localStorage.setItem('heraclaus_auth', JSON.stringify(session));
                 updateGoogleLinkDisplay(session);
                 showToast(t('Google account disconnected.', 'Akun Google berhasil diputuskan.'));
             } catch (error) { showToast(error.message, true); }
@@ -3079,16 +3065,16 @@
 
         async function loadAdminAuthMode() {
             try {
-                const res = await fetch(GOOGLE_SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'admin_auth_config'})});
+                const res = await fetch(HERA_API_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'admin_auth_config'})});
                 const data = await res.json();
                 if (data.status === 'success') {
                     updateAdminAuthMode(!!data.ownerBound);
                     const warning = document.getElementById('login-backend-warning');
                     if (warning) {
-                        warning.textContent = data.authFlow !== 'unified-google-v6.3'
+                        warning.textContent = data.authFlow !== 'supabase-db-auth-v1'
                             ? t('Backend API mismatch. Make sure the Supabase Edge Function is deployed.', 'Versi backend belum sesuai. Pastikan Supabase Edge Function sudah di-deploy.')
                             : !data.ownerBound
-                                ? t('Google Owner has not been registered on this Apps Script deployment.', 'Google Owner belum terdaftar di deployment Apps Script ini.') : '';
+                                ? t('Google Owner has not been registered in the Supabase database yet.', 'Google Owner belum terdaftar di database Supabase.') : '';
                         warning.style.display = warning.textContent ? 'block' : 'none';
                     }
                     // Recovery is intentionally not linked from the public login page.
@@ -3101,93 +3087,96 @@
         let pollingInterval = null;
         window.adminMembersData = [];
 
-        // Share a *currently active* admin session across same-origin tabs only.
-        // No persistent token in localStorage. A separately isolated browser profile
-        // or a closed source tab still requires a fresh admin login.
-        const adminTabChannel = typeof BroadcastChannel !== 'undefined'
-            ? new BroadcastChannel('heraclaus-admin-session-v4') : null;
-        const adminTabId = (typeof crypto !== 'undefined' && crypto.randomUUID)
-            ? crypto.randomUUID() : String(Math.random()) + String(Date.now());
-        let pendingAdminSession = null;
-        function getActiveTabAdminSession() {
-            try {
-                const data = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
-                return data && data.role === 'admin' && /^[a-f0-9]{64}$/.test(data.adminToken || '')
-                    && Number(data.expiresAt) > Date.now() ? data : null;
-            } catch (_) { return null; }
-        }
-        async function validateAdminTabSession(data) {
-            if (!data || !data.adminToken || Number(data.expiresAt) <= Date.now()) return false;
-            const res = await fetch(GOOGLE_SCRIPT_URL, {
-                method: 'POST', headers: {'Content-Type':'text/plain;charset=utf-8'},
-                body: JSON.stringify({action:'admin_session_status',adminToken:data.adminToken})
+        // Login state is persisted locally, then checked against Supabase on every page load.
+        // This is not a user-selectable session mode and does not expire by elapsed time.
+        async function validateAdminSession(data) {
+            if (!data || !/^[a-f0-9]{64}$/.test(data.adminToken || '')) return false;
+            if (data.expiresAt && Number(data.expiresAt) <= Date.now()) return false;
+            const res = await fetch(HERA_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'admin_session_status', adminToken: data.adminToken })
             });
+            if (!res.ok) throw new Error('Unable to verify the account with Supabase.');
             const result = await res.json();
             return result.status === 'success';
         }
+
         async function validateMemberSession(data) {
-            if (!data || !/^[a-f0-9]{64}$/.test(data.memberToken || '') || Number(data.expiresAt) <= Date.now()) return false;
-            const res = await fetch(GOOGLE_SCRIPT_URL, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-                body:JSON.stringify({action:'member_session_status',memberToken:data.memberToken})});
+            if (!data || !/^[a-f0-9]{64}$/.test(data.memberToken || '')) return false;
+            if (data.expiresAt && Number(data.expiresAt) <= Date.now()) return false;
+            const res = await fetch(HERA_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'member_session_status', memberToken: data.memberToken })
+            });
+            if (!res.ok) throw new Error('Unable to verify the account with Supabase.');
             const result = await res.json();
             return result.status === 'success';
         }
-        if (adminTabChannel) adminTabChannel.onmessage = async function(event) {
-            const message = event.data;
-            if (!message || message.from === adminTabId) return;
-            if (message.type === 'session_request' && typeof message.nonce === 'string') {
-                const session = getActiveTabAdminSession();
-                if (session) adminTabChannel.postMessage({type:'session_offer',from:adminTabId,nonce:message.nonce,session});
-            } else if (message.type === 'session_offer' && pendingAdminSession
-                    && message.nonce === pendingAdminSession.nonce) {
-                const request = pendingAdminSession;
-                pendingAdminSession = null;
-                request.resolve(message.session);
-            } else if (message.type === 'session_logout') {
-                sessionStorage.removeItem('heraclaus_session');
-                location.reload();
-            }
-        };
-        function requestActiveTabAdminSession() {
-            if (!adminTabChannel) return Promise.resolve(null);
-            return new Promise(resolve => {
-                const nonce = adminTabId + ':' + Date.now() + ':' + Math.random();
-                pendingAdminSession = {nonce,resolve};
-                adminTabChannel.postMessage({type:'session_request',from:adminTabId,nonce});
-                setTimeout(() => {
-                    if (pendingAdminSession && pendingAdminSession.nonce === nonce) {
-                        pendingAdminSession = null;
-                        resolve(null);
-                    }
-                }, 1500);
-            });
-        }
-        async function restoreAdminDashboardSession() {
-            const saved = sessionStorage.getItem('heraclaus_session');
-            if (saved) {
-                let data = null;
-                try { data = JSON.parse(saved); } catch (_) {}
-                if (data && data.role === 'user') {
-                    try {
-                        if (await validateMemberSession(data)) { showUserDashboard(data); return; }
-                    } catch (_) { /* Network failure must not authorize a session. */ }
-                    sessionStorage.removeItem('heraclaus_session');
-                }
-                if (data && data.role === 'admin') {
-                    try {
-                        if (await validateAdminTabSession(data)) { showAdminDashboard(data); return; }
-                    } catch (_) { /* Network failure must not authorize the session. */ }
-                    sessionStorage.removeItem('heraclaus_session');
-                }
-            }
-            const shared = await requestActiveTabAdminSession();
-            if (!shared) return;
+
+        function migrateLegacyLoginStorage() {
             try {
-                if (!await validateAdminTabSession(shared)) return;
-                sessionStorage.setItem('heraclaus_session', JSON.stringify(shared));
-                showAdminDashboard(shared);
-            } catch (_) { /* No session established if validation fails. */ }
+                const key = 'heraclaus_auth';
+                const legacyKey = 'heraclaus_session';
+                if (!localStorage.getItem(key)) {
+                    const oldValue = localStorage.getItem(legacyKey) || sessionStorage.getItem(legacyKey);
+                    if (oldValue) {
+                        const saved = JSON.parse(oldValue);
+                        // Expiry is now governed by the database record, not a browser timer.
+                        if (saved && typeof saved === 'object') saved.expiresAt = null;
+                        localStorage.setItem(key, JSON.stringify(saved));
+                    }
+                }
+                localStorage.removeItem(legacyKey);
+                sessionStorage.removeItem(legacyKey);
+            } catch (_) { /* Storage can be unavailable in strict privacy modes. */ }
         }
+
+        async function restoreDashboardLogin() {
+            migrateLegacyLoginStorage();
+            const saved = localStorage.getItem('heraclaus_auth');
+            if (!saved) {
+                HeraStore.clearMemberSession();
+                return;
+            }
+
+            let data = null;
+            try { data = JSON.parse(saved); } catch (_) {}
+            if (!data || !['user', 'admin'].includes(data.role)) {
+                localStorage.removeItem('heraclaus_auth');
+                HeraStore.clearMemberSession();
+                return;
+            }
+
+            try {
+                const valid = data.role === 'admin'
+                    ? await validateAdminSession(data)
+                    : await validateMemberSession(data);
+                if (!valid) {
+                    localStorage.removeItem('heraclaus_auth');
+                    HeraStore.clearMemberSession();
+                    return;
+                }
+                if (data.role === 'admin') showAdminDashboard(data);
+                else showUserDashboard(data);
+            } catch (error) {
+                // Keep the saved credential when the API is temporarily unreachable,
+                // but do not show a logged-in dashboard without database verification.
+                const warning = document.getElementById('login-backend-warning');
+                if (warning) {
+                    warning.textContent = t(
+                        'Could not verify your account. Check your connection and reload this page.',
+                        'Akun belum dapat diverifikasi. Periksa koneksi lalu muat ulang halaman ini.'
+                    );
+                    warning.style.display = 'block';
+                }
+            }
+        }
+
+        window.addEventListener('storage', function (event) {
+            if (event.key === 'heraclaus_auth' && !event.newValue) location.reload();
+        });
 
         function t(en, id) {
             return document.body.classList.contains('lang-en') ? en : id;
@@ -3218,11 +3207,11 @@
             if (typeof window.loadAdminVouchers === "function") window.loadAdminVouchers();
             updateAdminAuthMode(ownerAuthBound);
             if (document.getElementById('admin-dashboard').classList.contains('active')) {
-                const adminData = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
+                const adminData = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
                 if (adminData && adminData.role === 'admin') renderOwnerGoogleStatus(adminData);
             }
 
-            const session = sessionStorage.getItem("heraclaus_session");
+            const session = localStorage.getItem("heraclaus_auth");
             if (session) {
                 const data = JSON.parse(session);
                 if (data.role === "user") {
@@ -3316,7 +3305,7 @@
             initializeGoogleIdentity(0);
             loadAdminAuthMode();
 
-            restoreAdminDashboardSession();
+            restoreDashboardLogin();
             const pDate = document.getElementById('p-date');
             if (pDate && !pDate.value) { const now = new Date(); const pad = (v) => String(v).padStart(2, '0'); pDate.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
 
@@ -3326,10 +3315,10 @@
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Checking...', 'Memeriksa...');
                 msgBox.style.display = "none"; msgBox.className = "msg-box msg-error";
 
-                fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "login", email: document.getElementById("login-email").value.trim(), licenseKey: document.getElementById("login-key").value.trim() }) })
+                fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "login", email: document.getElementById("login-email").value.trim(), licenseKey: document.getElementById("login-key").value.trim() }) })
                     .then(res => res.json()).then(data => {
                         if (data.status === "success") {
-                            data.role = "user"; sessionStorage.setItem("heraclaus_session", JSON.stringify(data)); showUserDashboard(data);
+                            data.role = "user"; localStorage.setItem("heraclaus_auth", JSON.stringify(data)); showUserDashboard(data);
                             showToast(t('Welcome back, ', 'Selamat datang kembali, ') + data.gamertag + '!');
                         } else throw new Error(data.message);
                     }).catch(err => { msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
@@ -3342,12 +3331,12 @@
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Verifying...', 'Memverifikasi...');
                 msgBox.style.display = "none"; msgBox.className = "msg-box msg-error";
 
-                fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_login", adminPassword: document.getElementById("admin-key").value.trim() }) })
+                fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_login", adminPassword: document.getElementById("admin-key").value.trim() }) })
                     .then(res => res.json()).then(data => {
                         if (data.status === "success") {
                             data.role = "admin";
                             document.getElementById("admin-key").value = "";
-                            sessionStorage.setItem("heraclaus_session", JSON.stringify(data)); showAdminDashboard(data);
+                            localStorage.setItem("heraclaus_auth", JSON.stringify(data)); showAdminDashboard(data);
                             showToast(t('Access Granted', 'Akses Diizinkan'));
                         } else throw new Error(data.message);
                     }).catch(err => { msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
@@ -3356,7 +3345,7 @@
 
             safelyAttachListener("add-server-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 if (!session || session.role !== 'user') return;
 
                 const btn = document.getElementById("btn-add-server");
@@ -3373,7 +3362,7 @@
                     link: document.getElementById("srv-link").value.trim()
                 };
 
-                fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify(payload) })
+                fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify(payload) })
                     .then(res => res.json()).then(data => {
                         if (data.status === "success") {
                             document.getElementById("add-server-form").reset();
@@ -3385,7 +3374,7 @@
 
             safelyAttachListener("user-chat-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 const input = document.getElementById('user-chat-input');
                 const text = input.value.trim();
                 const btn = document.getElementById('btn-user-chat');
@@ -3394,14 +3383,14 @@
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
                 input.value = "";
 
-                fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "send_global_chat", memberToken: session.memberToken, role: "user", msg: text }) })
+                fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "send_global_chat", memberToken: session.memberToken, role: "user", msg: text }) })
                     .then(res => res.json()).then(data => { if (data.status === "success") renderChatBox('user-chat-box', data.chat, session); else handleMemberAccessError(data.message); })
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i>'; });
             });
 
             safelyAttachListener("admin-chat-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 const input = document.getElementById('admin-chat-input');
                 const text = input.value.trim();
                 const btn = document.getElementById('btn-admin-chat');
@@ -3410,7 +3399,7 @@
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
                 input.value = "";
 
-                fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "send_global_chat", adminToken: session.adminToken, role: "admin", msg: text }) })
+                fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "send_global_chat", adminToken: session.adminToken, role: "admin", msg: text }) })
                     .then(res => res.json()).then(data => { if (data.status === "success") renderChatBox('admin-chat-box', data.chat, session); })
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i>'; });
             });
@@ -3420,7 +3409,7 @@
 
             safelyAttachListener("admin-publish-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 if (!session || session.role !== 'admin') return logout();
                 const btn = document.getElementById("btn-publish-release"), msgBox = document.getElementById("publish-msg");
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Publishing...', 'Mengunggah...'); msgBox.style.display = "none";
@@ -3433,7 +3422,7 @@
                 const packedRemoved = document.getElementById("p-removed-en").value.trim() + "|||" + document.getElementById("p-removed-id").value.trim();
                 const packedMaintenance = document.getElementById("p-maintenance-en").value.trim() + "|||" + document.getElementById("p-maintenance-id").value.trim();
 
-                fetch(GOOGLE_SCRIPT_URL, {
+                fetch(HERA_API_URL, {
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     redirect: "follow",
@@ -3451,7 +3440,7 @@
                             document.getElementById("admin-publish-form").reset();
                             { const now = new Date(); const pad = (v) => String(v).padStart(2, '0'); document.getElementById('p-date').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
                             session.history = data.history;
-                            sessionStorage.setItem("heraclaus_session", JSON.stringify(session));
+                            localStorage.setItem("heraclaus_auth", JSON.stringify(session));
                             renderAdminDatabase(data.history);
 
                             autoFillMaintenance(data.history);
@@ -3465,11 +3454,11 @@
 
             safelyAttachListener("admin-announcement-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 const btn = document.getElementById("btn-send-announce"), msgBox = document.getElementById("announce-msg");
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Processing...', 'Memproses...'); msgBox.style.display = "none";
 
-                fetch(GOOGLE_SCRIPT_URL, {
+                fetch(HERA_API_URL, {
                     method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow",
                     body: JSON.stringify({
                         action: "admin_send_announcement",
@@ -3497,11 +3486,11 @@
                 e.preventDefault();
                 if (!confirm(t("Reissue signed HERA2 licenses for all approved members? Old keys will stop working in the new addon.", "Terbitkan ulang lisensi HERA2 untuk semua member APPROVED? Kunci lama tidak berlaku di addon baru."))) return;
 
-                    const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                    const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                     const btn = document.getElementById("btn-regen-global");
                     btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Resetting Database...', 'Mereset Database...');
 
-                    fetch(GOOGLE_SCRIPT_URL, {
+                    fetch(HERA_API_URL, {
                         method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow",
                         body: JSON.stringify({ action: "admin_regenerate_global_keys", adminToken: session.adminToken })
                     })
@@ -3517,7 +3506,7 @@
 
             safelyAttachListener("admin-free-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 if (!session || session.role !== 'admin') return logout();
 
                 const btn = document.getElementById("btn-update-free"), msgBox = document.getElementById("free-msg");
@@ -3527,7 +3516,7 @@
 
                 const packedSpecial = document.getElementById("f-special-en").value.trim() + "|||" + document.getElementById("f-special-id").value.trim();
 
-                fetch(GOOGLE_SCRIPT_URL, {
+                fetch(HERA_API_URL, {
                     method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow",
                     body: JSON.stringify({
                         action: "admin_update_free_version", adminToken: session.adminToken,
@@ -3553,7 +3542,7 @@
 
             safelyAttachListener("edit-release-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 if (!session || session.role !== 'admin') return;
                 const btn = document.getElementById("btn-save-edit"), msgBox = document.getElementById("edit-msg");
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Saving...', 'Menyimpan...'); msgBox.style.display = "none";
@@ -3566,7 +3555,7 @@
                 const packedRemoved = document.getElementById("e-removed-en").value.trim() + "|||" + document.getElementById("e-removed-id").value.trim();
                 const packedMaintenance = document.getElementById("e-maintenance-en").value.trim() + "|||" + document.getElementById("e-maintenance-id").value.trim();
 
-                fetch(GOOGLE_SCRIPT_URL, {
+                fetch(HERA_API_URL, {
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     redirect: "follow",
@@ -3577,24 +3566,24 @@
                         special: packedSpecial, added: packedAdded, fixed: packedFixed, removed: packedRemoved, maintenance: packedMaintenance
                     })
                 })
-                    .then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; sessionStorage.setItem("heraclaus_session", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
+                    .then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Changes', 'Simpan Perubahan'); });
             });
 
             safelyAttachListener("change-pwd-form", "submit", function (e) {
-                e.preventDefault(); const session = JSON.parse(sessionStorage.getItem("heraclaus_session")); if (!session) return logout();
+                e.preventDefault(); const session = JSON.parse(localStorage.getItem("heraclaus_auth")); if (!session) return logout();
                 const btn = document.getElementById("btn-change-pwd"), msgBox = document.getElementById("cp-msg");
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Processing...', 'Memproses...'); msgBox.style.display = "none";
-                fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "change_password", memberToken: session.memberToken, oldKey: document.getElementById("cp-old").value.trim(), newKey: document.getElementById("cp-new").value.trim() }) })
-                    .then(res => res.json()).then(data => { if (data.status === "success") { session.memberToken = data.memberToken; session.expiresAt = data.expiresAt; sessionStorage.setItem("heraclaus_session", JSON.stringify(session)); scheduleMemberExpiry(session); document.getElementById("change-pwd-form").reset(); showToast(t('Security updated!', 'Sandi Portal berhasil diperbarui!')); } else throw new Error(data.message); })
+                fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "change_password", memberToken: session.memberToken, oldKey: document.getElementById("cp-old").value.trim(), newKey: document.getElementById("cp-new").value.trim() }) })
+                    .then(res => res.json()).then(data => { if (data.status === "success") { session.memberToken = data.memberToken; session.expiresAt = null; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); HeraStore.saveMemberSession(data.memberToken, { gamertag: session.gamertag, email: session.email, accountTier: session.accountTier || "FREE", ownedAddonIds: session.ownedAddonIds || [] }); document.getElementById("change-pwd-form").reset(); showToast(t('Security updated!', 'Sandi Portal berhasil diperbarui!')); } else throw new Error(data.message); })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
                     .finally(() => { btn.disabled = false; btn.innerHTML = t('Update Password', 'Perbarui Kata Sandi'); });
             });
 
             safelyAttachListener("admin-generator-form", "submit", function (e) {
                 e.preventDefault();
-                const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 if (!session || session.role !== 'admin') return;
 
                 const btn = document.getElementById("btn-generate-lic"), msgBox = document.getElementById("gen-msg");
@@ -3604,7 +3593,7 @@
 
                 const gt = document.getElementById("gen-gamertag").value.trim();
 
-                fetch(GOOGLE_SCRIPT_URL, {
+                fetch(HERA_API_URL, {
                     method: "POST",
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
                     redirect: "follow",
@@ -3758,7 +3747,6 @@
         }
 
         function showUserDashboard(data) {
-            scheduleMemberExpiry(data);
             document.getElementById("main-navbar").style.display = "none"; document.getElementById("auth-section").style.display = "none"; document.getElementById("user-dashboard").classList.add("active");
             const cleanGamertag = data.gamertag ? data.gamertag.trim() : "Player";
             document.getElementById("top-gamertag").innerText = cleanGamertag; document.getElementById("top-avatar").innerText = cleanGamertag.charAt(0).toUpperCase();
@@ -3816,10 +3804,10 @@
         }
 
         function fetchMemberServers() {
-            fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "get_servers" }) })
+            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "get_servers" }) })
                 .then(res => res.json()).then(data => {
                     if (data.status === "success") {
-                        const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                        const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                         if (session.role === 'user') renderUserServers(data.servers, session.email);
                         if (session.role === 'admin') renderAdminServers(data.servers);
                     }
@@ -3868,12 +3856,12 @@
 
         window.deleteMemberServer = function (id) {
             if (!confirm(t("Are you sure you want to delete this server from the public list?", "Apakah Anda yakin ingin menghapus server ini dari halaman publik?"))) return;
-            const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
             const payload = { action: "delete_server", serverId: id, role: session.role };
             if (session.role === 'user') payload.memberToken = session.memberToken;
             if (session.role === 'admin') payload.adminToken = session.adminToken;
 
-            fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify(payload) })
+            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify(payload) })
                 .then(res => res.json()).then(data => {
                     if (data.status === "success") {
                         showToast(t("Server deleted successfully.", "Server berhasil dihapus dari sistem."));
@@ -3884,10 +3872,10 @@
         }
 
         function fetchGlobalChat() {
-            fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "get_global_chat" }) })
+            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "get_global_chat" }) })
                 .then(res => res.json()).then(data => {
                     if (data.status === "success") {
-                        const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+                        const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                         if (session) {
                             if (session.role === 'user') renderChatBox('user-chat-box', data.chat, session);
                             if (session.role === 'admin') renderChatBox('admin-chat-box', data.chat, session);
@@ -3935,12 +3923,12 @@
 
         window.deleteChatMessage = function (msgId) {
             if (!confirm(t("Are you sure you want to delete this message?", "Yakin ingin menghapus obrolan ini dari chat global?"))) return;
-            const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
             const payload = { action: "delete_global_chat", messageId: msgId, role: session.role };
             if (session.role === 'user') payload.memberToken = session.memberToken;
             if (session.role === 'admin') payload.adminToken = session.adminToken;
 
-            fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify(payload) })
+            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify(payload) })
                 .then(res => res.json()).then(data => {
                     if (data.status === "success") {
                         if (session.role === 'user') renderChatBox('user-chat-box', data.chat, session);
@@ -3950,11 +3938,11 @@
         }
 
         function fetchAdminDatabase() {
-            fetch(GOOGLE_SCRIPT_URL + "?action=get_changelog&addon_id=heraclaus-suite", { redirect: "follow" })
+            fetch(HERA_API_URL + "?action=get_changelog&addon_id=heraclaus-suite", { redirect: "follow" })
                 .then(res => res.json()).then(data => {
                     if (data.status === "success") {
-                        const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
-                        if (session) { session.history = data.changelogs; sessionStorage.setItem("heraclaus_session", JSON.stringify(session)); }
+                        const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
+                        if (session) { session.history = data.changelogs; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); }
                         renderAdminDatabase(data.changelogs);
                     }
                 });
@@ -3984,7 +3972,7 @@
         }
 
         window.openEditReleaseModal = function (id) {
-            const session = JSON.parse(sessionStorage.getItem("heraclaus_session")); const release = session.history.find(h => h.id === id); if (!release) return;
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth")); const release = session.history.find(h => h.id === id); if (!release) return;
             document.getElementById("e-logid").value = release.id; document.getElementById("e-version").value = release.versionName;
             document.getElementById("e-mcversion").value = release.mcVersion || ""; document.getElementById("e-date").value = release.date;
             let linkData = { realms: '', bds: '' }; try { linkData = JSON.parse(release.link); } catch (e) { linkData = { realms: release.link, bds: release.link }; }
@@ -4022,9 +4010,9 @@
         window.closeEditReleaseModal = function () { document.getElementById("edit-release-modal").classList.remove("show"); }
 
         function fetchAdminMembers() {
-            const session = JSON.parse(sessionStorage.getItem("heraclaus_session") || "null");
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
             if (!session || session.role !== 'admin') return Promise.resolve(null);
-            return fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_get_members", adminToken: session.adminToken }) })
+            return fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_get_members", adminToken: session.adminToken }) })
                 .then(res => res.json()).then(data => {
                     if (data.status !== "success") throw new Error(data.message || 'Could not load members');
                     window.adminMembersData = data.members;
@@ -4162,9 +4150,9 @@
         };
         async function getAdminReceiptImage(receiptUrl) {
             if (receiptImageCache.has(receiptUrl)) return receiptImageCache.get(receiptUrl);
-            const session = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
-            if (!session || session.role !== 'admin') throw new Error('Admin session required');
-            const pending = fetch(GOOGLE_SCRIPT_URL, {
+            const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
+            if (!session || session.role !== 'admin') throw new Error('Admin login required');
+            const pending = fetch(HERA_API_URL, {
                 method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify({ action: 'admin_get_receipt_image', adminToken: session.adminToken, receiptUrl })
             }).then(r => r.json()).then(data => {
@@ -4228,21 +4216,21 @@
             if (!member || member.status !== 'PENDING') return;
             const actionLabel = decision === 'APPROVED' ? t('APPROVE', 'SETUJUI') : t('REJECT', 'TOLAK');
             if (!confirm(`${actionLabel} ${member.gamertag} (${member.email})? ${t('Make sure you have verified the payment receipt first.', 'Pastikan bukti pembayaran sudah diperiksa.')}`)) return;
-            const session = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
+            const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
             if (!session || session.role !== 'admin') return;
             try {
-                const response = await fetch(GOOGLE_SCRIPT_URL, {
+                const response = await fetch(HERA_API_URL, {
                     method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
                     body:JSON.stringify({action:'admin_review_payment',adminToken:session.adminToken,targetRow:member.row,expectedEmail:member.email,decision})
                 });
                 const data = await response.json();
                 if (data.status !== 'success') throw new Error(data.message || 'Review failed');
-                showToast(decision === 'APPROVED' && !data.emailSent ? t('Approved, but account email failed. Check Apps Script logs.', 'Disetujui, tetapi email akun gagal. Periksa log Apps Script.') : t('Payment review saved.', 'Keputusan pembayaran tersimpan.'), decision === 'APPROVED' && !data.emailSent);
+                showToast(decision === 'APPROVED' && !data.emailSent ? t('Approved, but account email failed. Check Supabase Edge Function logs.', 'Disetujui, tetapi email akun gagal. Periksa log Supabase Edge Function.') : t('Payment review saved.', 'Keputusan pembayaran tersimpan.'), decision === 'APPROVED' && !data.emailSent);
                 fetchAdminMembers();
             } catch (error) { showToast(error.message, true); }
         };
-        window.adminToggleMemberStatus = function (row, currentStatus) { const newStatus = currentStatus === 'APPROVED' ? 'SUSPENDED' : 'APPROVED'; if (!confirm(`Change member status to ${newStatus}?`)) return; const session = JSON.parse(sessionStorage.getItem("heraclaus_session")); fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_toggle_member", adminToken: session.adminToken, targetRow: row, newStatus: newStatus }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast(`Member updated to ${newStatus}`); fetchAdminMembers(); } }); }
-        window.adminDeleteMember = function (row) { if (!confirm("Warning: This will permanently delete this member's account and license! Proceed?")) return; const session = JSON.parse(sessionStorage.getItem("heraclaus_session")); fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_member", adminToken: session.adminToken, targetRow: row }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast('Member deleted.'); fetchAdminMembers(); } }); }
+        window.adminToggleMemberStatus = function (row, currentStatus) { const newStatus = currentStatus === 'APPROVED' ? 'SUSPENDED' : 'APPROVED'; if (!confirm(`Change member status to ${newStatus}?`)) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_toggle_member", adminToken: session.adminToken, targetRow: row, newStatus: newStatus }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast(`Member updated to ${newStatus}`); fetchAdminMembers(); } }); }
+        window.adminDeleteMember = function (row) { if (!confirm("Warning: This will permanently delete this member's account and license! Proceed?")) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_member", adminToken: session.adminToken, targetRow: row }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast('Member deleted.'); fetchAdminMembers(); } }); }
 
         function switchTab(role, tabId, element) {
             const dash = document.getElementById(`${role}-dashboard`);
@@ -4287,14 +4275,14 @@
         }
 
         function recordDownloadStat(versionName) {
-            const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
             if (!session || !versionName) return;
-            fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "record_download", memberToken: session.memberToken, versionName: versionName }) });
+            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "record_download", memberToken: session.memberToken, versionName: versionName }) });
         }
 
         function convertDriveLink(url) { const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/); return (match && match[1]) ? `https://drive.google.com/uc?export=download&confirm=t&id=${match[1]}` : url; }
 
-        window.deleteRelease = function (id) { if (!confirm(t("Delete this release permanently?", "Hapus rilis pembaruan ini selamanya?"))) return; const session = JSON.parse(sessionStorage.getItem("heraclaus_session")); fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_release", adminToken: session.adminToken, logId: id }) }).then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; sessionStorage.setItem("heraclaus_session", JSON.stringify(session)); renderAdminDatabase(data.history); showToast(t('Release deleted.', 'File rilis berhasil dihapus dari database.')); } else alert(data.message); }); }
+        window.deleteRelease = function (id) { if (!confirm(t("Delete this release permanently?", "Hapus rilis pembaruan ini selamanya?"))) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_release", adminToken: session.adminToken, logId: id }) }).then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); showToast(t('Release deleted.', 'File rilis berhasil dihapus dari database.')); } else alert(data.message); }); }
 
         window.toggleSidebar = function (sidebarId) {
             const sidebar = document.getElementById(sidebarId);
@@ -4304,14 +4292,13 @@
         }
 
         window.logout = function () {
-            const session = JSON.parse(sessionStorage.getItem("heraclaus_session") || "null");
-            sessionStorage.removeItem("heraclaus_session");
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+            localStorage.removeItem("heraclaus_auth");
             if (session && session.role === "admin" && session.adminToken) {
-                if (adminTabChannel) adminTabChannel.postMessage({type:'session_logout',from:adminTabId});
-                fetch(GOOGLE_SCRIPT_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"admin_logout",adminToken:session.adminToken})})
+                fetch(HERA_API_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"admin_logout",adminToken:session.adminToken})})
                     .finally(() => location.reload());
             } else if (session && session.role === "user" && session.memberToken) {
-                fetch(GOOGLE_SCRIPT_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"member_logout",memberToken:session.memberToken})})
+                fetch(HERA_API_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"member_logout",memberToken:session.memberToken})})
                     .finally(() => location.reload());
             } else location.reload();
         }
@@ -4322,7 +4309,7 @@
 <script>
 (function () {
     function getLegacySess() {
-        try { return JSON.parse(sessionStorage.getItem("heraclaus_session") || "null"); } catch { return null; }
+        try { return JSON.parse(localStorage.getItem("heraclaus_auth") || "null"); } catch { return null; }
     }
 
     window.toggleMemberAuthMode = function (mode) {
@@ -4358,7 +4345,7 @@
                 });
                 if (res.status === "success") {
                     res.role = "user";
-                    sessionStorage.setItem("heraclaus_session", JSON.stringify(res));
+                    localStorage.setItem("heraclaus_auth", JSON.stringify(res));
                     HeraStore.saveMemberSession(res.memberToken, {
                         gamertag: res.gamertag,
                         email: res.email,
@@ -4384,7 +4371,7 @@
         });
     }
 
-    // Wrap showUserDashboard so Library syncs on login & session restore
+    // Keep the Library synchronized after login is restored from the database
     const origShowUser = window.showUserDashboard;
     if (typeof origShowUser === "function") {
         window.showUserDashboard = function (data) {
@@ -4405,7 +4392,7 @@
         };
     }
 
-    // Clear Studio session cache on logout
+    // Clear cached member profile data on logout
     const origLogout = window.logout;
     if (typeof origLogout === "function") {
         window.logout = function () {

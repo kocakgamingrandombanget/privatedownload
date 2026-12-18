@@ -32,8 +32,6 @@ const ALLOWED_ORIGINS = new Set(
     .filter(Boolean)
 );
 
-const MEMBER_SESSION_TTL_MS = 6 * 60 * 60 * 1000;
-const ADMIN_SESSION_TTL_MS = 6 * 60 * 60 * 1000;
 const RECEIPT_BUCKET = "receipts";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -208,25 +206,26 @@ async function verifyGoogleIdentity(idToken: string): Promise<{ sub: string; ema
 }
 
 // =============================================================================
-// Sessions (DB-backed)
+// Persistent login credentials (DB-backed)
 // =============================================================================
-async function createMemberSession(member: { id: number; email: string; portal_key: string }) {
+async function createMemberLogin(member: { id: number; email: string; portal_key: string }) {
   const token = randomHex(32);
   const tokenHash = await sha256Hex(token);
   const fingerprint = await sha256Hex(String(member.portal_key ?? ""));
-  const expiresAt = Date.now() + MEMBER_SESSION_TTL_MS;
+  // Persistent login: the credential stays valid until logout, account revocation,
+  // account deletion/suspension, or password change. The DB remains authoritative.
   await supabase.from("app_sessions").insert({
     token_hash: tokenHash,
     session_type: "member",
     member_id: member.id,
     member_email: member.email.toLowerCase(),
     fingerprint,
-    expires_at: new Date(expiresAt).toISOString(),
+    expires_at: null,
   });
-  return { token, expiresAt };
+  return { token, expiresAt: null };
 }
 
-async function getValidMemberSession(data: Record<string, unknown>) {
+async function getValidMemberLogin(data: Record<string, unknown>) {
   const memberToken = data?.memberToken;
   if (typeof memberToken !== "string" || !/^[a-f0-9]{64}$/.test(memberToken)) return null;
   const tokenHash = await sha256Hex(memberToken);
@@ -236,7 +235,7 @@ async function getValidMemberSession(data: Record<string, unknown>) {
     .eq("token_hash", tokenHash)
     .eq("session_type", "member")
     .maybeSingle();
-  if (!sess || new Date(sess.expires_at).getTime() <= Date.now()) return null;
+  if (!sess || (sess.expires_at && new Date(sess.expires_at).getTime() <= Date.now())) return null;
   const { data: member } = await supabase
     .from("members")
     .select("*")
@@ -248,9 +247,9 @@ async function getValidMemberSession(data: Record<string, unknown>) {
   return member;
 }
 
-async function requireMemberSession(data: Record<string, unknown>) {
-  const member = await getValidMemberSession(data);
-  if (!member) throw new Error("Member session expired or unauthorized. Please sign in again.");
+async function requireMemberLogin(data: Record<string, unknown>) {
+  const member = await getValidMemberLogin(data);
+  if (!member) throw new Error("Member login is invalid or the account is no longer active. Please sign in again.");
   return member;
 }
 
@@ -258,21 +257,20 @@ async function getAdminEpoch(): Promise<string> {
   return await getSetting<string>("admin_session_epoch", "bootstrap");
 }
 
-async function createAdminSession() {
+async function createAdminLogin() {
   const token = randomHex(32);
   const tokenHash = await sha256Hex(token);
   const epoch = await getAdminEpoch();
-  const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS;
   await supabase.from("app_sessions").insert({
     token_hash: tokenHash,
     session_type: "admin",
     fingerprint: `owner_epoch:${epoch}`,
-    expires_at: new Date(expiresAt).toISOString(),
+    expires_at: null,
   });
-  return { adminToken: token, expiresAt };
+  return { adminToken: token, expiresAt: null };
 }
 
-async function isValidAdminSession(data: Record<string, unknown>): Promise<boolean> {
+async function isValidAdminLogin(data: Record<string, unknown>): Promise<boolean> {
   const adminToken = data?.adminToken;
   if (typeof adminToken !== "string" || !/^[a-f0-9]{64}$/.test(adminToken)) return false;
   const tokenHash = await sha256Hex(adminToken);
@@ -282,14 +280,14 @@ async function isValidAdminSession(data: Record<string, unknown>): Promise<boole
     .eq("token_hash", tokenHash)
     .eq("session_type", "admin")
     .maybeSingle();
-  if (!sess || new Date(sess.expires_at).getTime() <= Date.now()) return false;
+  if (!sess || (sess.expires_at && new Date(sess.expires_at).getTime() <= Date.now())) return false;
   const epoch = await getAdminEpoch();
   return sess.fingerprint === `owner_epoch:${epoch}`;
 }
 
-async function requireAdminSession(data: Record<string, unknown>) {
-  const ok = await isValidAdminSession(data);
-  if (!ok) throw new Error("Admin session expired or unauthorized. Please sign in again.");
+async function requireAdminLogin(data: Record<string, unknown>) {
+  const ok = await isValidAdminLogin(data);
+  if (!ok) throw new Error("Admin login is invalid or no longer authorized. Please sign in again.");
 }
 
 // =============================================================================
@@ -781,7 +779,7 @@ async function memberLoginResult(member: Record<string, unknown>) {
     .ilike("heraclaus_email", String(member.email))
     .maybeSingle();
   const { ownedIds } = await syncMemberLibrary(member);
-  const sess = await createMemberSession({
+  const sess = await createMemberLogin({
     id: Number(member.id),
     email: String(member.email),
     portal_key: String(member.portal_key),
@@ -876,9 +874,9 @@ serve(async (req: Request) => {
     const data: Record<string, unknown> = rawBody ? JSON.parse(rawBody) : {};
     const action = String(data.action ?? "");
 
-    // ---- Member Session & Google Auth ----
+    // ---- Database Login Status & Optional Google Identity ----
     if (action === "member_session_status") {
-      const m = await getValidMemberSession(data);
+      const m = await getValidMemberLogin(data);
       return jsonResponse({ status: m ? "success" : "error" }, origin);
     }
 
@@ -923,7 +921,7 @@ serve(async (req: Request) => {
       const identity = await verifyGoogleIdentity(String(data.idToken ?? ""));
       const ownerSub = await getSetting<string>("owner_google_sub", "");
       if (ownerSub && identity.sub === ownerSub) {
-        const ownerSess = await createAdminSession();
+        const ownerSess = await createAdminLogin();
         return jsonResponse({
           status: "success",
           role: "admin",
@@ -958,7 +956,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "google_bind" || action === "google_unbind") {
-      const member = await requireMemberSession(data);
+      const member = await requireMemberLogin(data);
       const portalKey = String(data.portalKey ?? "");
       const valid = await verifyPassword(portalKey, String(member.portal_key ?? ""));
       if (!valid) throw new Error("Incorrect Portal Key.");
@@ -988,7 +986,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "change_password") {
-      const member = await requireMemberSession(data);
+      const member = await requireMemberLogin(data);
       const oldKey = String(data.oldKey ?? "");
       const newKey = String(data.newKey ?? "");
       if (newKey.length < 5 || newKey.length > 128) {
@@ -1015,7 +1013,7 @@ serve(async (req: Request) => {
       if (typeof data.memberToken === "string") {
         await supabase.from("app_sessions").delete().eq("token_hash", await sha256Hex(data.memberToken));
       }
-      const renewed = await createMemberSession({
+      const renewed = await createMemberLogin({
         id: member.id,
         email: member.email,
         portal_key: newHash,
@@ -1034,7 +1032,7 @@ serve(async (req: Request) => {
       return jsonResponse({
         status: "success",
         ownerBound: !!ownerSub,
-        authFlow: "unified-google-v6.3",
+        authFlow: "supabase-db-auth-v1",
       }, origin);
     }
 
@@ -1049,7 +1047,7 @@ serve(async (req: Request) => {
       if (String(data.adminPassword ?? "") !== ADMIN_PASSWORD) {
         return jsonResponse({ status: "error", message: "Invalid admin password." }, origin);
       }
-      const sess = await createAdminSession();
+      const sess = await createAdminLogin();
       return jsonResponse({
         status: "success",
         role: "admin",
@@ -1069,7 +1067,7 @@ serve(async (req: Request) => {
       if (identity.sub !== ownerSub) {
         throw new Error("This Google account is not authorized as Heraclaus Owner.");
       }
-      const sess = await createAdminSession();
+      const sess = await createAdminLogin();
       return jsonResponse({
         status: "success",
         role: "admin",
@@ -1087,7 +1085,7 @@ serve(async (req: Request) => {
       if (ownerSub) {
         throw new Error("Owner Google is already bound. Rebinding is disabled for security.");
       }
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       if (!ADMIN_PASSWORD || String(data.adminPassword ?? "") !== ADMIN_PASSWORD) {
         throw new Error("One-time owner binding requires valid password confirmation.");
       }
@@ -1095,7 +1093,7 @@ serve(async (req: Request) => {
       await setSetting("owner_google_sub", identity.sub);
       await setSetting("owner_google_email", identity.email);
       await setSetting("admin_session_epoch", randomHex(16));
-      const upgraded = await createAdminSession();
+      const upgraded = await createAdminLogin();
       return jsonResponse({
         status: "success",
         adminToken: upgraded.adminToken,
@@ -1107,11 +1105,11 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_session_status") {
-      return jsonResponse({ status: (await isValidAdminSession(data)) ? "success" : "error" }, origin);
+      return jsonResponse({ status: (await isValidAdminLogin(data)) ? "success" : "error" }, origin);
     }
 
     if (action === "admin_logout") {
-      if (await isValidAdminSession(data)) {
+      if (await isValidAdminLogin(data)) {
         await supabase.from("app_sessions").delete().eq("token_hash", await sha256Hex(String(data.adminToken)));
       }
       return jsonResponse({ status: "success" }, origin);
@@ -1119,7 +1117,7 @@ serve(async (req: Request) => {
 
     // ---- Guard untuk semua action admin_* ----
     if (/^admin_/.test(action)) {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
     }
 
     // ---- Docs ----
@@ -1303,7 +1301,7 @@ serve(async (req: Request) => {
 
     // ---- Releases ----
     if (action === "admin_publish_release") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const versionName = String(data.versionName ?? "").trim();
       const releaseDate = String(data.date ?? "").trim();
       if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
@@ -1386,7 +1384,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_edit_release") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const versionName = String(data.versionName ?? "").trim();
       const releaseDate = String(data.date ?? "").trim();
       if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
@@ -1415,7 +1413,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_delete_release") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const { error: deleteReleaseError } = await supabase.from("releases").delete().eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
       if (deleteReleaseError) throw new Error(deleteReleaseError.message);
       return jsonResponse({ status: "success", history: await getAddonHistory("heraclaus-suite") }, origin);
@@ -1430,11 +1428,11 @@ serve(async (req: Request) => {
       let authorized = false;
       let senderName = "Unknown";
       let senderEmail = "admin";
-      if (data.role === "admin" && (await isValidAdminSession(data))) {
+      if (data.role === "admin" && (await isValidAdminLogin(data))) {
         authorized = true;
         senderName = "Heraclaus Admin";
       } else if (data.role === "user") {
-        const m = await getValidMemberSession(data);
+        const m = await getValidMemberLogin(data);
         if (m) {
           authorized = true;
           senderName = String(m.gamertag);
@@ -1466,10 +1464,10 @@ serve(async (req: Request) => {
         .maybeSingle();
       if (!msg) return jsonResponse({ status: "error", message: "Message not found" }, origin);
       let authorized = false;
-      if (data.role === "admin" && (await isValidAdminSession(data))) {
+      if (data.role === "admin" && (await isValidAdminLogin(data))) {
         authorized = true;
       } else if (data.role === "user") {
-        const m = await getValidMemberSession(data);
+        const m = await getValidMemberLogin(data);
         if (m && msg.role !== "admin" && msg.sender_email === m.email) authorized = true;
       }
       if (!authorized) return jsonResponse({ status: "error", message: "Unauthorized" }, origin);
@@ -1483,7 +1481,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "add_server") {
-      const m = data.role === "user" ? await getValidMemberSession(data) : null;
+      const m = data.role === "user" ? await getValidMemberLogin(data) : null;
       if (!m) return jsonResponse({ status: "error", message: "Unauthorized" }, origin);
       await supabase.from("member_servers").insert({
         id: Date.now().toString(),
@@ -1508,9 +1506,9 @@ serve(async (req: Request) => {
         .maybeSingle();
       if (!srv) return jsonResponse({ status: "error", message: "Unauthorized or not found" }, origin);
       let authorized = false;
-      if (data.role === "admin" && (await isValidAdminSession(data))) authorized = true;
+      if (data.role === "admin" && (await isValidAdminLogin(data))) authorized = true;
       else if (data.role === "user") {
-        const m = await getValidMemberSession(data);
+        const m = await getValidMemberLogin(data);
         if (m && srv.owner_email === m.email) authorized = true;
       }
       if (!authorized) return jsonResponse({ status: "error", message: "Unauthorized or not found" }, origin);
@@ -1622,7 +1620,7 @@ serve(async (req: Request) => {
 
     // ---- Download Tracking ----
     if (action === "record_download") {
-      const member = await requireMemberSession(data);
+      const member = await requireMemberLogin(data);
       const versionName = String(data.versionName ?? "");
       const { data: rel } = await supabase
         .from("releases")
@@ -1766,7 +1764,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "get_my_library") {
-      const member = await requireMemberSession(data);
+      const member = await requireMemberLogin(data);
       const { library, ownedIds } = await syncMemberLibrary(member);
       const { data: orders } = await supabase
         .from("addon_orders")
@@ -1800,7 +1798,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "claim_free_addon") {
-      const member = await requireMemberSession(data);
+      const member = await requireMemberLogin(data);
       const addonId = String(data.addon_id ?? "").trim();
       if (!addonId) throw new Error("ID addon tidak valid.");
 
@@ -1853,7 +1851,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "create_addon_order") {
-      const member = await getValidMemberSession(data);
+      const member = await getValidMemberLogin(data);
       const requestedIds = Array.isArray(data.addonIds)
         ? data.addonIds.map((x) => String(x).trim()).filter(Boolean)
         : [];
@@ -2004,7 +2002,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_get_addon_releases") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const addonId = String(data.addonId ?? "").trim();
       const history = addonId
         ? await getAddonHistory(addonId)
@@ -2013,7 +2011,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_publish_addon_release") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const addonId = String(data.addonId ?? "").trim();
       if (!addonId || addonId === "heraclaus-suite") {
         throw new Error("Pilih addon biasa. Rilis Admin Suite dikelola melalui form Admin Suite tersendiri.");
@@ -2054,7 +2052,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_delete_addon_release") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const releaseId = Number(data.releaseId ?? 0);
       const addonId = String(data.addonId ?? "").trim();
       if (!releaseId || !addonId || addonId === "heraclaus-suite") {
@@ -2067,7 +2065,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_get_addons") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const { data: addons, error } = await supabase
         .from("addons")
         .select("*")
@@ -2078,7 +2076,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_save_addon") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const raw = (data.addon ?? {}) as Record<string, unknown>;
       const titleEn = String(raw.title_en ?? "").trim();
       const titleId = String(raw.title_id ?? "").trim();
@@ -2146,7 +2144,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_delete_addon") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const id = String(data.id ?? "").trim();
       if (!id) throw new Error("ID addon wajib diisi.");
       if (id === "heraclaus-suite") throw new Error("Admin Suite is a protected Library product and cannot be deleted from addon management.");
@@ -2156,7 +2154,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_get_addon_orders") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const { data: orders, error } = await supabase
         .from("addon_orders")
         .select("*")
@@ -2166,7 +2164,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_get_order_receipt") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const orderId = String(data.orderId ?? "").trim();
       const { data: order } = await supabase
         .from("addon_orders")
@@ -2182,7 +2180,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_review_addon_order") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const orderId = String(data.orderId ?? "").trim();
       const decision = String(data.decision ?? "").toUpperCase();
       const adminNote = String(data.adminNote ?? "").trim();
@@ -2323,7 +2321,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_get_vouchers") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const { data: rows, error } = await supabase
         .from("vouchers")
         .select("*")
@@ -2333,7 +2331,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_save_voucher") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const raw = (data.voucher ?? {}) as Record<string, unknown>;
       const code = String(raw.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
       if (code.length < 3) throw new Error("Kode voucher minimal 3 karakter (huruf/angka).");
@@ -2361,7 +2359,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_delete_voucher") {
-      await requireAdminSession(data);
+      await requireAdminLogin(data);
       const code = String(data.code ?? "").trim().toUpperCase();
       if (!code) throw new Error("Kode voucher wajib diisi.");
       const { error } = await supabase.from("vouchers").delete().eq("code", code);

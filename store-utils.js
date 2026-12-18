@@ -1,5 +1,5 @@
 /**
- * Heraclaus Addon Studio — Shared Store, Cart, Session & Stats Utilities
+ * Heraclaus Addon Studio — Shared Store, Cart, Login & Stats Utilities
  */
 (function () {
     const CART_KEY = "hera_studio_cart_v1";
@@ -256,10 +256,13 @@
         saveCart([]);
     }
 
-    // Member Session Helpers
-    function getLegacySession() {
+    // Member login helpers. The database credential is stored persistently and
+    // revalidated by the API; local profile/token caches are convenience only.
+    function getSavedMemberLogin() {
         try {
-            const raw = sessionStorage.getItem("heraclaus_session");
+            const raw = localStorage.getItem("heraclaus_auth") ||
+                localStorage.getItem("heraclaus_session") ||
+                sessionStorage.getItem("heraclaus_session");
             const data = raw ? JSON.parse(raw) : null;
             return (data && data.role === "user") ? data : null;
         } catch {
@@ -268,12 +271,10 @@
     }
 
     function getMemberToken() {
-        const legacy = getLegacySession();
+        const legacy = getSavedMemberLogin();
         return (
-            localStorage.getItem(MEMBER_TOKEN_KEY) ||
             (legacy && legacy.memberToken) ||
-            sessionStorage.getItem("heraclaus_session_token") ||
-            localStorage.getItem("heraclaus_session_token") ||
+            localStorage.getItem(MEMBER_TOKEN_KEY) ||
             ""
         );
     }
@@ -282,7 +283,7 @@
         try {
             const raw = localStorage.getItem(MEMBER_PROFILE_KEY);
             if (raw) return JSON.parse(raw);
-            const legacy = getLegacySession();
+            const legacy = getSavedMemberLogin();
             if (legacy) {
                 return {
                     gamertag: legacy.gamertag,
@@ -305,6 +306,7 @@
     function clearMemberSession() {
         localStorage.removeItem(MEMBER_TOKEN_KEY);
         localStorage.removeItem(MEMBER_PROFILE_KEY);
+        localStorage.removeItem("heraclaus_session_token");
     }
 
     async function apiGet(action, params) {

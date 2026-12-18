@@ -9,11 +9,25 @@ Seluruh frontend (`index.html`, `client.html`, `admin-docs.html`, `docs.html`, `
 | Google Sheets (`Sheet1`, `Releases`, `HERA_GOOGLE_LINKS`) | **PostgreSQL Database** (`supabase/schema.sql`) |
 | Script Properties (`GLOBAL_CHAT`, `DOCS_DATA`, `PORTFOLIO_DATA`, `SUBSCRIBERS`, dll.) | Tabel relasional PostgreSQL + `app_settings` |
 | Google Drive (`DriveApp`) untuk bukti bayar | **Supabase Storage** bucket privat `receipts` (maks. 3 MB) |
-| `CacheService` (sesi 6 jam mudah hilang) | Tabel `app_sessions` di PostgreSQL |
+| Login sementara per tab (berakhir setelah 6 jam) | Kredensial login persisten di PostgreSQL; diverifikasi ulang ke database saat halaman dibuka |
 | `MailApp` untuk email aktivasi & pengumuman | **Resend API** (gratis 3.000 email/bulan) |
 | RSA-SHA256 `HERA2.*` via `Utilities` | Web Crypto API bawaan Deno (`crypto.subtle`) |
 | URL `script.google.com` di-hardcode di 7 file | Terpusat di **`config.js`** |
-| `admin-docs.html` & `portfolio.html` masih kirim password mentah | Diperbaiki agar memakai **`adminToken`** sesi |
+| `admin-docs.html` & `portfolio.html` masih kirim password mentah | Menggunakan kredensial login yang divalidasi melalui **Supabase API** |
+
+
+## Pembaruan: Login Database Persisten (Tanpa Mode Sesi)
+
+Login member dan admin sekarang tetap aktif setelah tab ditutup, browser ditutup, atau halaman dibuka kembali. Tidak ada pilihan “mode sesi” dan tidak ada batas waktu otomatis 6 jam. Browser hanya menyimpan kredensial login; Supabase tetap memutuskan apakah akun boleh masuk dengan memeriksa data database setiap kali portal dibuka dan pada setiap aksi yang dilindungi.
+
+Login otomatis dibatalkan ketika akun member dihapus, statusnya tidak lagi `APPROVED`, password diganti, atau kredensial admin dicabut. Tombol Logout tetap menghapus kredensial dari browser dan database. Bila Supabase sedang tidak dapat dihubungi, dashboard tidak dibuka tanpa verifikasi dan kredensial lokal tetap disimpan agar bisa dicoba lagi setelah koneksi pulih.
+
+Untuk database yang sudah berjalan:
+1. Jalankan `supabase/migrations/20261219_persistent_database_login.sql` satu kali di **Supabase Dashboard → SQL Editor**. Migrasi hanya mempertahankan login lama yang belum kedaluwarsa; kredensial lama yang sudah kedaluwarsa dihapus agar tidak aktif kembali.
+2. Deploy ulang Supabase Edge Function `api`.
+3. Upload versi website terbaru.
+
+Database baru cukup memakai `supabase/schema.sql` versi terbaru. Login Google (bila masih diaktifkan) tetap merupakan opsi identitas terpisah; backend aplikasi tetap menggunakan Supabase Database dan Edge Function, bukan Google Apps Script.
 
 ---
 
