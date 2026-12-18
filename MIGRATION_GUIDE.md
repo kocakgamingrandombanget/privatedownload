@@ -81,3 +81,27 @@ npx supabase functions deploy api --project-ref YOUR_PROJECT_REF --no-verify-jwt
 ## Catatan Keamanan Penting
 - Setelah Owner Google Account selesai di-binding di dashboard admin `client.html`, login admin berbasis password otomatis dinonaktifkan (termasuk untuk keamanan jangka panjang).
 - Jika sebelumnya kamu menyimpan `script.txt` di repo publik GitHub, hapus file lama tersebut dan putar (*rotate*) webhook Discord atau password admin yang sempat terekspos.
+
+---
+
+## Langkah 6: Aktifkan Library & Changelog Universal (Database yang Sudah Berjalan)
+
+Jika project Supabase kamu sudah memakai versi website sebelumnya, jalankan **hanya sekali** file berikut melalui **Supabase Dashboard → SQL Editor → New query**:
+
+`supabase/migrations/20261219_universal_addon_releases.sql`
+
+Migrasi ini:
+- Menambahkan field nama, ringkasan, dan deskripsi addon dalam English dan Bahasa Indonesia.
+- Menghubungkan setiap riwayat rilis ke `addon_id` pada produk Library yang sudah ada.
+- Menghubungkan seluruh riwayat lama ke produk `heraclaus-suite` (Admin Suite) tanpa membuat produk duplikat.
+- Menambahkan kolom link unduhan Realms dan BDS yang masing-masing opsional.
+- Menormalkan kategori lama ke kategori Minecraft Bedrock yang baru.
+- Menambahkan deskripsi voucher bilingual.
+
+Setelah SQL berhasil dijalankan, deploy ulang Edge Function `api` dan upload/publish file website terbaru. Jangan menghapus baris produk `heraclaus-suite` dari tabel `addons`; baris tersebut adalah produk Library Admin Suite yang dipakai oleh panel rilis khusus.
+
+### Alur rilis yang baru
+- **Addon biasa:** buat produknya di `Addon Catalog`, lalu terbitkan versi melalui tab `Addon Releases`.
+- **Admin Suite:** gunakan form rilis Admin Suite yang lama/khusus. Form ini menambahkan riwayat ke produk Library `heraclaus-suite` yang sudah ada.
+- **Download:** setiap kartu Library menyediakan `Changelog` dan `Download`. Tombol Download membuka pemilih riwayat versi dan hanya menampilkan kanal Realms/BDS yang memiliki URL.
+- **Bahasa:** seluruh konten teks buatan admin di form produk, catatan rilis, Admin Suite, voucher, dan pengumuman memiliki input English serta Bahasa Indonesia yang terpisah.

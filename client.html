@@ -1273,6 +1273,22 @@
     .studio-btn.success { background: rgba(16,185,129,0.18); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
     .studio-btn.danger { background: rgba(244,63,94,0.15); border-color: rgba(244,63,94,0.35); color: #fda4af; }
 
+
+    .bilingual-input-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .bilingual-input-grid > div { min-width:0; padding:10px; border:1px solid rgba(148,163,184,.14); border-radius:11px; background:rgba(7,12,23,.38); }
+    .bilingual-input-grid textarea { min-height:100px; }
+    .bilingual-input-grid input, .bilingual-input-grid textarea { width:100%; min-width:0; }
+    .language-input-label { display:flex; align-items:center; gap:7px; font-size:.68rem; letter-spacing:.07em; text-transform:uppercase; font-weight:800; margin:0 0 7px; color:#a5b4fc; }
+    .language-input-label::before { content:""; width:7px; height:7px; border-radius:50%; background:#818cf8; }
+    .studio-section-intro { color:#94a3b8; font-size:.82rem; line-height:1.6; margin:0 0 14px; }
+    .release-admin-card { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; padding:15px; border:1px solid rgba(148,163,184,.16); border-radius:13px; background:linear-gradient(135deg,rgba(20,29,49,.84),rgba(11,17,31,.72)); }
+    .release-admin-card + .release-admin-card { margin-top:10px; }
+    .release-platform-links { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+    .release-platform-links .studio-btn { min-width:90px; justify-content:center; }
+    .admin-form-section-title { display:flex; align-items:center; gap:8px; margin:18px 0 10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,.14); color:#e2e8f0; font-weight:750; font-size:.83rem; }
+    .admin-managed-note { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border:1px solid rgba(129,140,248,.22); border-radius:12px; background:rgba(99,102,241,.07); color:#cbd5e1; font-size:.8rem; line-height:1.55; margin:0 0 14px; }
+    @media (max-width:720px) { .bilingual-input-grid { grid-template-columns:1fr; } .release-admin-card { align-items:flex-start; } .release-platform-links { width:100%; } .release-platform-links .studio-btn { flex:1; } }
+
     .studio-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .studio-form-grid .full { grid-column: 1 / -1; }
     .studio-field label { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 5px; font-weight: 600; }
@@ -1353,6 +1369,17 @@
         </div>
     </div>
 
+
+    <div class="modal-overlay" id="addon-download-modal" role="dialog" aria-modal="true" aria-labelledby="addon-download-title">
+        <div class="modal-card" style="max-width:42rem;">
+            <div class="modal-header">
+                <div><h2 id="addon-download-title" class="font-outfit" style="margin:0;font-size:1.2rem;color:#fff;"><i class="fa-solid fa-download text-gradient" style="margin-right:.45rem;"></i><span class="lang-en">Choose a Release</span><span class="lang-id">Pilih Riwayat Rilis</span></h2><div id="addon-download-subtitle" style="font-size:.76rem;color:var(--text-muted);margin-top:3px;"></div></div>
+                <button type="button" class="btn-icon danger" onclick="closeAddonDownloadModal()" style="width:2rem;height:2rem;border:0;background:transparent;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" id="addon-download-list"></div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="edit-release-modal">
         <div class="modal-card" style="max-width: 48rem;">
             <div class="modal-header">
@@ -1386,50 +1413,50 @@
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
                         <div class="form-group" style="margin-bottom: 0;"><label>Realms Link</label><input type="url"
-                                id="e-link-realms" required></div>
+                                id="e-link-realms"></div>
                         <div class="form-group" style="margin-bottom: 0;"><label>BDS Link</label><input type="url"
-                                id="e-link-bds" required></div>
+                                id="e-link-bds"></div>
                     </div>
                     <div class="form-group">
                         <label style="color: #f59e0b;"><i class="fa-solid fa-star" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                            <textarea id="e-special-en" placeholder="English text..."></textarea>
-                            <textarea id="e-special-id" placeholder="Teks Indonesia..."></textarea>
+                        <div class="bilingual-input-grid">
+                            <div><span class="language-input-label">English</span><textarea id="e-special-en" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-special-id" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
                         <label style="color: #10b981;"><i class="fa-solid fa-rocket" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                            <textarea id="e-added-en" placeholder="English text..."></textarea>
-                            <textarea id="e-added-id" placeholder="Teks Indonesia..."></textarea>
+                        <div class="bilingual-input-grid">
+                            <div><span class="language-input-label">English</span><textarea id="e-added-en" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-added-id" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
                         <label style="color: #3b82f6;"><i class="fa-solid fa-bug" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                            <textarea id="e-fixed-en" placeholder="English text..."></textarea>
-                            <textarea id="e-fixed-id" placeholder="Teks Indonesia..."></textarea>
+                        <div class="bilingual-input-grid">
+                            <div><span class="language-input-label">English</span><textarea id="e-fixed-en" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-fixed-id" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
                         <label style="color: #f43f5e;"><i class="fa-solid fa-trash-can"
                                 style="margin-right: 0.3rem;"></i> <span class="lang-en">Removed</span><span
                                 class="lang-id">Dihapus</span></label>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                            <textarea id="e-removed-en" placeholder="English text..."></textarea>
-                            <textarea id="e-removed-id" placeholder="Teks Indonesia..."></textarea>
+                        <div class="bilingual-input-grid">
+                            <div><span class="language-input-label">English</span><textarea id="e-removed-en" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-removed-id" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
                         <label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
                         </label>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                            <textarea id="e-maintenance-en" placeholder="English text..."></textarea>
-                            <textarea id="e-maintenance-id" placeholder="Teks Indonesia..."></textarea>
+                        <div class="bilingual-input-grid">
+                            <div><span class="language-input-label">English</span><textarea id="e-maintenance-en" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <button type="submit" class="btn btn-master w-full" id="btn-save-edit" style="margin-top: 0.5rem;">
@@ -2108,6 +2135,7 @@
             <nav class="sidebar-nav">
                 <div class="studio-group-label first accent"><i class="fa-solid fa-store"></i> <span class="lang-en">Addon Studio (New)</span><span class="lang-id">Addon Studio (Baru)</span></div>
                 <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog(); loadAdminVouchers();"><i class="fa-solid fa-boxes-stacked"></i> <span class="lang-en">Addon Catalog</span><span class="lang-id">Katalog Addon</span></a>
+                <a class="nav-item" id="nav-admin-addon-releases" onclick="switchTab('admin', 'addonreleases', this); loadAdminAddonReleases();"><i class="fa-solid fa-code-branch"></i> <span class="lang-en">Addon Releases</span><span class="lang-id">Rilis Addon</span></a>
                 <a class="nav-item" id="nav-admin-orders" onclick="switchTab('admin', 'orders', this); loadAdminOrders();"><i class="fa-solid fa-bag-shopping"></i> <span class="lang-en">Store Orders</span><span class="lang-id">Pesanan Store</span></a>
                 <div class="studio-group-label amber"><i class="fa-solid fa-shield-halved"></i> <span class="lang-en">Admin Suite (Legacy)</span><span class="lang-id">Admin Suite (Lama)</span></div>
                 <a class="nav-item admin-active" onclick="switchTab('admin', 'publish', this)"><i
@@ -2178,12 +2206,16 @@
                 <div id="tab-admin-catalog" class="tab-content">
                     <div class="panel-card" style="margin-bottom:18px;">
                         <h2 style="margin-top:0;"><i class="fa-solid fa-boxes-stacked" style="color:#a5b4fc; margin-right:6px;"></i> <span class="lang-en">Studio Addon Catalog Management</span><span class="lang-id">Manajemen Katalog Addon Studio</span></h2>
-                        <p style="font-size:0.86rem; color:#94a3b8; margin-bottom:16px;"><span class="lang-en">Add, edit, or manage carousel banners for free and premium addons. This is separate from the legacy Admin Suite management.</span><span class="lang-id">Tambahkan, edit, atau atur banner carousel untuk addon gratis maupun premium. Terpisah dari manajemen Admin Suite lama.</span></p>
+                        <p style="font-size:0.86rem; color:#94a3b8; margin-bottom:16px;"><span class="lang-en">Create and manage regular Minecraft Bedrock addons. Admin Suite is a separate existing Library product and must be managed through its dedicated panel.</span><span class="lang-id">Buat dan kelola addon Minecraft Bedrock biasa. Admin Suite adalah produk Library lama yang terpisah dan hanya dikelola melalui panel khususnya.</span></p>
+                        <div class="admin-managed-note"><i class="fa-solid fa-link" style="color:#a5b4fc;margin-top:2px;"></i><div><span class="lang-en"><b>Admin Suite stays connected to its original Library entry.</b> Publishing from the Admin Suite panel only adds a release to that product; it will not create a duplicate addon.</span><span class="lang-id"><b>Admin Suite tetap terhubung ke entri Library aslinya.</b> Penerbitan dari panel Admin Suite hanya menambahkan riwayat rilis ke produk tersebut dan tidak membuat addon duplikat.</span></div></div>
                         <form id="admin-addon-form" class="studio-form-grid">
                             <input type="hidden" id="adm-addon-id">
-                            <div class="studio-field">
+                            <div class="studio-field full">
                                 <label><span class="lang-en">Addon Title *</span><span class="lang-id">Judul Addon *</span></label>
-                                <input type="text" id="adm-addon-title" required placeholder="Contoh: Hera Region Guard">
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><input type="text" id="adm-addon-title-en" required placeholder="Example: Hera Region Guard"></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><input type="text" id="adm-addon-title-id" required placeholder="Contoh: Hera Region Guard"></div>
+                                </div>
                             </div>
                             <div class="studio-field">
                                 <label><span class="lang-en">URL Slug (optional)</span><span class="lang-id">Slug URL (opsional)</span></label>
@@ -2192,11 +2224,21 @@
                             <div class="studio-field">
                                 <label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
                                 <select id="adm-addon-cat">
-                                    <option value="Utility" data-en="Utility" data-id="Utilitas">Utility</option>
-                                    <option value="Gameplay" data-en="Gameplay" data-id="Gameplay">Gameplay</option>
-                                    <option value="Visual" data-en="Visual" data-id="Visual">Visual</option>
+                                    <option value="Script" data-en="Script" data-id="Script">Script</option>
+                                    <option value="Addon" data-en="Addon" data-id="Addon">Addon</option>
+                                    <option value="Cosmetic" data-en="Cosmetic" data-id="Kosmetik">Cosmetic</option>
+                                    <option value="Texture" data-en="Texture" data-id="Tekstur">Texture</option>
+                                    <option value="World" data-en="World" data-id="Dunia">World</option>
+                                    <option value="Behavior Pack" data-en="Behavior Pack" data-id="Behavior Pack">Behavior Pack</option>
+                                    <option value="Resource Pack" data-en="Resource Pack" data-id="Resource Pack">Resource Pack</option>
                                     <option value="UI" data-en="UI" data-id="Antarmuka">UI</option>
-                                    <option value="Suite" data-en="Suite" data-id="Suite">Suite</option>
+                                    <option value="Tool" data-en="Tool" data-id="Alat">Tool</option>
+                                    <option value="Map" data-en="Map" data-id="Peta">Map</option>
+                                    <option value="Skin" data-en="Skin" data-id="Skin">Skin</option>
+                                    <option value="Shader" data-en="Shader" data-id="Shader">Shader</option>
+                                    <option value="Sound" data-en="Sound" data-id="Audio">Sound</option>
+                                    <option value="Template" data-en="Template" data-id="Template">Template</option>
+                                    <option value="Other" data-en="Other" data-id="Lainnya">Other</option>
                                 </select>
                             </div>
                             <div class="studio-field">
@@ -2235,16 +2277,23 @@
                                 <input type="url" id="adm-addon-banner" placeholder="https://...">
                             </div>
                             <div class="studio-field full">
-                                <label><span class="lang-en">Download / File URL</span><span class="lang-id">URL Download / File</span></label>
-                                <input type="text" id="adm-addon-download" placeholder="https://... atau client.html">
+                                <label><span class="lang-en">Legacy Direct Download (Optional Fallback)</span><span class="lang-id">Unduhan Langsung Lama (Fallback Opsional)</span></label>
+                                <input type="url" id="adm-addon-download" placeholder="https://...">
                             </div>
+                            <div class="studio-field full"><div class="admin-form-section-title"><i class="fa-solid fa-language"></i><span class="lang-en">Localized Content</span><span class="lang-id">Konten Dua Bahasa</span></div></div>
                             <div class="studio-field full">
                                 <label><span class="lang-en">Short Summary (Subtitle)</span><span class="lang-id">Ringkasan Singkat (Subtitle)</span></label>
-                                <input type="text" id="adm-addon-subtitle" placeholder="1 kalimat singkat untuk card & banner">
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><input type="text" id="adm-addon-subtitle-en" placeholder="A concise addon summary"></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><input type="text" id="adm-addon-subtitle-id" placeholder="Ringkasan singkat addon"></div>
+                                </div>
                             </div>
                             <div class="studio-field full">
                                 <label><span class="lang-en">Full Description</span><span class="lang-id">Deskripsi Lengkap</span></label>
-                                <textarea id="adm-addon-desc" placeholder="Jelaskan fitur utama addon..."></textarea>
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><textarea id="adm-addon-desc-en" placeholder="Describe the addon features..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="adm-addon-desc-id" placeholder="Jelaskan fitur utama addon..."></textarea></div>
+                                </div>
                             </div>
                             <div class="studio-field full">
                                 <label><span class="lang-en">Tags (comma separated)</span><span class="lang-id">Tags (pisahkan koma)</span></label>
@@ -2291,7 +2340,10 @@
                             </div>
                             <div class="studio-field full">
                                 <label><span class="lang-en">Promotion Description</span><span class="lang-id">Deskripsi Promo</span></label>
-                                <input type="text" id="v-desc" placeholder="Diskon spesial akhir tahun">
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><input type="text" id="v-desc-en" placeholder="Special seasonal discount"></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><input type="text" id="v-desc-id" placeholder="Diskon spesial musiman"></div>
+                                </div>
                             </div>
                             <div class="studio-field full">
                                 <button type="submit" class="studio-btn primary"><i class="fa-solid fa-plus"></i><span class="lang-en">Save Voucher</span><span class="lang-id">Simpan Voucher</span></button>
@@ -2300,6 +2352,33 @@
                         <div id="adminVoucherList" style="display:flex; flex-direction:column; gap:8px;">
                             <div style="color:#94a3b8; font-size:0.86rem;"><span class="lang-en">Loading voucher list...</span><span class="lang-id">Memuat daftar voucher...</span></div>
                         </div>
+                    </div>
+                </div>
+
+
+                <div id="tab-admin-addonreleases" class="tab-content">
+                    <div class="panel-card" style="margin-bottom:18px;">
+                        <h2 style="margin:0 0 6px;"><i class="fa-solid fa-code-branch" style="color:#a5b4fc;margin-right:7px;"></i><span class="lang-en">Publish Addon Release</span><span class="lang-id">Terbitkan Rilis Addon</span></h2>
+                        <p class="studio-section-intro"><span class="lang-en">This form is for regular Library addons only. Admin Suite keeps its dedicated release form and its existing product record.</span><span class="lang-id">Form ini khusus untuk addon biasa di Library. Admin Suite tetap memakai form rilis khusus dan data produk lamanya.</span></p>
+                        <form id="admin-addon-release-form" class="studio-form-grid">
+                            <div class="studio-field full"><label><span class="lang-en">Library Addon *</span><span class="lang-id">Addon di Library *</span></label><select id="ar-addon-id" required><option value=""><span class="lang-en">Select addon...</span></option></select></div>
+                            <div class="studio-field"><label><span class="lang-en">Version *</span><span class="lang-id">Versi *</span></label><input type="text" id="ar-version" required placeholder="v1.0.0"></div>
+                            <div class="studio-field"><label><span class="lang-en">Minecraft Compatibility</span><span class="lang-id">Kompatibilitas Minecraft</span></label><input type="text" id="ar-mcversion" placeholder="1.21+"></div>
+                            <div class="studio-field"><label><span class="lang-en">Release Date *</span><span class="lang-id">Tanggal Rilis *</span></label><input type="date" id="ar-date" required></div>
+                            <div class="studio-field"><label><span class="lang-en">Realms Download (Optional)</span><span class="lang-id">Unduhan Realms (Opsional)</span></label><input type="url" id="ar-link-realms" placeholder="https://..."></div>
+                            <div class="studio-field"><label><span class="lang-en">BDS Download (Optional)</span><span class="lang-id">Unduhan BDS (Opsional)</span></label><input type="url" id="ar-link-bds" placeholder="https://..."></div>
+                            <div class="studio-field full"><label><span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-special-en" placeholder="English notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-special-id" placeholder="Catatan Bahasa Indonesia..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-added-en" placeholder="New features..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-added-id" placeholder="Fitur baru..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-fixed-en" placeholder="Bug fixes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-fixed-id" placeholder="Perbaikan bug..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">Removed</span><span class="lang-id">Dihapus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-removed-en" placeholder="Removed items..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-removed-id" placeholder="Item yang dihapus..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-maintenance-en" placeholder="Maintenance notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-maintenance-id" placeholder="Catatan pemeliharaan..."></textarea></div></div></div>
+                            <div class="studio-field full" style="display:flex;gap:10px;flex-wrap:wrap;"><button type="submit" class="studio-btn primary" id="btn-publish-addon-release"><i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Addon Release</span><span class="lang-id">Terbitkan Rilis Addon</span></button><button type="reset" class="studio-btn"><span class="lang-en">Reset Form</span><span class="lang-id">Reset Form</span></button></div>
+                            <div class="studio-field full"><div id="addon-release-msg" class="msg-box"></div></div>
+                        </form>
+                    </div>
+                    <div class="panel-card">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><h3 style="margin:0;"><span class="lang-en">Addon Release History</span><span class="lang-id">Riwayat Rilis Addon</span></h3><button type="button" class="studio-btn" onclick="loadAdminAddonReleases()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button></div>
+                        <div id="adminAddonReleaseList"><div class="studio-section-intro"><span class="lang-en">Loading releases...</span><span class="lang-id">Memuat riwayat rilis...</span></div></div>
                     </div>
                 </div>
 
@@ -2325,10 +2404,8 @@
                     </h2>
                     <div class="profile-field" style="max-width: 48rem;">
                         <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
-                            <span class="lang-en">Fill the details below to push an update to all members and the public
-                                changelog.</span>
-                            <span class="lang-id">Isi detail di bawah ini untuk membagikan pembaruan ke semua
-                                klien.</span>
+                            <span class="lang-en">Publish a new Admin Suite version to its existing Library product. Realms and BDS links are independent and optional.</span>
+                            <span class="lang-id">Terbitkan versi Admin Suite ke produk Library yang sudah ada. Link Realms dan BDS diisi terpisah dan keduanya opsional.</span>
                         </p>
                         <form id="admin-publish-form">
                             <div
@@ -2347,13 +2424,13 @@
                                 <div class="form-group" style="margin-bottom: 0;">
                                     <label><span class="lang-en">Realms Link</span><span class="lang-id">Link
                                             Realms</span></label>
-                                    <input type="url" id="p-link-realms" required
+                                    <input type="url" id="p-link-realms"
                                         placeholder="Direct Link (Discord CDN)">
                                 </div>
                                 <div class="form-group" style="margin-bottom: 0;">
                                     <label><span class="lang-en">BDS Link</span><span class="lang-id">Link
                                             BDS</span></label>
-                                    <input type="url" id="p-link-bds" required placeholder="Direct Link (Discord CDN)">
+                                    <input type="url" id="p-link-bds" placeholder="Direct Link (Discord CDN)">
                                 </div>
                             </div>
 
@@ -2361,11 +2438,9 @@
                                 <label style="color: #f59e0b;"><i class="fa-solid fa-star"
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">Special
                                         Note</span><span class="lang-id">Catatan Khusus</span></label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <textarea id="p-special-en" class="focus-amber"
-                                        placeholder="English text..."></textarea>
-                                    <textarea id="p-special-id" class="focus-amber"
-                                        placeholder="Teks Indonesia..."></textarea>
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><textarea id="p-special-en" class="focus-amber" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-special-id" class="focus-amber" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
 
@@ -2373,42 +2448,36 @@
                                 <label style="color: #10b981;"><i class="fa-solid fa-rocket"
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">New
                                         Features</span><span class="lang-id">Fitur Baru</span></label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <textarea id="p-added-en" class="focus-emerald"
-                                        placeholder="English text..."></textarea>
-                                    <textarea id="p-added-id" class="focus-emerald"
-                                        placeholder="Teks Indonesia..."></textarea>
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><textarea id="p-added-en" class="focus-emerald" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-added-id" class="focus-emerald" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label style="color: #3b82f6;"><i class="fa-solid fa-bug"
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">Bug Fixes</span><span
                                         class="lang-id">Perbaikan Bug</span></label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <textarea id="p-fixed-en" class="focus-blue"
-                                        placeholder="English text..."></textarea>
-                                    <textarea id="p-fixed-id" class="focus-blue"
-                                        placeholder="Teks Indonesia..."></textarea>
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><textarea id="p-fixed-en" class="focus-blue" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-fixed-id" class="focus-blue" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label style="color: #f43f5e;"><i class="fa-solid fa-trash-can"
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">Removed</span><span
                                         class="lang-id">Dihapus</span></label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <textarea id="p-removed-en" class="focus-rose"
-                                        placeholder="English text..."></textarea>
-                                    <textarea id="p-removed-id" class="focus-rose"
-                                        placeholder="Teks Indonesia..."></textarea>
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><textarea id="p-removed-en" class="focus-rose" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-removed-id" class="focus-rose" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
                             <div class="form-group">
                                 <label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i>
                                     <span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
                                 </label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <textarea id="p-maintenance-en" placeholder="English text..."></textarea>
-                                    <textarea id="p-maintenance-id" placeholder="Teks Indonesia..."></textarea>
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><textarea id="p-maintenance-en" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
 
@@ -2447,10 +2516,8 @@
                         </p>
                         <form id="admin-announcement-form">
                             <div class="form-group">
-                                <label><span class="lang-en">Email Subject</span><span class="lang-id">Subjek
-                                        Email</span></label>
-                                <input type="text" id="announce-subject" required
-                                    placeholder="Contoh: Info Penting Terkait Update Mendatang">
+                                <label><span class="lang-en">Email Subject</span><span class="lang-id">Subjek Email</span></label>
+                                <div class="bilingual-input-grid"><div><span class="language-input-label">English</span><input type="text" id="announce-subject-en" required placeholder="Important update notice"></div><div><span class="language-input-label">Bahasa Indonesia</span><input type="text" id="announce-subject-id" required placeholder="Informasi penting terkait pembaruan"></div></div>
                             </div>
                             <div class="form-group">
                                 <label><span class="lang-en">Image URL (Optional)</span><span class="lang-id">Link URL
@@ -2459,10 +2526,8 @@
                                     placeholder="https://... (Direct image link / Opsional)">
                             </div>
                             <div class="form-group">
-                                <label><span class="lang-en">Message Body</span><span class="lang-id">Isi Pesan (Email
-                                        Body)</span></label>
-                                <textarea id="announce-body" required placeholder="Tulis pengumuman di sini..."
-                                    style="min-height: 150px;"></textarea>
+                                <label><span class="lang-en">Message Body</span><span class="lang-id">Isi Pesan (Email Body)</span></label>
+                                <div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="announce-body-en" required placeholder="Write your announcement..." style="min-height:150px;"></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="announce-body-id" required placeholder="Tulis pengumuman di sini..." style="min-height:150px;"></textarea></div></div>
                             </div>
 
                             <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; margin-bottom: 1.5rem; background: rgba(139, 92, 246, 0.1); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(139, 92, 246, 0.2);">
@@ -2511,9 +2576,9 @@
                                 <label style="color: #f59e0b;"><i class="fa-solid fa-star"
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">Special
                                         Note</span><span class="lang-id">Catatan Khusus</span></label>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <textarea id="f-special-en" placeholder="English text..."></textarea>
-                                    <textarea id="f-special-id" placeholder="Teks Indonesia..."></textarea>
+                                <div class="bilingual-input-grid">
+                                    <div><span class="language-input-label">English</span><textarea id="f-special-en" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="f-special-id" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
                             <div class="form-group"
@@ -3209,12 +3274,14 @@
 
             setPh('f-version', 'e.g. v2.1.0 (Free)', 'contoh: v2.1.0 (Gratis)');
             setPh('f-link', 'Direct Link / MediaFire / CurseForge', 'Tautan Langsung / MediaFire / CurseForge');
-            setPh('adm-addon-title', 'Example: Hera Region Guard', 'Contoh: Hera Region Guard');
-            setPh('adm-addon-subtitle', 'A short sentence for the card & banner', '1 kalimat singkat untuk card & banner');
-            setPh('adm-addon-desc', 'Describe the main addon features...', 'Jelaskan fitur utama addon...');
+            setPh('adm-addon-title-en', 'Example: Hera Region Guard', 'Example: Hera Region Guard');
+            setPh('adm-addon-title-id', 'Contoh: Hera Region Guard', 'Contoh: Hera Region Guard');
+            setPh('adm-addon-subtitle-en', 'A short sentence for the card & banner', 'A short sentence for the card & banner');
+            setPh('adm-addon-subtitle-id', 'Ringkasan singkat addon', 'Ringkasan singkat addon');
+            setPh('adm-addon-desc-en', 'Describe the main addon features...', 'Describe the main addon features...');
+            setPh('adm-addon-desc-id', 'Jelaskan fitur utama addon...', 'Jelaskan fitur utama addon...');
             setPh('adm-addon-tags', 'SMP, Lightweight, Mobile Friendly', 'SMP, Ringan, Ramah Mobile');
             setPh('v-code', 'Example: HERA20', 'Contoh: HERA20');
-            setPh('v-desc', 'Special year-end discount', 'Diskon spesial akhir tahun');
             setPh('owner-confirm-password', 'Current admin password', 'Password admin saat ini');
 
             document.querySelectorAll('select option[data-en][data-id]').forEach(option => {
@@ -3251,7 +3318,7 @@
 
             restoreAdminDashboardSession();
             const pDate = document.getElementById('p-date');
-            if (pDate) pDate.valueAsDate = new Date();
+            if (pDate && !pDate.value) { const now = new Date(); const pad = (v) => String(v).padStart(2, '0'); pDate.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
 
             safelyAttachListener("login-form", "submit", function (e) {
                 e.preventDefault();
@@ -3348,21 +3415,8 @@
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i>'; });
             });
 
-            safelyAttachListener("btn-download-realms", "click", function () {
-                const s = JSON.parse(sessionStorage.getItem("heraclaus_session"));
-                if (!s || !s.addonHistory || s.addonHistory.length === 0) return;
-                let l = s.addonHistory[0].link;
-                try { l = JSON.parse(l).realms; } catch (e) { }
-                triggerDownload(l, s.addonHistory[0].versionName);
-            });
-
-            safelyAttachListener("btn-download-bds", "click", function () {
-                const s = JSON.parse(sessionStorage.getItem("heraclaus_session"));
-                if (!s || !s.addonHistory || s.addonHistory.length === 0) return;
-                let l = s.addonHistory[0].link;
-                try { l = JSON.parse(l).bds; } catch (e) { }
-                triggerDownload(l, s.addonHistory[0].versionName);
-            });
+            safelyAttachListener("btn-download-realms", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
+            safelyAttachListener("btn-download-bds", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
 
             safelyAttachListener("admin-publish-form", "submit", function (e) {
                 e.preventDefault();
@@ -3395,7 +3449,7 @@
                     .then(res => res.json()).then(data => {
                         if (data.status === "success") {
                             document.getElementById("admin-publish-form").reset();
-                            document.getElementById('p-date').valueAsDate = new Date();
+                            { const now = new Date(); const pad = (v) => String(v).padStart(2, '0'); document.getElementById('p-date').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
                             session.history = data.history;
                             sessionStorage.setItem("heraclaus_session", JSON.stringify(session));
                             renderAdminDatabase(data.history);
@@ -3420,8 +3474,11 @@
                     body: JSON.stringify({
                         action: "admin_send_announcement",
                         adminToken: session.adminToken,
-                        subject: document.getElementById("announce-subject").value,
-                        body: document.getElementById("announce-body").value,
+                        subjectEn: document.getElementById("announce-subject-en").value.trim(),
+                        subjectId: document.getElementById("announce-subject-id").value.trim(),
+                        bodyEn: document.getElementById("announce-body-en").value.trim(),
+                        bodyId: document.getElementById("announce-body-id").value.trim(),
+                        lang: document.body.classList.contains("lang-en") ? "en" : "id",
                         imageUrl: document.getElementById("announce-image").value.trim(),
                         sendEmail: document.getElementById("announce-send-email").checked
                     })
@@ -3576,7 +3633,12 @@
 
         function autoFillMaintenance(history) {
             if (history && history.length > 0) {
-                const splitText = (text) => { if (!text) return ["", ""]; let p = text.split("|||"); return [p[0] || "", p[1] || ""]; };
+                const splitText = (text) => {
+                if (!text) return ["", ""];
+                const raw = String(text);
+                const p = raw.split("|||");
+                return p.length === 1 ? [raw, raw] : [p[0] || "", p[1] || ""];
+            };
                 const [maintEn, maintId] = splitText(history[0].maintenance);
                 const pMaintEn = document.getElementById("p-maintenance-en");
                 const pMaintId = document.getElementById("p-maintenance-id");
@@ -3888,7 +3950,7 @@
         }
 
         function fetchAdminDatabase() {
-            fetch(GOOGLE_SCRIPT_URL + "?action=get_changelog", { redirect: "follow" })
+            fetch(GOOGLE_SCRIPT_URL + "?action=get_changelog&addon_id=heraclaus-suite", { redirect: "follow" })
                 .then(res => res.json()).then(data => {
                     if (data.status === "success") {
                         const session = JSON.parse(sessionStorage.getItem("heraclaus_session"));
@@ -3928,7 +3990,12 @@
             let linkData = { realms: '', bds: '' }; try { linkData = JSON.parse(release.link); } catch (e) { linkData = { realms: release.link, bds: release.link }; }
             document.getElementById("e-link-realms").value = linkData.realms || ""; document.getElementById("e-link-bds").value = linkData.bds || "";
 
-            const splitText = (text) => { if (!text) return ["", ""]; let p = text.split("|||"); return [p[0] || "", p[1] || ""]; };
+            const splitText = (text) => {
+                if (!text) return ["", ""];
+                const raw = String(text);
+                const p = raw.split("|||");
+                return p.length === 1 ? [raw, raw] : [p[0] || "", p[1] || ""];
+            };
 
             const [spEn, spId] = splitText(release.special);
             document.getElementById("e-special-en").value = spEn.trim();
@@ -4358,10 +4425,12 @@
         if (!grid) return;
 
         try {
-            const [libRes, catRes] = await Promise.all([
+            const [libRes, catRes, releaseRes] = await Promise.all([
                 HeraStore.apiPost({ action: "get_my_library", memberToken: sess.memberToken }),
-                HeraStore.apiGet("get_addons")
+                HeraStore.apiGet("get_addons"),
+                HeraStore.apiGet("get_changelog")
             ]);
+            window.universalReleaseCache = releaseRes && releaseRes.status === "success" ? (releaseRes.changelogs || []) : [];
             if (libRes.status !== "success") return;
 
             const ownedIds = new Set((libRes.ownedAddonIds || []).map(String));
@@ -4384,6 +4453,10 @@
             });
 
             let lib = Array.isArray(libRes.library) ? [...libRes.library] : [];
+            window.libraryAddonCache = [
+                ...((catRes && catRes.addons) || []),
+                ...lib.map(entry => entry.addon).filter(Boolean)
+            ];
             const hasSuite = (tier === "SUITE") || !!libRes.hasSuiteAccess || !!sess.addonLicense;
             if (hasSuite && !lib.some(e => String(e.addon_id) === "heraclaus-suite")) {
                 lib.unshift({
@@ -4392,7 +4465,10 @@
                     addon: {
                         id: "heraclaus-suite",
                         title: "Heraclaus Admin Suite Pro",
-                        version: (sess.addonHistory && sess.addonHistory[0] && sess.addonHistory[0].version) || "v4.0",
+                        title_en: "Heraclaus Admin Suite Pro",
+                        title_id: "Heraclaus Admin Suite Pro",
+                        category: "Script",
+                        version: (sess.addonHistory && sess.addonHistory[0] && sess.addonHistory[0].versionName) || "v4.0",
                         mc_version: "1.21+",
                         image_url: "https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80",
                         download_url: sess.downloadLink || "changelog.html",
@@ -4406,7 +4482,8 @@
             } else {
                 grid.innerHTML = lib.map(entry => {
                     const a = entry.addon || { id: entry.addon_id, title: entry.addon_id, version: "-", mc_version: "-" };
-                    const dl = a.download_url || "changelog.html";
+                    const addonName = studioAddonText(a, "title");
+                    const addonSlug = a.slug || a.id || entry.addon_id;
                     const srcLabel = entry.source === "LEGACY_SUITE" ? t("Legacy Suite", "Suite Lama") : entry.source === "PURCHASE" ? t("Purchase", "Pembelian") : t("Free Claim", "Klaim Gratis");
                     return `
                         <div class="studio-lib-card">
@@ -4416,15 +4493,15 @@
                                     <span class="studio-badge owned"><i class="fa-solid fa-check"></i> ${t("Owned", "Dimiliki")}</span>
                                     <span style="font-size:0.74rem; color:#94a3b8;">${HeraStore.escapeHtml(srcLabel)}</span>
                                 </div>
-                                <h4 class="studio-lib-title">${HeraStore.escapeHtml(a.title)}</h4>
+                                <h4 class="studio-lib-title">${HeraStore.escapeHtml(addonName)}</h4>
                                 <div class="studio-lib-meta">
-                                    <span>${HeraStore.escapeHtml(a.version || "v1.0")}</span>
+                                    <span>${HeraStore.escapeHtml(studioCategoryLabel(a.category))}</span>
+                                    <span>· ${HeraStore.escapeHtml(a.version || "v1.0")}</span>
                                     <span>· MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                                 </div>
                                 <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
-                                    <a href="${HeraStore.escapeHtml(dl)}" target="_blank" class="studio-btn primary" style="flex:1;">
-                                        <i class="fa-solid fa-download"></i> ${t("Download", "Unduh")}
-                                    </a>
+                                    <a href="changelog.html?addon=${encodeURIComponent(addonSlug)}" target="_blank" class="studio-btn" style="flex:1;justify-content:center;text-decoration:none;"><i class="fa-solid fa-list-ul"></i> ${t("Changelog", "Riwayat")}</a>
+                                    <button type="button" class="studio-btn primary" style="flex:1;" onclick="openAddonDownloadModal('${HeraStore.escapeHtml(entry.addon_id)}')"><i class="fa-solid fa-download"></i> ${t("Download", "Unduh")}</button>
                                     ${(a.is_suite_legacy || String(entry.addon_id) === "heraclaus-suite") && sess.addonLicense ? `
                                     <button type="button" class="studio-btn" onclick="copySuiteLicenseFromLibrary()" title="${t("Copy License", "Salin Lisensi")}">
                                         <i class="fa-solid fa-key"></i> ${t("License", "Lisensi")}
@@ -4445,7 +4522,7 @@
                             <img class="studio-lib-cover" src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
                             <div class="studio-lib-body">
                                 <span class="studio-badge free">${t("Free", "Gratis")}</span>
-                                <h4 class="studio-lib-title">${HeraStore.escapeHtml(a.title)}</h4>
+                                <h4 class="studio-lib-title">${HeraStore.escapeHtml(studioAddonText(a, "title"))}</h4>
                                 <div class="studio-lib-meta">${HeraStore.escapeHtml(a.version || "v1.0")} · MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</div>
                                 <button class="studio-btn success" style="margin-top:auto;" onclick="claimFromLibrary('${HeraStore.escapeHtml(a.id)}')">
                                     <i class="fa-solid fa-gift"></i> ${t("Claim to Library", "Klaim ke Library")}
@@ -4500,6 +4577,32 @@
 
     // ==================== ADMIN ADDON STUDIO ====================
     let adminCatalogCache = [];
+    window.universalReleaseCache = window.universalReleaseCache || [];
+
+    function studioAddonText(addon, field) {
+        if (!addon) return "";
+        const lang = document.body.classList.contains("lang-en") ? "en" : "id";
+        const localizedKey = `${field}_${lang}`;
+        if (Object.prototype.hasOwnProperty.call(addon, localizedKey)) return String(addon[localizedKey] ?? "");
+        return String(addon[field] ?? "");
+    }
+
+    function studioCategoryLabel(category) {
+        const value = String(category || "Addon");
+        const labels = {
+            "script": ["Script", "Script"], "addon": ["Addon", "Addon"],
+            "cosmetic": ["Cosmetic", "Kosmetik"], "texture": ["Texture", "Tekstur"],
+            "world": ["World", "Dunia"], "behavior pack": ["Behavior Pack", "Behavior Pack"],
+            "resource pack": ["Resource Pack", "Resource Pack"], "ui": ["UI", "Antarmuka"],
+            "tool": ["Tool", "Alat"], "map": ["Map", "Peta"],
+            "skin": ["Skin", "Skin"], "shader": ["Shader", "Shader"],
+            "sound": ["Sound", "Audio"], "template": ["Template", "Template"],
+            "other": ["Other", "Lainnya"]
+        };
+        const pair = labels[value.toLowerCase()];
+        if (pair) return t(pair[0], pair[1]);
+        return value;
+    }
 
 
     window.loadAdminVouchers = async function () {
@@ -4515,7 +4618,7 @@
                     <div>
                         <strong style="font-family:'JetBrains Mono',monospace; color:#fda4af;">${HeraStore.escapeHtml(v.code)}</strong>
                         <span class="studio-badge ${v.is_active ? "owned" : "rejected"}" style="margin-left:6px;">${v.discount_type === "PERCENT" ? `${v.discount_value}%` : HeraStore.formatIdr(v.discount_value)}</span>
-                        <div style="font-size:0.78rem; color:#94a3b8;">${HeraStore.escapeHtml(v.description || "")} · ${t("Used", "Terpakai")}: ${v.used_count || 0}</div>
+                        <div style="font-size:0.78rem; color:#94a3b8;">${HeraStore.escapeHtml(document.body.classList.contains("lang-en") ? (v.description_en ?? "") : (v.description_id ?? ""))} · ${t("Used", "Terpakai")}: ${v.used_count || 0}</div>
                     </div>
                     <button type="button" class="studio-btn danger" onclick="deleteAdminVoucher('${HeraStore.escapeHtml(v.code)}')"><i class="fa-solid fa-trash"></i></button>
                 </div>
@@ -4543,7 +4646,9 @@
                     discount_type: document.getElementById("v-type").value,
                     discount_value: Number(document.getElementById("v-value").value || 10),
                     min_purchase_idr: Number(document.getElementById("v-min").value || 0),
-                    description: document.getElementById("v-desc").value.trim(),
+                    description: document.getElementById("v-desc-id").value.trim() || document.getElementById("v-desc-en").value.trim(),
+                    description_en: document.getElementById("v-desc-en").value.trim(),
+                    description_id: document.getElementById("v-desc-id").value.trim(),
                     is_active: true
                 }
             });
@@ -4566,8 +4671,9 @@
             const res = await HeraStore.apiPost({ action: "admin_get_addons", adminToken: sess.adminToken });
             if (res.status !== "success") return;
             adminCatalogCache = res.addons || [];
-            box.innerHTML = adminCatalogCache.length
-                ? adminCatalogCache.map(a => `
+            const regularAddons = adminCatalogCache.filter(a => String(a.id) !== "heraclaus-suite");
+            box.innerHTML = regularAddons.length
+                ? regularAddons.map(a => `
                     <div class="studio-lib-card">
                         <img class="studio-lib-cover" src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
                         <div class="studio-lib-body">
@@ -4575,28 +4681,32 @@
                                 <span class="studio-badge ${a.addon_type === "FREE" ? "free" : "paid"}">${a.addon_type === "FREE" ? "GRATIS" : HeraStore.formatIdr(a.price_idr)}</span>
                                 ${a.is_featured ? '<span class="studio-badge owned">Carousel</span>' : ""}
                             </div>
-                            <h4 class="studio-lib-title">${HeraStore.escapeHtml(a.title)}</h4>
-                            <div class="studio-lib-meta">${HeraStore.escapeHtml(a.category)} · ${HeraStore.escapeHtml(a.version)} · MC ${HeraStore.escapeHtml(a.mc_version)}</div>
-                            <div style="display:flex; gap:6px; margin-top:auto;">
-                                <button class="studio-btn" style="flex:1;" onclick="editAdminAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-pen"></i> Edit</button>
-                                <button class="studio-btn danger" onclick="deleteAdminAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-trash"></i></button>
+                            <h4 class="studio-lib-title">${HeraStore.escapeHtml(studioAddonText(a, "title"))}</h4>
+                            <div class="studio-lib-meta">${HeraStore.escapeHtml(studioCategoryLabel(a.category))} · ${HeraStore.escapeHtml(a.version || "v1.0")} · MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</div>
+                            <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
+                                <a class="studio-btn" style="flex:1;justify-content:center;text-decoration:none;" href="changelog.html?addon=${encodeURIComponent(a.slug || a.id)}" target="_blank"><i class="fa-solid fa-list-ul"></i> ${t("Changelog", "Riwayat")}</a>
+                                <button class="studio-btn" style="flex:1;" onclick="openAddonDownloadModal('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-download"></i> ${t("Download", "Unduh")}</button>
+                                <button class="studio-btn" style="flex:1;" onclick="editAdminAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-pen"></i> ${t("Edit", "Edit")}</button>
+                                <button class="studio-btn danger" onclick="deleteAdminAddon('${HeraStore.escapeHtml(a.id)}')" title="${t("Delete", "Hapus")}"><i class="fa-solid fa-trash"></i></button>
                             </div>
                         </div>
                     </div>
                 `).join("")
-                : `<div style="color:#94a3b8;">Belum ada addon di katalog.</div>`;
+                : `<div style="color:#94a3b8;">${t("No regular addons in the catalog yet. Admin Suite is managed in its dedicated panel.", "Belum ada addon reguler di katalog. Admin Suite dikelola melalui panel khususnya.")}</div>`;
         } catch (e) {
             box.innerHTML = `<div style="color:#fda4af;">Gagal memuat katalog: ${HeraStore.escapeHtml(e.message)}</div>`;
         }
     };
 
     window.editAdminAddon = function (id) {
+        if (String(id) === "heraclaus-suite") { alert(t("Admin Suite must be managed through its dedicated panel.", "Admin Suite hanya dapat dikelola melalui panel khususnya.")); return; }
         const a = adminCatalogCache.find(x => x.id === id);
         if (!a) return;
         document.getElementById("adm-addon-id").value = a.id || "";
-        document.getElementById("adm-addon-title").value = a.title || "";
+        document.getElementById("adm-addon-title-en").value = String(a.title_en ?? a.title ?? "");
+        document.getElementById("adm-addon-title-id").value = String(a.title_id ?? a.title ?? "");
         document.getElementById("adm-addon-slug").value = a.slug || "";
-        document.getElementById("adm-addon-cat").value = a.category || "Utility";
+        document.getElementById("adm-addon-cat").value = a.category || "Addon";
         document.getElementById("adm-addon-type").value = a.addon_type || "FREE";
         document.getElementById("adm-addon-price-idr").value = a.price_idr || 0;
         document.getElementById("adm-addon-disc-idr").value = a.discount_price_idr || 0;
@@ -4606,8 +4716,10 @@
         document.getElementById("adm-addon-img").value = a.image_url || "";
         document.getElementById("adm-addon-banner").value = a.banner_url || "";
         document.getElementById("adm-addon-download").value = a.download_url || "";
-        document.getElementById("adm-addon-subtitle").value = a.subtitle || "";
-        document.getElementById("adm-addon-desc").value = a.description || "";
+        document.getElementById("adm-addon-subtitle-en").value = String(a.subtitle_en ?? a.subtitle ?? "");
+        document.getElementById("adm-addon-subtitle-id").value = String(a.subtitle_id ?? a.subtitle ?? "");
+        document.getElementById("adm-addon-desc-en").value = String(a.description_en ?? a.description ?? "");
+        document.getElementById("adm-addon-desc-id").value = String(a.description_id ?? a.description ?? "");
         document.getElementById("adm-addon-tags").value = Array.isArray(a.tags) ? a.tags.join(", ") : "";
         document.getElementById("adm-addon-featured").checked = !!a.is_featured;
         document.getElementById("adm-addon-suite").checked = !!a.is_suite_legacy;
@@ -4622,7 +4734,8 @@
     };
 
     window.deleteAdminAddon = async function (id) {
-        if (!confirm("Hapus addon ini dari katalog?")) return;
+        if (String(id) === "heraclaus-suite") { alert(t("Admin Suite cannot be deleted from addon management.", "Admin Suite tidak dapat dihapus melalui pengelolaan addon biasa.")); return; }
+        if (!confirm(t("Delete this addon from the catalog?", "Hapus addon ini dari katalog?"))) return;
         const sess = getLegacySess();
         const res = await HeraStore.apiPost({ action: "admin_delete_addon", adminToken: sess.adminToken, id });
         if (res.status === "success") {
@@ -4641,7 +4754,9 @@
                 adminToken: sess.adminToken,
                 addon: {
                     id: document.getElementById("adm-addon-id").value.trim() || undefined,
-                    title: document.getElementById("adm-addon-title").value.trim(),
+                    title: document.getElementById("adm-addon-title-id").value.trim() || document.getElementById("adm-addon-title-en").value.trim(),
+                    title_en: document.getElementById("adm-addon-title-en").value.trim(),
+                    title_id: document.getElementById("adm-addon-title-id").value.trim(),
                     slug: document.getElementById("adm-addon-slug").value.trim(),
                     category: document.getElementById("adm-addon-cat").value,
                     addon_type: document.getElementById("adm-addon-type").value,
@@ -4653,8 +4768,10 @@
                     image_url: document.getElementById("adm-addon-img").value.trim(),
                     banner_url: document.getElementById("adm-addon-banner").value.trim(),
                     download_url: document.getElementById("adm-addon-download").value.trim(),
-                    subtitle: document.getElementById("adm-addon-subtitle").value.trim(),
-                    description: document.getElementById("adm-addon-desc").value.trim(),
+                    subtitle_en: document.getElementById("adm-addon-subtitle-en").value.trim(),
+                    subtitle_id: document.getElementById("adm-addon-subtitle-id").value.trim(),
+                    description_en: document.getElementById("adm-addon-desc-en").value.trim(),
+                    description_id: document.getElementById("adm-addon-desc-id").value.trim(),
                     tags: document.getElementById("adm-addon-tags").value,
                     is_featured: document.getElementById("adm-addon-featured").checked,
                     is_suite_legacy: document.getElementById("adm-addon-suite").checked,
@@ -4670,6 +4787,167 @@
             }
         });
     }
+
+    function packAddonReleaseNotes(prefix) {
+        return document.getElementById(`ar-${prefix}-en`).value.trim() + "|||" + document.getElementById(`ar-${prefix}-id`).value.trim();
+    }
+
+    function localDateInputValue() {
+        const now = new Date();
+        const pad = (value) => String(value).padStart(2, "0");
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    }
+
+    function formatReleaseDate(dateValue) {
+        if (!dateValue) return "—";
+        const parsed = new Date(`${dateValue}T00:00:00`);
+        return Number.isNaN(parsed.getTime()) ? dateValue : parsed.toLocaleDateString(document.body.classList.contains("lang-en") ? "en-US" : "id-ID", { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    window.loadAdminAddonReleases = async function () {
+        const sess = getLegacySess();
+        if (!sess || sess.role !== "admin") return;
+        const listBox = document.getElementById("adminAddonReleaseList");
+        const select = document.getElementById("ar-addon-id");
+        if (!listBox || !select) return;
+        listBox.innerHTML = `<div class="studio-section-intro">${t("Loading release history...", "Memuat riwayat rilis...")}</div>`;
+        try {
+            const [addonRes, releaseRes] = await Promise.all([
+                HeraStore.apiPost({ action: "admin_get_addons", adminToken: sess.adminToken }),
+                HeraStore.apiPost({ action: "admin_get_addon_releases", adminToken: sess.adminToken })
+            ]);
+            if (addonRes.status !== "success") throw new Error(addonRes.message || "Cannot load addon products.");
+            if (releaseRes.status !== "success") throw new Error(releaseRes.message || "Cannot load releases.");
+            adminCatalogCache = addonRes.addons || [];
+            const addons = adminCatalogCache.filter(a => String(a.id) !== "heraclaus-suite");
+            const selected = select.value;
+            select.innerHTML = `<option value="">${t("Select addon...", "Pilih addon...")}</option>` + addons.map(a => `<option value="${HeraStore.escapeHtml(a.id)}">${HeraStore.escapeHtml(studioAddonText(a, "title"))} · ${HeraStore.escapeHtml(studioCategoryLabel(a.category))}</option>`).join("");
+            if (addons.some(a => a.id === selected)) select.value = selected;
+            const releases = releaseRes.history || [];
+            window.adminAddonReleaseCache = releases;
+            listBox.innerHTML = releases.length ? releases.map(r => `
+                <div class="release-admin-card">
+                    <div style="min-width:220px;flex:1;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <strong style="color:#f8fafc;">${HeraStore.escapeHtml(document.body.classList.contains("lang-en") ? r.addonTitleEn : r.addonTitleId)}</strong>
+                            <span class="studio-badge free">${HeraStore.escapeHtml(r.versionName)}</span>
+                        </div>
+                        <div style="font-size:.76rem;color:#94a3b8;margin-top:4px;">${formatReleaseDate(r.date)} · MC ${HeraStore.escapeHtml(r.mcVersion || "—")}</div>
+                    </div>
+                    <div class="release-platform-links">
+                        <a class="studio-btn" href="changelog.html?addon=${encodeURIComponent(r.addonSlug || r.addonId)}" target="_blank" style="text-decoration:none;"><i class="fa-solid fa-list-ul"></i>${t("Changelog", "Riwayat")}</a>
+                        <button class="studio-btn danger" type="button" onclick="deleteAdminAddonRelease('${HeraStore.escapeHtml(r.addonId)}', ${Number(r.id)})"><i class="fa-solid fa-trash"></i>${t("Delete", "Hapus")}</button>
+                    </div>
+                </div>`).join("") : `<div class="studio-section-intro">${t("No addon releases have been published yet.", "Belum ada rilis addon yang diterbitkan.")}</div>`;
+        } catch (err) {
+            listBox.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;
+        }
+    };
+
+    const addonReleaseForm = document.getElementById("admin-addon-release-form");
+    if (addonReleaseForm) {
+        addonReleaseForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const sess = getLegacySess();
+            if (!sess || sess.role !== "admin") return;
+            const btn = document.getElementById("btn-publish-addon-release");
+            const msg = document.getElementById("addon-release-msg");
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i>${t("Publishing...", "Menerbitkan...")}`;
+            msg.style.display = "none";
+            try {
+                const result = await HeraStore.apiPost({
+                    action: "admin_publish_addon_release",
+                    adminToken: sess.adminToken,
+                    addonId: document.getElementById("ar-addon-id").value,
+                    versionName: document.getElementById("ar-version").value.trim(),
+                    mcVersion: document.getElementById("ar-mcversion").value.trim(),
+                    date: document.getElementById("ar-date").value,
+                    downloadRealms: convertDriveLink(document.getElementById("ar-link-realms").value.trim()),
+                    downloadBds: convertDriveLink(document.getElementById("ar-link-bds").value.trim()),
+                    special: packAddonReleaseNotes("special"),
+                    added: packAddonReleaseNotes("added"),
+                    fixed: packAddonReleaseNotes("fixed"),
+                    removed: packAddonReleaseNotes("removed"),
+                    maintenance: packAddonReleaseNotes("maintenance")
+                });
+                if (result.status !== "success") throw new Error(result.message || "Could not publish this release.");
+                const keepAddon = document.getElementById("ar-addon-id").value;
+                addonReleaseForm.reset();
+                document.getElementById("ar-addon-id").value = keepAddon;
+                document.getElementById("ar-date").value = localDateInputValue();
+                if (typeof showToast === "function") showToast(t("Addon release published.", "Rilis addon berhasil diterbitkan."));
+                await window.loadAdminAddonReleases();
+            } catch (err) {
+                msg.className = "msg-box msg-error";
+                msg.textContent = err.message || String(err);
+                msg.style.display = "block";
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i>${t("Publish Addon Release", "Terbitkan Rilis Addon")}`;
+            }
+        });
+    }
+
+    window.deleteAdminAddonRelease = async function (addonId, releaseId) {
+        if (!confirm(t("Delete this addon release? This cannot be undone.", "Hapus riwayat rilis addon ini? Tindakan ini tidak dapat dibatalkan."))) return;
+        const sess = getLegacySess();
+        const res = await HeraStore.apiPost({ action: "admin_delete_addon_release", adminToken: sess.adminToken, addonId, releaseId });
+        if (res.status === "success") {
+            if (typeof showToast === "function") showToast(t("Release deleted.", "Riwayat rilis dihapus."));
+            await window.loadAdminAddonReleases();
+        } else alert(res.message || t("Could not delete release.", "Gagal menghapus rilis."));
+    };
+
+    window.openAddonDownloadModal = async function (addonId) {
+        const modal = document.getElementById("addon-download-modal");
+        const list = document.getElementById("addon-download-list");
+        const subtitle = document.getElementById("addon-download-subtitle");
+        const product = adminCatalogCache.find(a => String(a.id) === String(addonId))
+            || (window.libraryAddonCache || []).find(a => String(a.id) === String(addonId));
+        let title = product ? studioAddonText(product, "title") : (String(addonId) === "heraclaus-suite" ? "Heraclaus Admin Suite Pro" : addonId);
+        subtitle.textContent = title;
+        list.innerHTML = `<div class="studio-section-intro"><i class="fa-solid fa-circle-notch fa-spin"></i> ${t("Loading release history...", "Memuat riwayat rilis...")}</div>`;
+        modal.classList.add("show");
+        try {
+            // Always refresh so a release published moments ago is immediately available here.
+            const res = await HeraStore.apiGet("get_changelog");
+            if (res.status !== "success") throw new Error(res.message || "Failed to load release history.");
+            window.universalReleaseCache = res.changelogs || [];
+            const rows = window.universalReleaseCache.filter(r => String(r.addonId || r.addon_id) === String(addonId));
+            if (!rows.length) {
+                list.innerHTML = `<div class="studio-section-intro">${t("No version history is available for this addon yet.", "Belum ada riwayat versi untuk addon ini.")}${product && product.download_url ? ` <a href="${HeraStore.escapeHtml(product.download_url)}" target="_blank" rel="noopener">${t("Open fallback download", "Buka unduhan cadangan")}</a>` : ""}</div>`;
+                return;
+            }
+            list.innerHTML = rows.map(r => {
+                const platforms = [];
+                let legacyLinks = {};
+                try {
+                    const parsed = typeof r.link === "string" ? JSON.parse(r.link) : r.link;
+                    if (parsed && typeof parsed === "object") legacyLinks = parsed;
+                    else if (parsed) legacyLinks = { realms: String(parsed), bds: String(parsed) };
+                } catch (_) {
+                    if (r.link) legacyLinks = { realms: String(r.link), bds: String(r.link) };
+                }
+                const realmsUrl = String(r.downloadRealms || legacyLinks.realms || "").trim();
+                const bdsUrl = String(r.downloadBds || legacyLinks.bds || "").trim();
+                if (realmsUrl) {
+                    platforms.push(`<a class="studio-btn primary" href="${HeraStore.escapeHtml(realmsUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-cube"></i> Realms</a>`);
+                }
+                if (bdsUrl) {
+                    platforms.push(`<a class="studio-btn" href="${HeraStore.escapeHtml(bdsUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a>`);
+                }
+                return `<div class="release-admin-card"><div><strong style="color:#fff;">${HeraStore.escapeHtml(r.versionName)}</strong><div style="color:#94a3b8;font-size:.75rem;margin-top:3px;">${formatReleaseDate(r.date)} · MC ${HeraStore.escapeHtml(r.mcVersion || "—")}</div></div><div class="release-platform-links">${platforms.length ? platforms.join("") : `<span style="font-size:.76rem;color:#94a3b8;">${t("No download link for this release", "Belum ada link unduh untuk rilis ini")}</span>`}</div></div>`;
+            }).join("");
+        } catch (err) {
+            list.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;
+        }
+    };
+    window.closeAddonDownloadModal = function () { document.getElementById("addon-download-modal").classList.remove("show"); };
+
+    // Fill today's date on the release composer.
+    const addonReleaseDate = document.getElementById("ar-date");
+    if (addonReleaseDate && !addonReleaseDate.value) addonReleaseDate.value = localDateInputValue();
 
     window.loadAdminOrders = async function () {
         const sess = getLegacySess();

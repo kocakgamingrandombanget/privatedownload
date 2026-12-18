@@ -610,12 +610,22 @@
                     <button class="chip" data-type="FREE">Gratis</button>
                     <button class="chip" data-type="PAID">Premium</button>
                     <span class="chips-divider"></span>
-                    <button class="chip active" data-cat="ALL">Semua Kategori</button>
-                    <button class="chip" data-cat="Suite">Suite</button>
-                    <button class="chip" data-cat="Gameplay">Gameplay</button>
-                    <button class="chip" data-cat="Visual">Visual</button>
-                    <button class="chip" data-cat="Utility">Utility</button>
+                    <button class="chip active" data-cat="ALL"><span class="lang-en">All Categories</span><span class="lang-id">Semua Kategori</span></button>
+                    <button class="chip" data-cat="Script">Script</button>
+                    <button class="chip" data-cat="Addon">Addon</button>
+                    <button class="chip" data-cat="Cosmetic"><span class="lang-en">Cosmetic</span><span class="lang-id">Kosmetik</span></button>
+                    <button class="chip" data-cat="Texture"><span class="lang-en">Texture</span><span class="lang-id">Tekstur</span></button>
+                    <button class="chip" data-cat="World"><span class="lang-en">World</span><span class="lang-id">Dunia</span></button>
+                    <button class="chip" data-cat="Behavior Pack">Behavior Pack</button>
+                    <button class="chip" data-cat="Resource Pack">Resource Pack</button>
                     <button class="chip" data-cat="UI">UI</button>
+                    <button class="chip" data-cat="Tool"><span class="lang-en">Tool</span><span class="lang-id">Alat</span></button>
+                    <button class="chip" data-cat="Map"><span class="lang-en">Map</span><span class="lang-id">Peta</span></button>
+                    <button class="chip" data-cat="Skin">Skin</button>
+                    <button class="chip" data-cat="Shader">Shader</button>
+                    <button class="chip" data-cat="Sound"><span class="lang-en">Sound</span><span class="lang-id">Audio</span></button>
+                    <button class="chip" data-cat="Template">Template</button>
+                    <button class="chip" data-cat="Other"><span class="lang-en">Other</span><span class="lang-id">Lainnya</span></button>
                 </div>
             </div>
 
@@ -789,15 +799,21 @@
         const $ = (id) => document.getElementById(id);
         const indexT = (en, id) => (window.HeraStore && HeraStore.getLang() === "en") ? en : id;
         function addonText(addon, field) {
+            if (!addon) return "";
             const lang = window.HeraStore && HeraStore.getLang() === "en" ? "en" : "id";
-            const localized = addon && addon[`${field}_${lang}`];
-            return localized || (addon && addon[field]) || "";
+            const localizedKey = `${field}_${lang}`;
+            if (Object.prototype.hasOwnProperty.call(addon, localizedKey)) return String(addon[localizedKey] ?? "");
+            return String(addon[field] ?? "");
         }
         function addonCategoryText(category) {
             const value = String(category || "Addon");
             const labels = {
-                utility: indexT("Utility", "Utilitas"),
-                suite: "Suite", gameplay: "Gameplay", visual: "Visual", ui: "UI"
+                script: "Script", addon: "Addon", cosmetic: indexT("Cosmetic", "Kosmetik"),
+                texture: indexT("Texture", "Tekstur"), world: indexT("World", "Dunia"),
+                tool: indexT("Tool", "Alat"), map: indexT("Map", "Peta"),
+                other: indexT("Other", "Lainnya"), "behavior pack": "Behavior Pack",
+                "resource pack": "Resource Pack", ui: "UI", skin: "Skin", shader: "Shader",
+                sound: indexT("Sound", "Audio"), template: "Template"
             };
             return labels[value.toLowerCase()] || value;
         }

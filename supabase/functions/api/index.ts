@@ -295,25 +295,60 @@ async function requireAdminSession(data: Record<string, unknown>) {
 // =============================================================================
 // Data Mappers (menjaga format JSON 100% kompatibel dengan frontend)
 // =============================================================================
-async function getAddonHistory() {
-  const { data } = await supabase
+async function getAddonHistory(addonId?: string) {
+  let query = supabase
     .from("releases")
     .select("*")
     .order("sort_order", { ascending: false })
     .order("id", { ascending: false });
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    versionName: r.version_name,
-    mcVersion: r.mc_version ?? "",
-    date: r.release_date ?? "",
-    link: r.download_link ?? "",
-    special: r.special ?? "",
-    added: r.added ?? "",
-    fixed: r.fixed ?? "",
-    removed: r.removed ?? "",
-    maintenance: r.maintenance ?? "",
-    downloads: r.downloads ?? 0,
-  }));
+  if (addonId) query = query.eq("addon_id", addonId);
+  const { data, error } = await query;
+  if (error) {
+    console.error("getAddonHistory error:", error);
+    return [];
+  }
+
+  const addonIds = Array.from(new Set((data ?? []).map((r) => String(r.addon_id || "heraclaus-suite"))));
+  const { data: addons } = addonIds.length
+    ? await supabase.from("addons").select("id, slug, title, title_en, title_id, category").in("id", addonIds)
+    : { data: [] };
+  const addonMap = new Map((addons ?? []).map((a) => [String(a.id), a]));
+
+  return (data ?? []).map((r) => {
+    const addonIdValue = String(r.addon_id || "heraclaus-suite");
+    const addon = addonMap.get(addonIdValue);
+    let legacyLinks: Record<string, string> = {};
+    try {
+      const parsed = JSON.parse(String(r.download_link ?? ""));
+      if (parsed && typeof parsed === "object") legacyLinks = parsed;
+      else if (r.download_link) legacyLinks = { realms: String(r.download_link), bds: String(r.download_link) };
+    } catch (_) {
+      if (r.download_link) legacyLinks = { realms: String(r.download_link), bds: String(r.download_link) };
+    }
+    const realms = String(r.download_realms_url || legacyLinks.realms || "");
+    const bds = String(r.download_bds_url || legacyLinks.bds || "");
+    return {
+      id: r.id,
+      addonId: addonIdValue,
+      addonSlug: addon?.slug ?? addonIdValue,
+      addonTitle: addon?.title ?? (addonIdValue === "heraclaus-suite" ? "Heraclaus Admin Suite Pro" : addonIdValue),
+      addonTitleEn: addon?.title_en ?? addon?.title ?? "",
+      addonTitleId: addon?.title_id ?? addon?.title ?? "",
+      category: addon?.category ?? "Addon",
+      versionName: r.version_name,
+      mcVersion: r.mc_version ?? "",
+      date: r.release_date ?? "",
+      link: JSON.stringify({ realms, bds }),
+      downloadRealms: realms,
+      downloadBds: bds,
+      special: r.special ?? "",
+      added: r.added ?? "",
+      fixed: r.fixed ?? "",
+      removed: r.removed ?? "",
+      maintenance: r.maintenance ?? "",
+      downloads: r.downloads ?? 0,
+    };
+  });
 }
 
 async function getDocs() {
@@ -690,9 +725,9 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
       .select("*")
       .eq("id", "heraclaus-suite")
       .maybeSingle();
-    const history = await getAddonHistory();
+    const history = await getAddonHistory("heraclaus-suite");
     const latestLink = history.length ? history[0].link : "changelog.html";
-    const latestVer = history.length ? history[0].version : "v4.0";
+    const latestVer = history.length ? history[0].versionName : "v4.0";
     library.unshift({
       addon_id: "heraclaus-suite",
       source: "LEGACY_SUITE",
@@ -702,8 +737,10 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
         id: "heraclaus-suite",
         slug: "heraclaus-suite",
         title: "Heraclaus Admin Suite Pro",
+        title_en: "Heraclaus Admin Suite Pro",
+        title_id: "Heraclaus Admin Suite Pro",
         subtitle: "Sistem administrasi, moderasi, dan keamanan server Bedrock all-in-one.",
-        category: "Suite",
+        category: "Script",
         addon_type: "PAID",
         version: latestVer,
         mc_version: "1.21+",
@@ -719,7 +756,7 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
 }
 
 async function memberLoginResult(member: Record<string, unknown>) {
-  const history = await getAddonHistory();
+  const history = await getAddonHistory("heraclaus-suite");
   const accountTier = String(member.account_tier || "SUITE").toUpperCase();
   const isSuiteMember = accountTier === "SUITE";
   let addonLicense = String(member.addon_license ?? "");
@@ -795,7 +832,8 @@ serve(async (req: Request) => {
         return jsonResponse({ status: "success", servers: await getMemberServers() }, origin);
       }
       if (action === "get_changelog") {
-        return jsonResponse({ status: "success", changelogs: await getAddonHistory() }, origin);
+        const addonId = String(url.searchParams.get("addon_id") ?? "").trim();
+        return jsonResponse({ status: "success", changelogs: await getAddonHistory(addonId || undefined) }, origin);
       }
       if (action === "get_docs") {
         return jsonResponse({ status: "success", docs: await getDocs() }, origin);
@@ -891,7 +929,7 @@ serve(async (req: Request) => {
           role: "admin",
           adminToken: ownerSess.adminToken,
           expiresAt: ownerSess.expiresAt,
-          history: await getAddonHistory(),
+          history: await getAddonHistory("heraclaus-suite"),
           ownerBound: true,
           authMethod: "google",
           ownerGoogleEmail: identity.email,
@@ -1017,7 +1055,7 @@ serve(async (req: Request) => {
         role: "admin",
         adminToken: sess.adminToken,
         expiresAt: sess.expiresAt,
-        history: await getAddonHistory(),
+        history: await getAddonHistory("heraclaus-suite"),
         ownerBound: false,
       }, origin);
     }
@@ -1037,7 +1075,7 @@ serve(async (req: Request) => {
         role: "admin",
         adminToken: sess.adminToken,
         expiresAt: sess.expiresAt,
-        history: await getAddonHistory(),
+        history: await getAddonHistory("heraclaus-suite"),
         ownerBound: true,
         authMethod: "google",
         ownerGoogleEmail: identity.email,
@@ -1170,8 +1208,9 @@ serve(async (req: Request) => {
 
     // ---- Global Announcement ----
     if (action === "admin_send_announcement") {
-      const subject = String(data.subject ?? "");
-      const body = String(data.body ?? "");
+      const sendLang = String(data.lang ?? "id").toLowerCase() === "en" ? "en" : "id";
+      const subject = String((sendLang === "en" ? data.subjectEn : data.subjectId) ?? data.subject ?? "");
+      const body = String((sendLang === "en" ? data.bodyEn : data.bodyId) ?? data.body ?? "");
       const imageUrl = String(data.imageUrl ?? "");
       if (data.sendEmail) {
         const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;">
@@ -1264,13 +1303,26 @@ serve(async (req: Request) => {
 
     // ---- Releases ----
     if (action === "admin_publish_release") {
+      await requireAdminSession(data);
+      const versionName = String(data.versionName ?? "").trim();
+      const releaseDate = String(data.date ?? "").trim();
+      if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
+      const { data: suiteProduct, error: suiteLookupError } = await supabase
+        .from("addons").select("id").eq("id", "heraclaus-suite").maybeSingle();
+      if (suiteLookupError || !suiteProduct) throw new Error("The existing Admin Suite Library product could not be found.");
+
       const id = Date.now();
-      await supabase.from("releases").insert({
+      let suiteLinks: Record<string, string> = {};
+      try { suiteLinks = JSON.parse(String(data.link ?? "{}")); } catch (_) { suiteLinks = {}; }
+      const { error: releaseInsertError } = await supabase.from("releases").insert({
         id,
-        version_name: String(data.versionName ?? ""),
-        mc_version: String(data.mcVersion ?? ""),
-        release_date: String(data.date ?? ""),
+        addon_id: "heraclaus-suite",
+        version_name: versionName,
+        mc_version: String(data.mcVersion ?? "").trim(),
+        release_date: releaseDate,
         download_link: String(data.link ?? ""),
+        download_realms_url: String(suiteLinks.realms ?? ""),
+        download_bds_url: String(suiteLinks.bds ?? ""),
         special: String(data.special ?? ""),
         added: String(data.added ?? ""),
         fixed: String(data.fixed ?? ""),
@@ -1279,6 +1331,14 @@ serve(async (req: Request) => {
         downloads: 0,
         sort_order: new Date().toISOString(),
       });
+      if (releaseInsertError) throw new Error(releaseInsertError.message);
+
+      const { error: suiteUpdateError } = await supabase.from("addons").update({
+        version: versionName,
+        mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
+        updated_at: new Date().toISOString(),
+      }).eq("id", "heraclaus-suite");
+      if (suiteUpdateError) throw new Error(suiteUpdateError.message);
 
       const fields = [
         { name: "⭐ Special Note", value: formatDiscordNotes(String(data.special ?? "")) },
@@ -1321,32 +1381,44 @@ serve(async (req: Request) => {
       return jsonResponse({
         status: "success",
         message: "Release published successfully!",
-        history: await getAddonHistory(),
+        history: await getAddonHistory("heraclaus-suite"),
       }, origin);
     }
 
     if (action === "admin_edit_release") {
-      await supabase.from("releases").update({
-        version_name: String(data.versionName ?? ""),
+      await requireAdminSession(data);
+      const versionName = String(data.versionName ?? "").trim();
+      const releaseDate = String(data.date ?? "").trim();
+      if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
+      let suiteLinks: Record<string, string> = {};
+      try { suiteLinks = JSON.parse(String(data.link ?? "{}")); } catch (_) { suiteLinks = {}; }
+      const { error: editError } = await supabase.from("releases").update({
+        addon_id: "heraclaus-suite",
+        version_name: versionName,
         mc_version: String(data.mcVersion ?? ""),
-        release_date: String(data.date ?? ""),
+        release_date: releaseDate,
         download_link: String(data.link ?? ""),
+        download_realms_url: String(suiteLinks.realms ?? ""),
+        download_bds_url: String(suiteLinks.bds ?? ""),
         special: String(data.special ?? ""),
         added: String(data.added ?? ""),
         fixed: String(data.fixed ?? ""),
         removed: String(data.removed ?? ""),
         maintenance: String(data.maintenance ?? ""),
-      }).eq("id", Number(data.logId));
+      }).eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
+      if (editError) throw new Error(editError.message);
       return jsonResponse({
         status: "success",
         message: "Release updated successfully!",
-        history: await getAddonHistory(),
+        history: await getAddonHistory("heraclaus-suite"),
       }, origin);
     }
 
     if (action === "admin_delete_release") {
-      await supabase.from("releases").delete().eq("id", Number(data.logId));
-      return jsonResponse({ status: "success", history: await getAddonHistory() }, origin);
+      await requireAdminSession(data);
+      const { error: deleteReleaseError } = await supabase.from("releases").delete().eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
+      if (deleteReleaseError) throw new Error(deleteReleaseError.message);
+      return jsonResponse({ status: "success", history: await getAddonHistory("heraclaus-suite") }, origin);
     }
 
     // ---- Global Chat ----
@@ -1931,6 +2003,69 @@ serve(async (req: Request) => {
       );
     }
 
+    if (action === "admin_get_addon_releases") {
+      await requireAdminSession(data);
+      const addonId = String(data.addonId ?? "").trim();
+      const history = addonId
+        ? await getAddonHistory(addonId)
+        : (await getAddonHistory()).filter((release) => release.addonId !== "heraclaus-suite");
+      return jsonResponse({ status: "success", history }, origin);
+    }
+
+    if (action === "admin_publish_addon_release") {
+      await requireAdminSession(data);
+      const addonId = String(data.addonId ?? "").trim();
+      if (!addonId || addonId === "heraclaus-suite") {
+        throw new Error("Pilih addon biasa. Rilis Admin Suite dikelola melalui form Admin Suite tersendiri.");
+      }
+      const { data: addon, error: addonError } = await supabase
+        .from("addons").select("id").eq("id", addonId).maybeSingle();
+      if (addonError || !addon) throw new Error("Addon yang dipilih tidak ditemukan di Library.");
+      const versionName = String(data.versionName ?? "").trim();
+      const releaseDate = String(data.date ?? "").trim();
+      if (!versionName || !releaseDate) throw new Error("Versi dan tanggal rilis wajib diisi.");
+      const realms = String(data.downloadRealms ?? "").trim();
+      const bds = String(data.downloadBds ?? "").trim();
+      const id = Date.now();
+      const { error: insertError } = await supabase.from("releases").insert({
+        id,
+        addon_id: addonId,
+        version_name: versionName,
+        mc_version: String(data.mcVersion ?? "").trim(),
+        release_date: releaseDate,
+        download_link: JSON.stringify({ realms, bds }),
+        download_realms_url: realms,
+        download_bds_url: bds,
+        special: String(data.special ?? ""),
+        added: String(data.added ?? ""),
+        fixed: String(data.fixed ?? ""),
+        removed: String(data.removed ?? ""),
+        maintenance: String(data.maintenance ?? ""),
+        downloads: 0,
+        sort_order: new Date().toISOString(),
+      });
+      if (insertError) throw new Error(insertError.message);
+      await supabase.from("addons").update({
+        version: versionName,
+        mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
+        updated_at: new Date().toISOString(),
+      }).eq("id", addonId);
+      return jsonResponse({ status: "success", history: await getAddonHistory(addonId) }, origin);
+    }
+
+    if (action === "admin_delete_addon_release") {
+      await requireAdminSession(data);
+      const releaseId = Number(data.releaseId ?? 0);
+      const addonId = String(data.addonId ?? "").trim();
+      if (!releaseId || !addonId || addonId === "heraclaus-suite") {
+        throw new Error("Rilis tidak valid atau termasuk Admin Suite.");
+      }
+      const { error } = await supabase.from("releases").delete()
+        .eq("id", releaseId).eq("addon_id", addonId);
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success", history: await getAddonHistory(addonId) }, origin);
+    }
+
     if (action === "admin_get_addons") {
       await requireAdminSession(data);
       const { data: addons, error } = await supabase
@@ -1945,15 +2080,20 @@ serve(async (req: Request) => {
     if (action === "admin_save_addon") {
       await requireAdminSession(data);
       const raw = (data.addon ?? {}) as Record<string, unknown>;
-      const title = String(raw.title ?? "").trim();
-      if (!title) throw new Error("Judul addon wajib diisi.");
+      const titleEn = String(raw.title_en ?? "").trim();
+      const titleId = String(raw.title_id ?? "").trim();
+      const title = String(raw.title ?? titleId ?? titleEn).trim() || titleEn || titleId;
+      if (!title || !titleEn || !titleId) throw new Error("Judul addon wajib diisi dalam English dan Bahasa Indonesia.");
 
-      const slugBase = String(raw.slug || title)
+      const slugBase = String(raw.slug || titleEn || titleId)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 60);
       const id = String(raw.id || slugBase || `addon-${Date.now()}`).trim();
+      if (id === "heraclaus-suite") {
+        throw new Error("Admin Suite must be managed through its dedicated panel. The existing Library product is preserved.");
+      }
 
       const tagsArr = Array.isArray(raw.tags)
         ? raw.tags.map((t) => String(t).trim()).filter(Boolean)
@@ -1963,13 +2103,22 @@ serve(async (req: Request) => {
             .filter(Boolean);
 
       const addonType = String(raw.addon_type ?? "FREE").toUpperCase() === "PAID" ? "PAID" : "FREE";
+      const allowedCategories = new Set(["Script", "Addon", "Cosmetic", "Texture", "World", "Behavior Pack", "Resource Pack", "UI", "Tool", "Map", "Skin", "Shader", "Sound", "Template", "Other"]);
+      const requestedCategory = String(raw.category ?? "Addon").trim();
+      const category = allowedCategories.has(requestedCategory) ? requestedCategory : "Other";
       const payload = {
         id,
         slug: slugBase || id,
         title,
-        subtitle: String(raw.subtitle ?? "").trim(),
-        description: String(raw.description ?? "").trim(),
-        category: String(raw.category ?? "Utility").trim() || "Utility",
+        title_en: titleEn,
+        title_id: titleId,
+        subtitle: String(raw.subtitle_id ?? raw.subtitle ?? "").trim(),
+        subtitle_en: String(raw.subtitle_en ?? "").trim(),
+        subtitle_id: String(raw.subtitle_id ?? raw.subtitle ?? "").trim(),
+        description: String(raw.description_id ?? raw.description ?? "").trim(),
+        description_en: String(raw.description_en ?? "").trim(),
+        description_id: String(raw.description_id ?? raw.description ?? "").trim(),
+        category,
         addon_type: addonType,
         price_idr: addonType === "PAID" ? Math.max(0, Number(raw.price_idr ?? 0)) : 0,
         discount_price_idr: addonType === "PAID" ? Math.max(0, Number(raw.discount_price_idr ?? 0)) : 0,
@@ -2000,6 +2149,7 @@ serve(async (req: Request) => {
       await requireAdminSession(data);
       const id = String(data.id ?? "").trim();
       if (!id) throw new Error("ID addon wajib diisi.");
+      if (id === "heraclaus-suite") throw new Error("Admin Suite is a protected Library product and cannot be deleted from addon management.");
       const { error } = await supabase.from("addons").delete().eq("id", id);
       if (error) throw new Error(error.message);
       return jsonResponse({ status: "success" }, origin);
@@ -2191,7 +2341,9 @@ serve(async (req: Request) => {
       const discountValue = Math.max(1, Number(raw.discount_value ?? 10));
       const payload = {
         code,
-        description: String(raw.description ?? "").trim(),
+        description: String(raw.description_id ?? raw.description ?? raw.description_en ?? "").trim(),
+        description_en: String(raw.description_en ?? "").trim(),
+        description_id: String(raw.description_id ?? raw.description ?? "").trim(),
         discount_type: discountType,
         discount_value: discountType === "PERCENT" ? Math.min(95, discountValue) : discountValue,
         min_purchase_idr: Math.max(0, Number(raw.min_purchase_idr ?? 0)),

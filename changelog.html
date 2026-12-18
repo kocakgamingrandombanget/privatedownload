@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Heraclaus | System Changelog</title>
+    <title>Heraclaus | Addon Changelog</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -527,6 +527,7 @@
     </header>
 
     <main class="container main-content">
+        <div id="changelog-scope" style="font-size:.78rem;color:var(--text-muted);margin:0 0 .65rem;display:none;"></div>
         <div class="search-wrapper">
             <i class="fa-solid fa-magnifying-glass search-icon"></i>
             <input type="text" id="search-input" oninput="render()" class="search-input"
@@ -572,19 +573,26 @@
 
         const GOOGLE_SCRIPT_URL = (window.HERA_CONFIG && window.HERA_CONFIG.API_URL || "");
         let allLogs = [];
+        const addonFilter = new URLSearchParams(window.location.search).get('addon') || '';
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
 
         function t(en, id) { return document.body.classList.contains('lang-en') ? en : id; }
 
         function parseLangDB(text) {
             if (!text) return "";
-            let parts = text.split("|||");
-            let isEn = document.body.classList.contains('lang-en');
-            if (isEn) return parts[0] ? parts[0].trim() : "";
-            return (parts.length > 1 && parts[1].trim() !== "") ? parts[1].trim() : parts[0].trim();
+            const parts = String(text).split("|||");
+            const isEn = document.body.classList.contains('lang-en');
+            // Historical releases without a language separator stay readable as legacy text.
+            if (parts.length === 1) return parts[0].trim();
+            // New bilingual releases never borrow the other language when one side is empty.
+            return String(parts[isEn ? 0 : 1] || "").trim();
         }
 
         function updateDynamicTexts() {
-            document.title = t("Heraclaus | System Changelog", "Heraclaus | Riwayat Sistem");
+            document.title = t("Heraclaus | Addon & Admin Suite Changelog", "Heraclaus | Riwayat Addon & Admin Suite");
             const searchInput = document.getElementById('search-input');
             if (searchInput) searchInput.placeholder = t("Search versions, features, or fixes...", "Cari versi, fitur, atau perbaikan...");
             const loadingText = document.getElementById('loading-text');
@@ -592,6 +600,8 @@
             const emptyTitle = document.getElementById('empty-title');
             if (emptyTitle) emptyTitle.innerText = t("No history found", "Riwayat tidak ditemukan");
             if (allLogs.length > 0) render();
+            const scope = document.getElementById('changelog-scope');
+            if (scope && addonFilter) scope.textContent = t('Showing updates for the selected addon.', 'Menampilkan pembaruan untuk addon yang dipilih.');
         }
 
         function toggleLang() {
@@ -612,7 +622,19 @@
             fetch(GOOGLE_SCRIPT_URL + "?action=get_changelog").then(res => res.json())
                 .then(data => {
                     document.getElementById('loading-state').style.display = 'none';
-                    if (data.status === "success") { allLogs = data.changelogs || []; render(); }
+                    if (data.status === "success") {
+                        allLogs = data.changelogs || [];
+                        const scope = document.getElementById('changelog-scope');
+                        if (scope && addonFilter) {
+                            const chosen = allLogs.find(log => String(log.addonSlug || '').toLowerCase() === addonFilter.toLowerCase() || String(log.addonId || '').toLowerCase() === addonFilter.toLowerCase());
+                            scope.style.display = 'block';
+                            const chosenTitle = chosen
+                            ? (document.body.classList.contains('lang-en') ? (chosen.addonTitleEn ?? "") : (chosen.addonTitleId ?? ""))
+                            : "";
+                        scope.textContent = chosen ? (chosenTitle ? t(`Product: ${chosenTitle}`, `Produk: ${chosenTitle}`) : t('Product changelog', 'Riwayat produk')) : t('Product-specific changelog', 'Riwayat khusus addon');
+                        }
+                        render();
+                    }
                 })
                 .catch(err => {
                     const ls = document.getElementById('loading-state');
@@ -628,12 +650,17 @@
 
         function renderList(text, iconClass, label, badgeClass, dotClass) {
             if (!text) return ''; const items = text.split('\n').filter(i => i.trim()); if (!items.length) return '';
-            return `<div class="changelog-list"><span class="badge badge-lg ${badgeClass}"><i class="fa-solid ${iconClass}"></i> ${label}</span><ul>${items.map(i => `<li class="${dotClass}">${i}</li>`).join('')}</ul></div>`;
+            return `<div class="changelog-list"><span class="badge badge-lg ${badgeClass}"><i class="fa-solid ${iconClass}"></i> ${label}</span><ul>${items.map(i => `<li class="${dotClass}">${escapeHtml(i)}</li>`).join('')}</ul></div>`;
         }
 
         function render() {
             const container = document.getElementById('changelog-container'), search = document.getElementById('search-input').value.toLowerCase();
-            let filtered = search ? allLogs.filter(log => log.versionName.toLowerCase().includes(search) || (log.added || '').toLowerCase().includes(search) || (log.fixed || '').toLowerCase().includes(search) || (log.removed || '').toLowerCase().includes(search) || (log.maintenance || '').toLowerCase().includes(search)) : allLogs;
+            let filtered = allLogs.filter(log => {
+                if (addonFilter && String(log.addonSlug || log.addonId || '').toLowerCase() !== addonFilter.toLowerCase() && String(log.addonId || '').toLowerCase() !== addonFilter.toLowerCase()) return false;
+                if (!search) return true;
+                const haystack = [log.addonTitleEn, log.addonTitleId, log.addonTitle, log.category, log.versionName, log.added, log.fixed, log.removed, log.maintenance, log.special].join(' ').toLowerCase();
+                return haystack.includes(search);
+            });
 
             if (filtered.length === 0) {
                 document.getElementById('empty-state').classList.remove('hidden');
@@ -647,7 +674,10 @@
             filtered.forEach((log, index) => {
                 const isActive = index === 0 && !search ? 'active' : '';
                 const langCode = t('en-US', 'id-ID');
-                const dateStr = new Date(log.date).toLocaleDateString(langCode, { year: 'numeric', month: 'short', day: 'numeric' });
+                const releaseDate = log.date ? new Date(`${String(log.date).slice(0, 10)}T00:00:00`) : null;
+                const dateStr = releaseDate && !Number.isNaN(releaseDate.getTime())
+                    ? releaseDate.toLocaleDateString(langCode, { year: 'numeric', month: 'short', day: 'numeric' })
+                    : t("Date not specified", "Tanggal belum ditentukan");
 
                 const specialText = parseLangDB(log.special);
                 const addedText = parseLangDB(log.added);
@@ -665,14 +695,17 @@
                     ? (specialHtml + maintenanceHtml + addedHtml + fixedHtml + removedHtml)
                     : `<p style='color: var(--text-muted); margin-top: 0.5rem; font-style: italic; font-size: 0.8rem;'>${t('No specific notes provided for this release.', 'Tidak ada catatan pembaruan khusus untuk rilis ini.')}</p>`;
                 const animDelay = (index * 0.05) > 0.5 ? 0 : (index * 0.05);
-                const mcBadge = log.mcVersion ? `<span class="badge badge-blue" style="margin: 0 0.3rem; font-size: 0.6rem;"><i class="fa-solid fa-gamepad" style="margin-right:3px;"></i> MC ${log.mcVersion}</span>` : '';
+                const mcBadge = log.mcVersion ? `<span class="badge badge-blue" style="margin: 0 0.3rem; font-size: 0.6rem;"><i class="fa-solid fa-gamepad" style="margin-right:3px;"></i> MC ${escapeHtml(log.mcVersion)}</span>` : '';
+                const addonTitle = document.body.classList.contains('lang-en') ? (log.addonTitleEn ?? "") : (log.addonTitleId ?? "");
+                const addonBadge = `<span class="badge" style="margin:0 .3rem 0 0;font-size:.62rem;background:rgba(139,92,246,.12);border-color:rgba(139,92,246,.28);color:#c4b5fd;">${escapeHtml(addonTitle || t('Addon', 'Addon'))}</span>`;
                 const latestBadge = index === 0 && !search ? `<span class="badge badge-primary" style="margin: 0 0.3rem;"><i class="fa-solid fa-star" style="margin-right:3px;"></i> ${t('Latest', 'Terbaru')}</span>` : '';
 
                 container.innerHTML += `
                     <div class="list-card animate-fade ${isActive}" id="card-${log.id}" style="animation-delay: ${animDelay}s;">
                         <button onclick="toggleAccordion(${log.id})" class="list-card-header">
                             <div class="header-info">
-                                <span class="font-outfit" style="font-size: 1.05rem; font-weight: 700;">${log.versionName}</span>
+                                <span class="font-outfit" style="font-size: 1.05rem; font-weight: 700;">${escapeHtml(log.versionName)}</span>
+                                ${addonBadge}
                                 ${mcBadge}
                                 ${latestBadge}
                                 <span style="color: var(--text-muted); font-size: 0.75rem; font-weight: 500;"><i class="fa-regular fa-calendar" style="margin-right: 0.2rem;"></i> ${dateStr}</span>

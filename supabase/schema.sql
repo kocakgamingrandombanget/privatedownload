@@ -206,9 +206,15 @@ create table if not exists public.addons (
     id               text primary key,
     slug             text not null unique,
     title            text not null,
+    title_en         text default '',
+    title_id         text default '',
     subtitle         text default '',
+    subtitle_en      text default '',
+    subtitle_id      text default '',
     description      text default '',
-    category         text not null default 'Utility',
+    description_en   text default '',
+    description_id   text default '',
+    category         text not null default 'Addon',
     addon_type       text not null default 'FREE' check (addon_type in ('FREE', 'PAID')),
     price_idr        integer not null default 0,
     price_usd        numeric(10,2) not null default 0,
@@ -228,6 +234,24 @@ create table if not exists public.addons (
 );
 
 create index if not exists idx_addons_active_sort on public.addons (is_active, sort_order asc, created_at desc);
+
+-- 13a. Bilingual product metadata and Bedrock-focused categories (upgrade-safe)
+alter table public.addons add column if not exists title_en text default '';
+alter table public.addons add column if not exists title_id text default '';
+alter table public.addons add column if not exists subtitle_en text default '';
+alter table public.addons add column if not exists subtitle_id text default '';
+alter table public.addons add column if not exists description_en text default '';
+alter table public.addons add column if not exists description_id text default '';
+
+-- 13b. Universal release ownership and optional platform-specific download links
+alter table public.releases add column if not exists addon_id text default 'heraclaus-suite';
+alter table public.releases add column if not exists download_realms_url text default '';
+alter table public.releases add column if not exists download_bds_url text default '';
+update public.releases set addon_id = 'heraclaus-suite' where addon_id is null or btrim(addon_id) = '';
+alter table public.releases alter column addon_id set default 'heraclaus-suite';
+alter table public.releases alter column addon_id set not null;
+create index if not exists idx_releases_addon_sort on public.releases (addon_id, sort_order desc, id desc);
+
 
 -- 14. Library Member (Unique member_id + addon_id agar tidak bisa klaim/beli 2x)
 create table if not exists public.member_library (
@@ -301,7 +325,7 @@ insert into public.addons (
     'Heraclaus Admin Suite Pro',
     'Sistem administrasi, moderasi, dan keamanan server Bedrock all-in-one.',
     'Addon flagship dengan proteksi anti-cheat ringan, manajemen pemain, log aktivitas, sistem whitelist, dan lisensi terenkripsi RSA-SHA256. Pemilik akun Suite lama otomatis memiliki addon ini di Library.',
-    'Suite',
+    'Script',
     'PAID',
     75000,
     5.00,
@@ -442,6 +466,8 @@ alter table public.addon_orders
 create table if not exists public.vouchers (
     code              text primary key,
     description       text default '',
+    description_en    text default '',
+    description_id    text default '',
     discount_type     text not null default 'PERCENT' check (discount_type in ('PERCENT', 'FIXED')),
     discount_value    integer not null default 10,
     min_purchase_idr  integer not null default 0,
@@ -459,3 +485,44 @@ values
     ('HERA10', 'Diskon 10% untuk semua addon premium', 'PERCENT', 10, 0, 0, true),
     ('WELCOME15K', 'Potongan Rp 15.000 (min. belanja Rp 30.000)', 'FIXED', 15000, 30000, 0, true)
 on conflict (code) do nothing;
+
+update public.vouchers
+set description_en = coalesce(nullif(description_en, ''), description),
+    description_id = coalesce(nullif(description_id, ''), description);
+
+
+-- 18. Universal addon changelog migration + category normalization (safe to re-run)
+update public.addons
+set category = case lower(category)
+    when 'suite' then 'Script'
+    when 'utility' then 'Tool'
+    when 'gameplay' then 'Addon'
+    when 'visual' then 'Texture'
+    when 'ui' then 'UI'
+    else category
+end
+where lower(category) in ('suite', 'utility', 'gameplay', 'visual', 'ui');
+
+update public.addons
+set title_en = coalesce(nullif(title_en, ''), title),
+    title_id = coalesce(nullif(title_id, ''), title),
+    subtitle_en = coalesce(nullif(subtitle_en, ''), subtitle),
+    subtitle_id = coalesce(nullif(subtitle_id, ''), subtitle),
+    description_en = coalesce(nullif(description_en, ''), description),
+    description_id = coalesce(nullif(description_id, ''), description);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'releases_addon_id_fkey'
+    ) THEN
+        ALTER TABLE public.releases
+            ADD CONSTRAINT releases_addon_id_fkey
+            FOREIGN KEY (addon_id) REFERENCES public.addons(id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
+
+ALTER TABLE public.vouchers ADD COLUMN IF NOT EXISTS description_en text default '';
+ALTER TABLE public.vouchers ADD COLUMN IF NOT EXISTS description_id text default '';
+ALTER TABLE public.addons ALTER COLUMN category SET DEFAULT 'Addon';
