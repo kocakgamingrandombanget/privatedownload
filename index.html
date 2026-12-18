@@ -487,6 +487,10 @@
             .stats-visual-grid { grid-template-columns: 1fr; }
         }
 
+    
+        body.lang-en .lang-id { display: none !important; }
+        body.lang-id .lang-en { display: none !important; }
+
     </style>
 </head>
 <body>
@@ -1270,15 +1274,21 @@
             document.body.classList.add(isEn ? "lang-en" : "lang-id");
             const btn = document.getElementById("langToggleBtn");
             if (btn) btn.textContent = isEn ? "EN ⇄ ID" : "ID ⇄ EN";
+            document.title = isEn
+                ? "Heraclaus Studio | Minecraft Bedrock Addon Catalog"
+                : "Heraclaus Studio | Katalog Addon Minecraft Bedrock";
 
-            // Nav links
+            // Nav links & mobile menu
             const navs = document.querySelectorAll(".nav-links a");
-            if (navs[0]) navs[0].textContent = isEn ? "Addon Catalog" : "Katalog Addon";
-            if (navs[1]) navs[1].textContent = isEn ? "Stats" : "Statistik";
-            if (navs[2]) navs[2].textContent = "Mini Tools";
-            if (navs[3]) navs[3].textContent = isEn ? "Portfolio" : "Portofolio";
-            if (navs[4]) navs[4].textContent = "Changelog";
-            if (navs[5]) navs[5].textContent = "Docs";
+            const navText = isEn
+                ? ["Addon Catalog", "Stats", "Mini Tools", "Portfolio", "Changelog", "Docs"]
+                : ["Katalog Addon", "Statistik", "Mini Tools", "Portofolio", "Changelog", "Docs"];
+            navs.forEach((a, i) => { if (navText[i]) a.textContent = navText[i]; });
+            const mNavs = document.querySelectorAll("#mobileMenu a");
+            const mNavText = isEn
+                ? ["Addon Catalog", "Visitor Stats", "Mini Tools", "Portfolio", "Changelog", "Docs"]
+                : ["Katalog Addon", "Statistik Kunjungan", "Mini Tools", "Portofolio", "Changelog", "Docs"];
+            mNavs.forEach((a, i) => { if (mNavText[i]) a.textContent = mNavText[i]; });
 
             // Promo bar
             const promoSpan = document.querySelector(".promo-bar span");
@@ -1295,7 +1305,7 @@
             if (mLbls[2]) mLbls[2].textContent = isEn ? "Registered Members" : "Member Terdaftar";
             if (mLbls[3]) mLbls[3].textContent = isEn ? "Safe & Regular Updates" : "Aman & Update Berkala";
 
-            // Section headings
+            // Section headings & subtitles
             const h2s = document.querySelectorAll(".section-head h2");
             if (h2s[0]) h2s[0].textContent = isEn ? "Studio Addon Catalog" : "Katalog Addon Studio";
             if (h2s[1]) h2s[1].textContent = isEn ? "How It Works" : "Alur Klaim & Pembelian";
@@ -1307,10 +1317,18 @@
             if (ps[1]) ps[1].textContent = isEn
                 ? "3 simple steps to get started with Heraclaus Studio addons."
                 : "Cukup 3 langkah sederhana untuk mulai menggunakan addon dari Heraclaus Studio.";
+            const libBtn = document.querySelector('#katalog .section-head a');
+            if (libBtn) libBtn.innerHTML = isEn ? '<i class="fa-solid fa-layer-group"></i> Open My Library' : '<i class="fa-solid fa-layer-group"></i> Buka Library Saya';
 
-            // Filter controls
+            // Filter controls & sort
             const srch = document.getElementById("searchInput");
             if (srch) srch.placeholder = isEn ? "Search addons, features, or Minecraft version..." : "Cari addon, fitur, atau versi Minecraft...";
+            const sortOpts = document.querySelectorAll("#sortSelect option");
+            if (sortOpts[0]) sortOpts[0].textContent = isEn ? "Sort: Featured" : "Urutkan: Unggulan";
+            if (sortOpts[1]) sortOpts[1].textContent = isEn ? "Most Popular" : "Paling Populer";
+            if (sortOpts[2]) sortOpts[2].textContent = isEn ? "Lowest Price" : "Harga Termurah";
+            if (sortOpts[3]) sortOpts[3].textContent = isEn ? "Highest Price" : "Harga Tertinggi";
+
             const tAll = document.querySelector('[data-type="ALL"]');
             const tFree = document.querySelector('[data-type="FREE"]');
             const tPaid = document.querySelector('[data-type="PAID"]');
@@ -1320,10 +1338,18 @@
             if (tPaid) tPaid.textContent = isEn ? "Premium" : "Premium";
             if (cAll) cAll.textContent = isEn ? "All Categories" : "Semua Kategori";
 
-            // Stats & Why Us panels
+            // Stats & Why Us panels (INCLUDING .panel-sub!)
             const panels = document.querySelectorAll("#statistik .panel h3");
             if (panels[0]) panels[0].innerHTML = isEn ? '<i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Visitor &amp; Country Stats' : '<i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Statistik Kunjungan &amp; Asal Negara';
             if (panels[1]) panels[1].innerHTML = isEn ? '<i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Why Choose Heraclaus Studio?' : '<i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Memilih Heraclaus Studio?';
+
+            const panelSubs = document.querySelectorAll("#statistik .panel-sub");
+            if (panelSubs[0]) panelSubs[0].textContent = isEn
+                ? "Live overview of studio traffic and our global community distribution."
+                : "Ringkasan trafik kunjungan dan sebaran komunitas Heraclaus Studio secara langsung.";
+            if (panelSubs[1]) panelSubs[1].textContent = isEn
+                ? "Built by experienced Minecraft Bedrock developers — focused on performance, clean code, and player comfort."
+                : "Dikembangkan oleh kreator & developer Minecraft Bedrock berpengalaman — fokus pada performa, kerapian kode, dan kenyamanan pemain.";
 
             const kpiSpans = document.querySelectorAll(".mini-kpi span");
             if (kpiSpans[0]) kpiSpans[0].textContent = isEn ? "Total Visits" : "Total Kunjungan";
@@ -1340,6 +1366,42 @@
             if (trustP[2]) trustP[2].textContent = isEn ? "Modular addon structure makes routine updates smooth whenever Minecraft releases new patches." : "Struktur addon modular memudahkan pembaruan rutin saat Minecraft merilis patch baru tanpa merusak data world kamu.";
             if (trustH4[3]) trustH4[3].textContent = isEn ? "Support & Custom Services" : "Support & Layanan Custom";
             if (trustP[3]) trustP[3].textContent = isEn ? "Direct consultation with the developer for setup help, tweaks, or bespoke server addons." : "Konsultasi langsung dengan developer jika butuh bantuan pemasangan, penyesuaian fitur, atau pembuatan addon khusus server.";
+
+            // 3-Step Cards
+            const stepH4 = document.querySelectorAll(".step-card h4");
+            const stepP = document.querySelectorAll(".step-card p");
+            if (stepH4[0]) stepH4[0].textContent = isEn ? "Sign In or Create Free Account" : "Masuk atau Buat Free Account";
+            if (stepP[0]) stepP[0].textContent = isEn ? "Existing users sign in directly. New visitors can register a free account in seconds." : "Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.";
+            if (stepH4[1]) stepH4[1].textContent = isEn ? "Claim Free or Checkout" : "Klaim Gratis atau Checkout";
+            if (stepP[1]) stepP[1].textContent = isEn ? "Free addons go straight to your Library. Buy single or multiple premium addons via cart." : "Addon gratis langsung masuk Library. Addon premium bisa dibeli satuan atau banyak sekaligus via keranjang.";
+            if (stepH4[2]) stepH4[2].textContent = isEn ? "Download from Your Library" : "Download dari Library Akun";
+            if (stepP[2]) stepP[2].textContent = isEn ? "Once approved by admin, all addons activate automatically inside your Library anytime." : "Setelah admin mengonfirmasi pembayaran, seluruh addon otomatis aktif di Library dan siap diunduh kapan saja.";
+
+            // FAQ items
+            const faqS = document.querySelectorAll(".faq-item summary");
+            const faqP = document.querySelectorAll(".faq-item p");
+            if (faqS[0]) faqS[0].textContent = isEn ? "I'm an existing Heraclaus Suite user — do I need a new account?" : "Saya pengguna lama Heraclaus Suite, apakah harus daftar akun baru?";
+            if (faqP[0]) faqP[0].textContent = isEn ? "No need. Sign in with your existing email & portal key (or linked Google account). The system automatically marks Heraclaus Admin Suite Pro as Owned in your Library." : "Tidak perlu. Gunakan email & password / portal key lama (atau akun Google yang sudah terhubung). Sistem otomatis mendeteksi lisensi aktif kamu dan menandai Heraclaus Admin Suite Pro sebagai Owned di Library.";
+            if (faqS[1]) faqS[1].textContent = isEn ? "How do I get free addons?" : "Bagaimana cara mendapatkan addon gratis?";
+            if (faqP[1]) faqP[1].textContent = isEn ? "Create a Free Account or sign in, then click Claim Free on the catalog. The addon is added to your Library immediately." : "Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim Gratis pada katalog. Addon langsung masuk ke Library akun kamu.";
+            if (faqS[2]) faqS[2].textContent = isEn ? "Can I buy multiple addons at once?" : "Apakah bisa membeli lebih dari 1 addon sekaligus?";
+            if (faqP[2]) faqP[2].textContent = isEn ? "Yes! Add all desired premium addons to your cart and click Checkout for a single combined payment." : "Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu kali pembayaran dan upload bukti bayar.";
+            if (faqS[3]) faqS[3].textContent = isEn ? "Where are Mini Tools like Glyph Studio and Pixel Art?" : "Di mana Mini Tools seperti Glyph Studio dan Pixel Art?";
+            if (faqP[3]) faqP[3].innerHTML = isEn ? 'All mini tools moved to a dedicated page so the storefront stays clean. Open them anytime via <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.' : 'Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa membukanya kapan saja melalui menu <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.';
+
+            // Cart Drawer
+            const cartHead = document.querySelector("#cartDrawer .drawer-head h3");
+            if (cartHead) cartHead.innerHTML = isEn ? '<i class="fa-solid fa-bag-shopping" style="color:#a5b4fc; margin-right:6px;"></i> Addon Cart' : '<i class="fa-solid fa-bag-shopping" style="color:#a5b4fc; margin-right:6px;"></i> Keranjang Addon';
+            const cartTotalLbl = document.querySelector("#cartDrawer .total-row span");
+            if (cartTotalLbl) cartTotalLbl.textContent = isEn ? "Estimated Total" : "Total Estimasi";
+            const cartBtn = document.querySelector("#cartDrawer .drawer-foot .btn-primary");
+            if (cartBtn) cartBtn.innerHTML = isEn ? '<i class="fa-solid fa-arrow-right"></i> Proceed to Checkout' : '<i class="fa-solid fa-arrow-right"></i> Lanjut Checkout';
+
+            // Footer links
+            const fLinks = document.querySelectorAll(".foot-links a");
+            if (fLinks[1]) fLinks[1].textContent = isEn ? "Portfolio" : "Portofolio";
+            if (fLinks[4]) fLinks[4].textContent = isEn ? "Privacy" : "Privasi";
+            if (fLinks[5]) fLinks[5].textContent = isEn ? "Terms" : "Ketentuan";
 
             const navAcc = document.getElementById("navAccountLabel");
             if (navAcc && !HeraStore.getMemberToken()) navAcc.textContent = isEn ? "Account" : "Akun";

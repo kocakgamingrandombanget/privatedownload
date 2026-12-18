@@ -1601,8 +1601,8 @@
                 <a class="nav-item" style="display:none;" onclick="switchTab('user', 'overview', this)"><i
                         class="fa-solid fa-chart-pie"></i> <span class="lang-en">Overview</span><span
                         class="lang-id">Ringkasan</span></a>
-                <a class="nav-item active" id="nav-user-library" onclick="switchTab('user', 'library', this); loadMemberStudioLibrary();"><i class="fa-solid fa-layer-group"></i> <span>Library Addon</span></a>
-                <a class="nav-item" id="nav-user-orders" onclick="switchTab('user', 'orders', this); loadMemberStudioLibrary();"><i class="fa-solid fa-receipt"></i> <span>Riwayat Order</span></a>
+                <a class="nav-item active" id="nav-user-library" onclick="switchTab('user', 'library', this); loadMemberStudioLibrary();"><i class="fa-solid fa-layer-group"></i> <span class="lang-en">Addon Library</span><span class="lang-id">Library Addon</span></a>
+                <a class="nav-item" id="nav-user-orders" onclick="switchTab('user', 'orders', this); loadMemberStudioLibrary();"><i class="fa-solid fa-receipt"></i> <span class="lang-en">Order History</span><span class="lang-id">Riwayat Order</span></a>
                 <a class="nav-item" style="display:none;" onclick="switchTab('user', 'addons', this)"><i class="fa-solid fa-box-open"></i>
                     <span class="lang-en">My Add-ons</span><span class="lang-id">Add-on Saya</span></a>
                 <a class="nav-item" onclick="switchTab('user', 'licenses', this)"><i class="fa-solid fa-key"></i> <span
@@ -1658,19 +1658,19 @@
                     <div class="studio-tier-banner">
                         <div>
                             <div style="font-size:0.75rem; color:#94a3b8; text-transform:uppercase; font-weight:700;">Dashboard Akun</div>
-                            <h2 style="margin:2px 0; font-size:1.3rem;">Library Addon Saya</h2>
+                            <h2 style="margin:2px 0; font-size:1.3rem;"><span class="lang-en">My Addon Library</span><span class="lang-id">Library Addon Saya</span></h2>
                             <div style="font-size:0.84rem; color:#cbd5e1;" id="memberTierDesc">Memuat status akun &amp; koleksi addon...</div>
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <span class="studio-badge owned" id="memberTierBadge">MEMBER</span>
-                            <a href="index.html#katalog" class="studio-btn primary"><i class="fa-solid fa-store"></i> Jelajahi Katalog</a>
+                            <a href="index.html#katalog" class="studio-btn primary"><i class="fa-solid fa-store"></i> <span class="lang-en">Browse Catalog</span><span class="lang-id">Jelajahi Katalog</span></a>
                         </div>
                     </div>
                     <div id="memberLibraryGrid" class="studio-lib-grid">
                         <div style="color:#94a3b8; font-size:0.9rem;">Memuat library...</div>
                     </div>
                     <div style="margin-top:26px;">
-                        <h3 style="font-size:1.05rem; margin-bottom:6px;"><i class="fa-solid fa-gift" style="color:#6ee7b7; margin-right:6px;"></i> Addon Gratis Belum Diklaim</h3>
+                        <h3 style="font-size:1.05rem; margin-bottom:6px;"><i class="fa-solid fa-gift" style="color:#6ee7b7; margin-right:6px;"></i> <span class="lang-en">Unclaimed Free Addons</span><span class="lang-id">Addon Gratis Belum Diklaim</span></h3>
                         <p style="font-size:0.84rem; color:#94a3b8; margin-bottom:10px;">Cukup klik Klaim, otomatis masuk ke Library tanpa perlu bikin akun baru.</p>
                         <div id="memberFreeClaimGrid" class="studio-lib-grid"></div>
                     </div>
@@ -1679,10 +1679,10 @@
                 <div id="tab-user-orders" class="tab-content">
                     <div class="studio-tier-banner">
                         <div>
-                            <h2 style="margin:0; font-size:1.25rem;">Riwayat Pesanan Addon</h2>
+                            <h2 style="margin:0; font-size:1.25rem;"><span class="lang-en">Addon Order History</span><span class="lang-id">Riwayat Pesanan Addon</span></h2>
                             <div style="font-size:0.84rem; color:#cbd5e1;">Setelah admin ACC pembayaran, seluruh addon otomatis masuk ke Library.</div>
                         </div>
-                        <a href="index.html#katalog" class="studio-btn"><i class="fa-solid fa-plus"></i> Beli Addon</a>
+                        <a href="index.html#katalog" class="studio-btn"><i class="fa-solid fa-plus"></i> <span class="lang-en">Buy Addons</span><span class="lang-id">Beli Addon</span></a>
                     </div>
                     <div id="memberOrdersBox" style="display:flex; flex-direction:column; gap:12px;">
                         <div style="color:#94a3b8; font-size:0.9rem;">Memuat pesanan...</div>
@@ -2106,10 +2106,10 @@
                         class="fa-solid fa-xmark"></i></button>
             </div>
             <nav class="sidebar-nav">
-                <div class="studio-group-label first accent"><i class="fa-solid fa-store"></i> Addon Studio (Baru)</div>
-                <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog(); loadAdminVouchers();"><i class="fa-solid fa-boxes-stacked"></i> <span>Katalog Addon</span></a>
-                <a class="nav-item" id="nav-admin-orders" onclick="switchTab('admin', 'orders', this); loadAdminOrders();"><i class="fa-solid fa-bag-shopping"></i> <span>Pesanan Store</span></a>
-                <div class="studio-group-label amber"><i class="fa-solid fa-shield-halved"></i> Admin Suite (Lama)</div>
+                <div class="studio-group-label first accent"><i class="fa-solid fa-store"></i> <span class="lang-en">Addon Studio (New)</span><span class="lang-id">Addon Studio (Baru)</span></div>
+                <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog(); loadAdminVouchers();"><i class="fa-solid fa-boxes-stacked"></i> <span class="lang-en">Addon Catalog</span><span class="lang-id">Katalog Addon</span></a>
+                <a class="nav-item" id="nav-admin-orders" onclick="switchTab('admin', 'orders', this); loadAdminOrders();"><i class="fa-solid fa-bag-shopping"></i> <span class="lang-en">Store Orders</span><span class="lang-id">Pesanan Store</span></a>
+                <div class="studio-group-label amber"><i class="fa-solid fa-shield-halved"></i> <span class="lang-en">Admin Suite (Legacy)</span><span class="lang-id">Admin Suite (Lama)</span></div>
                 <a class="nav-item admin-active" onclick="switchTab('admin', 'publish', this)"><i
                         class="fa-solid fa-cloud-arrow-up"></i> <span class="lang-en">Publish Release</span><span
                         class="lang-id">Rilis Update Baru</span></a>

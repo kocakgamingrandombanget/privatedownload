@@ -299,20 +299,60 @@
     <script src="config.js">
         function applyToolsLang() {
             const isEn = window.HeraStore && HeraStore.getLang() === "en";
+            document.documentElement.lang = isEn ? "en" : "id";
             const btn = document.getElementById("langToggleBtn");
             if (btn) btn.textContent = isEn ? "EN ⇄ ID" : "ID ⇄ EN";
+            document.title = "Mini Tools | Heraclaus Addon Studio";
+
+            const navLinks = document.querySelectorAll(".nav-links a");
+            const navT = isEn ? ["Addon Catalog", "Mini Tools", "Portfolio", "Changelog", "Docs"] : ["Katalog Addon", "Mini Tools", "Portofolio", "Changelog", "Docs"];
+            navLinks.forEach((a, i) => { if (navT[i]) a.textContent = navT[i]; });
+            const mLinks = document.querySelectorAll("#mobileMenu a");
+            mLinks.forEach((a, i) => { if (navT[i]) a.textContent = navT[i]; });
+            const dashSpan = document.querySelector(".nav-actions .btn-primary span");
+            if (dashSpan) dashSpan.textContent = isEn ? "Account Dashboard" : "Dashboard Akun";
+
             const h1 = document.querySelector(".hero h1");
             const hp = document.querySelector(".hero p");
             const pill = document.querySelector(".hero .pill");
             if (h1) h1.textContent = isEn ? "Heraclaus Studio Mini Tools" : "Mini Tools Heraclaus Studio";
             if (hp) hp.textContent = isEn
-                ? "All utility tools previously on the homepage are now organized here — fast, lightweight, and directly in your browser."
+                ? "All utility tools previously on the homepage are now organized here — fast, lightweight, and running directly in your browser."
                 : "Semua alat bantu praktis yang dulu ada di halaman utama sekarang dirapikan di sini — cepat, ringan, dan langsung berjalan di browser tanpa instalasi.";
-            if (pill) pill.innerHTML = isEn ? '<i class="fa-solid fa-toolbox"></i> Creator & Developer Utilities' : '<i class="fa-solid fa-toolbox"></i> Utilitas Kreator & Developer';
-            const navLinks = document.querySelectorAll(".nav-links a");
-            if (navLinks[0]) navLinks[0].textContent = isEn ? "Addon Catalog" : "Katalog Addon";
-            if (navLinks[1]) navLinks[1].textContent = "Mini Tools";
-            if (navLinks[2]) navLinks[2].textContent = isEn ? "Portfolio" : "Portofolio";
+            if (pill) pill.innerHTML = isEn ? '<i class="fa-solid fa-toolbox"></i> Creator &amp; Developer Utilities' : '<i class="fa-solid fa-toolbox"></i> Utilitas Kreator &amp; Developer';
+
+            const chips = document.querySelectorAll("#filterBar .chip");
+            const chipT = isEn ? ["All", "Textures & UI", "Generators & Utility", "Services"] : ["Semua", "Teksture & UI", "Generator & Utility", "Layanan"];
+            chips.forEach((c, i) => { if (chipT[i]) c.textContent = chipT[i]; });
+
+            const cards = document.querySelectorAll("#toolsGrid .tool-card");
+            const cardData = isEn ? [
+                { badge: "Free", desc: "Design and export custom Unicode glyph sheets / icons for Minecraft Bedrock resource packs with instant preview.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Open Tool' },
+                { badge: "Free", desc: "Convert images or logos into clean pixel art textures ready to import into Minecraft, item icons, or server banners.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Open Tool' },
+                { badge: "Free", desc: "Organize, format, and convert JSON/JavaScript arrays faster for Minecraft Bedrock Script API development.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Open Tool' },
+                { badge: "Free", desc: "Creative visual and lighting utility to experiment with colors, palettes, and resource pack aesthetics.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Open Tool' },
+                { badge: "Service", desc: "Need a custom studio website, member portal, or server landing page like Heraclaus Digital? Check our web packages.", btn: '<i class="fa-solid fa-rocket"></i> View Service' }
+            ] : [
+                { badge: "Gratis", desc: "Desain dan ekspor Unicode glyph sheet / ikon kustom untuk resource pack Minecraft Bedrock, lengkap dengan preview instan.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool' },
+                { badge: "Gratis", desc: "Ubah gambar atau logo menjadi tekstur pixel art bersih yang siap diimpor ke Minecraft, ikon item, atau banner server.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool' },
+                { badge: "Gratis", desc: "Bantu susun, rapikan, dan konversi array JSON/JavaScript untuk kebutuhan Script API addon Minecraft Bedrock lebih cepat.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool' },
+                { badge: "Gratis", desc: "Utilitas visual dan pencahayaan kreatif untuk eksperimen warna, palet, dan preview estetika resource pack.", btn: '<i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool' },
+                { badge: "Layanan", desc: "Butuh website studio, portal member, atau landing page server custom seperti Heraclaus Digital? Lihat paket pembuatan web kami.", btn: '<i class="fa-solid fa-rocket"></i> Lihat Layanan' }
+            ];
+            cards.forEach((card, i) => {
+                if (!cardData[i]) return;
+                const b = card.querySelector(".tool-badge");
+                const p = card.querySelector("p");
+                const a = card.querySelector("a.btn");
+                if (b) b.textContent = cardData[i].badge;
+                if (p) p.textContent = cardData[i].desc;
+                if (a) a.innerHTML = cardData[i].btn;
+            });
+
+            const fLinks = document.querySelectorAll("footer a");
+            if (fLinks[0]) fLinks[0].textContent = isEn ? "Home" : "Beranda";
+            if (fLinks[1]) fLinks[1].textContent = isEn ? "Privacy" : "Privasi";
+            if (fLinks[2]) fLinks[2].textContent = isEn ? "Terms" : "Ketentuan";
         }
         function toggleStudioLang() {
             if (!window.HeraStore) return;

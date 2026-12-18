@@ -507,14 +507,68 @@
         
         function applyPayLang() {
             const isEn = window.HeraStore && HeraStore.getLang() === "en";
+            document.documentElement.lang = isEn ? "en" : "id";
             const btn = document.getElementById("langToggleBtn");
             if (btn) btn.textContent = isEn ? "EN ⇄ ID" : "ID ⇄ EN";
+            document.title = isEn ? "Addon Checkout | Heraclaus Studio" : "Checkout Addon | Heraclaus Studio";
+
+            const backBtn = document.querySelector('.navbar a.btn-ghost');
+            if (backBtn) backBtn.innerHTML = isEn ? '<i class="fa-solid fa-arrow-left"></i> Back to Catalog' : '<i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog';
+
             const h1 = document.querySelector(".page-head h1");
             const hp = document.querySelector(".page-head p");
             if (h1) h1.textContent = isEn ? "Addon Checkout" : "Checkout Addon";
             if (hp) hp.textContent = isEn
                 ? "Purchase 1 or multiple addons in a single payment. Once approved by admin, all addons are automatically added to your Library."
                 : "Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Setelah admin ACC, seluruh addon otomatis masuk ke Library akun kamu.";
+
+            const cardH2s = document.querySelectorAll(".card h2");
+            if (cardH2s[0]) cardH2s[0].innerHTML = isEn ? '<i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Payment Details' : '<i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran';
+            if (cardH2s[1]) cardH2s[1].innerHTML = isEn ? '<i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Addon Summary' : '<i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon';
+
+            const labels = document.querySelectorAll("#guestBox .field label");
+            if (labels[0]) labels[0].textContent = isEn ? "Gamertag / Name *" : "Gamertag / Nama *";
+            if (labels[1]) labels[1].textContent = isEn ? "Discord (optional)" : "Discord (opsional)";
+            if (labels[2]) labels[2].textContent = isEn ? "Active Email *" : "Email Aktif *";
+            if (labels[3]) labels[3].textContent = isEn ? "New Account Password *" : "Password Akun Baru *";
+
+            const gtBanner = document.querySelector("#guestBox > div:first-child");
+            if (gtBanner) gtBanner.innerHTML = isEn
+                ? '<span>Already have an existing or Free Account?</span><a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Sign in for quick checkout →</a>'
+                : '<span>Sudah punya akun lama / Free Account?</span><a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>';
+
+            const payLabels = document.querySelectorAll(".card .field > label");
+            payLabels.forEach(lbl => {
+                if (lbl.textContent.includes("Metode") || lbl.textContent.includes("Payment Method")) {
+                    lbl.textContent = isEn ? "Select Payment Method *" : "Pilih Jenis Metode Pembayaran *";
+                }
+                if (lbl.textContent.includes("Upload Bukti") || lbl.textContent.includes("Payment Receipt")) {
+                    lbl.textContent = isEn ? "Upload Payment Receipt (PNG / JPG / WEBP, max. 3 MB) *" : "Upload Bukti Pembayaran (PNG / JPG / WEBP, maks. 3 MB) *";
+                }
+            });
+
+            const payOpts = document.querySelectorAll("#payMethods .pay-opt");
+            if (payOpts[1]) payOpts[1].innerHTML = isEn ? '<i class="fa-solid fa-building-columns"></i> Bank Transfer' : '<i class="fa-solid fa-building-columns"></i> Transfer Bank';
+
+            const upLbl = document.getElementById("uploadLabel");
+            if (upLbl && !receiptBase64) upLbl.textContent = isEn ? "Click to select receipt image" : "Klik untuk pilih gambar bukti transfer";
+
+            const submitBtn = document.getElementById("submitBtn");
+            if (submitBtn && !submitBtn.disabled) submitBtn.innerHTML = isEn ? '<i class="fa-solid fa-paper-plane"></i> Submit Order &amp; Receipt' : '<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar';
+
+            const vInput = document.getElementById("voucherInput");
+            if (vInput) vInput.placeholder = isEn ? "Example: HERA10" : "Contoh: HERA10";
+            const vBtn = vInput ? vInput.nextElementSibling : null;
+            if (vBtn) vBtn.textContent = isEn ? "Apply" : "Pakai";
+
+            const totalSpan = document.querySelector(".total-box span");
+            if (totalSpan) totalSpan.textContent = isEn ? "Total Payment" : "Total Pembayaran";
+            const addMore = document.querySelector('aside a.btn-ghost');
+            if (addMore) addMore.innerHTML = isEn ? '<i class="fa-solid fa-plus"></i> Add More Addons' : '<i class="fa-solid fa-plus"></i> Tambah Addon Lain';
+            const gwNote = document.querySelector(".gateway-note");
+            if (gwNote) gwNote.innerHTML = isEn
+                ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Multi-item checkout ready for seamless payment gateway integration.'
+                : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Sistem checkout ini sudah disiapkan mendukung multi-item agar nantinya mudah dihubungkan ke payment gateway otomatis.';
         }
         function togglePayLang() {
             if (!window.HeraStore) return;
