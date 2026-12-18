@@ -296,13 +296,19 @@
         </div>
     </footer>
 
-    <script src="config.js">
+    <script src="config.js"></script>
+    <script src="store-utils.js"></script>
+    <script>
         function applyToolsLang() {
             const isEn = window.HeraStore && HeraStore.getLang() === "en";
             document.documentElement.lang = isEn ? "en" : "id";
             const btn = document.getElementById("langToggleBtn");
             if (btn) btn.textContent = isEn ? "EN ⇄ ID" : "ID ⇄ EN";
-            document.title = "Mini Tools | Heraclaus Addon Studio";
+            document.title = isEn ? "Mini Tools | Heraclaus Addon Studio" : "Mini Tools | Heraclaus Addon Studio";
+            const metaDescription = document.querySelector('meta[name="description"]');
+            if (metaDescription) metaDescription.content = isEn
+                ? "Free creator tools from Heraclaus Digital for Minecraft Bedrock creators and developers."
+                : "Koleksi mini tools gratis dari Heraclaus Digital untuk kreator Minecraft Bedrock & developer.";
 
             const navLinks = document.querySelectorAll(".nav-links a");
             const navT = isEn ? ["Addon Catalog", "Mini Tools", "Portfolio", "Changelog", "Docs"] : ["Katalog Addon", "Mini Tools", "Portofolio", "Changelog", "Docs"];
@@ -360,9 +366,8 @@
             applyToolsLang();
         }
         applyToolsLang();
-    
+
     </script>
-    <script src="store-utils.js"></script>
     <script>
         document.querySelectorAll('#filterBar .chip').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -375,5 +380,6 @@
             });
         });
     </script>
+    <script src="site-language.js"></script>
 </body>
 </html>

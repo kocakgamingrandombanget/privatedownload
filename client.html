@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="UTF-8">
@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 
@@ -1168,11 +1168,11 @@
             .license-overview { align-items:stretch; }
             .license-overview-action { width:100%; justify-content:center; }
             .desktop-only { display: none !important; }
-            
+
             .dashboard-wrapper.active {
                 flex-direction: column;
             }
-            
+
             .sidebar {
                 position: fixed;
                 top: 0;
@@ -1189,18 +1189,18 @@
             .sidebar.show {
                 transform: translateX(0) !important;
             }
-            
+
             .mobile-toggle {
                 display: inline-block !important;
             }
-            
+
             .content-body { padding: 1rem; }
-            
+
             .history-table th:nth-child(3),
             .history-table td:nth-child(3) {
                 display: none;
             }
-            
+
             .chat-bubble { max-width: 90%; }
 
             /* Fix inline grids inside modals and fields for mobile view */
@@ -1300,7 +1300,7 @@
 
 </head>
 
-<body class="lang-en">
+<body class="lang-id">
 
     <div class="ambient-bg">
         <div class="blob blob-1"></div>
@@ -1311,15 +1311,15 @@
     <div class="modal-overlay" id="owner-binding-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="owner-binding-confirm-title" aria-hidden="true">
         <div class="modal-card" style="max-width:29rem;">
             <div class="modal-header">
-                <h2 id="owner-binding-confirm-title" class="font-outfit" style="margin:0;font-size:1.3rem;color:#fff;"><i class="fa-solid fa-shield-halved" style="color:#c4b5fd;margin-right:.5rem;"></i>Confirm Google Owner</h2>
+                <h2 id="owner-binding-confirm-title" class="font-outfit" style="margin:0;font-size:1.3rem;color:#fff;"><i class="fa-solid fa-shield-halved" style="color:#c4b5fd;margin-right:.5rem;"></i><span class="lang-en">Confirm Google Owner</span><span class="lang-id">Konfirmasi Google Owner</span></h2>
             </div>
             <div class="modal-body">
                 <p id="owner-binding-confirm-description" style="color:var(--text-secondary);font-size:.88rem;line-height:1.6;"></p>
                 <strong id="owner-binding-confirm-email" style="color:#fff;overflow-wrap:anywhere;"></strong>
                 <p id="owner-binding-confirm-warning" style="font-size:.82rem;color:#fbbf24;"></p>
                 <div style="display:flex;justify-content:flex-end;gap:.75rem;flex-wrap:wrap;margin-top:1rem;">
-                    <button type="button" class="btn btn-secondary" id="owner-binding-cancel">Cancel</button>
-                    <button type="button" class="btn btn-primary" id="owner-binding-accept">Confirm Owner</button>
+                    <button type="button" class="btn btn-secondary" id="owner-binding-cancel"><span class="lang-en">Cancel</span><span class="lang-id">Batal</span></button>
+                    <button type="button" class="btn btn-primary" id="owner-binding-accept"><span class="lang-en">Confirm Owner</span><span class="lang-id">Konfirmasi Owner</span></button>
                 </div>
             </div>
         </div>
@@ -1424,7 +1424,7 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i> 
+                        <label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
                         </label>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
@@ -1448,7 +1448,7 @@
                 style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
                 <i class="fa-solid fa-code text-gradient mr-1"></i> Heraclaus <span class="desktop-only"
                     style="color: var(--text-muted); font-weight: 500; font-family: 'Inter'; font-size: 0.85rem; margin-left: 0.25rem;">|
-                    Client Portal</span>
+                    <span class="lang-en">Client Portal</span><span class="lang-id">Portal Klien</span></span>
             </a>
 
             <div class="nav-actions">
@@ -1476,7 +1476,7 @@
                 <span class="lang-en">Login using your Email and Portal Key.</span>
                 <span class="lang-id">Masuk menggunakan Email dan Kunci Portal Anda.</span>
             </p>
-            
+
             <div class="auth-mode-tabs">
                 <button type="button" class="auth-mode-btn active" id="btnModeLogin" onclick="toggleMemberAuthMode('login')">
                     <i class="fa-solid fa-right-to-bracket"></i> <span class="lang-en">Sign In</span><span class="lang-id">Masuk Akun</span>
@@ -1537,12 +1537,12 @@
                 <div id="login-msg" class="msg-box msg-error"></div>
             </form>
             <div id="google-login-wrapper">
-                <div style="display:flex;align-items:center;gap:12px;margin:1.2rem 0 .85rem;color:var(--text-muted);font-size:.7rem;"><span style="flex:1;height:1px;background:var(--border-light);"></span>OR / ATAU<span style="flex:1;height:1px;background:var(--border-light);"></span></div>
+                <div style="display:flex;align-items:center;gap:12px;margin:1.2rem 0 .85rem;color:var(--text-muted);font-size:.7rem;"><span style="flex:1;height:1px;background:var(--border-light);"></span><span class="lang-en">OR</span><span class="lang-id">ATAU</span><span style="flex:1;height:1px;background:var(--border-light);"></span></div>
                 <div id="google-login-button" style="display:flex;justify-content:center;min-height:42px;"></div>
                 <p style="text-align:center;font-size:.69rem;color:var(--text-muted);margin-top:.65rem;line-height:1.5;"><span class="lang-en">Use your linked Google account. Owner access is recognized automatically; member accounts must be linked from the dashboard first.</span><span class="lang-id">Gunakan akun Google yang terhubung. Akses Owner dikenali otomatis; akun member harus dihubungkan melalui dashboard terlebih dahulu.</span></p>
             </div>
             <p id="login-backend-warning" role="alert" style="display:none;color:#fda4af;text-align:center;font-size:.76rem;line-height:1.55;margin-top:.8rem;"></p>
-            <p style="font-size:.62rem;color:var(--text-muted);text-align:center;margin-top:.8rem;opacity:.7;">Portal Security v6.3</p>
+            <p style="font-size:.62rem;color:var(--text-muted);text-align:center;margin-top:.8rem;opacity:.7;"><span class="lang-en">Portal Security v6.3</span><span class="lang-id">Keamanan Portal v6.3</span></p>
         </div>
 
         <div class="auth-container" id="admin-login-box" style="border-top: 3px solid var(--accent-admin);">
@@ -1580,7 +1580,7 @@
         </div>
 
         <div class="login-footer">
-            <p>© 2026 Heraclaus. Secure Access.</p>
+            <p>© 2026 Heraclaus. <span class="lang-en">Secure Access.</span><span class="lang-id">Akses Aman.</span></p>
         </div>
     </main>
 
@@ -1646,20 +1646,20 @@
                         <div style="font-weight: 600; font-size: 0.85rem; color: #fff; line-height: 1.2;"
                             id="top-gamertag">Player</div>
                         <div style="font-size: 0.7rem; color: var(--accent-success); font-weight: 500;"><i
-                                class="fa-solid fa-circle-check" style="font-size: 0.6rem;"></i> Pro Member</div>
+                                class="fa-solid fa-circle-check" style="font-size: 0.6rem;"></i> <span class="lang-en">Pro Member</span><span class="lang-id">Member Pro</span></div>
                     </div>
                     <div class="avatar-mini" id="top-avatar">P</div>
                 </div>
             </header>
 
             <div class="content-body">
-                
+
                 <div id="tab-user-library" class="tab-content">
                     <div class="studio-tier-banner">
                         <div>
-                            <div style="font-size:0.75rem; color:#94a3b8; text-transform:uppercase; font-weight:700;">Dashboard Akun</div>
+                            <div style="font-size:0.75rem; color:#94a3b8; text-transform:uppercase; font-weight:700;"><span class="lang-en">Account Dashboard</span><span class="lang-id">Dashboard Akun</span></div>
                             <h2 style="margin:2px 0; font-size:1.3rem;"><span class="lang-en">My Addon Library</span><span class="lang-id">Library Addon Saya</span></h2>
-                            <div style="font-size:0.84rem; color:#cbd5e1;" id="memberTierDesc">Memuat status akun &amp; koleksi addon...</div>
+                            <div style="font-size:0.84rem; color:#cbd5e1;" id="memberTierDesc"><span class="lang-en">Loading account status &amp; addon collection...</span><span class="lang-id">Memuat status akun &amp; koleksi addon...</span></div>
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap;">
                             <span class="studio-badge owned" id="memberTierBadge">MEMBER</span>
@@ -1667,11 +1667,11 @@
                         </div>
                     </div>
                     <div id="memberLibraryGrid" class="studio-lib-grid">
-                        <div style="color:#94a3b8; font-size:0.9rem;">Memuat library...</div>
+                        <div style="color:#94a3b8; font-size:0.9rem;"><span class="lang-en">Loading library...</span><span class="lang-id">Memuat library...</span></div>
                     </div>
                     <div style="margin-top:26px;">
                         <h3 style="font-size:1.05rem; margin-bottom:6px;"><i class="fa-solid fa-gift" style="color:#6ee7b7; margin-right:6px;"></i> <span class="lang-en">Unclaimed Free Addons</span><span class="lang-id">Addon Gratis Belum Diklaim</span></h3>
-                        <p style="font-size:0.84rem; color:#94a3b8; margin-bottom:10px;">Cukup klik Klaim, otomatis masuk ke Library tanpa perlu bikin akun baru.</p>
+                        <p style="font-size:0.84rem; color:#94a3b8; margin-bottom:10px;"><span class="lang-en">Just click Claim and the addon will be added to your Library. No new account is needed.</span><span class="lang-id">Cukup klik Klaim, otomatis masuk ke Library tanpa perlu bikin akun baru.</span></p>
                         <div id="memberFreeClaimGrid" class="studio-lib-grid"></div>
                     </div>
                 </div>
@@ -1680,12 +1680,12 @@
                     <div class="studio-tier-banner">
                         <div>
                             <h2 style="margin:0; font-size:1.25rem;"><span class="lang-en">Addon Order History</span><span class="lang-id">Riwayat Pesanan Addon</span></h2>
-                            <div style="font-size:0.84rem; color:#cbd5e1;">Setelah admin ACC pembayaran, seluruh addon otomatis masuk ke Library.</div>
+                            <div style="font-size:0.84rem; color:#cbd5e1;"><span class="lang-en">After the admin approves payment, all addons are automatically added to your Library.</span><span class="lang-id">Setelah admin ACC pembayaran, seluruh addon otomatis masuk ke Library.</span></div>
                         </div>
                         <a href="index.html#katalog" class="studio-btn"><i class="fa-solid fa-plus"></i> <span class="lang-en">Buy Addons</span><span class="lang-id">Beli Addon</span></a>
                     </div>
                     <div id="memberOrdersBox" style="display:flex; flex-direction:column; gap:12px;">
-                        <div style="color:#94a3b8; font-size:0.9rem;">Memuat pesanan...</div>
+                        <div style="color:#94a3b8; font-size:0.9rem;"><span class="lang-en">Loading orders...</span><span class="lang-id">Memuat pesanan...</span></div>
                     </div>
                 </div>
 
@@ -1826,7 +1826,7 @@
                             <span style="background:rgba(16,185,129,.13);color:#72e9ad;border:1px solid rgba(16,185,129,.3);border-radius:999px;padding:.38rem .72rem;font-size:.72rem;font-weight:750;"><i class="fa-solid fa-circle-check"></i> <span class="lang-en">ACTIVE</span><span class="lang-id">AKTIF</span></span>
                         </div>
                         <span class="license-label"><span class="lang-en">Your activation key</span><span class="lang-id">Kunci aktivasi milikmu</span></span>
-                        <div id="display-key" class="license-key-value" role="textbox" aria-readonly="true" tabindex="0">Loading...</div>
+                        <div id="display-key" class="license-key-value" role="textbox" aria-readonly="true" tabindex="0"><span class="lang-en">Loading...</span><span class="lang-id">Memuat...</span></div>
                         <button type="button" onclick="copyLicenseKey()" id="copy-license-button" class="btn btn-gradient license-copy-button"><i class="fa-regular fa-copy"></i><span class="lang-en">Copy License Key</span><span class="lang-id">Salin Kunci Lisensi</span></button>
                         <div class="license-guidance"><i class="fa-solid fa-circle-info" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Copy the key above, open Minecraft, then enter it when Admin Suite asks for your license. This is <b>not</b> your portal login password. Keep it private.</span><span class="lang-id">Salin kode di atas, buka Minecraft, lalu masukkan saat Admin Suite meminta lisensi. Kode ini <b>berbeda</b> dari kata sandi login portal. Jangan bagikan kepada orang lain.</span></div></div>
                     </div>
@@ -1978,7 +1978,7 @@
                     </h3>
                     <div class="list-box" id="user-server-list">
                         <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;"><i
-                                class="fa-solid fa-circle-notch fa-spin"></i> Loading your server data...</div>
+                                class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading your server data...</span><span class="lang-id">Memuat data server Anda...</span></div>
                     </div>
                 </div>
 
@@ -2013,7 +2013,7 @@
 
                         <div class="chat-container" id="user-chat-box">
                             <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.8rem;">
-                                <i class="fa-solid fa-circle-notch fa-spin"></i> Loading chat...</div>
+                                <i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading chat...</span><span class="lang-id">Memuat obrolan...</span></div>
                         </div>
 
                         <form class="chat-input-area" id="user-chat-form">
@@ -2029,13 +2029,13 @@
                         <span class="lang-en">Profile Settings</span><span class="lang-id">Pengaturan Profil</span>
                     </h2>
                     <div class="profile-grid">
-                        <div class="profile-field"><label>Gamertag (Xbox/Minecraft)</label>
-                            <div class="value" id="profile-gamertag">Loading...</div>
+                        <div class="profile-field"><label><span class="lang-en">Gamertag (Xbox/Minecraft)</span><span class="lang-id">Gamertag (Xbox/Minecraft)</span></label>
+                            <div class="value" id="profile-gamertag"><span class="lang-en">Loading...</span><span class="lang-id">Memuat...</span></div>
                         </div>
                         <div class="profile-field">
                             <label><span class="lang-en">Account Email</span><span class="lang-id">Email
                                     Akun</span></label>
-                            <div class="value" id="profile-email" style="font-family: monospace;">Loading...</div>
+                            <div class="value" id="profile-email" style="font-family: monospace;"><span class="lang-en">Loading...</span><span class="lang-id">Memuat...</span></div>
                         </div>
                         <div class="profile-field">
                             <label><span class="lang-en">Account Status</span><span class="lang-id">Status
@@ -2080,8 +2080,8 @@
                     <h3 class="font-outfit" style="margin-top:2.5rem;margin-bottom:1rem;font-size:1.25rem;color:#fff;border-bottom:1px solid var(--border-light);padding-bottom:.5rem;max-width:36rem;"><i class="fa-brands fa-google" style="color:#c4b5fd;margin-right:.45rem;"></i><span class="lang-en">Google Account Linking</span><span class="lang-id">Hubungkan Akun Google</span></h3>
                     <div class="profile-field" style="max-width:36rem;padding:1.2rem;border:1px solid var(--border-light);border-radius:12px;background:rgba(255,255,255,.025);">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.75rem;">
-                            <div><div style="font-weight:700;color:#fff;font-size:.9rem;"><span class="lang-en">Connected Google Account</span><span class="lang-id">Akun Google Terhubung</span></div><div id="google-link-status" style="color:var(--text-muted);font-size:.76rem;margin-top:.25rem;overflow-wrap:anywhere;">Not connected</div></div>
-                            <span id="google-link-badge" style="font-size:.68rem;font-weight:700;border:1px solid rgba(245,158,11,.3);border-radius:6px;padding:5px 9px;color:#fbbf24;">UNLINKED</span>
+                            <div><div style="font-weight:700;color:#fff;font-size:.9rem;"><span class="lang-en">Connected Google Account</span><span class="lang-id">Akun Google Terhubung</span></div><div id="google-link-status" style="color:var(--text-muted);font-size:.76rem;margin-top:.25rem;overflow-wrap:anywhere;"><span class="lang-en">Not connected</span><span class="lang-id">Belum terhubung</span></div></div>
+                            <span id="google-link-badge" style="font-size:.68rem;font-weight:700;border:1px solid rgba(245,158,11,.3);border-radius:6px;padding:5px 9px;color:#fbbf24;"><span class="lang-en">UNLINKED</span><span class="lang-id">BELUM TERHUBUNG</span></span>
                         </div>
                         <p style="color:var(--text-secondary);font-size:.78rem;margin-bottom:1rem;"><span class="lang-en">Link Google to your existing Heraclaus account for an additional sign-in option. Google registration is disabled.</span><span class="lang-id">Hubungkan Google ke akun Heraclaus yang sudah ada untuk login tambahan. Pendaftaran melalui Google tidak tersedia.</span></p>
                         <div class="form-group"><label><span class="lang-en">Confirm Current Portal Password</span><span class="lang-id">Konfirmasi Password Portal Saat Ini</span></label><input type="password" id="google-portal-key" autocomplete="current-password" placeholder="HRC-XXXXX" /></div>
@@ -2152,8 +2152,8 @@
 
                 <div class="user-profile-mini">
                     <div style="text-align: right;" class="desktop-only">
-                        <div style="font-weight: 600; font-size: 0.85rem; color: #fff;">System Admin</div>
-                        <div style="font-size: 0.7rem; color: var(--accent-admin); font-weight: 500;">God Mode</div>
+                        <div style="font-weight: 600; font-size: 0.85rem; color: #fff;"><span class="lang-en">System Admin</span><span class="lang-id">Admin Sistem</span></div>
+                        <div style="font-size: 0.7rem; color: var(--accent-admin); font-weight: 500;"><span class="lang-en">God Mode</span><span class="lang-id">Mode Dewa</span></div>
                     </div>
                     <div class="avatar-mini admin"><i class="fa-solid fa-bolt"></i></div>
                 </div>
@@ -2163,7 +2163,7 @@
                 <div id="tab-admin-owner" class="tab-content">
                     <h2 class="section-title font-outfit"><i class="fa-solid fa-shield-halved" style="color:#c4b5fd;margin-right:.5rem;"></i><span class="lang-en">Owner Security</span><span class="lang-id">Keamanan Owner</span></h2>
                     <div class="profile-field" style="max-width:38rem;padding:1.5rem;border:1px solid var(--border-light);border-radius:14px;background:rgba(139,92,246,.035);">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;"><strong style="color:#fff;"><span class="lang-en">Heraclaus Owner Google</span><span class="lang-id">Google Owner Heraclaus</span></strong><span id="owner-google-badge" style="font-size:.7rem;color:#fbbf24;">NOT LINKED</span></div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;"><strong style="color:#fff;"><span class="lang-en">Heraclaus Owner Google</span><span class="lang-id">Google Owner Heraclaus</span></strong><span id="owner-google-badge" style="font-size:.7rem;color:#fbbf24;"><span class="lang-en">NOT LINKED</span><span class="lang-id">BELUM TERHUBUNG</span></span></div>
                         <p id="owner-google-status" style="color:var(--text-secondary);font-size:.82rem;margin:.75rem 0 1rem;"><span class="lang-en">One-time binding has not been completed.</span><span class="lang-id">Binding satu kali belum diselesaikan.</span></p>
                         <div id="owner-google-setup">
                             <p style="color:var(--text-secondary);font-size:.8rem;margin-bottom:.9rem;"><span class="lang-en">Confirm your existing admin password, then select the Google account you want to permanently authorize. This cannot be changed from the dashboard after binding.</span><span class="lang-id">Konfirmasi password admin lama, lalu pilih akun Google yang akan diberi akses permanen. Setelah terhubung, akun ini tidak bisa diganti dari dashboard.</span></p>
@@ -2174,131 +2174,131 @@
                         <p style="font-size:.72rem;color:var(--text-muted);margin-top:1rem;"><i class="fa-solid fa-lock"></i> <span class="lang-en">Google-only sign-in activates only after verification succeeds.</span><span class="lang-id">Login Google-only baru aktif setelah verifikasi berhasil.</span></p>
                     </div>
                 </div>
-                
+
                 <div id="tab-admin-catalog" class="tab-content">
                     <div class="panel-card" style="margin-bottom:18px;">
-                        <h2 style="margin-top:0;"><i class="fa-solid fa-boxes-stacked" style="color:#a5b4fc; margin-right:6px;"></i> Manajemen Katalog Addon Studio</h2>
-                        <p style="font-size:0.86rem; color:#94a3b8; margin-bottom:16px;">Tambahkan, edit, atau atur banner carousel untuk addon gratis maupun premium. Terpisah dari manajemen Admin Suite lama.</p>
+                        <h2 style="margin-top:0;"><i class="fa-solid fa-boxes-stacked" style="color:#a5b4fc; margin-right:6px;"></i> <span class="lang-en">Studio Addon Catalog Management</span><span class="lang-id">Manajemen Katalog Addon Studio</span></h2>
+                        <p style="font-size:0.86rem; color:#94a3b8; margin-bottom:16px;"><span class="lang-en">Add, edit, or manage carousel banners for free and premium addons. This is separate from the legacy Admin Suite management.</span><span class="lang-id">Tambahkan, edit, atau atur banner carousel untuk addon gratis maupun premium. Terpisah dari manajemen Admin Suite lama.</span></p>
                         <form id="admin-addon-form" class="studio-form-grid">
                             <input type="hidden" id="adm-addon-id">
                             <div class="studio-field">
-                                <label>Judul Addon *</label>
+                                <label><span class="lang-en">Addon Title *</span><span class="lang-id">Judul Addon *</span></label>
                                 <input type="text" id="adm-addon-title" required placeholder="Contoh: Hera Region Guard">
                             </div>
                             <div class="studio-field">
-                                <label>Slug URL (opsional)</label>
+                                <label><span class="lang-en">URL Slug (optional)</span><span class="lang-id">Slug URL (opsional)</span></label>
                                 <input type="text" id="adm-addon-slug" placeholder="hera-region-guard">
                             </div>
                             <div class="studio-field">
-                                <label>Kategori</label>
+                                <label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
                                 <select id="adm-addon-cat">
-                                    <option value="Utility">Utility</option>
-                                    <option value="Gameplay">Gameplay</option>
-                                    <option value="Visual">Visual</option>
-                                    <option value="UI">UI</option>
-                                    <option value="Suite">Suite</option>
+                                    <option value="Utility" data-en="Utility" data-id="Utilitas">Utility</option>
+                                    <option value="Gameplay" data-en="Gameplay" data-id="Gameplay">Gameplay</option>
+                                    <option value="Visual" data-en="Visual" data-id="Visual">Visual</option>
+                                    <option value="UI" data-en="UI" data-id="Antarmuka">UI</option>
+                                    <option value="Suite" data-en="Suite" data-id="Suite">Suite</option>
                                 </select>
                             </div>
                             <div class="studio-field">
-                                <label>Tipe Addon</label>
+                                <label><span class="lang-en">Addon Type</span><span class="lang-id">Tipe Addon</span></label>
                                 <select id="adm-addon-type">
-                                    <option value="FREE">FREE (Gratis - Klaim Langsung)</option>
-                                    <option value="PAID">PAID (Premium - Checkout)</option>
+                                    <option value="FREE" data-en="FREE (Claim Free)" data-id="FREE (Klaim Gratis)">FREE (Claim Free)</option>
+                                    <option value="PAID" data-en="PAID (Premium - Checkout)" data-id="PAID (Premium - Checkout)">PAID (Premium - Checkout)</option>
                                 </select>
                             </div>
                             <div class="studio-field">
-                                <label>Harga IDR</label>
+                                <label><span class="lang-en">Price (IDR)</span><span class="lang-id">Harga IDR</span></label>
                                 <input type="number" id="adm-addon-price-idr" min="0" value="0">
                             </div>
                             <div class="studio-field">
-                                <label>Harga Diskon IDR (0 = tidak diskon)</label>
+                                <label><span class="lang-en">Discounted Price (IDR; 0 = no discount)</span><span class="lang-id">Harga Diskon IDR (0 = tidak diskon)</span></label>
                                 <input type="number" id="adm-addon-disc-idr" min="0" value="0">
                             </div>
                             <div class="studio-field">
-                                <label>Harga USD</label>
+                                <label><span class="lang-en">Price (USD)</span><span class="lang-id">Harga USD</span></label>
                                 <input type="number" id="adm-addon-price-usd" min="0" step="0.01" value="0">
                             </div>
                             <div class="studio-field">
-                                <label>Versi Addon</label>
+                                <label><span class="lang-en">Addon Version</span><span class="lang-id">Versi Addon</span></label>
                                 <input type="text" id="adm-addon-version" value="v1.0">
                             </div>
                             <div class="studio-field">
-                                <label>Kompatibilitas MC</label>
+                                <label><span class="lang-en">Minecraft Compatibility</span><span class="lang-id">Kompatibilitas MC</span></label>
                                 <input type="text" id="adm-addon-mc" value="1.21+">
                             </div>
                             <div class="studio-field">
-                                <label>URL Thumbnail Card</label>
+                                <label><span class="lang-en">Card Thumbnail URL</span><span class="lang-id">URL Thumbnail Card</span></label>
                                 <input type="url" id="adm-addon-img" placeholder="https://...">
                             </div>
                             <div class="studio-field">
-                                <label>URL Banner Carousel</label>
+                                <label><span class="lang-en">Carousel Banner URL</span><span class="lang-id">URL Banner Carousel</span></label>
                                 <input type="url" id="adm-addon-banner" placeholder="https://...">
                             </div>
                             <div class="studio-field full">
-                                <label>URL Download / File</label>
+                                <label><span class="lang-en">Download / File URL</span><span class="lang-id">URL Download / File</span></label>
                                 <input type="text" id="adm-addon-download" placeholder="https://... atau client.html">
                             </div>
                             <div class="studio-field full">
-                                <label>Ringkasan Singkat (Subtitle)</label>
+                                <label><span class="lang-en">Short Summary (Subtitle)</span><span class="lang-id">Ringkasan Singkat (Subtitle)</span></label>
                                 <input type="text" id="adm-addon-subtitle" placeholder="1 kalimat singkat untuk card & banner">
                             </div>
                             <div class="studio-field full">
-                                <label>Deskripsi Lengkap</label>
+                                <label><span class="lang-en">Full Description</span><span class="lang-id">Deskripsi Lengkap</span></label>
                                 <textarea id="adm-addon-desc" placeholder="Jelaskan fitur utama addon..."></textarea>
                             </div>
                             <div class="studio-field full">
-                                <label>Tags (pisahkan koma)</label>
+                                <label><span class="lang-en">Tags (comma separated)</span><span class="lang-id">Tags (pisahkan koma)</span></label>
                                 <input type="text" id="adm-addon-tags" placeholder="SMP, Ringan, Mobile Friendly">
                             </div>
                             <div class="studio-field full studio-check-row">
-                                <label><input type="checkbox" id="adm-addon-featured"> Tampilkan di Banner Carousel</label>
-                                <label><input type="checkbox" id="adm-addon-suite"> Otomatis Owned untuk Member Suite Lama</label>
-                                <label><input type="checkbox" id="adm-addon-active" checked> Aktif di Katalog</label>
+                                <label><input type="checkbox" id="adm-addon-featured"> <span class="lang-en">Show in Carousel Banner</span><span class="lang-id">Tampilkan di Banner Carousel</span></label>
+                                <label><input type="checkbox" id="adm-addon-suite"> <span class="lang-en">Automatically Owned by Legacy Suite Members</span><span class="lang-id">Otomatis Owned untuk Member Suite Lama</span></label>
+                                <label><input type="checkbox" id="adm-addon-active" checked> <span class="lang-en">Active in Catalog</span><span class="lang-id">Aktif di Katalog</span></label>
                             </div>
                             <div class="studio-field full" style="display:flex; gap:10px; flex-wrap:wrap;">
-                                <button type="submit" class="studio-btn primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Addon</button>
-                                <button type="button" class="studio-btn" onclick="resetAdminAddonForm()">Reset Form</button>
+                                <button type="submit" class="studio-btn primary"><i class="fa-solid fa-floppy-disk"></i><span class="lang-en">Save Addon</span><span class="lang-id">Simpan Addon</span></button>
+                                <button type="button" class="studio-btn" onclick="resetAdminAddonForm()"><span class="lang-en">Reset Form</span><span class="lang-id">Reset Form</span></button>
                             </div>
                         </form>
                     </div>
                     <div class="panel-card">
-                        <h3 style="margin-top:0;">Daftar Katalog Addon</h3>
+                        <h3 style="margin-top:0;"><span class="lang-en">Addon Catalog</span><span class="lang-id">Daftar Katalog Addon</span></h3>
                         <div id="adminCatalogList" class="studio-lib-grid">
-                            <div style="color:#94a3b8;">Memuat katalog...</div>
+                            <div style="color:#94a3b8;"><span class="lang-en">Loading catalog...</span><span class="lang-id">Memuat katalog...</span></div>
                         </div>
                     </div>
                     <div class="panel-card" style="margin-top:18px;">
-                        <h3 style="margin-top:0;"><i class="fa-solid fa-ticket" style="color:#f43f5e; margin-right:6px;"></i> Manajemen Kode Voucher &amp; Promo</h3>
+                        <h3 style="margin-top:0;"><i class="fa-solid fa-ticket" style="color:#f43f5e; margin-right:6px;"></i> <span class="lang-en">Voucher &amp; Promotion Management</span><span class="lang-id">Manajemen Kode Voucher &amp; Promo</span></h3>
                         <form id="admin-voucher-form" class="studio-form-grid" style="margin-bottom:14px;">
                             <div class="studio-field">
-                                <label>Kode Voucher *</label>
+                                <label><span class="lang-en">Voucher Code *</span><span class="lang-id">Kode Voucher *</span></label>
                                 <input type="text" id="v-code" required placeholder="Contoh: HERA20" style="text-transform:uppercase;">
                             </div>
                             <div class="studio-field">
-                                <label>Jenis Potongan</label>
+                                <label><span class="lang-en">Discount Type</span><span class="lang-id">Jenis Potongan</span></label>
                                 <select id="v-type">
-                                    <option value="PERCENT">Persen (%)</option>
-                                    <option value="FIXED">Nominal Tetap (IDR)</option>
+                                    <option value="PERCENT" data-en="Percent (%)" data-id="Persen (%)">Percent (%)</option>
+                                    <option value="FIXED" data-en="Fixed Amount (IDR)" data-id="Nominal Tetap (IDR)">Fixed Amount (IDR)</option>
                                 </select>
                             </div>
                             <div class="studio-field">
-                                <label>Nilai Diskon *</label>
+                                <label><span class="lang-en">Discount Value *</span><span class="lang-id">Nilai Diskon *</span></label>
                                 <input type="number" id="v-value" min="1" value="10" required>
                             </div>
                             <div class="studio-field">
-                                <label>Minimal Belanja (IDR)</label>
+                                <label><span class="lang-en">Minimum Spend (IDR)</span><span class="lang-id">Minimal Belanja (IDR)</span></label>
                                 <input type="number" id="v-min" min="0" value="0">
                             </div>
                             <div class="studio-field full">
-                                <label>Deskripsi Promo</label>
+                                <label><span class="lang-en">Promotion Description</span><span class="lang-id">Deskripsi Promo</span></label>
                                 <input type="text" id="v-desc" placeholder="Diskon spesial akhir tahun">
                             </div>
                             <div class="studio-field full">
-                                <button type="submit" class="studio-btn primary"><i class="fa-solid fa-plus"></i> Simpan Voucher</button>
+                                <button type="submit" class="studio-btn primary"><i class="fa-solid fa-plus"></i><span class="lang-en">Save Voucher</span><span class="lang-id">Simpan Voucher</span></button>
                             </div>
                         </form>
                         <div id="adminVoucherList" style="display:flex; flex-direction:column; gap:8px;">
-                            <div style="color:#94a3b8; font-size:0.86rem;">Memuat daftar voucher...</div>
+                            <div style="color:#94a3b8; font-size:0.86rem;"><span class="lang-en">Loading voucher list...</span><span class="lang-id">Memuat daftar voucher...</span></div>
                         </div>
                     </div>
                 </div>
@@ -2307,13 +2307,13 @@
                     <div class="panel-card">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
                             <div>
-                                <h2 style="margin:0;"><i class="fa-solid fa-bag-shopping" style="color:#fcd34d; margin-right:6px;"></i> Pesanan Store (Multi-Addon)</h2>
-                                <p style="font-size:0.84rem; color:#94a3b8; margin:4px 0 0;">Saat Admin klik ACC, seluruh addon pada order tersebut otomatis masuk ke Library pembeli.</p>
+                                <h2 style="margin:0;"><i class="fa-solid fa-bag-shopping" style="color:#fcd34d; margin-right:6px;"></i> <span class="lang-en">Store Orders (Multi-Addon)</span><span class="lang-id">Pesanan Store (Multi-Addon)</span></h2>
+                                <p style="font-size:0.84rem; color:#94a3b8; margin:4px 0 0;"><span class="lang-en">When the admin approves an order, all addons in that order are automatically added to the buyer’s Library.</span><span class="lang-id">Saat Admin klik ACC, seluruh addon pada order tersebut otomatis masuk ke Library pembeli.</span></p>
                             </div>
-                            <button class="studio-btn" onclick="loadAdminOrders()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                            <button class="studio-btn" onclick="loadAdminOrders()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button>
                         </div>
                         <div id="adminOrdersList" style="display:flex; flex-direction:column; gap:12px;">
-                            <div style="color:#94a3b8;">Memuat pesanan...</div>
+                            <div style="color:#94a3b8;"><span class="lang-en">Loading orders...</span><span class="lang-id">Memuat pesanan...</span></div>
                         </div>
                     </div>
                 </div>
@@ -2403,7 +2403,7 @@
                                 </div>
                             </div>
                             <div class="form-group">
-                                <label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i> 
+                                <label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i>
                                     <span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
                                 </label>
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
@@ -2464,7 +2464,7 @@
                                 <textarea id="announce-body" required placeholder="Tulis pengumuman di sini..."
                                     style="min-height: 150px;"></textarea>
                             </div>
-                            
+
                             <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; margin-bottom: 1.5rem; background: rgba(139, 92, 246, 0.1); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(139, 92, 246, 0.2);">
                                 <input type="checkbox" id="announce-send-email" checked style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
                                 <label for="announce-send-email" style="margin: 0; text-transform: none; letter-spacing: normal; font-size: 0.85rem; color: #fff; cursor: pointer;">
@@ -2549,7 +2549,7 @@
                                                 class="lang-id">Versi</span></th>
                                         <th style="width: 20%;"><span class="lang-en">Date</span><span
                                                 class="lang-id">Tanggal</span></th>
-                                        <th><span class="langen">Link Data</span><span class="lang-id">Data Link</span>
+                                        <th><span class="langen"><span class="lang-en">Data Links</span><span class="lang-id">Tautan Data</span></span><span class="lang-id">Data Link</span>
                                         </th>
                                         <th style="text-align: center; width: 10%;"><span
                                                 class="lang-en">DLs</span><span class="lang-id">Unduhan</span></th>
@@ -2595,7 +2595,7 @@
                     </h2>
                     <div class="list-box" id="admin-server-list">
                         <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;"><i
-                                class="fa-solid fa-circle-notch fa-spin"></i> Loading server data...</div>
+                                class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading server data...</span><span class="lang-id">Memuat data server...</span></div>
                     </div>
                 </div>
 
@@ -2632,7 +2632,7 @@
 
                         <div class="chat-container" id="admin-chat-box">
                             <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.8rem;">
-                                <i class="fa-solid fa-circle-notch fa-spin"></i> Loading chat...</div>
+                                <i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading chat...</span><span class="lang-id">Memuat obrolan...</span></div>
                         </div>
 
                         <form class="chat-input-area" id="admin-chat-form">
@@ -2725,39 +2725,39 @@
                         class="fa-solid fa-code" style="color: #8b5cf6;"></i> Heraclaus</h2>
                 <p
                     style="margin: 5px 0 0 0; color: #a1a1aa; font-size: 0.95rem; font-weight: 500; text-transform: uppercase; letter-spacing: 2px;">
-                    Official Invoice</p>
+                    <span class="lang-en">Official Invoice</span><span class="lang-id">Faktur Resmi</span></p>
             </div>
 
             <div
                 style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 20px; margin-bottom: 25px;">
                 <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
                     <tr>
-                        <td style="padding: 8px 0; color: #a1a1aa;">Customer</td>
+                        <td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">Customer</span><span class="lang-id">Pelanggan</span></td>
                         <td style="text-align: right; font-weight: 600; color: #fff;" id="ex-gamertag"></td>
                     </tr>
                     <tr>
-                        <td style="padding: 8px 0; color: #a1a1aa;">Email</td>
+                        <td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">Email</span><span class="lang-id">Email</span></td>
                         <td style="text-align: right; font-weight: 500; color: #fff;" id="ex-email"></td>
                     </tr>
                     <tr>
-                        <td style="padding: 8px 0; color: #a1a1aa;">Date Joined</td>
+                        <td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">Date Joined</span><span class="lang-id">Tanggal Bergabung</span></td>
                         <td style="text-align: right; font-weight: 500; color: #fff;" id="ex-date"></td>
                     </tr>
                     <tr>
-                        <td style="padding: 8px 0; color: #a1a1aa;">Product</td>
+                        <td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">Product</span><span class="lang-id">Produk</span></td>
                         <td style="text-align: right; font-weight: 600; color: #8b5cf6;">Admin Suite Pro</td>
                     </tr>
                     <tr>
-                        <td style="padding: 8px 0; color: #a1a1aa;">Access Type</td>
-                        <td style="text-align: right; font-weight: 600; color: #fff;">Permanent Pro License</td>
+                        <td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">Access Type</span><span class="lang-id">Jenis Akses</span></td>
+                        <td style="text-align: right; font-weight: 600; color: #fff;"><span class="lang-en">Permanent Pro License</span><span class="lang-id">Lisensi Pro Permanen</span></td>
                     </tr>
                     <tr>
-                        <td style="padding: 8px 0; color: #a1a1aa;">License Key</td>
+                        <td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">License Key</span><span class="lang-id">Kunci Lisensi</span></td>
                         <td style="text-align: right; font-weight: 600; color: var(--accent-primary); font-family: monospace;"
                             id="ex-license"></td>
                     </tr>
                     <tr>
-                        <td style="padding: 8px 0; color: #a1a1aa;">Status</td>
+                        <td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">Status</span><span class="lang-id">Status</span></td>
                         <td style="text-align: right; font-weight: 700;" id="ex-status"></td>
                     </tr>
                 </table>
@@ -2766,7 +2766,7 @@
             <div style="text-align: center;">
                 <p
                     style="color: #a1a1aa; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px;">
-                    Payment Receipt</p>
+                    <span class="lang-en">Payment Receipt</span><span class="lang-id">Bukti Pembayaran</span></p>
                 <div
                     style="background: #000; padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); display: inline-block; width: 100%; box-sizing: border-box;">
                     <img id="ex-image" src=""
@@ -2777,12 +2777,12 @@
 
             <div
                 style="margin-top: 30px; text-align: center; color: #71717a; font-size: 0.8rem; border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 20px;">
-                <p style="margin: 0; font-weight: 500;">Generated securely via Heraclaus Master Panel</p>
-                <p style="margin: 4px 0 0 0; font-style: italic;">*License Key intentionally hidden for privacy</p>
+                <p style="margin: 0; font-weight: 500;"><span class="lang-en">Generated securely via Heraclaus Master Panel</span><span class="lang-id">Dibuat dengan aman melalui Panel Master Heraclaus</span></p>
+                <p style="margin: 4px 0 0 0; font-style: italic;"><span class="lang-en">*License Key intentionally hidden for privacy</span><span class="lang-id">*Kunci Lisensi sengaja disembunyikan demi privasi</span></p>
             </div>
         </div>
     </div>
-    
+
     <script>
         document.addEventListener('contextmenu', e => { if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
         document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
@@ -2816,7 +2816,7 @@
             const badge = document.getElementById('google-link-badge');
             if (status) status.textContent = connected ? (data.googleEmail || 'Google connected') : t('Not connected', 'Belum terhubung');
             if (badge) {
-                badge.textContent = connected ? 'CONNECTED' : 'UNLINKED';
+                badge.textContent = connected ? t('CONNECTED', 'TERHUBUNG') : t('UNLINKED', 'BELUM TERHUBUNG');
                 badge.style.color = connected ? '#86efac' : '#fbbf24';
                 badge.style.borderColor = connected ? 'rgba(16,185,129,.4)' : 'rgba(245,158,11,.3)';
             }
@@ -3148,6 +3148,9 @@
                 localStorage.setItem('heraclaus_lang', 'id');
             }
             updateDynamicTexts();
+            if (typeof window.loadMemberStudioLibrary === "function") window.loadMemberStudioLibrary();
+            if (typeof window.loadAdminOrders === "function") window.loadAdminOrders();
+            if (typeof window.loadAdminVouchers === "function") window.loadAdminVouchers();
             updateAdminAuthMode(ownerAuthBound);
             if (document.getElementById('admin-dashboard').classList.contains('active')) {
                 const adminData = JSON.parse(sessionStorage.getItem('heraclaus_session') || 'null');
@@ -3206,6 +3209,17 @@
 
             setPh('f-version', 'e.g. v2.1.0 (Free)', 'contoh: v2.1.0 (Gratis)');
             setPh('f-link', 'Direct Link / MediaFire / CurseForge', 'Tautan Langsung / MediaFire / CurseForge');
+            setPh('adm-addon-title', 'Example: Hera Region Guard', 'Contoh: Hera Region Guard');
+            setPh('adm-addon-subtitle', 'A short sentence for the card & banner', '1 kalimat singkat untuk card & banner');
+            setPh('adm-addon-desc', 'Describe the main addon features...', 'Jelaskan fitur utama addon...');
+            setPh('adm-addon-tags', 'SMP, Lightweight, Mobile Friendly', 'SMP, Ringan, Ramah Mobile');
+            setPh('v-code', 'Example: HERA20', 'Contoh: HERA20');
+            setPh('v-desc', 'Special year-end discount', 'Diskon spesial akhir tahun');
+            setPh('owner-confirm-password', 'Current admin password', 'Password admin saat ini');
+
+            document.querySelectorAll('select option[data-en][data-id]').forEach(option => {
+                option.textContent = document.body.classList.contains('lang-en') ? option.dataset.en : option.dataset.id;
+            });
         }
 
         function safelyAttachListener(elementId, eventType, callback) {
@@ -3229,7 +3243,7 @@
         }
 
         document.addEventListener("DOMContentLoaded", () => {
-            const savedLang = localStorage.getItem('heraclaus_lang') || 'en';
+            const savedLang = localStorage.getItem('heraclaus_lang') || 'id';
             document.body.className = `lang-${savedLang}`;
             updateDynamicTexts();
             initializeGoogleIdentity(0);
@@ -3378,18 +3392,18 @@
                         removed: packedRemoved, maintenance: packedMaintenance, sendEmail: document.getElementById("p-send-email").checked
                     })
                 })
-                    .then(res => res.json()).then(data => { 
-                        if (data.status === "success") { 
-                            document.getElementById("admin-publish-form").reset(); 
-                            document.getElementById('p-date').valueAsDate = new Date(); 
-                            session.history = data.history; 
-                            sessionStorage.setItem("heraclaus_session", JSON.stringify(session)); 
-                            renderAdminDatabase(data.history); 
-                            
+                    .then(res => res.json()).then(data => {
+                        if (data.status === "success") {
+                            document.getElementById("admin-publish-form").reset();
+                            document.getElementById('p-date').valueAsDate = new Date();
+                            session.history = data.history;
+                            sessionStorage.setItem("heraclaus_session", JSON.stringify(session));
+                            renderAdminDatabase(data.history);
+
                             autoFillMaintenance(data.history);
-                            
-                            showToast(t('Published to all users!', 'Pembaruan berhasil dikirim ke semua Klien!')); 
-                        } else throw new Error(data.message); 
+
+                            showToast(t('Published to all users!', 'Pembaruan berhasil dikirim ke semua Klien!'));
+                        } else throw new Error(data.message);
                     })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> ' + t('Publish & Update All', 'Terbitkan & Perbarui Semua'); });
@@ -3559,7 +3573,7 @@
                     });
             });
         });
-        
+
         function autoFillMaintenance(history) {
             if (history && history.length > 0) {
                 const splitText = (text) => { if (!text) return ["", ""]; let p = text.split("|||"); return [p[0] || "", p[1] || ""]; };
@@ -3704,10 +3718,10 @@
         }
 
         function showAdminDashboard(data) {
-            document.getElementById("main-navbar").style.display = "none"; 
-            document.getElementById("auth-section").style.display = "none"; 
+            document.getElementById("main-navbar").style.display = "none";
+            document.getElementById("auth-section").style.display = "none";
             document.getElementById("admin-dashboard").classList.add("active");
-            
+
             renderAdminDatabase(data.history || []);
             fetchAdminDatabase();
             renderOwnerGoogleStatus(data);
@@ -3716,7 +3730,7 @@
                 const ownerNav = document.querySelector('#admin-sidebar .sidebar-nav a[onclick*="owner"]');
                 if (ownerNav) switchTab('admin','owner',ownerNav);
             }
-            
+
             // Auto-fill maintenance pada saat panel pertama kali dimuat
             autoFillMaintenance(data.history);
 
@@ -4021,7 +4035,7 @@
             if (m.receipt && m.receipt !== "-" && m.receipt !== "") {
                 const match = m.receipt.match(/\/d\/([a-zA-Z0-9_-]+)/);
                 if (match && match[1]) receiptHtml = `<div id="receipt-preview-${index}" style="width:100%;min-height:90px;border-radius:8px;border:1px solid var(--border-light);margin-top:.5rem;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px;color:var(--text-muted);font-size:.8rem;">${t('Loading private receipt...', 'Memuat bukti pembayaran privat...')}</div>`;
-                else receiptHtml = `<p style="color: var(--text-secondary); font-size: 0.8rem; text-align: center;">External link detected.</p>`;
+                else receiptHtml = `<p style="color: var(--text-secondary); font-size: 0.8rem; text-align: center;">${t('External link detected.', 'Terdeteksi tautan eksternal.')}</p>`;
             } else receiptHtml = `<p style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 1rem; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px dashed var(--border-light);">${t('No payment receipt provided.', 'Klien ini tidak mengirimkan bukti transfer apa pun.')}</p>`;
 
             let maskedEmail = m.email || "-";
@@ -4041,17 +4055,17 @@
             const modalBody = document.getElementById('invoice-content');
             modalBody.innerHTML = `
                 <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem; background: rgba(255,255,255,0.02); padding: 1rem; border-radius: 8px; border: 1px solid var(--border-light);">
-                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">Gamertag</span><span style="color: #fff; font-weight: 600; font-size: 0.85rem;">${escapeUserContent(m.gamertag)}</span></div>
-                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">Email</span><span style="color: #fff; font-weight: 500; font-size: 0.85rem; display:flex; align-items:center;"><span id="inv-em-${index}" data-full="${escapeUserContent(m.email)}" data-hidden="${escapeUserContent(maskedEmail)}">${escapeUserContent(maskedEmail)}</span> ${emailEye}</span></div>
-                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">Date Joined</span><span style="color: #fff; font-size: 0.85rem;">${new Date(m.date).toLocaleString()}</span></div>
-                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">License Key</span><span style="color: var(--accent-primary); font-family: monospace; font-weight: 600; font-size: 0.85rem; padding: 0.1rem 0.4rem; background: rgba(139,92,246,0.1); border-radius: 4px; display:flex; align-items:center;"><span id="inv-lc-${index}" data-full="${escapeUserContent(m.license || '-')}" data-hidden="${escapeUserContent(maskedLicense)}">${escapeUserContent(maskedLicense)}</span> ${licEye}</span></div>
-                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">Status</span><span style="color: ${m.status === 'APPROVED' ? 'var(--accent-success)' : (m.status === 'PENDING' ? '#fcd34d' : 'var(--accent-danger)')}; font-weight: 700; font-size: 0.85rem;">${escapeUserContent(m.status)}</span></div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Gamertag', 'Gamertag')}</span><span style="color: #fff; font-weight: 600; font-size: 0.85rem;">${escapeUserContent(m.gamertag)}</span></div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Email', 'Email')}</span><span style="color: #fff; font-weight: 500; font-size: 0.85rem; display:flex; align-items:center;"><span id="inv-em-${index}" data-full="${escapeUserContent(m.email)}" data-hidden="${escapeUserContent(maskedEmail)}">${escapeUserContent(maskedEmail)}</span> ${emailEye}</span></div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Date Joined', 'Tanggal Bergabung')}</span><span style="color: #fff; font-size: 0.85rem;">${new Date(m.date).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'id-ID')}</span></div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('License Key', 'Kunci Lisensi')}</span><span style="color: var(--accent-primary); font-family: monospace; font-weight: 600; font-size: 0.85rem; padding: 0.1rem 0.4rem; background: rgba(139,92,246,0.1); border-radius: 4px; display:flex; align-items:center;"><span id="inv-lc-${index}" data-full="${escapeUserContent(m.license || '-')}" data-hidden="${escapeUserContent(maskedLicense)}">${escapeUserContent(maskedLicense)}</span> ${licEye}</span></div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Status', 'Status')}</span><span style="color: ${m.status === 'APPROVED' ? 'var(--accent-success)' : (m.status === 'PENDING' ? '#fcd34d' : 'var(--accent-danger)')}; font-weight: 700; font-size: 0.85rem;">${escapeUserContent(m.status)}</span></div>
                 </div>
                 <h4 style="font-family: 'Outfit'; color: #fff; font-size: 1rem; margin-bottom: 0.5rem;"><i class="fa-solid fa-image" style="color: var(--text-muted); margin-right: 0.4rem;"></i> ${t('Payment Receipt', 'Bukti Pembayaran')}</h4>
                 ${receiptHtml}
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem;">
                     <button type="button" onclick="downloadReceiptImage(${index})" class="btn btn-outline w-full" style="font-size: 0.8rem;"><i class="fa-solid fa-download"></i> ${t('Save Receipt', 'Simpan Bukti')}</button>
-                    <button onclick="exportInvoiceImage(${index}, this)" class="btn btn-gradient w-full" style="font-size: 0.8rem;"><i class="fa-solid fa-file-export"></i> Export Data</button>
+                    <button onclick="exportInvoiceImage(${index}, this)" class="btn btn-gradient w-full" style="font-size: 0.8rem;"><i class="fa-solid fa-file-export"></i> ${t('Export Data', 'Ekspor Data')}</button>
                 </div>`;
             document.getElementById('invoice-modal').classList.add('show');
             const previewBox = document.getElementById(`receipt-preview-${index}`);
@@ -4169,7 +4183,7 @@
             dash.querySelectorAll('.sidebar-nav .nav-item').forEach(item => { item.classList.remove('active'); item.classList.remove('admin-active'); });
             document.getElementById(`tab-${role}-${tabId}`).classList.add('active');
             element.classList.add(role === 'admin' ? 'admin-active' : 'active');
-            
+
             if (window.innerWidth <= 768) {
                 const sidebar = document.getElementById(`${role}-sidebar`);
                 if (sidebar.classList.contains('show')) {
@@ -4214,14 +4228,14 @@
         function convertDriveLink(url) { const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/); return (match && match[1]) ? `https://drive.google.com/uc?export=download&confirm=t&id=${match[1]}` : url; }
 
         window.deleteRelease = function (id) { if (!confirm(t("Delete this release permanently?", "Hapus rilis pembaruan ini selamanya?"))) return; const session = JSON.parse(sessionStorage.getItem("heraclaus_session")); fetch(GOOGLE_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_release", adminToken: session.adminToken, logId: id }) }).then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; sessionStorage.setItem("heraclaus_session", JSON.stringify(session)); renderAdminDatabase(data.history); showToast(t('Release deleted.', 'File rilis berhasil dihapus dari database.')); } else alert(data.message); }); }
-        
-        window.toggleSidebar = function (sidebarId) { 
+
+        window.toggleSidebar = function (sidebarId) {
             const sidebar = document.getElementById(sidebarId);
-            const overlay = sidebar.previousElementSibling; 
-            sidebar.classList.toggle('show'); 
-            overlay.classList.toggle('show'); 
+            const overlay = sidebar.previousElementSibling;
+            sidebar.classList.toggle('show');
+            overlay.classList.toggle('show');
         }
-        
+
         window.logout = function () {
             const session = JSON.parse(sessionStorage.getItem("heraclaus_session") || "null");
             sessionStorage.removeItem("heraclaus_session");
@@ -4358,8 +4372,8 @@
             }
             if (tierDesc) {
                 tierDesc.textContent = tier === "SUITE"
-                    ? "Akun Suite aktif — Heraclaus Admin Suite Pro otomatis tersedia di Library kamu."
-                    : "Free Account aktif — klaim addon gratis atau upgrade/beli addon premium kapan saja.";
+                    ? t("Suite account active — Heraclaus Admin Suite Pro is automatically available in your Library.", "Akun Suite aktif — Heraclaus Admin Suite Pro otomatis tersedia di Library kamu.")
+                    : t("Free Account active — claim free addons or upgrade/purchase premium addons anytime.", "Free Account aktif — klaim addon gratis atau upgrade/beli addon premium kapan saja.");
             }
 
             HeraStore.saveMemberSession(sess.memberToken, {
@@ -4388,18 +4402,18 @@
                 ownedIds.add("heraclaus-suite");
             }
             if (!lib.length) {
-                grid.innerHTML = `<div style="grid-column:1/-1; padding:26px; text-align:center; background:rgba(15,23,42,0.55); border:1px dashed rgba(148,163,184,0.25); border-radius:14px; color:#94a3b8;">Library kamu masih kosong. Klaim addon gratis di bawah atau jelajahi katalog!</div>`;
+                grid.innerHTML = `<div style="grid-column:1/-1; padding:26px; text-align:center; background:rgba(15,23,42,0.55); border:1px dashed rgba(148,163,184,0.25); border-radius:14px; color:#94a3b8;">${t("Your Library is empty. Claim a free addon below or browse the catalog!", "Library kamu masih kosong. Klaim addon gratis di bawah atau jelajahi katalog!")}</div>`;
             } else {
                 grid.innerHTML = lib.map(entry => {
                     const a = entry.addon || { id: entry.addon_id, title: entry.addon_id, version: "-", mc_version: "-" };
                     const dl = a.download_url || "changelog.html";
-                    const srcLabel = entry.source === "LEGACY_SUITE" ? "Legacy Suite" : entry.source === "PURCHASE" ? "Pembelian" : "Klaim Gratis";
+                    const srcLabel = entry.source === "LEGACY_SUITE" ? t("Legacy Suite", "Suite Lama") : entry.source === "PURCHASE" ? t("Purchase", "Pembelian") : t("Free Claim", "Klaim Gratis");
                     return `
                         <div class="studio-lib-card">
                             <img class="studio-lib-cover" src="${HeraStore.escapeHtml(a.image_url || "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=900&q=80")}" alt="">
                             <div class="studio-lib-body">
                                 <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-                                    <span class="studio-badge owned"><i class="fa-solid fa-check"></i> Owned</span>
+                                    <span class="studio-badge owned"><i class="fa-solid fa-check"></i> ${t("Owned", "Dimiliki")}</span>
                                     <span style="font-size:0.74rem; color:#94a3b8;">${HeraStore.escapeHtml(srcLabel)}</span>
                                 </div>
                                 <h4 class="studio-lib-title">${HeraStore.escapeHtml(a.title)}</h4>
@@ -4409,11 +4423,11 @@
                                 </div>
                                 <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
                                     <a href="${HeraStore.escapeHtml(dl)}" target="_blank" class="studio-btn primary" style="flex:1;">
-                                        <i class="fa-solid fa-download"></i> Download
+                                        <i class="fa-solid fa-download"></i> ${t("Download", "Unduh")}
                                     </a>
                                     ${(a.is_suite_legacy || String(entry.addon_id) === "heraclaus-suite") && sess.addonLicense ? `
-                                    <button type="button" class="studio-btn" onclick="copySuiteLicenseFromLibrary()" title="Salin Lisensi">
-                                        <i class="fa-solid fa-key"></i> Lisensi
+                                    <button type="button" class="studio-btn" onclick="copySuiteLicenseFromLibrary()" title="${t("Copy License", "Salin Lisensi")}">
+                                        <i class="fa-solid fa-key"></i> ${t("License", "Lisensi")}
                                     </button>` : ""}
                                 </div>
                             </div>
@@ -4430,16 +4444,16 @@
                         <div class="studio-lib-card">
                             <img class="studio-lib-cover" src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
                             <div class="studio-lib-body">
-                                <span class="studio-badge free">Gratis</span>
+                                <span class="studio-badge free">${t("Free", "Gratis")}</span>
                                 <h4 class="studio-lib-title">${HeraStore.escapeHtml(a.title)}</h4>
                                 <div class="studio-lib-meta">${HeraStore.escapeHtml(a.version || "v1.0")} · MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</div>
                                 <button class="studio-btn success" style="margin-top:auto;" onclick="claimFromLibrary('${HeraStore.escapeHtml(a.id)}')">
-                                    <i class="fa-solid fa-gift"></i> Klaim ke Library
+                                    <i class="fa-solid fa-gift"></i> ${t("Claim to Library", "Klaim ke Library")}
                                 </button>
                             </div>
                         </div>
                     `).join("")
-                    : `<div style="grid-column:1/-1; color:#94a3b8; font-size:0.86rem;">Semua addon gratis sudah diklaim ke Library kamu!</div>`;
+                    : `<div style="grid-column:1/-1; color:#94a3b8; font-size:0.86rem;">${t("You have claimed all available free addons!", "Semua addon gratis sudah diklaim ke Library kamu!")}</div>`;
             }
 
             if (ordersBox) {
@@ -4453,13 +4467,13 @@
                                 <div>
                                     <div style="font-weight:700; font-size:0.95rem;">${HeraStore.escapeHtml(o.id)} <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span></div>
                                     <div style="font-size:0.84rem; color:#cbd5e1; margin-top:4px;">${HeraStore.escapeHtml(names)}</div>
-                                    <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${new Date(o.created_at).toLocaleString("id-ID")}</div>
+                                    <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${new Date(o.created_at).toLocaleString(document.body.classList.contains("lang-en") ? "en-US" : "id-ID")}</div>
                                 </div>
                                 <div style="font-weight:800; color:#fcd34d;">${HeraStore.formatIdr(o.total_idr)}</div>
                             </div>
                         `;
                     }).join("")
-                    : `<div style="color:#94a3b8; font-size:0.9rem;">Belum ada riwayat pembelian addon.</div>`;
+                    : `<div style="color:#94a3b8; font-size:0.9rem;">${t("No addon purchase history yet.", "Belum ada riwayat pembelian addon.")}</div>`;
             }
         } catch (err) {
             console.warn("loadMemberStudioLibrary error:", err);
@@ -4471,8 +4485,8 @@
         const sess = getLegacySess();
         if (!sess || !sess.addonLicense) return;
         navigator.clipboard.writeText(sess.addonLicense).then(() => {
-            if (typeof showToast === "function") showToast("Lisensi HERA2 berhasil disalin!");
-            else alert("Lisensi disalin!");
+            if (typeof showToast === "function") showToast(t("HERA2 license copied!", "Lisensi HERA2 berhasil disalin!"));
+            else alert(t("License copied!", "Lisensi disalin!"));
         });
     };
 
@@ -4480,14 +4494,14 @@
         const sess = getLegacySess();
         if (!sess || !sess.memberToken) return;
         const res = await HeraStore.apiPost({ action: "claim_free_addon", memberToken: sess.memberToken, addon_id: addonId });
-        if (typeof showToast === "function") showToast(res.message || (res.status === "success" ? "Berhasil diklaim!" : "Gagal klaim"));
+        if (typeof showToast === "function") showToast(res.message || (res.status === "success" ? t("Claim successful!", "Berhasil diklaim!") : t("Claim failed.", "Gagal klaim.")));
         window.loadMemberStudioLibrary();
     };
 
     // ==================== ADMIN ADDON STUDIO ====================
     let adminCatalogCache = [];
 
-    
+
     window.loadAdminVouchers = async function () {
         const sess = getLegacySess();
         const box = document.getElementById("adminVoucherList");
@@ -4501,16 +4515,16 @@
                     <div>
                         <strong style="font-family:'JetBrains Mono',monospace; color:#fda4af;">${HeraStore.escapeHtml(v.code)}</strong>
                         <span class="studio-badge ${v.is_active ? "owned" : "rejected"}" style="margin-left:6px;">${v.discount_type === "PERCENT" ? `${v.discount_value}%` : HeraStore.formatIdr(v.discount_value)}</span>
-                        <div style="font-size:0.78rem; color:#94a3b8;">${HeraStore.escapeHtml(v.description || "")} · Terpakai: ${v.used_count || 0}</div>
+                        <div style="font-size:0.78rem; color:#94a3b8;">${HeraStore.escapeHtml(v.description || "")} · ${t("Used", "Terpakai")}: ${v.used_count || 0}</div>
                     </div>
                     <button type="button" class="studio-btn danger" onclick="deleteAdminVoucher('${HeraStore.escapeHtml(v.code)}')"><i class="fa-solid fa-trash"></i></button>
                 </div>
-            `).join("") : `<div style="color:#94a3b8; font-size:0.86rem;">Belum ada voucher aktif.</div>`;
+            `).join("") : `<div style="color:#94a3b8; font-size:0.86rem;">${t("No active vouchers.", "Belum ada voucher aktif.")}</div>`;
         } catch {}
     };
 
     window.deleteAdminVoucher = async function (code) {
-        if (!confirm(`Hapus voucher ${code}?`)) return;
+        if (!confirm(t(`Delete voucher ${code}?`, `Hapus voucher ${code}?`))) return;
         const sess = getLegacySess();
         const res = await HeraStore.apiPost({ action: "admin_delete_voucher", adminToken: sess.adminToken, code });
         if (res.status === "success") window.loadAdminVouchers();
@@ -4680,22 +4694,22 @@
                                 <strong style="color:#fcd34d;">${HeraStore.formatIdr(o.total_idr)}</strong>
                             </div>
                             <div style="font-size:0.84rem; color:#cbd5e1;">
-                                <b>Pembeli:</b> ${HeraStore.escapeHtml(o.buyer_gamertag)} (${HeraStore.escapeHtml(o.buyer_email)}) · ${HeraStore.escapeHtml(o.payment_method || "Manual")}
+                                <b>${t("Buyer:", "Pembeli:")}</b> ${HeraStore.escapeHtml(o.buyer_gamertag)} (${HeraStore.escapeHtml(o.buyer_email)}) · ${HeraStore.escapeHtml(o.payment_method || "Manual")}
                             </div>
                             <div style="font-size:0.82rem; color:#94a3b8;">${items}</div>
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                                <button class="studio-btn" onclick="viewAdminOrderReceipt('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-image"></i> Lihat Bukti</button>
+                                <button class="studio-btn" onclick="viewAdminOrderReceipt('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-image"></i> ${t("View Receipt", "Lihat Bukti")}</button>
                                 ${o.status === "PENDING" ? `
-                                    <button class="studio-btn success" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'APPROVED')"><i class="fa-solid fa-check"></i> ACC &amp; Kirim ke Library</button>
-                                    <button class="studio-btn danger" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'REJECTED')"><i class="fa-solid fa-xmark"></i> Tolak</button>
+                                    <button class="studio-btn success" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'APPROVED')"><i class="fa-solid fa-check"></i> ${t("Approve &amp; Add to Library", "ACC &amp; Kirim ke Library")}</button>
+                                    <button class="studio-btn danger" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'REJECTED')"><i class="fa-solid fa-xmark"></i> ${t("Reject", "Tolak")}</button>
                                 ` : ""}
                             </div>
                         </div>
                     `;
                 }).join("")
-                : `<div style="color:#94a3b8;">Belum ada pesanan store.</div>`;
+                : `<div style="color:#94a3b8;">${t("No store orders yet.", "Belum ada pesanan store.")}</div>`;
         } catch (e) {
-            box.innerHTML = `<div style="color:#fda4af;">Gagal memuat pesanan: ${HeraStore.escapeHtml(e.message)}</div>`;
+            box.innerHTML = `<div style="color:#fda4af;">${t("Failed to load orders:", "Gagal memuat pesanan:")} ${HeraStore.escapeHtml(e.message)}</div>`;
         }
     };
 
@@ -4729,5 +4743,6 @@
 })();
 </script>
 
+    <script src="site-language.js"></script>
 </body>
 </html>

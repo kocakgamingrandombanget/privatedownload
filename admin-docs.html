@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -11,15 +11,15 @@
             --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03);
             --border-light: rgba(255, 255, 255, 0.08); --border-highlight: rgba(255, 255, 255, 0.15);
             --text-primary: #ffffff; --text-secondary: #a1a1aa; --text-muted: #71717a;
-            --accent-primary: #8b5cf6; --accent-success: #10b981; --accent-danger: #f43f5e; --accent-admin: #f59e0b; 
+            --accent-primary: #8b5cf6; --accent-success: #10b981; --accent-danger: #f43f5e; --accent-admin: #f59e0b;
             --gradient-master: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
         }
-        
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Inter', sans-serif; background-color: var(--bg-base); color: var(--text-primary); line-height: 1.5; }
         h1, h2, h3, h4, .font-outfit { font-family: 'Outfit', sans-serif; }
         .text-admin { background: var(--gradient-master); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        
+
         .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0 1rem; min-height: 2.5rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; border: none; cursor: pointer; color: white; transition: all 0.2s; }
         .btn-master { background: var(--gradient-master); border: 1px solid rgba(255,255,255,0.1); }
         .btn-master:hover { filter: brightness(1.1); transform: translateY(-1px); }
@@ -42,94 +42,99 @@
 
         .auth-wrapper { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5rem 1.25rem; min-height: 100vh; }
         .auth-container { max-width: 24rem; width: 100%; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 12px; padding: 2rem 1.75rem; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border-top: 3px solid var(--accent-admin); }
-        
+
         .dashboard-wrapper { display: none; padding: 2rem; max-width: 90rem; margin: 0 auto; }
         .dashboard-wrapper.active { display: block; animation: fadeIn 0.4s ease; }
-        
+
         .card { background: var(--bg-card); border: 1px solid var(--border-light); padding: 1.5rem; border-radius: 12px; margin-bottom: 1.5rem; }
-        
+
         table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
         th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border-light); font-size: 0.85rem; vertical-align: middle; }
         th { color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; background: rgba(255,255,255,0.02); }
-        
+
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-        
+
         .toast { position: fixed; bottom: 2rem; right: 2rem; background: rgba(16, 185, 129, 0.95); color: #fff; padding: 1rem; border-radius: 8px; transform: translateY(100px); opacity: 0; transition: all 0.3s; z-index: 999; border: 1px solid rgba(255,255,255,0.2); font-weight: 500; font-size: 0.85rem; }
         .toast.show { transform: translateY(0); opacity: 1; }
 
+        body.lang-en .lang-id { display: none !important; }
+        body.lang-id .lang-en { display: none !important; }
+        .admin-lang-toggle { position:fixed; top:16px; right:16px; z-index:1001; border:1px solid rgba(245,158,11,.45); background:#171717; color:#fff; border-radius:999px; padding:9px 13px; font-weight:700; cursor:pointer; box-shadow:0 5px 18px rgba(0,0,0,.35); }
+        .admin-lang-toggle:hover { background:#292018; }
         .cat-group { background: rgba(245, 158, 11, 0.05); border: 1px dashed rgba(245, 158, 11, 0.3); padding: 1rem; border-radius: 8px; margin-bottom: 1rem; }
     </style>
     <script src="config.js"></script>
 </head>
-<body>
+<body class="lang-id">
+    <button type="button" class="admin-lang-toggle" id="adminLangToggle" onclick="toggleAdminDocsLang()">ID ⇄ EN</button>
 
     <div id="toast"></div>
 
     <div class="auth-wrapper" id="auth-section">
         <div class="auth-container">
-            <h1 class="font-outfit text-admin" style="text-align: center; margin-bottom: 0.25rem;">Docs Master Panel</h1>
-            <p style="text-align:center; color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.85rem;">Authentication required.</p>
+            <h1 class="font-outfit text-admin" style="text-align: center; margin-bottom: 0.25rem;"><span class="lang-en">Docs Master Panel</span><span class="lang-id">Panel Utama Dokumen</span></h1>
+            <p style="text-align:center; color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.85rem;"><span class="lang-en">Authentication required.</span><span class="lang-id">Autentikasi diperlukan.</span></p>
             <form id="login-form">
                 <div class="form-group">
-                    <label>Master Password</label>
-                    <input type="password" id="admin-key" required placeholder="Enter admin password">
+                    <label><span class="lang-en">Master Password</span><span class="lang-id">Kata Sandi Master</span></label>
+                    <input type="password" id="admin-key" required placeholder="Masukkan kata sandi admin" data-placeholder-en="Enter admin password" data-placeholder-id="Masukkan kata sandi admin">
                 </div>
-                <button type="submit" class="btn btn-master w-full" id="btn-login"><i class="fa-solid fa-unlock-keyhole"></i> Authenticate</button>
+                <button type="submit" class="btn btn-master w-full" id="btn-login"><i class="fa-solid fa-unlock-keyhole"></i> <span class="lang-en">Authenticate</span><span class="lang-id">Autentikasi</span></button>
             </form>
         </div>
     </div>
 
     <div class="dashboard-wrapper" id="dashboard-section">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-            <h1 class="font-outfit text-admin"><i class="fa-solid fa-book-open"></i> Docs Manager</h1>
-            <button onclick="logout()" class="btn btn-outline" style="min-height: 2rem; padding: 0 1rem;"><i class="fa-solid fa-right-from-bracket"></i> Lock Console</button>
+            <h1 class="font-outfit text-admin"><i class="fa-solid fa-book-open"></i> <span class="lang-en">Docs Manager</span><span class="lang-id">Pengelola Dokumentasi</span></h1>
+            <button onclick="logout()" class="btn btn-outline" style="min-height: 2rem; padding: 0 1rem;"><i class="fa-solid fa-right-from-bracket"></i> <span class="lang-en">Lock Console</span><span class="lang-id">Kunci Konsol</span></button>
         </div>
 
         <div class="card">
-            <h2 class="font-outfit" id="form-title" style="margin-bottom: 1.5rem; color: #fff;">Add New Document</h2>
+            <h2 class="font-outfit" id="form-title" style="margin-bottom: 1.5rem; color: #fff;"><span class="lang-en">Add New Document</span><span class="lang-id">Tambah Dokumen Baru</span></h2>
             <input type="hidden" id="doc-id">
-            
+
             <div class="cat-group">
                 <div class="form-group" style="margin-bottom: 1rem;">
-                    <label style="color: var(--accent-admin);"><i class="fa-solid fa-layer-group"></i> Pilih Kategori yang Sudah Ada (Otomatis Isi)</label>
+                    <label style="color: var(--accent-admin);"><i class="fa-solid fa-layer-group"></i> <span class="lang-en">Select an Existing Category (Auto-fill)</span><span class="lang-id">Pilih Kategori yang Sudah Ada (Otomatis Isi)</span></label>
                     <select id="existing-cat" onchange="populateCategoryFields()" style="background: rgba(0,0,0,0.6); border-color: rgba(245, 158, 11, 0.4);">
-                        <option value="">-- Kategori Baru (Ketik Manual di Bawah) --</option>
+                        <option value="">-- Buat Kategori Baru (Ketik Manual di Bawah) --</option>
                     </select>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
-                    <div class="form-group"><label>Category (EN)</label><input type="text" id="cat-en" placeholder="e.g. Getting Started"></div>
-                    <div class="form-group"><label>Kategori (ID)</label><input type="text" id="cat-id" placeholder="Contoh: Persiapan Awal"></div>
-                    <div class="form-group"><label>Urutan Kategori</label><input type="number" id="cat-order" value="1" placeholder="1"></div>
+                    <div class="form-group"><label><span class="lang-en">Category Name (English)</span><span class="lang-id">Nama Kategori (English)</span></label><input type="text" id="cat-en" placeholder="e.g. Getting Started"></div>
+                    <div class="form-group"><label><span class="lang-en">Category Name (Indonesian)</span><span class="lang-id">Nama Kategori (Indonesia)</span></label><input type="text" id="cat-id" placeholder="Contoh: Persiapan Awal"></div>
+                    <div class="form-group"><label><span class="lang-en">Category Order</span><span class="lang-id">Urutan Kategori</span></label><input type="number" id="cat-order" value="1" placeholder="1"></div>
                 </div>
             </div>
-            
+
             <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-top: 1.5rem;">
-                <div class="form-group" style="grid-column: span 2;"><label>Title (EN)</label><input type="text" id="title-en" placeholder="Document Title"></div>
-                <div class="form-group"><label>Urutan Artikel (Di dalam kategori)</label><input type="number" id="doc-order" value="1"></div>
+                <div class="form-group" style="grid-column: span 2;"><label><span class="lang-en">Document Title (English)</span><span class="lang-id">Judul Dokumen (English)</span></label><input type="text" id="title-en" placeholder="Document Title"></div>
+                <div class="form-group"><label><span class="lang-en">Article Order (Within Category)</span><span class="lang-id">Urutan Artikel (Di dalam Kategori)</span></label><input type="number" id="doc-order" value="1"></div>
             </div>
-            <div class="form-group"><label>Judul (ID)</label><input type="text" id="title-id" placeholder="Judul Dokumen"></div>
+            <div class="form-group"><label><span class="lang-en">Document Title (Indonesian)</span><span class="lang-id">Judul Dokumen (Indonesia)</span></label><input type="text" id="title-id" placeholder="Judul Dokumen"></div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
-                <div class="form-group"><label>Content (EN) - HTML Supported</label><textarea id="content-en" placeholder="<p>Write your english content here...</p>"></textarea></div>
-                <div class="form-group"><label>Konten (ID) - HTML Supported</label><textarea id="content-id" placeholder="<p>Tulis konten indonesia di sini...</p>"></textarea></div>
+                <div class="form-group"><label><span class="lang-en">Content (English) - HTML Supported</span><span class="lang-id">Konten (English) - Mendukung HTML</span></label><textarea id="content-en" placeholder="<p>Write your english content here...</p>"></textarea></div>
+                <div class="form-group"><label><span class="lang-en">Content (Indonesian) - HTML Supported</span><span class="lang-id">Konten (Indonesia) - Mendukung HTML</span></label><textarea id="content-id" placeholder="<p>Tulis konten indonesia di sini...</p>"></textarea></div>
             </div>
-            
+
             <div style="display: flex; gap: 1rem; margin-top: 1rem;">
-                <button onclick="saveDoc()" class="btn btn-master"><i class="fa-solid fa-floppy-disk"></i> Save Document</button>
-                <button onclick="resetForm()" class="btn btn-outline">Cancel / Reset</button>
+                <button onclick="saveDoc()" class="btn btn-master"><i class="fa-solid fa-floppy-disk"></i> <span class="lang-en">Save Document</span><span class="lang-id">Simpan Dokumen</span></button>
+                <button onclick="resetForm()" class="btn btn-outline"><span class="lang-en">Cancel / Reset</span><span class="lang-id">Batal / Atur Ulang</span></button>
             </div>
         </div>
 
         <div class="card">
-            <h2 class="font-outfit" style="margin-bottom: 1rem; color: #fff;">Documents List (Auto Sorted)</h2>
+            <h2 class="font-outfit" style="margin-bottom: 1rem; color: #fff;"><span class="lang-en">Documents List (Auto Sorted)</span><span class="lang-id">Daftar Dokumen (Diurutkan Otomatis)</span></h2>
             <div style="overflow-x: auto;">
                 <table>
                     <thead><tr>
-                        <th>Category Info</th>
-                        <th style="text-align:center;">Order Category</th>
-                        <th>Document Title</th>
-                        <th style="text-align:center;">Order Doc</th>
-                        <th style="text-align: right;">Action</th>
+                        <th><span class="lang-en">Category Info</span><span class="lang-id">Info Kategori</span></th>
+                        <th style="text-align:center;"><span class="lang-en">Category Order</span><span class="lang-id">Urutan Kategori</span></th>
+                        <th><span class="lang-en">Document Title</span><span class="lang-id">Judul Dokumen</span></th>
+                        <th style="text-align:center;"><span class="lang-en">Document Order</span><span class="lang-id">Urutan Dokumen</span></th>
+                        <th style="text-align: right;"><span class="lang-en">Action</span><span class="lang-id">Aksi</span></th>
                     </tr></thead>
                     <tbody id="docs-tbody"></tbody>
                 </table>
@@ -141,6 +146,48 @@
         const WEB_APP_URL = (window.HERA_CONFIG && window.HERA_CONFIG.API_URL || "");
         let allDocs = [];
 
+        function adminDocsLang() {
+            return document.body.classList.contains('lang-en') ? 'en' : 'id';
+        }
+        function docT(en, id) { return adminDocsLang() === 'en' ? en : id; }
+        function applyAdminDocsLang() {
+            const lang = adminDocsLang();
+            document.documentElement.lang = lang;
+            document.title = lang === 'en' ? 'Admin - Documentations' : 'Admin - Dokumentasi';
+            const toggle = document.getElementById('adminLangToggle');
+            if (toggle) toggle.textContent = lang === 'en' ? 'EN ⇄ ID' : 'ID ⇄ EN';
+            const fields = [
+                ['admin-key', 'Enter admin password', 'Masukkan kata sandi admin'],
+                ['cat-en', 'e.g. Getting Started', 'Contoh: Getting Started'],
+                ['cat-id', 'e.g. Persiapan Awal', 'Contoh: Persiapan Awal'],
+                ['title-en', 'Document Title', 'Judul Dokumen'],
+                ['title-id', 'Document Title', 'Judul Dokumen'],
+                ['content-en', '<p>Write your English content here...</p>', '<p>Tulis konten bahasa Inggris di sini...</p>'],
+                ['content-id', '<p>Write your Indonesian content here...</p>', '<p>Tulis konten bahasa Indonesia di sini...</p>']
+            ];
+            fields.forEach(([id, en, idText]) => {
+                const el = document.getElementById(id);
+                if (el) el.placeholder = lang === 'en' ? en : idText;
+            });
+            const category = document.getElementById('existing-cat');
+            if (category && category.options.length) {
+                category.options[0].textContent = docT('-- Create a New Category (Enter Details Below) --', '-- Buat Kategori Baru (Isi Detail di Bawah) --');
+            }
+        }
+        function toggleAdminDocsLang() {
+            const next = adminDocsLang() === 'en' ? 'id' : 'en';
+            if (window.HeraLanguage) window.HeraLanguage.set(next);
+            else {
+                document.body.classList.remove('lang-en', 'lang-id');
+                document.body.classList.add('lang-' + next);
+                document.documentElement.lang = next;
+                try { localStorage.setItem('heraclaus_lang', next); } catch (_) {}
+            }
+            applyAdminDocsLang();
+            if (allDocs.length) renderTable();
+            updateCategoryDropdown();
+        }
+
         function showToast(msg) {
             const toast = document.getElementById('toast');
             toast.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${msg}`;
@@ -151,8 +198,8 @@
         document.getElementById('login-form').addEventListener('submit', function(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-login');
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Authenticating...'; btn.disabled = true;
-            
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${docT('Authenticating...', 'Mengautentikasi...')}`; btn.disabled = true;
+
             const pass = document.getElementById('admin-key').value.trim();
             fetch(WEB_APP_URL, {
                 method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -163,9 +210,9 @@
                     document.getElementById('auth-section').style.display = 'none';
                     document.getElementById('dashboard-section').classList.add('active');
                     loadDocs();
-                    showToast('Access Granted');
+                    showToast(docT('Access Granted', 'Akses Diberikan'));
                 } else alert(res.message);
-            }).finally(() => { btn.innerHTML = '<i class="fa-solid fa-unlock-keyhole"></i> Authenticate'; btn.disabled = false; });
+            }).finally(() => { btn.innerHTML = `<i class="fa-solid fa-unlock-keyhole"></i> ${docT('Authenticate', 'Autentikasi')}`; btn.disabled = false; });
         });
 
         function logout() { sessionStorage.removeItem('docs_admin_token'); location.reload(); }
@@ -175,9 +222,9 @@
                 method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify({ action: "get_docs" })
             }).then(r => r.json()).then(data => {
-                if(data.status === "success") { 
-                    allDocs = data.docs; 
-                    renderTable(); 
+                if(data.status === "success") {
+                    allDocs = data.docs;
+                    renderTable();
                     updateCategoryDropdown();
                 }
             });
@@ -185,18 +232,20 @@
 
         function updateCategoryDropdown() {
             const select = document.getElementById("existing-cat");
-            select.innerHTML = '<option value="">-- Buat Kategori Baru (Ketik Manual di Bawah) --</option>';
-            
+            select.innerHTML = `<option value="">${docT('-- Create a New Category (Enter Details Below) --', '-- Buat Kategori Baru (Isi Detail di Bawah) --')}</option>`;
+
             const uniqueCats = [];
             allDocs.forEach(d => {
                 if(!uniqueCats.some(c => c.en === d.catEn)) {
                     uniqueCats.push({ en: d.catEn, id: d.catId, order: d.catOrder || 1 });
                 }
             });
-            
+
             window.cachedCats = uniqueCats;
             uniqueCats.forEach(c => {
-                select.innerHTML += `<option value="${c.en}">${c.en} / ${c.id} (Urutan: ${c.order})</option>`;
+                const categoryName = adminDocsLang() === 'en' ? c.en : c.id;
+                const orderLabel = docT('Order', 'Urutan');
+                select.innerHTML += `<option value="${c.en}">${categoryName} (${orderLabel}: ${c.order})</option>`;
             });
         }
 
@@ -213,7 +262,7 @@
                 document.getElementById("cat-en").value = cat.en;
                 document.getElementById("cat-id").value = cat.id;
                 document.getElementById("cat-order").value = cat.order;
-                
+
                 // Cari urutan dokumen terakhir di kategori ini + 1
                 let docsInCat = allDocs.filter(d => d.catEn === cat.en);
                 let maxOrder = 0;
@@ -225,7 +274,7 @@
         function renderTable() {
             const tbody = document.getElementById("docs-tbody");
             tbody.innerHTML = "";
-            
+
             let uniqueCats = [...new Set(allDocs.map(x => x.catEn))];
 
             allDocs.forEach(d => {
@@ -238,22 +287,21 @@
 
                 tbody.innerHTML += `<tr>
                     <td>
-                        <span style="color:#fff; font-weight: 500;">${d.catEn}</span> <br> 
-                        <span style="color:var(--text-muted); font-size: 0.75rem;">${d.catId}</span>
+                        <span style="color:#fff; font-weight: 500;">${adminDocsLang() === 'en' ? d.catEn : d.catId}</span>
                     </td>
                     <td style="white-space: nowrap; text-align:center;">
-                        <button onclick="moveCat('${d.catEn}', -1)" class="btn-icon" ${isFirstCat ? 'disabled style="opacity:0.2"' : ''} title="Naikkan Kategori"><i class="fa-solid fa-arrow-up"></i></button>
-                        <button onclick="moveCat('${d.catEn}', 1)" class="btn-icon" ${isLastCat ? 'disabled style="opacity:0.2"' : ''} title="Turunkan Kategori"><i class="fa-solid fa-arrow-down"></i></button>
+                        <button onclick="moveCat('${d.catEn}', -1)" class="btn-icon" ${isFirstCat ? 'disabled style="opacity:0.2"' : ''} title="${docT('Move category up', 'Naikkan kategori')}"><i class="fa-solid fa-arrow-up"></i></button>
+                        <button onclick="moveCat('${d.catEn}', 1)" class="btn-icon" ${isLastCat ? 'disabled style="opacity:0.2"' : ''} title="${docT('Move category down', 'Turunkan kategori')}"><i class="fa-solid fa-arrow-down"></i></button>
                     </td>
                     <td>
-                        ${d.titleEn} <br> <span style="color:var(--text-muted); font-size: 0.75rem;">${d.titleId}</span>
+                        ${adminDocsLang() === 'en' ? d.titleEn : d.titleId}
                     </td>
                     <td style="white-space: nowrap; text-align:center;">
-                        <button onclick="moveDoc('${d.id}', -1)" class="btn-icon" ${isFirstInCat ? 'disabled style="opacity:0.2"' : ''} title="Naikkan Artikel"><i class="fa-solid fa-arrow-up"></i></button>
-                        <button onclick="moveDoc('${d.id}', 1)" class="btn-icon" ${isLastInCat ? 'disabled style="opacity:0.2"' : ''} title="Turunkan Artikel"><i class="fa-solid fa-arrow-down"></i></button>
+                        <button onclick="moveDoc('${d.id}', -1)" class="btn-icon" ${isFirstInCat ? 'disabled style="opacity:0.2"' : ''} title="${docT('Move document up', 'Naikkan artikel')}"><i class="fa-solid fa-arrow-up"></i></button>
+                        <button onclick="moveDoc('${d.id}', 1)" class="btn-icon" ${isLastInCat ? 'disabled style="opacity:0.2"' : ''} title="${docT('Move document down', 'Turunkan artikel')}"><i class="fa-solid fa-arrow-down"></i></button>
                     </td>
                     <td style="text-align: right; white-space: nowrap;">
-                        <button onclick="editDoc('${d.id}')" class="btn btn-outline" style="min-height: 2rem; padding: 0 0.75rem; font-size: 0.75rem;"><i class="fa-solid fa-pen"></i> Edit</button>
+                        <button onclick="editDoc('${d.id}')" class="btn btn-outline" style="min-height: 2rem; padding: 0 0.75rem; font-size: 0.75rem;"><i class="fa-solid fa-pen"></i> ${docT("Edit", "Ubah")}</button>
                         <button onclick="deleteDoc('${d.id}')" class="btn btn-danger" style="min-height: 2rem; padding: 0 0.75rem; font-size: 0.75rem;"><i class="fa-solid fa-trash-can"></i></button>
                     </td>
                 </tr>`;
@@ -266,7 +314,7 @@
         function moveCat(catEn, direction) {
             let uniqueCats = [];
             allDocs.forEach(d => { if(!uniqueCats.some(c => c.en === d.catEn)) uniqueCats.push({en: d.catEn, order: d.catOrder || 1}); });
-            
+
             let idx = uniqueCats.findIndex(c => c.en === catEn);
             if (idx === -1) return;
             let targetIdx = idx + direction;
@@ -293,7 +341,7 @@
             let doc = allDocs.find(d => d.id === docId);
             let docsInCat = allDocs.filter(d => d.catEn === doc.catEn);
             let idx = docsInCat.findIndex(d => d.id === docId);
-            
+
             let targetIdx = idx + direction;
             if(targetIdx < 0 || targetIdx >= docsInCat.length) return;
             let targetDoc = docsInCat[targetIdx];
@@ -334,8 +382,8 @@
                 method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify({ action: "admin_update_orders", adminToken: pass, updates: updates })
             }).then(r => r.json()).then(res => {
-                if(res.status === 'success') { allDocs = res.docs; updateCategoryDropdown(); } 
-                else { alert('Gagal mengurutkan: ' + res.message); loadDocs(); }
+                if(res.status === 'success') { allDocs = res.docs; updateCategoryDropdown(); }
+                else { alert(docT('Could not update the order: ', 'Gagal memperbarui urutan: ') + res.message); loadDocs(); }
             });
         }
         // ==========================================
@@ -343,17 +391,17 @@
         function saveDoc() {
             const pass = sessionStorage.getItem('docs_admin_token');
             if(!pass) return logout();
-            
+
             const payload = {
                 action: document.getElementById('doc-id').value ? "admin_edit_doc" : "admin_add_doc",
                 adminToken: pass,
                 docId: document.getElementById('doc-id').value,
-                catEn: document.getElementById('cat-en').value, 
+                catEn: document.getElementById('cat-en').value,
                 catId: document.getElementById('cat-id').value,
                 catOrder: parseInt(document.getElementById('cat-order').value) || 1,
-                titleEn: document.getElementById('title-en').value, 
+                titleEn: document.getElementById('title-en').value,
                 titleId: document.getElementById('title-id').value,
-                contentEn: document.getElementById('content-en').value, 
+                contentEn: document.getElementById('content-en').value,
                 contentId: document.getElementById('content-id').value,
                 order: parseInt(document.getElementById('doc-order').value) || 1
             };
@@ -362,7 +410,7 @@
                 method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify(payload)
             }).then(r => r.json()).then(res => {
-                if(res.status === 'success') { showToast('Document saved successfully!'); resetForm(); loadDocs(); } 
+                if(res.status === 'success') { showToast(docT('Document saved successfully!', 'Dokumen berhasil disimpan!')); resetForm(); loadDocs(); }
                 else alert('Error: ' + res.message);
             });
         }
@@ -370,19 +418,19 @@
         function editDoc(id) {
             const doc = allDocs.find(d => d.id === id);
             if(doc) {
-                document.getElementById('form-title').innerText = "Edit Document";
+                document.getElementById('form-title').innerHTML = `<span class="lang-en">Edit Document</span><span class="lang-id">Ubah Dokumen</span>`;
                 document.getElementById('doc-id').value = doc.id;
-                document.getElementById('existing-cat').value = doc.catEn; 
-                
-                document.getElementById('cat-en').value = doc.catEn; 
+                document.getElementById('existing-cat').value = doc.catEn;
+
+                document.getElementById('cat-en').value = doc.catEn;
                 document.getElementById('cat-id').value = doc.catId;
                 document.getElementById('cat-order').value = doc.catOrder || 1;
-                
-                document.getElementById('title-en').value = doc.titleEn; 
+
+                document.getElementById('title-en').value = doc.titleEn;
                 document.getElementById('title-id').value = doc.titleId;
-                document.getElementById('content-en').value = doc.contentEn; 
+                document.getElementById('content-en').value = doc.contentEn;
                 document.getElementById('content-id').value = doc.contentId;
-                
+
                 document.getElementById('doc-order').value = doc.order || 1;
                 window.scrollTo(0,0);
             }
@@ -390,18 +438,18 @@
 
         function deleteDoc(id) {
             const pass = sessionStorage.getItem('docs_admin_token');
-            if(!confirm('Are you sure you want to delete this document?')) return;
+            if(!confirm(docT('Are you sure you want to delete this document?', 'Yakin ingin menghapus dokumen ini?'))) return;
             fetch(WEB_APP_URL, {
                 method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify({ action: "admin_delete_doc", adminToken: pass, docId: id })
             }).then(r => r.json()).then(res => {
-                if(res.status === 'success') { showToast('Document deleted!'); loadDocs(); } 
+                if(res.status === 'success') { showToast(docT('Document deleted!', 'Dokumen berhasil dihapus!')); loadDocs(); }
                 else alert('Error: ' + res.message);
             });
         }
 
         function resetForm() {
-            document.getElementById('form-title').innerText = "Add New Document";
+            document.getElementById('form-title').innerHTML = `<span class="lang-en">Add New Document</span><span class="lang-id">Tambah Dokumen Baru</span>`;
             document.getElementById('doc-id').value = "";
             document.getElementById('existing-cat').value = "";
             document.getElementById('cat-en').value = ""; document.getElementById('cat-id').value = "";
@@ -411,6 +459,15 @@
             document.getElementById('doc-order').value = "1";
         }
 
+        // Start in the language already selected on the rest of the website.
+        try {
+            const initialLang = localStorage.getItem('heraclaus_lang') === 'en' ? 'en' : 'id';
+            document.body.classList.remove('lang-en', 'lang-id');
+            document.body.classList.add('lang-' + initialLang);
+            document.documentElement.lang = initialLang;
+        } catch (_) {}
+        applyAdminDocsLang();
+
         if(sessionStorage.getItem('docs_admin_token')) {
             document.getElementById('auth-section').style.display = 'none';
             document.getElementById('dashboard-section').classList.add('active');
@@ -418,41 +475,8 @@
         }
     </script>
 
-<!-- Synchronized Language Switcher (heraclaus_lang) -->
-<style>
-  .hera-lang-fab {
-    position: fixed; bottom: 16px; right: 16px; z-index: 9999;
-    padding: 8px 13px; border-radius: 999px;
-    background: rgba(13, 20, 36, 0.9); border: 1px solid rgba(99, 102, 241, 0.5);
-    color: #e2e8f0; font: 700 12px/1 'Inter', system-ui, sans-serif;
-    cursor: pointer; backdrop-filter: blur(10px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  }
-  .hera-lang-fab:hover { border-color: #818cf8; color: #fff; }
-</style>
-<button type="button" class="hera-lang-fab" id="heraLangFab" onclick="heraToggleLangSync()">ID ⇄ EN</button>
-<script>
-  (function () {
-    function applySync(lang) {
-      const next = lang === "en" ? "en" : "id";
-      document.documentElement.lang = next;
-      document.body.classList.remove("lang-id", "lang-en");
-      document.body.classList.add("lang-" + next);
-      const b = document.getElementById("heraLangFab");
-      if (b) b.textContent = next === "en" ? "EN ⇄ ID" : "ID ⇄ EN";
-    }
-    window.heraToggleLangSync = function () {
-      const curr = (localStorage.getItem("heraclaus_lang") || "id").toLowerCase();
-      const next = curr === "en" ? "id" : "en";
-      try { localStorage.setItem("heraclaus_lang", next); } catch (_) {}
-      applySync(next);
-    };
-    try { applySync(localStorage.getItem("heraclaus_lang") || "id"); } catch (_) { applySync("id"); }
-    window.addEventListener("storage", function (e) {
-      if (e.key === "heraclaus_lang" && (e.newValue === "id" || e.newValue === "en")) applySync(e.newValue);
-    });
-  })();
-</script>
 
+
+    <script src="site-language.js"></script>
 </body>
 </html>

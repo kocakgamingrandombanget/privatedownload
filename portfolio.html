@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portfolio | Heraclaus Web Studio</title>
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
+
     <style>
         :root {
             --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03); --bg-card-hover: rgba(255, 255, 255, 0.05);
@@ -22,10 +22,10 @@
 
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
-        
+
         body { font-family: 'Inter', sans-serif; background-color: var(--bg-base); color: var(--text-primary); line-height: 1.5; overflow-x: hidden; min-height: 100vh; display: flex; flex-direction: column; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
         input, textarea, select { -webkit-user-select: auto; -moz-user-select: auto; -ms-user-select: auto; user-select: auto; }
-        
+
         body.lang-en .lang-id { display: none !important; }
         body.lang-id .lang-en { display: none !important; }
 
@@ -33,7 +33,7 @@
         .flex { display: flex; } .flex-col { flex-direction: column; }
         .items-center { align-items: center; } .justify-between { justify-content: space-between; } .justify-center { justify-content: center; }
         .w-full { width: 100%; } .text-center { text-align: center; }
-        
+
         h1, h2, h3, h4, .font-outfit { font-family: 'Outfit', sans-serif; }
         h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
         h2 { font-size: clamp(1.25rem, 3.5vw, 1.875rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
@@ -50,7 +50,7 @@
         .blob-2 { bottom: -20%; right: -10%; width: 40vw; height: 40vw; background: rgba(59, 130, 246, 0.15); }
 
         .navbar { position: fixed; top: 0; width: 100%; height: 4rem; z-index: 100; background: rgba(5, 5, 5, 0.75); backdrop-filter: blur(24px); border-bottom: 1px solid var(--border-light); display: flex; align-items: center; transition: all 0.3s ease; }
-        
+
         .nav-actions { display: flex; align-items: center; gap: 0.5rem; }
         .nav-btn { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 600; transition: color 0.2s; background: rgba(255,255,255,0.05); padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--border-light); cursor: pointer; }
         .nav-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.1); border-color: var(--border-highlight); }
@@ -71,18 +71,18 @@
 
         .portfolio-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); opacity: 0; transform: translateY(20px); animation: slideUp 0.5s ease forwards; }
         .portfolio-card:hover { transform: translateY(-6px); border-color: rgba(139, 92, 246, 0.4); box-shadow: 0 15px 35px rgba(0,0,0,0.5), 0 0 20px rgba(139, 92, 246, 0.1); background: rgba(255,255,255,0.04); }
-        
+
         .card-img-wrap { width: 100%; height: 200px; position: relative; overflow: hidden; border-bottom: 1px solid var(--border-light); }
         .card-img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
         .portfolio-card:hover .card-img { transform: scale(1.08); }
-        
+
         .card-cat-badge { position: absolute; top: 1rem; right: 1rem; background: rgba(5,5,5,0.8); backdrop-filter: blur(8px); border: 1px solid var(--border-light); color: #fff; padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; z-index: 2; }
 
         .card-content { padding: 1.5rem; display: flex; flex-direction: column; flex-grow: 1; }
-        
+
         .tags-wrap { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
         .tag { font-size: 0.65rem; font-weight: 600; color: var(--accent-secondary); background: rgba(59, 130, 246, 0.1); padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid rgba(59, 130, 246, 0.2); }
-        
+
         .card-link-btn { margin-top: auto; padding-top: 1.25rem; display: inline-flex; align-items: center; gap: 0.5rem; color: #fff; font-weight: 600; font-size: 0.85rem; text-decoration: none; transition: color 0.2s; }
         .card-link-btn i { transition: transform 0.3s ease; color: var(--accent-primary); }
         .portfolio-card:hover .card-link-btn { color: #c4b5fd; }
@@ -101,20 +101,20 @@
         .modal-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 16px; width: 100%; max-width: 26rem; padding: 1.75rem; box-shadow: 0 10px 40px rgba(0,0,0,0.5); transform: translateY(20px); transition: transform 0.3s ease; display: flex; flex-direction: column; max-height: 90vh; }
         .modal-card.large { max-width: 56rem; }
         .modal-overlay.show .modal-card { transform: translateY(0); }
-        
+
         .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-light); padding-bottom: 1rem; flex-shrink: 0; }
         .modal-body { overflow-y: auto; padding-right: 0.5rem; display: flex; flex-direction: column; gap: 0.75rem; }
         .modal-body::-webkit-scrollbar { width: 6px; }
         .modal-body::-webkit-scrollbar-thumb { background: var(--border-highlight); border-radius: 10px; }
-        
+
         .btn-icon { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid var(--border-highlight); color: var(--text-secondary); cursor: pointer; transition: all 0.2s; background: transparent; }
         .btn-icon:hover { background: rgba(244,63,94,0.1); color: var(--accent-danger); border-color: rgba(244,63,94,0.5); }
-        
+
         .form-group { margin-bottom: 1rem; position: relative; text-align: left; }
         .form-group label { display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
         .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 0.6rem 1rem; background: rgba(0,0,0,0.4); border: 1px solid var(--border-light); border-radius: 8px; color: var(--text-primary); font-size: 0.85rem; outline: none; transition: all 0.3s; font-family: inherit; }
         .form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: var(--accent-primary); box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15); }
-        
+
         .pwd-wrapper { position: relative; width: 100%; }
         .pwd-toggle { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); cursor: pointer; font-size: 0.9rem; }
         .pwd-toggle:hover { color: var(--text-primary); }
@@ -127,7 +127,7 @@
 
         .admin-grid { display: grid; grid-template-columns: 1fr; gap: 2rem; }
         @media (min-width: 768px) { .admin-grid { grid-template-columns: 1.2fr 1fr; } }
-        
+
         .admin-table { width: 100%; border-collapse: collapse; text-align: left; }
         .admin-table th { color: var(--text-muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; padding: 0.85rem; border-bottom: 1px solid var(--border-light); }
         .admin-table td { padding: 0.85rem; border-bottom: 1px solid var(--border-light); color: var(--text-secondary); font-size: 0.85rem; vertical-align: middle; }
@@ -140,7 +140,7 @@
     </style>
     <script src="config.js"></script>
 </head>
-<body class="lang-en">
+<body class="lang-id">
 
     <div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
     <div id="toast-container"></div>
@@ -150,7 +150,7 @@
             <a href="web-service.html" class="font-outfit" style="font-size: 1.2rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
                 <i class="fa-solid fa-code text-gradient mr-2"></i> Heraclaus <span class="desktop-only" style="color: var(--text-muted); font-weight: 500; font-family: 'Inter'; font-size: 0.9rem; margin-left: 0.3rem;">| Web Studio</span>
             </a>
-            
+
             <div class="nav-actions">
                 <button id="open-admin-btn" class="nav-btn" title="Admin Login" style="color: #f59e0b; border-color: rgba(245, 158, 11, 0.3); background: rgba(245, 158, 11, 0.05);">
                     <i class="fa-solid fa-shield-halved"></i>
@@ -163,7 +163,7 @@
                     <span class="lang-id">EN</span>
                 </button>
                 <a href="web-service.html" class="nav-btn">
-                    <i class="fa-solid fa-arrow-left"></i> 
+                    <i class="fa-solid fa-arrow-left"></i>
                     <span class="desktop-only">
                         <span class="lang-en">Back to Services</span>
                         <span class="lang-id">Kembali ke Layanan</span>
@@ -177,7 +177,7 @@
         <div class="container">
             <div class="text-center">
                 <span class="badge-hero">
-                    <i class="fa-solid fa-images"></i> 
+                    <i class="fa-solid fa-images"></i>
                     <span class="lang-en">Project Showcase</span>
                     <span class="lang-id">Etalase Proyek</span>
                 </span>
@@ -195,9 +195,9 @@
                 <button class="filter-btn active" data-filter="all">
                     <span class="lang-en">All Projects</span><span class="lang-id">Semua Proyek</span>
                 </button>
-                <button class="filter-btn" data-filter="landingpage">Landing Page</button>
-                <button class="filter-btn" data-filter="webapp">Web App</button>
-                <button class="filter-btn" data-filter="custom">Enterprise / Custom</button>
+                <button class="filter-btn" data-filter="landingpage"><span class="lang-en">Landing Page</span><span class="lang-id">Halaman Landing</span></button>
+                <button class="filter-btn" data-filter="webapp"><span class="lang-en">Web App</span><span class="lang-id">Aplikasi Web</span></button>
+                <button class="filter-btn" data-filter="custom"><span class="lang-en">Enterprise / Custom</span><span class="lang-id">Enterprise / Kustom</span></button>
             </div>
 
             <div class="portfolio-grid" id="portfolio-grid">
@@ -216,7 +216,7 @@
                 <i class="fa-solid fa-code text-gradient" style="font-size: 1rem;"></i>
                 <span class="font-outfit" style="color: #fff; font-size: 1rem; font-weight: 700;">Heraclaus Web Studio</span>
             </div>
-            <p>© 2026 Heraclaus. Crafted with precision.</p>
+            <p>© 2026 Heraclaus. <span class="lang-en">Crafted with precision.</span><span class="lang-id">Dibuat dengan presisi.</span></p>
         </div>
     </footer>
 
@@ -224,7 +224,7 @@
         <div class="modal-card">
             <div class="modal-header">
                 <h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
-                    <i class="fa-solid fa-shield-halved text-gradient" style="margin-right: 0.5rem;"></i> 
+                    <i class="fa-solid fa-shield-halved text-gradient" style="margin-right: 0.5rem;"></i>
                     <span class="lang-en">Master Panel</span><span class="lang-id">Panel Master</span>
                 </h2>
                 <button class="btn-icon danger" onclick="closeModal('login-modal')"><i class="fa-solid fa-xmark"></i></button>
@@ -243,7 +243,7 @@
                         </div>
                     </div>
                     <button type="submit" class="btn-admin" id="btn-admin-login">
-                        <i class="fa-solid fa-unlock-keyhole"></i> 
+                        <i class="fa-solid fa-unlock-keyhole"></i>
                         <span class="lang-en">Authenticate</span><span class="lang-id">Otentikasi</span>
                     </button>
                     <div id="admin-login-msg" class="msg-box"></div>
@@ -256,7 +256,7 @@
         <div class="modal-card large">
             <div class="modal-header">
                 <h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
-                    <i class="fa-solid fa-laptop-code text-gradient" style="margin-right: 0.5rem;"></i> 
+                    <i class="fa-solid fa-laptop-code text-gradient" style="margin-right: 0.5rem;"></i>
                     <span class="lang-en">Manage Portfolio</span><span class="lang-id">Kelola Portofolio</span>
                 </h2>
                 <div style="display: flex; gap: 0.5rem;">
@@ -268,7 +268,7 @@
                 <div class="admin-grid">
                     <div style="background: rgba(255,255,255,0.02); padding: 1.25rem; border-radius: 12px; border: 1px solid var(--border-light);">
                         <h3 class="font-outfit" style="font-size: 1.1rem; color: #fff; margin-bottom: 1rem; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
-                            <i class="fa-solid fa-plus text-gradient" style="margin-right: 0.4rem;"></i> 
+                            <i class="fa-solid fa-plus text-gradient" style="margin-right: 0.4rem;"></i>
                             <span class="lang-en">Add New Project</span><span class="lang-id">Tambah Proyek Baru</span>
                         </h3>
                         <form id="add-project-form">
@@ -276,9 +276,9 @@
                                 <div class="form-group">
                                     <label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
                                     <select id="p-category" required>
-                                        <option value="landingpage" style="color:#000;">Landing Page</option>
-                                        <option value="webapp" style="color:#000;">Web App</option>
-                                        <option value="custom" style="color:#000;">Enterprise / Custom</option>
+                                        <option value="landingpage" style="color:#000;" data-en="Landing Page" data-id="Halaman Landing">Landing Page</option>
+                                        <option value="webapp" style="color:#000;" data-en="Web App" data-id="Aplikasi Web">Web App</option>
+                                        <option value="custom" style="color:#000;" data-en="Enterprise / Custom" data-id="Enterprise / Kustom">Enterprise / Custom</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -286,12 +286,12 @@
                                     <input type="url" id="p-link" required placeholder="https://...">
                                 </div>
                             </div>
-                            
+
                             <div class="form-group">
                                 <label><span class="lang-en">Image URL (Cover)</span><span class="lang-id">URL Gambar (Cover)</span></label>
                                 <input type="url" id="p-image" required placeholder="https://images.unsplash.com/...">
                             </div>
-                            
+
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                                 <div class="form-group">
                                     <label><span class="lang-en">Title (English)</span><span class="lang-id">Judul (Inggris)</span></label>
@@ -320,7 +320,7 @@
                             </div>
 
                             <button type="submit" class="btn-admin" id="btn-save-project">
-                                <i class="fa-solid fa-cloud-arrow-up"></i> 
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
                                 <span class="lang-en">Upload Project</span><span class="lang-id">Unggah Proyek</span>
                             </button>
                         </form>
@@ -328,7 +328,7 @@
 
                     <div style="background: rgba(255,255,255,0.02); padding: 1.25rem; border-radius: 12px; border: 1px solid var(--border-light); display: flex; flex-direction: column;">
                         <h3 class="font-outfit" style="font-size: 1.1rem; color: #fff; margin-bottom: 1rem; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
-                            <i class="fa-solid fa-list-check text-gradient" style="margin-right: 0.4rem;"></i> 
+                            <i class="fa-solid fa-list-check text-gradient" style="margin-right: 0.4rem;"></i>
                             <span class="lang-en">Existing Projects</span><span class="lang-id">Daftar Proyek</span>
                         </h3>
                         <div style="overflow-y: auto; flex-grow: 1; max-height: 400px; padding-right: 0.5rem;">
@@ -336,7 +336,7 @@
                                 <thead>
                                     <tr>
                                         <th><span class="lang-en">Project Name</span><span class="lang-id">Nama Proyek</span></th>
-                                        <th>Kategori</th>
+                                        <th><span class="lang-en">Category</span><span class="lang-id">Kategori</span></th>
                                         <th style="text-align: right;"><span class="lang-en">Action</span><span class="lang-id">Aksi</span></th>
                                     </tr>
                                 </thead>
@@ -354,7 +354,7 @@
         <div class="modal-card">
             <div class="modal-header">
                 <h2 class="font-outfit" style="margin: 0; font-size: 1.1rem; color: #fff;">
-                    <i class="fa-solid fa-pen-to-square text-gradient" style="margin-right: 0.4rem;"></i> 
+                    <i class="fa-solid fa-pen-to-square text-gradient" style="margin-right: 0.4rem;"></i>
                     <span class="lang-en">Edit Project</span><span class="lang-id">Edit Proyek</span>
                 </h2>
                 <button class="btn-icon danger" onclick="closeModal('edit-project-modal')" style="border: none;"><i class="fa-solid fa-xmark"></i></button>
@@ -366,9 +366,9 @@
                         <div class="form-group">
                             <label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
                             <select id="ep-category" required>
-                                <option value="landingpage" style="color:#000;">Landing Page</option>
-                                <option value="webapp" style="color:#000;">Web App</option>
-                                <option value="custom" style="color:#000;">Enterprise / Custom</option>
+                                <option value="landingpage" style="color:#000;" data-en="Landing Page" data-id="Halaman Landing">Landing Page</option>
+                                <option value="webapp" style="color:#000;" data-en="Web App" data-id="Aplikasi Web">Web App</option>
+                                <option value="custom" style="color:#000;" data-en="Enterprise / Custom" data-id="Enterprise / Kustom">Enterprise / Custom</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -376,12 +376,12 @@
                             <input type="url" id="ep-link" required>
                         </div>
                     </div>
-                    
+
                     <div class="form-group">
                         <label><span class="lang-en">Image URL (Cover)</span><span class="lang-id">URL Gambar (Cover)</span></label>
                         <input type="url" id="ep-image" required>
                     </div>
-                    
+
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
                         <div class="form-group">
                             <label><span class="lang-en">Title (English)</span><span class="lang-id">Judul (Inggris)</span></label>
@@ -410,7 +410,7 @@
                     </div>
 
                     <button type="submit" class="btn-admin" id="btn-save-edit-project" style="margin-top: 0.5rem;">
-                        <i class="fa-solid fa-floppy-disk"></i> 
+                        <i class="fa-solid fa-floppy-disk"></i>
                         <span class="lang-en">Save Changes</span><span class="lang-id">Simpan Perubahan</span>
                     </button>
                 </form>
@@ -454,9 +454,9 @@
         let portfolioData = [];
 
         const categoryLabels = {
-            'landingpage': 'Landing Page',
-            'webapp': 'Web App',
-            'custom': 'Enterprise'
+            'landingpage': () => t('Landing Page', 'Halaman Landing'),
+            'webapp': () => t('Web App', 'Aplikasi Web'),
+            'custom': () => t('Enterprise / Custom', 'Enterprise / Kustom')
         };
 
         function showToast(message, isError = false) {
@@ -497,7 +497,7 @@
 
         function renderPortfolio(filter = 'all') {
             const grid = document.getElementById('portfolio-grid');
-            grid.innerHTML = ''; 
+            grid.innerHTML = '';
 
             const filteredData = filter === 'all' ? portfolioData : portfolioData.filter(item => item.category === filter);
 
@@ -517,7 +517,7 @@
                 const title = t(item.titleEn, item.titleId) || item.titleEn;
                 const desc = t(item.descEn, item.descId) || item.descEn;
                 const btnText = t('Live Preview', 'Lihat Website');
-                const catText = categoryLabels[item.category] || item.category;
+                const catText = categoryLabels[item.category] ? categoryLabels[item.category]() : item.category;
 
                 let tagsHtml = '';
                 if(item.tags) {
@@ -535,7 +535,7 @@
                             <div class="tags-wrap">${tagsHtml}</div>
                             <h3>${title}</h3>
                             <p style="margin-bottom: 0;">${desc}</p>
-                            
+
                             <a href="${item.link}" target="_blank" class="card-link-btn">
                                 ${btnText} <i class="fa-solid fa-arrow-right"></i>
                             </a>
@@ -553,6 +553,13 @@
             });
         });
 
+        function updatePortfolioSelectTexts() {
+            const isEn = document.body.classList.contains('lang-en');
+            document.querySelectorAll('select option[data-en][data-id]').forEach(option => {
+                option.textContent = isEn ? option.dataset.en : option.dataset.id;
+            });
+        }
+
         function toggleLang() {
             const body = document.body;
             if (body.classList.contains('lang-id')) {
@@ -564,8 +571,9 @@
                 body.classList.add('lang-id');
                 localStorage.setItem('heraclaus_lang', 'id');
             }
-            
+
             const activeFilter = document.querySelector('.filter-btn.active').getAttribute('data-filter');
+            updatePortfolioSelectTexts();
             renderPortfolio(activeFilter);
             renderAdminTable();
         }
@@ -577,7 +585,7 @@
         document.getElementById('open-admin-btn').addEventListener('click', (e) => {
             e.preventDefault();
             const session = sessionStorage.getItem('port_admin_token');
-            if (session) { openModal('dashboard-modal'); } 
+            if (session) { openModal('dashboard-modal'); }
             else { openModal('login-modal'); }
         });
 
@@ -592,12 +600,12 @@
             const pwd = document.getElementById('admin-key').value;
             const btn = document.getElementById('btn-admin-login');
             const msgBox = document.getElementById('admin-login-msg');
-            
+
             btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>'; msgBox.style.display = 'none';
 
-            fetch(GOOGLE_SCRIPT_URL, { 
-                method: "POST", 
-                body: JSON.stringify({ action: "admin_login", adminPassword: pwd }) 
+            fetch(GOOGLE_SCRIPT_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "admin_login", adminPassword: pwd })
             })
             .then(res => res.json())
             .then(data => {
@@ -627,11 +635,11 @@
                 tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;">${t("Database is empty.", "Daftar portofolio masih kosong.")}</td></tr>`;
                 return;
             }
-            
+
             portfolioData.forEach(item => {
                 const title = t(item.titleEn, item.titleId) || item.titleEn;
-                const catText = categoryLabels[item.category] || item.category;
-                
+                const catText = categoryLabels[item.category] ? categoryLabels[item.category]() : item.category;
+
                 tbody.innerHTML += `
                     <tr>
                         <td>
@@ -690,10 +698,10 @@
         window.adminDeleteProject = function(id) {
             if(!confirm(t("Are you sure you want to permanently delete this project?", "Yakin ingin menghapus proyek ini secara permanen dari portofolio?"))) return;
             const pwd = sessionStorage.getItem('port_admin_token');
-            
-            fetch(GOOGLE_SCRIPT_URL, { 
-                method: "POST", 
-                body: JSON.stringify({ action: "admin_delete_portfolio", adminToken: pwd, projectId: id }) 
+
+            fetch(GOOGLE_SCRIPT_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "admin_delete_portfolio", adminToken: pwd, projectId: id })
             })
             .then(res => res.json())
             .then(data => {
@@ -709,7 +717,7 @@
         window.openEditProjectModal = function(id) {
             const project = portfolioData.find(p => p.id === id);
             if(!project) return;
-            
+
             document.getElementById('ep-id').value = project.id;
             document.getElementById('ep-category').value = project.category;
             document.getElementById('ep-link').value = project.link;
@@ -719,7 +727,7 @@
             document.getElementById('ep-desc-en').value = project.descEn || "";
             document.getElementById('ep-desc-id').value = project.descId || "";
             document.getElementById('ep-tags').value = project.tags || "";
-            
+
             openModal('edit-project-modal');
         }
 
@@ -764,19 +772,21 @@
         });
 
         document.addEventListener('DOMContentLoaded', () => {
-            const savedLang = localStorage.getItem('heraclaus_lang') || 'en';
+            const savedLang = localStorage.getItem('heraclaus_lang') || 'id';
             document.body.className = `lang-${savedLang}`;
-            fetchPortfolioData(); 
-            
+            updatePortfolioSelectTexts();
+            fetchPortfolioData();
+
             window.addEventListener('scroll', () => {
                 const nav = document.getElementById('navbar');
-                if (window.scrollY > 20) { 
-                    nav.style.background = 'rgba(5, 5, 5, 0.9)'; nav.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.5)'; 
-                } else { 
-                    nav.style.background = 'rgba(5, 5, 5, 0.75)'; nav.style.boxShadow = 'none'; 
+                if (window.scrollY > 20) {
+                    nav.style.background = 'rgba(5, 5, 5, 0.9)'; nav.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.5)';
+                } else {
+                    nav.style.background = 'rgba(5, 5, 5, 0.75)'; nav.style.boxShadow = 'none';
                 }
             });
         });
     </script>
+    <script src="site-language.js"></script>
 </body>
 </html>

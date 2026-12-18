@@ -4,18 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Heraclaus Web Studio | Jasa Pembuatan Website</title>
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
+
     <style>
         :root {
             --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03); --bg-card-hover: rgba(255, 255, 255, 0.05);
             --border-light: rgba(255, 255, 255, 0.08); --border-highlight: rgba(255, 255, 255, 0.15);
             --text-primary: #ffffff; --text-secondary: #a1a1aa; --text-muted: #71717a;
-            --accent-primary: #8b5cf6; --accent-secondary: #3b82f6; 
+            --accent-primary: #8b5cf6; --accent-secondary: #3b82f6;
             --gradient-hero: linear-gradient(135deg, #e879f9 0%, #8b5cf6 50%, #3b82f6 100%);
             --gradient-admin: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
             --gradient-success: linear-gradient(135deg, #10b981 0%, #059669 100%);
@@ -25,7 +25,7 @@
         html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
         body { font-family: 'Inter', sans-serif; background-color: var(--bg-base); color: var(--text-primary); line-height: 1.5; overflow-x: hidden; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
         input, textarea, select { -webkit-user-select: auto; -moz-user-select: auto; -ms-user-select: auto; user-select: auto; }
-        
+
         body.lang-en .lang-id { display: none !important; }
         body.lang-id .lang-en { display: none !important; }
 
@@ -33,7 +33,7 @@
         .flex { display: flex; } .flex-col { flex-direction: column; }
         .items-center { align-items: center; } .justify-between { justify-content: space-between; } .justify-center { justify-content: center; }
         .w-full { width: 100%; } .text-center { text-align: center; }
-        
+
         h1, h2, h3, h4, .font-outfit { font-family: 'Outfit', sans-serif; }
         h1 { font-size: clamp(1.75rem, 5vw, 3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
         h2 { font-size: clamp(1.25rem, 3.5vw, 1.875rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
@@ -49,7 +49,7 @@
         .navbar { position: fixed; top: 0; width: 100%; height: 4rem; z-index: 100; background: rgba(5, 5, 5, 0.75); backdrop-filter: blur(24px); border-bottom: 1px solid var(--border-light); display: flex; align-items: center; transition: all 0.3s ease; }
         .desktop-only { display: inline-block; }
         @media (max-width: 640px) { .desktop-only { display: none !important; } }
-        
+
         .nav-actions { display: flex; align-items: center; gap: 0.5rem; }
         .nav-btn { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 600; transition: color 0.2s; background: rgba(255,255,255,0.05); padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--border-light); cursor: pointer; }
         .nav-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.1); border-color: var(--border-highlight); }
@@ -68,7 +68,7 @@
 
         .section-hero { padding: 8rem 0 4rem 0; position: relative; }
         .section { padding: 4rem 0; }
-        
+
         .badge { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem; background: rgba(139, 92, 246, 0.15); color: #c4b5fd; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 1.5rem; border: 1px solid rgba(139, 92, 246, 0.3); letter-spacing: 1px; }
 
         .feature-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 3rem; }
@@ -84,11 +84,11 @@
         .price-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 16px; padding: 2.5rem 2rem; display: flex; flex-direction: column; position: relative; }
         .price-card.pro { border-color: rgba(139, 92, 246, 0.4); background: radial-gradient(circle at top right, rgba(139, 92, 246, 0.1), transparent 50%), var(--bg-card); }
         .pro-badge { position: absolute; top: -12px; right: 2rem; background: var(--gradient-admin); color: white; font-size: 0.7rem; font-weight: 800; padding: 0.3rem 0.8rem; border-radius: 999px; letter-spacing: 1px; }
-        
+
         .price-title { font-family: 'Outfit'; font-size: 1.25rem; font-weight: 700; color: #fff; margin-bottom: 0.5rem; }
         .price-val { font-family: 'Outfit'; font-size: 2.5rem; font-weight: 800; color: #fff; line-height: 1; margin-bottom: 1rem; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 0.3rem; }
         .price-val .price-suffix { font-size: 0.9rem; color: var(--text-secondary); font-weight: 500; font-family: 'Inter'; letter-spacing: normal; }
-        
+
         .check-list { list-style: none; margin: 1.5rem 0 2rem 0; flex-grow: 1; border-top: 1px solid var(--border-light); padding-top: 1.5rem; }
         .check-list li { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.85rem; }
         .check-list i { color: #10b981; font-size: 0.85rem; margin-top: 0.25rem; flex-shrink: 0; }
@@ -119,14 +119,14 @@
 
         .workflow-wrap { display: flex; flex-direction: column; gap: 1.5rem; margin-top: 3rem; position: relative; }
         .workflow-wrap::before { content: ''; position: absolute; left: 1.5rem; top: 0; bottom: 0; width: 2px; background: var(--border-light); z-index: 0; }
-        @media (min-width: 768px) { 
-            .workflow-wrap { flex-direction: row; gap: 2rem; } 
+        @media (min-width: 768px) {
+            .workflow-wrap { flex-direction: row; gap: 2rem; }
             .workflow-wrap::before { left: 0; right: 0; top: 2rem; height: 2px; width: 100%; bottom: auto; }
         }
-        
+
         .step-item { position: relative; z-index: 1; display: flex; flex-direction: row; align-items: flex-start; gap: 1rem; }
         @media (min-width: 768px) { .step-item { flex-direction: column; text-align: center; align-items: center; flex: 1; } }
-        
+
         .step-number { width: 3rem; height: 3rem; border-radius: 50%; background: var(--bg-surface); border: 2px solid var(--accent-primary); display: flex; align-items: center; justify-content: center; font-family: 'Outfit'; font-weight: 800; font-size: 1.25rem; color: #fff; box-shadow: 0 0 0 6px var(--bg-base); flex-shrink: 0; }
         .step-text h4 { font-family: 'Outfit'; font-size: 1.1rem; color: #fff; margin-bottom: 0.3rem; margin-top: 0.4rem; }
         .step-text p { font-size: 0.85rem; }
@@ -163,7 +163,7 @@
             <a href="index.html" class="font-outfit" style="font-size: 1.2rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
                 <i class="fa-solid fa-code text-gradient mr-2"></i> Heraclaus <span class="desktop-only" style="color: var(--text-muted); font-weight: 500; font-family: 'Inter'; font-size: 0.9rem; margin-left: 0.3rem;">| Web Studio</span>
             </a>
-            
+
             <div class="nav-actions">
                 <button onclick="toggleLang()" class="nav-btn lang-toggle" title="Change Language">
                     <i class="fa-solid fa-globe"></i>
@@ -171,7 +171,7 @@
                     <span class="lang-en">ID</span>
                 </button>
                 <a href="index.html" class="nav-btn">
-                    <i class="fa-solid fa-arrow-left"></i> 
+                    <i class="fa-solid fa-arrow-left"></i>
                     <span class="desktop-only">
                         <span class="lang-id">Kembali ke Home</span>
                         <span class="lang-en">Back to Home</span>
@@ -184,21 +184,21 @@
     <section class="section-hero text-center">
         <div class="container flex flex-col items-center animate-on-scroll">
             <span class="badge">
-                <i class="fa-solid fa-laptop-code"></i> 
+                <i class="fa-solid fa-laptop-code"></i>
                 <span class="lang-id">Layanan Premium Heraclaus</span>
                 <span class="lang-en">Heraclaus Premium Service</span>
             </span>
-            
+
             <h1>
                 <span class="lang-id">Punya Website Keren <br><span class="text-gradient">Nggak Pake Ribet.</span></span>
                 <span class="lang-en">Get a Cool Website <br><span class="text-gradient">Without the Hassle.</span></span>
             </h1>
-            
+
             <p style="max-width: 42rem; margin: 1rem auto 0; line-height: 1.6;">
                 <span class="lang-id">Bikin server game kamu makin ramai atau bisnis kamu kelihatan profesional dengan website yang cepat, modern, dan gampang diakses di HP.</span>
                 <span class="lang-en">Make your game server more crowded or your business look professional with a fast, modern, and mobile-friendly website.</span>
             </p>
-            
+
             <div class="action-group justify-center">
                 <a href="#packages" class="btn btn-gradient">
                     <span class="lang-id">Cek Pilihan Harga</span>
@@ -229,7 +229,7 @@
                     <span class="lang-en">We build top-quality websites ready to help your business grow.</span>
                 </p>
             </div>
-            
+
             <div class="feature-grid">
                 <div class="feature-card animate-on-scroll">
                     <div class="feature-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
@@ -283,7 +283,7 @@
         <div class="container">
             <div class="text-center animate-on-scroll">
                 <span class="badge" style="background: rgba(16, 185, 129, 0.1); color: #10b981; border-color: rgba(16, 185, 129, 0.3);">
-                    <i class="fa-solid fa-shoe-prints"></i> 
+                    <i class="fa-solid fa-shoe-prints"></i>
                     <span class="lang-id">Cara Pemesanan</span>
                     <span class="lang-en">How to Order</span>
                 </span>
@@ -292,7 +292,7 @@
                     <span class="lang-en">Steps to Your Dream Website</span>
                 </h2>
             </div>
-            
+
             <div class="workflow-wrap animate-on-scroll delay-100">
                 <div class="step-item">
                     <div class="step-number">1</div>
@@ -380,7 +380,7 @@
                     <span class="lang-en">Just pay once upfront. Choose the package that fits your needs.</span>
                 </p>
             </div>
-            
+
             <div class="pricing-wrap">
                 <div class="price-card animate-on-scroll">
                     <div class="price-title">
@@ -396,7 +396,7 @@
                         <span class="dynamic-price" data-price="150000">Rp 150k</span>
                         <span class="price-suffix"> / project</span>
                     </div>
-                    
+
                     <ul class="check-list">
                         <li><i class="fa-solid fa-check"></i> <span class="lang-id">1 Halaman Server Minecraft</span><span class="lang-en">1 Minecraft Server Page</span></li>
                         <li><i class="fa-solid fa-check"></i> <span class="lang-id">Desain Keren Sesuai Selera</span><span class="lang-en">Cool Custom Design</span></li>
@@ -423,7 +423,7 @@
                         <span class="dynamic-price" data-price="300000">Rp 300k</span>
                         <span class="price-suffix"> / project</span>
                     </div>
-                    
+
                     <ul class="check-list">
                         <li><i class="fa-solid fa-check"></i> <span class="lang-id">1 Halaman Panjang (Bisa di-scroll)</span><span class="lang-en">1 Long Scrollable Page</span></li>
                         <li><i class="fa-solid fa-check"></i> <span class="lang-id">Desain Mewah & Animasi Halus</span><span class="lang-en">Luxury Design & Smooth Animations</span></li>
@@ -455,7 +455,7 @@
                         <span class="dynamic-price" data-price="750000">Rp 750k</span>
                         <span class="price-suffix"> / project</span>
                     </div>
-                    
+
                     <ul class="check-list">
                         <li><i class="fa-solid fa-check"></i> <strong style="color: white;"><span class="lang-id">Semua di paket Landing Page, plus:</span><span class="lang-en">Everything in Landing Page, plus:</span></strong></li>
                         <li><i class="fa-solid fa-check"></i> <span class="lang-id">Isi Banyak Halaman Menu</span><span class="lang-en">Multiple Menus & Pages</span></li>
@@ -483,7 +483,7 @@
                         <span class="lang-en">Custom</span>
                         <span class="price-suffix"> / <span class="lang-id">Tanya Dulu</span><span class="lang-en">Ask Us</span></span>
                     </div>
-                    
+
                     <ul class="check-list">
                         <li><i class="fa-solid fa-check"></i> <strong style="color: white;"><span class="lang-id">Semua fitur di Web Lengkap, plus:</span><span class="lang-en">Everything in Complete Web, plus:</span></strong></li>
                         <li><i class="fa-solid fa-check"></i> <span class="lang-id">Bebas Minta Fitur Apa Saja</span><span class="lang-en">Request Any Feature</span></li>
@@ -492,14 +492,14 @@
                         <li><i class="fa-solid fa-check"></i> <span class="lang-id">Layanan Bantuan Paling Cepat (VIP)</span><span class="lang-en">Fastest VIP Support Service</span></li>
                         <li><i class="fa-solid fa-check" style="color: #f59e0b;"></i> <span class="lang-id">Gratis Semua (Pemasangan & Hosting)</span><span class="lang-en">Free Everything (Setup & Hosting)</span></li>
                     </ul>
-                    <a href="https://discord.gg/xQStZUvukS" target="_blank" class="btn btn-outline w-full mt-auto" style="border-color: rgba(88, 101, 242, 0.5); color: #a5b4fc;"><i class="fa-brands fa-discord"></i> Ngobrol di Discord</a>
+                    <a href="https://discord.gg/xQStZUvukS" target="_blank" class="btn btn-outline w-full mt-auto" style="border-color: rgba(88, 101, 242, 0.5); color: #a5b4fc;"><i class="fa-brands fa-discord"></i> <span class="lang-id">Ngobrol di Discord</span><span class="lang-en">Chat on Discord</span></a>
                 </div>
             </div>
-            
+
             <div class="animate-on-scroll" style="margin-top: 5rem;">
                 <div class="text-center">
                     <span class="badge" style="background: rgba(139, 92, 246, 0.1); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.3);">
-                        <i class="fa-solid fa-puzzle-piece"></i> 
+                        <i class="fa-solid fa-puzzle-piece"></i>
                         <span class="lang-id">Layanan Tambahan Lainnya</span>
                         <span class="lang-en">Other Optional Add-ons</span>
                     </span>
@@ -508,7 +508,7 @@
                         <span class="lang-en">Make Your Web Even Better</span>
                     </h3>
                 </div>
-                
+
                 <div class="addon-grid">
                     <div class="addon-card">
                         <div class="addon-icon"><i class="fa-brands fa-github"></i></div>
@@ -522,12 +522,12 @@
                                 <span class="lang-en">Annual server rental fee so your website stays alive, fast, and safe to access on the internet.</span>
                             </p>
                             <div class="addon-price">
-                                <span class="dynamic-price" data-price="100000">Rp 100k</span> 
+                                <span class="dynamic-price" data-price="100000">Rp 100k</span>
                                 <span class="price-suffix">/ <span class="lang-id">tahun</span><span class="lang-en">year</span></span>
                             </div>
                         </div>
                     </div>
-                    
+
                     <div class="addon-card">
                         <div class="addon-icon"><i class="fa-solid fa-palette"></i></div>
                         <div class="addon-info">
@@ -540,14 +540,14 @@
                                 <span class="lang-en">Don't have a logo yet? We'll create a great one so people trust your website, business, or server more.</span>
                             </p>
                             <div class="addon-price">
-                                <span class="dynamic-price" data-price="150000">Rp 150k</span> 
+                                <span class="dynamic-price" data-price="150000">Rp 150k</span>
                                 <span class="price-suffix">/ <span class="lang-id">desain</span><span class="lang-en">design</span></span>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            
+
         </div>
     </section>
 
@@ -556,7 +556,7 @@
         <div class="container animate-on-scroll">
             <div class="text-center">
                 <span class="badge" style="background: rgba(245, 158, 11, 0.1); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3);">
-                    <i class="fa-solid fa-handshake"></i> 
+                    <i class="fa-solid fa-handshake"></i>
                     <span class="lang-id">Nego Harga</span>
                     <span class="lang-en">Price Negotiation</span>
                 </span>
@@ -598,7 +598,7 @@
         <div class="container animate-on-scroll">
             <div class="text-center">
                 <span class="badge" style="background: rgba(244, 63, 94, 0.1); color: #fb7185; border-color: rgba(244, 63, 94, 0.3);">
-                    <i class="fa-solid fa-scale-balanced"></i> 
+                    <i class="fa-solid fa-scale-balanced"></i>
                     <span class="lang-id">Informasi Penting</span>
                     <span class="lang-en">Important Info</span>
                 </span>
@@ -611,14 +611,14 @@
                     <span class="lang-en">Please read this section carefully before placing an order to ensure a smooth transaction.</span>
                 </p>
             </div>
-            
+
             <div class="faq-wrap">
                 <div class="faq-item">
                     <button class="faq-btn" onclick="toggleFaq(this)">
                         <span>
                             <span class="lang-id">Berapa lama waktu pengerjaan websitenya?</span>
                             <span class="lang-en">How long does the web development take?</span>
-                        </span> 
+                        </span>
                         <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="faq-content">
@@ -636,7 +636,7 @@
                         <span>
                             <span class="lang-id">Bagaimana sistem revisi desainnya?</span>
                             <span class="lang-en">How does the design revision system work?</span>
-                        </span> 
+                        </span>
                         <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="faq-content">
@@ -654,7 +654,7 @@
                         <span>
                             <span class="lang-id">Apakah uang DP bisa dikembalikan (Refund)?</span>
                             <span class="lang-en">Can the down payment (DP) be refunded?</span>
-                        </span> 
+                        </span>
                         <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="faq-content">
@@ -672,7 +672,7 @@
                         <span>
                             <span class="lang-id">Apakah ada garansi jika website error/bug?</span>
                             <span class="lang-en">Is there a warranty if the website has errors/bugs?</span>
-                        </span> 
+                        </span>
                         <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="faq-content">
@@ -690,7 +690,7 @@
                         <span>
                             <span class="lang-id">Siapa pemilik hak atas source code dan domain?</span>
                             <span class="lang-en">Who owns the rights to the source code and domain?</span>
-                        </span> 
+                        </span>
                         <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="faq-content">
@@ -718,8 +718,8 @@
                     <span class="lang-en">Don't hesitate to ask us anything. Just tell us what kind of website you need, and we'll help find the best solution for you.</span>
                 </p>
                 <div class="action-group justify-center" style="margin-top: 0; flex-direction: row; flex-wrap: wrap;">
-                    <a href="https://wa.me/6285183185998" target="_blank" class="btn btn-success" style="padding: 0 2rem;"><i class="fa-brands fa-whatsapp" style="font-size: 1.2rem;"></i> Chat via WhatsApp</a>
-                    <a href="https://discord.gg/xQStZUvukS" target="_blank" class="btn btn-outline" style="padding: 0 2rem; border-color: rgba(88, 101, 242, 0.5); color: #a5b4fc;"><i class="fa-brands fa-discord" style="font-size: 1.2rem;"></i> Discord: heraclaus.</a>
+                    <a href="https://wa.me/6285183185998" target="_blank" class="btn btn-success" style="padding: 0 2rem;"><i class="fa-brands fa-whatsapp" style="font-size: 1.2rem;"></i> <span class="lang-id">Chat via WhatsApp</span><span class="lang-en">Chat on WhatsApp</span></a>
+                    <a href="https://discord.gg/xQStZUvukS" target="_blank" class="btn btn-outline" style="padding: 0 2rem; border-color: rgba(88, 101, 242, 0.5); color: #a5b4fc;"><i class="fa-brands fa-discord" style="font-size: 1.2rem;"></i> <span class="lang-id">Discord: heraclaus.</span><span class="lang-en">Discord: heraclaus.</span></a>
                 </div>
             </div>
         </div>
@@ -731,30 +731,30 @@
                 <i class="fa-solid fa-code text-gradient" style="font-size: 1.2rem;"></i>
                 <span class="font-outfit" style="color: #fff; font-size: 1.2rem; font-weight: 700;">Heraclaus Web Studio</span>
             </div>
-            <p>© 2026 Heraclaus Web Studio. Crafted with precision.</p>
+            <p>© 2026 Heraclaus Web Studio. <span class="lang-en">Crafted with precision.</span><span class="lang-id">Dibuat dengan presisi.</span></p>
         </div>
     </footer>
 
     <script>
         document.addEventListener('contextmenu', e => { if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
         document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
-        
+
         if (window.location.protocol.startsWith('http')) {
             if (window.location.pathname.endsWith('.html')) {
                 window.history.replaceState(null, '', window.location.pathname.replace(/index\.html$/, '').replace(/\.html$/, '') + window.location.search + window.location.hash);
             }
-            document.querySelectorAll('a').forEach(a => { 
-                let h = a.getAttribute('href'); 
-                if(h && h.includes('.html') && !h.startsWith('http')) { 
-                    a.setAttribute('href', h.replace('index.html', '/').replace(/\.html$/, '')); 
-                } 
+            document.querySelectorAll('a').forEach(a => {
+                let h = a.getAttribute('href');
+                if(h && h.includes('.html') && !h.startsWith('http')) {
+                    a.setAttribute('href', h.replace('index.html', '/').replace(/\.html$/, ''));
+                }
             });
         }
 
         function toggleFaq(btn) {
             const currentItem = btn.parentElement;
-            document.querySelectorAll('.faq-item').forEach(item => { 
-                if(item !== currentItem) item.classList.remove('active'); 
+            document.querySelectorAll('.faq-item').forEach(item => {
+                if(item !== currentItem) item.classList.remove('active');
             });
             currentItem.classList.toggle('active');
         }
@@ -778,9 +778,15 @@
         }
 
         function updateDynamicTexts() {
+            document.title = t('Heraclaus Web Studio | Website Development', 'Heraclaus Web Studio | Jasa Pembuatan Website');
             const setPh = (id, en, idLang) => { const el = document.getElementById(id); if(el) el.placeholder = t(en, idLang); };
             setPh('nego-needs', 'I need a website for...', 'Saya butuh website untuk...');
             setPh('nego-budget', '$50', 'Rp 500.000');
+            document.querySelectorAll('.price-suffix').forEach(el => {
+                if (el.textContent.toLowerCase().includes('project')) {
+                    el.textContent = t('/ project', '/ proyek');
+                }
+            });
         }
 
         function toggleLang() {
@@ -789,7 +795,7 @@
             body.classList.remove('lang-id', 'lang-en');
             body.classList.add(`lang-${currentLang}`);
             try { localStorage.setItem('heraclaus_lang', currentLang); } catch(e) {}
-            
+
             updatePrices(currentLang);
             updateDynamicTexts();
         }
@@ -798,10 +804,10 @@
             let savedLang = 'id';
             try { savedLang = localStorage.getItem('heraclaus_lang') || 'id'; } catch(e) {}
             document.body.className = `lang-${savedLang}`;
-            
+
             updatePrices(savedLang);
             updateDynamicTexts();
-            
+
             const observerOptions = { root: null, rootMargin: '0px', threshold: 0.15 };
             const observer = new IntersectionObserver((entries, observer) => {
                 entries.forEach(entry => {
@@ -821,28 +827,29 @@
                 const name = document.getElementById('nego-name').value.trim();
                 const needs = document.getElementById('nego-needs').value.trim();
                 const budget = document.getElementById('nego-budget').value.trim();
-                
+
                 let waText = "";
                 if (isEn) {
                     waText = `Hello Heraclaus, I would like to negotiate for a website project.\n\n*Name:* ${name}\n*Project Needs:* ${needs}\n*Proposed Budget:* ${budget}\n\nCould we discuss this further?`;
                 } else {
                     waText = `Halo Heraclaus, saya ingin bernegosiasi untuk pembuatan website.\n\n*Nama:* ${name}\n*Kebutuhan:* ${needs}\n*Penawaran Anggaran:* ${budget}\n\nApakah kita bisa diskusi lebih lanjut?`;
                 }
-                
+
                 window.open(`https://wa.me/6285183185998?text=${encodeURIComponent(waText)}`, '_blank');
             });
         });
 
         window.addEventListener('scroll', () => {
             const nav = document.getElementById('navbar');
-            if (window.scrollY > 20) { 
-                nav.style.background = 'rgba(5, 5, 5, 0.9)'; 
-                nav.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.5)'; 
-            } else { 
-                nav.style.background = 'rgba(5, 5, 5, 0.75)'; 
-                nav.style.boxShadow = 'none'; 
+            if (window.scrollY > 20) {
+                nav.style.background = 'rgba(5, 5, 5, 0.9)';
+                nav.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.5)';
+            } else {
+                nav.style.background = 'rgba(5, 5, 5, 0.75)';
+                nav.style.boxShadow = 'none';
             }
         });
     </script>
+    <script src="site-language.js"></script>
 </body>
 </html>

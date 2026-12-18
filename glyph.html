@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Glyph Studio | Heraclaus</title>
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    
+
     <style>
         :root {
-            --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03); 
+            --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03);
             --border-light: rgba(255, 255, 255, 0.08); --border-highlight: rgba(255, 255, 255, 0.15);
             --text-primary: #ffffff; --text-secondary: #a1a1aa; --text-muted: #71717a;
             --accent-primary: #8b5cf6; --accent-secondary: #3b82f6; --accent-success: #10b981; --accent-danger: #f43f5e;
@@ -21,11 +21,11 @@
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { 
-            font-family: 'Inter', sans-serif; 
-            background-color: var(--bg-base); 
-            color: var(--text-primary); 
-            line-height: 1.5; 
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            line-height: 1.5;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -50,12 +50,12 @@
 
         .navbar { position: fixed; top: 0; width: 100%; height: 4rem; z-index: 100; background: rgba(5, 5, 5, 0.75); backdrop-filter: blur(24px); border-bottom: 1px solid var(--border-light); display: flex; align-items: center; }
         .nav-container { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; width: 100%; display: flex; justify-content: space-between; align-items: center; }
-        
+
         h1, h2, h3, .font-outfit { font-family: 'Outfit', sans-serif; }
         .text-gradient { background: var(--gradient-admin); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
         .container { max-width: 54rem; margin: 6rem auto 3rem auto; padding: 0 1.25rem; width: 100%; flex-grow: 1; }
-        
+
         .studio-card { background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 16px; padding: 1.5rem; backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
         @media (min-width: 768px) { .studio-card { padding: 2.5rem; } }
 
@@ -64,8 +64,8 @@
         .studio-header p { color: var(--text-secondary); font-size: 0.9rem; }
 
         /* Tabs Mobile Fix */
-        .tabs { 
-            display: flex; border-bottom: 1px solid var(--border-light); margin-bottom: 2rem; 
+        .tabs {
+            display: flex; border-bottom: 1px solid var(--border-light); margin-bottom: 2rem;
             flex-wrap: wrap; /* Memastikan jika layar kecil otomatis turun ke bawah */
         }
         .tab-button {
@@ -84,7 +84,7 @@
 
         h2 { font-size: 1.25rem; margin-bottom: 1.5rem; color: #fff; display: flex; align-items: center; gap: 0.5rem; }
         h3 { font-size: 0.95rem; color: var(--text-primary); margin: 1.5rem 0 0.75rem 0; }
-        
+
         .control-group { margin-bottom: 1.25rem; }
         .grid-controls { display: grid; grid-template-columns: 1fr; gap: 1rem; }
         @media (min-width: 640px) { .grid-controls { grid-template-columns: 1fr 1fr; } }
@@ -97,8 +97,8 @@
             transition: border-color 0.2s;
         }
         input:focus { outline: none; border-color: var(--accent-secondary); }
-        
-        input[type="file"]::file-selector-button { 
+
+        input[type="file"]::file-selector-button {
             background: rgba(255,255,255,0.05); color: var(--text-primary); border: 1px solid var(--border-highlight);
             padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; margin-right: 1rem; font-weight: 500; font-family: 'Inter'; transition: all 0.2s;
         }
@@ -106,7 +106,7 @@
 
         .radio-group, .checkbox-group { display: flex; flex-direction: column; gap: 0.5rem; }
         @media (min-width: 640px) { .radio-group, .checkbox-group { flex-direction: row; flex-wrap: wrap; } }
-        
+
         .radio-group div, .checkbox-group {
             display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; background-color: rgba(255,255,255,0.02);
             border: 1px solid var(--border-light); border-radius: 8px; cursor: pointer; transition: all 0.2s;
@@ -128,33 +128,33 @@
         .btn-success:hover { box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4); }
 
         .output-area { margin-top: 2rem; }
-        
+
         canvas.pixelated {
             max-width: 100%; height: auto; border: 1px solid var(--border-highlight); border-radius: 8px; margin-bottom: 1rem;
-            image-rendering: pixelated; 
+            image-rendering: pixelated;
             background: repeating-conic-gradient(rgba(255,255,255,0.05) 0% 25%, transparent 0% 50%) 50% / 20px 20px;
             background-color: #111;
         }
-        
+
         .icon-entry { display: flex; align-items: center; padding: 1rem; border: 1px solid var(--border-light); border-radius: 8px; margin-bottom: 0.5rem; gap: 1rem; background: rgba(255,255,255,0.01); }
         canvas.preview-canvas { border: 1px dashed var(--border-highlight); flex-shrink: 0; image-rendering: pixelated; background-color: rgba(0,0,0,0.5); border-radius: 4px; }
         .char-info { font-size: 1.5rem; font-weight: 700; color: #fff; }
         .code-info { font-family: monospace; background-color: rgba(255,255,255,0.05); color: var(--text-secondary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
         .copy-btn { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid var(--border-light); padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.8rem; margin-left: auto; transition: all 0.2s; }
         .copy-btn:hover { background: rgba(255,255,255,0.1); border-color: var(--accent-success); color: var(--accent-success); }
-        
+
         #json-result-container { margin-top: 1.5rem; background-color: rgba(0,0,0,0.5); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border-light); position: relative; }
         #json-result-container h3 { margin-top: 0; }
         #json-result { white-space: pre-wrap; word-break: break-all; font-family: monospace; color: var(--accent-secondary); font-size: 0.9rem; }
         #copy-all-btn { position: absolute; top: 1.25rem; right: 1.25rem; }
-        
+
         #splitter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
         .split-image-container { display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.02); border: 1px solid var(--border-light); padding: 1rem; border-radius: 8px; }
         .split-image-container a { font-size: 0.8rem; margin-top: 0.75rem; color: var(--accent-secondary); text-decoration: none; font-weight: 500; }
         .split-image-container a:hover { text-decoration: underline; }
     </style>
 </head>
-<body class="lang-en">
+<body class="lang-id">
 
     <div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
 
@@ -163,7 +163,7 @@
             <a href="index.html" class="font-outfit" style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
                 <i class="fa-solid fa-code text-gradient" style="margin-right: 0.5rem;"></i> Heraclaus
             </a>
-            
+
             <div style="display: flex; align-items: center; gap: 1rem;">
                 <button onclick="toggleLang()" class="lang-toggle" title="Change Language">
                     <i class="fa-solid fa-globe"></i>
@@ -171,7 +171,7 @@
                     <span class="lang-id">EN</span>
                 </button>
                 <a href="index.html" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 500;">
-                    <i class="fa-solid fa-arrow-left"></i> 
+                    <i class="fa-solid fa-arrow-left"></i>
                     <span class="lang-en">Back</span>
                     <span class="lang-id">Kembali</span>
                 </a>
@@ -188,27 +188,27 @@
                     <span class="lang-id">Alat manipulasi pixel-perfect untuk spritesheet, tekstur, dan antarmuka (UI).</span>
                 </p>
             </div>
-            
+
             <div class="tabs">
                 <button class="tab-button active" onclick="openTab(event, 'Merger')">
-                    <i class="fa-solid fa-object-group"></i> 
+                    <i class="fa-solid fa-object-group"></i>
                     <span class="lang-en">Merger</span><span class="lang-id">Penggabung</span>
                 </button>
                 <button class="tab-button" onclick="openTab(event, 'Splitter')">
-                    <i class="fa-solid fa-scissors"></i> 
+                    <i class="fa-solid fa-scissors"></i>
                     <span class="lang-en">Splitter</span><span class="lang-id">Pemotong</span>
                 </button>
                 <button class="tab-button" onclick="openTab(event, 'Extractor')">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> 
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
                     <span class="lang-en">Extractor</span><span class="lang-id">Ekstraktor JSON</span>
                 </button>
             </div>
 
             <div id="Merger" class="tab-content active">
-                <h2><i class="fa-solid fa-object-group" style="color: var(--accent-secondary);"></i> 
+                <h2><i class="fa-solid fa-object-group" style="color: var(--accent-secondary);"></i>
                     <span class="lang-en">Spritesheet Merger</span><span class="lang-id">Penggabung Spritesheet</span>
                 </h2>
-                
+
                 <div class="control-group radio-group">
                     <div><input type="radio" id="mergerModeFile" name="mergerMode" value="file" checked>
                         <label for="mergerModeFile"><span class="lang-en">Image File Input</span><span class="lang-id">Input File Gambar</span></label>
@@ -217,7 +217,7 @@
                         <label for="mergerModeEmoji"><span class="lang-en">Emoji Text Input</span><span class="lang-id">Input Teks Emoji</span></label>
                     </div>
                 </div>
-                
+
                 <div id="merger-file-input-group">
                     <div class="control-group">
                         <label for="imageMergerLoader">
@@ -246,7 +246,7 @@
                         <input type="text" id="emojiMergerInput" placeholder="🍎🍊🍋🍓🍇">
                     </div>
                 </div>
-                
+
                 <div class="grid-controls">
                     <div class="control-group">
                         <label for="numCols">
@@ -263,7 +263,7 @@
                         <input type="number" id="numRows" value="1">
                     </div>
                 </div>
-                
+
                 <h3><span class="lang-en">Cell Size Options</span><span class="lang-id">Opsi Ukuran Cell</span></h3>
                 <div class="control-group radio-group">
                     <div id="size-mode-first-wrapper"><input type="radio" id="sizeModeFirst" name="sizeMode" value="first" checked>
@@ -276,7 +276,7 @@
                         <label for="sizeModeManual"><span class="lang-en">Manual Size</span><span class="lang-id">Ukuran Manual</span></label>
                     </div>
                 </div>
-                
+
                 <div id="manual-size-inputs" class="grid-controls">
                     <div>
                         <label for="manualWidth"><span class="lang-en">Cell Width (px)</span><span class="lang-id">Lebar Cell (px)</span></label>
@@ -287,23 +287,23 @@
                         <input type="number" id="manualHeight" value="32">
                     </div>
                 </div>
-                
+
                 <button id="mergeBtn" class="action-button">
-                    <i class="fa-solid fa-play"></i> 
+                    <i class="fa-solid fa-play"></i>
                     <span class="lang-en">Process Merge</span><span class="lang-id">Proses Penggabungan</span>
                 </button>
                 <div id="merger-output" class="output-area"></div>
             </div>
 
             <div id="Splitter" class="tab-content">
-                <h2><i class="fa-solid fa-scissors" style="color: var(--accent-secondary);"></i> 
+                <h2><i class="fa-solid fa-scissors" style="color: var(--accent-secondary);"></i>
                     <span class="lang-en">Spritesheet Splitter</span><span class="lang-id">Pemotong Spritesheet</span>
                 </h2>
                 <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
                     <span class="lang-en">Upload a large spritesheet and split it into smaller parts based on columns and rows.</span>
                     <span class="lang-id">Unggah satu file spritesheet besar dan potong menjadi bagian-bagian kecil sesuai kolom dan baris.</span>
                 </p>
-                
+
                 <div class="control-group">
                     <label for="imageSplitterLoader">
                         <span class="lang-en">Select one spritesheet file (.png):</span>
@@ -311,7 +311,7 @@
                     </label>
                     <input type="file" id="imageSplitterLoader" accept="image/png">
                 </div>
-                
+
                 <div class="grid-controls">
                     <div class="control-group">
                         <label for="splitNumCols">
@@ -328,19 +328,19 @@
                         <input type="number" id="splitNumRows" value="4">
                     </div>
                 </div>
-                
+
                 <button id="splitBtn" class="action-button">
-                    <i class="fa-solid fa-crop-simple"></i> 
+                    <i class="fa-solid fa-crop-simple"></i>
                     <span class="lang-en">Split Image</span><span class="lang-id">Potong Gambar</span>
                 </button>
                 <div id="splitter-output" class="output-area"></div>
             </div>
 
             <div id="Extractor" class="tab-content">
-                <h2><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent-secondary);"></i> 
+                <h2><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent-secondary);"></i>
                     <span class="lang-en">JSON Character Extractor</span><span class="lang-id">Ekstraktor Karakter JSON</span>
                 </h2>
-                
+
                 <div class="control-group radio-group" style="margin-bottom: 1.5rem;">
                     <div><input type="radio" id="extractorModeFile" name="extractorMode" value="file" checked>
                         <label for="extractorModeFile"><span class="lang-en">Extract from Spritesheet</span><span class="lang-id">Ekstrak dari Spritesheet</span></label>
@@ -352,7 +352,7 @@
 
                 <div id="extractor-file-input-group">
                     <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem;">
-                        <p style="font-size: 0.85rem; color: #c4b5fd; margin: 0;"><i class="fa-solid fa-circle-info"></i> 
+                        <p style="font-size: 0.85rem; color: #c4b5fd; margin: 0;"><i class="fa-solid fa-circle-info"></i>
                             <span class="lang-en">Ensure your spritesheet filename uses hex format, e.g.: <strong>glyph_E1.png</strong></span>
                             <span class="lang-id">Pastikan nama file spritesheet Anda menggunakan format hex, contoh: <strong>glyph_E1.png</strong></span>
                         </p>
@@ -370,7 +370,7 @@
                             <span class="lang-id">Atur Ukuran Satu Ikon (Width x Height px):</span>
                         </label>
                         <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;">
-                            <input type="number" id="iconWidth" value="32"> 
+                            <input type="number" id="iconWidth" value="32">
                             <span style="color: var(--text-muted);"><i class="fa-solid fa-xmark"></i></span>
                             <input type="number" id="iconHeight" value="32">
                         </div>
@@ -390,15 +390,15 @@
                         <input type="text" id="emojiExtractorInput" placeholder="✨">
                     </div>
                 </div>
-                
+
                 <button id="extractBtn" class="action-button">
-                    <i class="fa-solid fa-bolt"></i> 
+                    <i class="fa-solid fa-bolt"></i>
                     <span class="lang-en">Generate Data</span><span class="lang-id">Proses Data</span>
                 </button>
-                
+
                 <div id="extractor-output" class="output-area"></div>
                 <div id="json-result-container" style="display: none;">
-                    <h3><i class="fa-solid fa-code"></i> 
+                    <h3><i class="fa-solid fa-code"></i>
                         <span class="lang-en">JSON String Result (chars)</span><span class="lang-id">Hasil String JSON (chars)</span>
                     </h3>
                     <button class="copy-btn" id="copy-all-btn"><i class="fa-regular fa-copy"></i> <span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
@@ -426,8 +426,8 @@
         }
 
         document.addEventListener("DOMContentLoaded", () => {
-            let savedLang = 'en';
-            try { savedLang = localStorage.getItem('heraclaus_lang') || 'en'; } catch(e) {}
+            let savedLang = 'id';
+            try { savedLang = localStorage.getItem('heraclaus_lang') || 'id'; } catch(e) {}
             document.body.className = `lang-${savedLang}`;
         });
 
@@ -531,7 +531,7 @@
         }
 
         function processMergerEmoji(cellWidth, cellHeight) {
-            const emojis = [...mergerSelectors.emojiInput.value]; 
+            const emojis = [...mergerSelectors.emojiInput.value];
             if (emojis.length === 0) {
                 mergerSelectors.output.innerHTML = `<p style="color: #f59e0b;"><i class="fa-solid fa-triangle-exclamation"></i> <span class="lang-en">Enter some emojis first.</span><span class="lang-id">Masukkan beberapa emoji terlebih dahulu.</span></p>`; return null;
             }
@@ -550,7 +550,7 @@
             mergerSelectors.mergeBtn.disabled = true;
             mergerSelectors.mergeBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span class="lang-en">Processing...</span><span class="lang-id">Memproses...</span>`;
             mergerSelectors.output.innerHTML = '';
-            
+
             const numCols = parseInt(mergerSelectors.numCols.value);
             const numRows = parseInt(mergerSelectors.numRows.value);
             const totalCells = numCols * numRows;
@@ -561,7 +561,7 @@
                 mergerSelectors.output.innerHTML = `<p style="color: var(--accent-danger);"><span class="lang-en">Invalid rows/columns.</span><span class="lang-id">Jumlah kolom dan baris tidak valid.</span></p>`;
                 resetBtn(mergerSelectors.mergeBtn, `<i class="fa-solid fa-play"></i> <span class="lang-en">Process Merge</span><span class="lang-id">Proses Penggabungan</span>`); return;
             }
-            
+
             let cellWidth, cellHeight;
             if (sizeMode === 'manual' || mergerMode === 'emoji') {
                 cellWidth = parseInt(mergerSelectors.manualWidth.value); cellHeight = parseInt(mergerSelectors.manualHeight.value);
@@ -570,21 +570,21 @@
                     resetBtn(mergerSelectors.mergeBtn, `<i class="fa-solid fa-play"></i> <span class="lang-en">Process Merge</span><span class="lang-id">Proses Penggabungan</span>`); return;
                 }
             }
-            
+
             const images = (mergerMode === 'file') ? await processMergerFile() : processMergerEmoji(cellWidth, cellHeight);
             if (!images) { resetBtn(mergerSelectors.mergeBtn, `<i class="fa-solid fa-play"></i> <span class="lang-en">Process Merge</span><span class="lang-id">Proses Penggabungan</span>`); return; }
 
-            if (images.length > totalCells) { 
+            if (images.length > totalCells) {
                 mergerSelectors.output.innerHTML = `<p style="color: #f59e0b; font-size: 0.9rem;">${t('Warning: Input count exceeds grid cells. Truncating.', 'Peringatan: Jumlah input melebihi grid. Sebagian akan dipotong.')}</p>`;
             }
-            
-            if (sizeMode === 'first') { cellWidth = images[0].width; cellHeight = images[0].height; } 
+
+            if (sizeMode === 'first') { cellWidth = images[0].width; cellHeight = images[0].height; }
             else if (sizeMode === 'largest') { cellWidth = Math.max(...images.map(img => img.width)); cellHeight = Math.max(...images.map(img => img.height)); }
 
             const canvas = document.createElement('canvas'); canvas.className = "pixelated";
             canvas.width = numCols * cellWidth; canvas.height = numRows * cellHeight;
-            const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false; 
-            
+            const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
+
             for (let i = 0; i < totalCells; i++) {
                 const col = i % numCols; const row = Math.floor(i / numCols);
                 const x = col * cellWidth; const y = row * cellHeight;
@@ -593,7 +593,7 @@
 
                 if (mergerSelectors.preserveAspectRatio.checked && mergerMode === 'file' && (drawWidth > cellWidth || drawHeight > cellHeight)) {
                     const imgAspectRatio = imgToDraw.width / imgToDraw.height; const cellAspectRatio = cellWidth / cellHeight;
-                    if (imgAspectRatio > cellAspectRatio) { drawWidth = cellWidth; drawHeight = cellWidth / imgAspectRatio; } 
+                    if (imgAspectRatio > cellAspectRatio) { drawWidth = cellWidth; drawHeight = cellWidth / imgAspectRatio; }
                     else { drawHeight = cellHeight; drawWidth = cellHeight * imgAspectRatio; }
                 } else if (!mergerSelectors.preserveAspectRatio.checked && mergerMode === 'file') {
                     drawWidth = cellWidth; drawHeight = cellHeight;
@@ -602,7 +602,7 @@
                 const offsetX = Math.floor((cellWidth - drawWidth) / 2); const offsetY = Math.floor((cellHeight - drawHeight) / 2);
                 ctx.drawImage(imgToDraw, x + offsetX, y + offsetY, drawWidth, drawHeight);
             }
-            
+
             mergerSelectors.output.appendChild(canvas);
             const downloadLink = document.createElement('a'); downloadLink.href = canvas.toDataURL('image/png');
             downloadLink.download = 'spritesheet.png'; downloadLink.innerHTML = `<i class="fa-solid fa-download"></i> <span class="lang-en">Download Spritesheet</span><span class="lang-id">Unduh Spritesheet</span>`;
@@ -634,26 +634,26 @@
                     }
                     const cellWidth = Math.floor(image.width / numCols); const cellHeight = Math.floor(image.height / numRows);
                     const zip = new JSZip(); let filesToProcess = numCols * numRows;
-                    splitterOutput.innerHTML = warning; 
-                    
+                    splitterOutput.innerHTML = warning;
+
                     const gridContainer = document.createElement('div'); gridContainer.id = 'splitter-grid';
 
                     for (let r = 0; r < numRows; r++) {
                         for (let c = 0; c < numCols; c++) {
                             const canvas = document.createElement('canvas'); canvas.className = "pixelated";
                             canvas.width = cellWidth; canvas.height = cellHeight;
-                            canvas.style.marginBottom = "0"; 
+                            canvas.style.marginBottom = "0";
                             const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
-                            
+
                             ctx.drawImage(image, c * cellWidth, r * cellHeight, cellWidth, cellHeight, 0, 0, cellWidth, cellHeight);
-                            
+
                             const container = document.createElement('div'); container.className = 'split-image-container';
                             const downloadLink = document.createElement('a');
                             downloadLink.href = canvas.toDataURL('image/png'); downloadLink.download = `split_${r}_${c}.png`;
                             downloadLink.innerHTML = `<i class="fa-solid fa-download"></i> (${c},${r})`;
-                            
+
                             container.appendChild(canvas); container.appendChild(downloadLink); gridContainer.appendChild(container);
-                            
+
                             canvas.toBlob(blob => {
                                 zip.file(`split_${r}_${c}.png`, blob); filesToProcess--;
                                 if (filesToProcess === 0) {
@@ -703,16 +703,16 @@
             const previewCanvas = document.createElement("canvas"); previewCanvas.className = "preview-canvas";
             if (typeof canvasContent === 'function') canvasContent(previewCanvas);
             const codePoint = char.codePointAt(0);
-            
+
             const infoDiv = document.createElement("div");
             infoDiv.style.display = "flex"; infoDiv.style.flexDirection = "column"; infoDiv.style.gap = "0.2rem";
-            
+
             const charInfo = document.createElement("span"); charInfo.className = "char-info"; charInfo.textContent = char;
             const codeInfo = document.createElement("span"); codeInfo.className = "code-info"; codeInfo.textContent = `U+${codePoint.toString(16).toUpperCase()}`;
-            
+
             infoDiv.appendChild(charInfo); infoDiv.appendChild(codeInfo);
-            
-            const copyBtn = document.createElement("button"); copyBtn.className = "copy-btn"; 
+
+            const copyBtn = document.createElement("button"); copyBtn.className = "copy-btn";
             copyBtn.innerHTML = `<i class='fa-regular fa-copy'></i> <span class="lang-en">Copy</span><span class="lang-id">Salin</span>`;
             copyBtn.onclick = () => copyToClipboard(char, copyBtn, `<i class='fa-regular fa-copy'></i> <span class="lang-en">Copy</span><span class="lang-id">Salin</span>`);
 
@@ -765,7 +765,7 @@
 
                             const drawFunction = (canvas) => {
                                 const scale = 2; canvas.width = iconWidth * scale; canvas.height = iconHeight * scale;
-                                const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled = false; 
+                                const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled = false;
                                 ctx.drawImage(image, c * iconWidth, r * iconHeight, iconWidth, iconHeight, 0, 0, canvas.width, canvas.height);
                             };
                             resultsFragment.appendChild(createIconEntry(char, drawFunction)); currentCodePoint++;
@@ -786,10 +786,11 @@
         extractorSelectors.copyAllBtn.addEventListener("click", () => {
             copyToClipboard(extractorSelectors.jsonResult.textContent, extractorSelectors.copyAllBtn, `<i class='fa-regular fa-copy'></i> <span class="lang-en">Copy</span><span class="lang-id">Salin</span>`);
         });
-        
+
         function resetBtn(btn, html) {
             btn.disabled = false; btn.innerHTML = html;
         }
     </script>
+    <script src="site-language.js"></script>
 </body>
 </html>

@@ -146,7 +146,7 @@
         }
     </style>
 </head>
-<body>
+<body class="lang-id">
     <header class="navbar">
         <div class="container nav-inner">
             <a href="index.html" class="brand">
@@ -290,19 +290,33 @@
         let isLoggedIn = false;
 
         const $ = (id) => document.getElementById(id);
+        const payT = (en, id) => HeraStore.getLang() === "en" ? en : id;
 
         const PAY_INFO_TEXT = {
-            "QRIS": "Scan <strong>QRIS Heraclaus Digital</strong> sesuai nominal total, lalu unggah screenshot bukti pembayaran.",
-            "Transfer Bank": "Transfer ke rekening <code>BCA / BRI / Mandiri</code> Heraclaus Digital sesuai nominal total, lalu unggah bukti transfer.",
-            "E-Wallet": "Kirim ke <code>DANA / OVO / GoPay / ShopeePay</code> Heraclaus Digital sesuai nominal total, lalu unggah bukti pembayaran."
+            "QRIS": {
+                id: "Scan <strong>QRIS Heraclaus Digital</strong> sesuai nominal total, lalu unggah screenshot bukti pembayaran.",
+                en: "Scan the <strong>Heraclaus Digital QRIS</strong> for the exact total, then upload your payment receipt."
+            },
+            "Transfer Bank": {
+                id: "Transfer ke rekening <code>BCA / BRI / Mandiri</code> Heraclaus Digital sesuai nominal total, lalu unggah bukti transfer.",
+                en: "Transfer the exact total to the Heraclaus Digital <code>BCA / BRI / Mandiri</code> bank account, then upload your transfer receipt."
+            },
+            "E-Wallet": {
+                id: "Kirim ke <code>DANA / OVO / GoPay / ShopeePay</code> Heraclaus Digital sesuai nominal total, lalu unggah bukti pembayaran.",
+                en: "Send the exact total to Heraclaus Digital via <code>DANA / OVO / GoPay / ShopeePay</code>, then upload your payment receipt."
+            }
         };
+        function updatePayInfo() {
+            const lang = HeraStore.getLang();
+            $("payInfo").innerHTML = (PAY_INFO_TEXT[selectedMethod] || PAY_INFO_TEXT.QRIS)[lang];
+        }
 
         document.querySelectorAll("#payMethods .pay-opt").forEach(btn => {
             btn.addEventListener("click", () => {
                 document.querySelectorAll("#payMethods .pay-opt").forEach(b => b.classList.remove("active"));
                 btn.classList.add("active");
                 selectedMethod = btn.dataset.method;
-                $("payInfo").innerHTML = PAY_INFO_TEXT[selectedMethod] || "";
+                updatePayInfo();
             });
         });
 
@@ -310,7 +324,7 @@
             const file = e.target.files[0];
             if (!file) return;
             if (file.size > 3 * 1024 * 1024) {
-                showMsg("Ukuran gambar maksimal 3 MB.", "error");
+                showMsg(payT("The image must not exceed 3 MB.", "Ukuran gambar maksimal 3 MB."), "error");
                 return;
             }
             const reader = new FileReader();
@@ -333,7 +347,7 @@
             const box = $("summaryList");
             const items = selectedIds.map(id => allAddons.find(a => a.id === id)).filter(Boolean);
             if (!items.length) {
-                box.innerHTML = `<div style="color:var(--muted); font-size:0.88rem; padding:18px; text-align:center; background:var(--surface-2); border-radius:12px;">Keranjang kosong. Silakan pilih addon premium di katalog.</div>`;
+                box.innerHTML = `<div style="color:var(--muted); font-size:0.88rem; padding:18px; text-align:center; background:var(--surface-2); border-radius:12px;">${payT("Your cart is empty. Please choose premium addons from the catalog.", "Keranjang kosong. Silakan pilih addon premium di katalog.")}</div>`;
                 $("orderTotal").textContent = "Rp 0";
                 $("submitBtn").disabled = true;
                 return;
@@ -350,7 +364,7 @@
                             <span>${HeraStore.escapeHtml(a.category || "Addon")} · ${HeraStore.escapeHtml(a.version || "v1.0")}</span>
                         </div>
                         <div class="amt">${pr.hasDiscount ? `<s style="opacity:0.55;font-size:0.76rem;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : ""}${HeraStore.formatIdr(pr.final)}</div>
-                        <button class="rm-btn" onclick="removeItem('${HeraStore.escapeHtml(a.id)}')" title="Hapus"><i class="fa-solid fa-xmark"></i></button>
+                        <button class="rm-btn" onclick="removeItem('${HeraStore.escapeHtml(a.id)}')" title="${payT("Remove", "Hapus")}"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 `;
             }).join("");
@@ -371,7 +385,7 @@
             $("orderTotal").textContent = HeraStore.formatIdr(finalTotal);
         }
 
-        
+
         async function applyVoucher() {
             const code = $("voucherInput").value.trim().toUpperCase();
             const msg = $("voucherMsg");
@@ -391,25 +405,25 @@
                 if (res && res.valid) {
                     appliedVoucher = res;
                     msg.style.color = "#6ee7b7";
-                    msg.textContent = `Voucher ${res.code} aktif! Hemat ${HeraStore.formatIdr(res.discount_idr)}.`;
+                    msg.textContent = payT(`Voucher ${res.code} is active! You save ${HeraStore.formatIdr(res.discount_idr)}.`, `Voucher ${res.code} aktif! Hemat ${HeraStore.formatIdr(res.discount_idr)}.`);
                 } else {
                     appliedVoucher = null;
                     msg.style.color = "#fda4af";
-                    msg.textContent = (res && res.message) || "Kode voucher tidak valid.";
+                    msg.textContent = (res && res.message) || payT("This voucher code is invalid.", "Kode voucher tidak valid.");
                 }
             } catch {
                 if (code === "HERA10") {
                     appliedVoucher = { valid: true, code: "HERA10", discount_type: "PERCENT", discount_value: 10 };
                     msg.style.color = "#6ee7b7";
-                    msg.textContent = "Voucher HERA10 aktif! Diskon 10%.";
+                    msg.textContent = payT("HERA10 voucher applied! 10% off.", "Voucher HERA10 aktif! Diskon 10%.");
                 } else if (code === "WELCOME15K" && currentSubtotalIdr >= 30000) {
                     appliedVoucher = { valid: true, code: "WELCOME15K", discount_type: "FIXED", discount_value: 15000 };
                     msg.style.color = "#6ee7b7";
-                    msg.textContent = "Voucher WELCOME15K aktif! Potongan Rp 15.000.";
+                    msg.textContent = payT("WELCOME15K voucher applied! Rp 15,000 off.", "Voucher WELCOME15K aktif! Potongan Rp 15.000.");
                 } else {
                     appliedVoucher = null;
                     msg.style.color = "#fda4af";
-                    msg.textContent = "Kode voucher tidak valid atau belum memenuhi syarat.";
+                    msg.textContent = payT("This voucher code is invalid or the requirements have not been met.", "Kode voucher tidak valid atau belum memenuhi syarat.");
                 }
             }
             renderSummary();
@@ -422,8 +436,8 @@
         }
 
         async function submitOrder() {
-            if (!selectedIds.length) return showMsg("Pilih minimal 1 addon.", "error");
-            if (!receiptBase64) return showMsg("Harap unggah bukti pembayaran terlebih dahulu.", "error");
+            if (!selectedIds.length) return showMsg(payT("Select at least one addon.", "Pilih minimal 1 addon."), "error");
+            if (!receiptBase64) return showMsg(payT("Please upload your payment receipt first.", "Harap unggah bukti pembayaran terlebih dahulu."), "error");
 
             const payload = {
                 action: "create_addon_order",
@@ -441,9 +455,9 @@
                 const email = $("email").value.trim();
                 const password = $("password").value;
                 const discord = $("discord").value.trim() || "-";
-                if (gamertag.length < 2) return showMsg("Gamertag / Nama wajib diisi.", "error");
-                if (!email.includes("@")) return showMsg("Email valid wajib diisi.", "error");
-                if (password.length < 6) return showMsg("Password akun baru minimal 6 karakter.", "error");
+                if (gamertag.length < 2) return showMsg(payT("Please enter a gamertag or name.", "Gamertag / Nama wajib diisi."), "error");
+                if (!email.includes("@")) return showMsg(payT("Please enter a valid email address.", "Email valid wajib diisi."), "error");
+                if (password.length < 6) return showMsg(payT("The new account password must be at least 6 characters.", "Password akun baru minimal 6 karakter."), "error");
                 payload.gamertag = gamertag;
                 payload.email = email;
                 payload.password = password;
@@ -451,23 +465,23 @@
             }
 
             $("submitBtn").disabled = true;
-            $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim pesanan...`;
+            $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${payT("Submitting order...", "Mengirim pesanan...")}`;
 
             try {
                 const res = await HeraStore.apiPost(payload);
                 if (res.status === "success") {
                     HeraStore.clearCart();
-                    showMsg(`Pesanan ${res.orderId} berhasil dikirim! Admin akan segera memverifikasi pembayaran kamu. Setelah di-ACC, addon otomatis masuk ke Library.`, "success");
-                    $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> Pesanan Terkirim`;
+                    showMsg(payT(`Order ${res.orderId} was submitted successfully! An admin will verify your payment. Once approved, the addons will appear in your Library.`, `Pesanan ${res.orderId} berhasil dikirim! Admin akan segera memverifikasi pembayaran kamu. Setelah di-ACC, addon otomatis masuk ke Library.`), "success");
+                    $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Order Submitted", "Pesanan Terkirim")}`;
                 } else {
-                    showMsg(res.message || "Gagal mengirim pesanan.", "error");
+                    showMsg(res.message || payT("Could not submit the order.", "Gagal mengirim pesanan."), "error");
                     $("submitBtn").disabled = false;
-                    $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar`;
+                    $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${payT("Submit Order & Receipt", "Kirim Pesanan & Bukti Bayar")}`;
                 }
             } catch {
-                showMsg("Tidak dapat terhubung ke server. Silakan coba lagi beberapa saat lagi.", "error");
+                showMsg(payT("Could not connect to the server. Please try again in a moment.", "Tidak dapat terhubung ke server. Silakan coba lagi beberapa saat lagi."), "error");
                 $("submitBtn").disabled = false;
-                $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar`;
+                $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${payT("Submit Order & Receipt", "Kirim Pesanan & Bukti Bayar")}`;
             }
         }
 
@@ -483,7 +497,7 @@
                 isLoggedIn = true;
                 $("loggedInBox").style.display = "block";
                 $("guestBox").style.display = "none";
-                $("buyerGreeting").textContent = `Login sebagai ${prof.gamertag || "Member"}`;
+                $("buyerGreeting").textContent = payT(`Signed in as ${prof.gamertag || "Member"}`, `Login sebagai ${prof.gamertag || "Member"}`);
                 $("buyerMetaText").textContent = `${prof.email || ""} · Tier: ${prof.accountTier || "MEMBER"}`;
             }
 
@@ -504,7 +518,7 @@
             renderSummary();
         }
 
-        
+
         function applyPayLang() {
             const isEn = window.HeraStore && HeraStore.getLang() === "en";
             document.documentElement.lang = isEn ? "en" : "id";
@@ -514,6 +528,9 @@
 
             const backBtn = document.querySelector('.navbar a.btn-ghost');
             if (backBtn) backBtn.innerHTML = isEn ? '<i class="fa-solid fa-arrow-left"></i> Back to Catalog' : '<i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog';
+
+            document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add(isEn ? "lang-en" : "lang-id");
 
             const h1 = document.querySelector(".page-head h1");
             const hp = document.querySelector(".page-head p");
@@ -532,6 +549,18 @@
             if (labels[2]) labels[2].textContent = isEn ? "Active Email *" : "Email Aktif *";
             if (labels[3]) labels[3].textContent = isEn ? "New Account Password *" : "Password Akun Baru *";
 
+            const quickLabel = document.querySelector("#loggedInBox .account-banner > span");
+            if (quickLabel) quickLabel.textContent = isEn ? "Quick Checkout Active" : "Form Cepat Aktif";
+            if (isLoggedIn) {
+                const profile = HeraStore.getMemberProfile();
+                if (profile) {
+                    const greeting = document.getElementById("buyerGreeting");
+                    const meta = document.getElementById("buyerMetaText");
+                    if (greeting) greeting.textContent = payT(`Signed in as ${profile.gamertag || "Member"}`, `Login sebagai ${profile.gamertag || "Member"}`);
+                    if (meta) meta.textContent = `${profile.email || ""} · ${isEn ? "Account Tier" : "Tingkat Akun"}: ${profile.accountTier || "MEMBER"}`;
+                }
+            }
+
             const gtBanner = document.querySelector("#guestBox > div:first-child");
             if (gtBanner) gtBanner.innerHTML = isEn
                 ? '<span>Already have an existing or Free Account?</span><a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Sign in for quick checkout →</a>'
@@ -547,28 +576,44 @@
                 }
             });
 
+            const gamertagInput = $("gamertag");
+            const discordInput = $("discord");
+            const emailInput = $("email");
+            const passwordInput = $("password");
+            if (gamertagInput) gamertagInput.placeholder = isEn ? "Example: SteveMC" : "Contoh: SteveMC";
+            if (discordInput) discordInput.placeholder = isEn ? "Example: steve#1234" : "Contoh: steve#1234";
+            if (emailInput) emailInput.placeholder = isEn ? "name@email.com" : "nama@email.com";
+            if (passwordInput) passwordInput.placeholder = isEn ? "At least 6 characters" : "Minimal 6 karakter";
+
             const payOpts = document.querySelectorAll("#payMethods .pay-opt");
             if (payOpts[1]) payOpts[1].innerHTML = isEn ? '<i class="fa-solid fa-building-columns"></i> Bank Transfer' : '<i class="fa-solid fa-building-columns"></i> Transfer Bank';
 
+            updatePayInfo();
+            const preview = document.getElementById("uploadPreview");
+            if (preview) preview.alt = isEn ? "Payment receipt preview" : "Preview bukti bayar";
             const upLbl = document.getElementById("uploadLabel");
             if (upLbl && !receiptBase64) upLbl.textContent = isEn ? "Click to select receipt image" : "Klik untuk pilih gambar bukti transfer";
 
             const submitBtn = document.getElementById("submitBtn");
-            if (submitBtn && !submitBtn.disabled) submitBtn.innerHTML = isEn ? '<i class="fa-solid fa-paper-plane"></i> Submit Order &amp; Receipt' : '<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar';
+            if (submitBtn && !/Submitting order|Mengirim pesanan|Order Submitted|Pesanan Terkirim/i.test(submitBtn.textContent)) {
+                submitBtn.innerHTML = isEn ? '<i class="fa-solid fa-paper-plane"></i> Submit Order &amp; Receipt' : '<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar';
+            }
 
             const vInput = document.getElementById("voucherInput");
             if (vInput) vInput.placeholder = isEn ? "Example: HERA10" : "Contoh: HERA10";
             const vBtn = vInput ? vInput.nextElementSibling : null;
             if (vBtn) vBtn.textContent = isEn ? "Apply" : "Pakai";
 
+            const voucherLabel = document.querySelector("#discountRow > span");
+            if (voucherLabel) voucherLabel.innerHTML = isEn ? 'Voucher Discount (<span id="voucherTag"></span>)' : 'Potongan Voucher (<span id="voucherTag"></span>)';
             const totalSpan = document.querySelector(".total-box span");
             if (totalSpan) totalSpan.textContent = isEn ? "Total Payment" : "Total Pembayaran";
             const addMore = document.querySelector('aside a.btn-ghost');
             if (addMore) addMore.innerHTML = isEn ? '<i class="fa-solid fa-plus"></i> Add More Addons' : '<i class="fa-solid fa-plus"></i> Tambah Addon Lain';
             const gwNote = document.querySelector(".gateway-note");
             if (gwNote) gwNote.innerHTML = isEn
-                ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Multi-item checkout ready for seamless payment gateway integration.'
-                : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Sistem checkout ini sudah disiapkan mendukung multi-item agar nantinya mudah dihubungkan ke payment gateway otomatis.';
+                ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> This checkout supports multiple items and a modular provider structure, making it ready for payment gateway integration.'
+                : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Sistem checkout ini sudah disiapkan mendukung multi-item dan struktur provider modular agar mudah dihubungkan ke payment gateway otomatis.';
         }
         function togglePayLang() {
             if (!window.HeraStore) return;
@@ -577,8 +622,9 @@
             renderSummary();
         }
         applyPayLang();
-    
+
         init();
     </script>
+    <script src="site-language.js"></script>
 </body>
 </html>

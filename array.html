@@ -5,32 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pixel Font Dictionary Builder Pro</title>
     <style>
-        body { 
-            font-family: 'Segoe UI', sans-serif; 
-            background: #1e1e1e; 
-            color: white; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            padding: 20px; 
-            margin: 0; 
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #1e1e1e;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
         }
-        .container { 
-            display: flex; 
-            gap: 30px; 
-            max-width: 1000px; 
-            width: 100%; 
-            justify-content: center; 
-            flex-wrap: wrap; 
+        body.lang-en .lang-id { display: none !important; }
+        body.lang-id .lang-en { display: none !important; }
+        .lang-toggle-fab {
+            position: fixed; right: 18px; bottom: 18px; z-index: 1000;
+            border: 1px solid #5865F2; border-radius: 999px; padding: 9px 14px;
+            background: #111827; color: #fff; font-weight: 700; cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0,0,0,.35);
         }
-        .editor-panel { 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            background: #2d2d2d; 
-            padding: 20px; 
-            border-radius: 10px; 
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5); 
+        .lang-toggle-fab:hover { background: #27316e; }
+        .container {
+            display: flex;
+            gap: 30px;
+            max-width: 1000px;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .editor-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #2d2d2d;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
             max-width: 450px;
         }
         .char-menu {
@@ -57,35 +66,35 @@
             transition: 0.1s;
         }
         .char-btn:hover { background: #555; color: white; }
-        .char-btn.active { 
-            background: #5865F2; 
-            color: white; 
-            border-color: #5865F2; 
+        .char-btn.active {
+            background: #5865F2;
+            color: white;
+            border-color: #5865F2;
             box-shadow: 0 0 5px #5865F2;
         }
         .char-btn.saved {
             border-bottom: 4px solid #10B981;
             color: white;
         }
-        .header-input { 
-            display: flex; 
-            align-items: center; 
-            gap: 10px; 
-            margin-bottom: 15px; 
+        .header-input {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
             width: 100%;
             justify-content: space-between;
         }
-        .header-input input { 
-            width: 45px; 
-            height: 45px; 
-            font-size: 22px; 
-            text-align: center; 
-            font-weight: bold; 
-            text-transform: uppercase; 
-            border: 2px solid #5865F2; 
-            border-radius: 6px; 
-            background: #111; 
-            color: #fff; 
+        .header-input input {
+            width: 45px;
+            height: 45px;
+            font-size: 22px;
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: 2px solid #5865F2;
+            border-radius: 6px;
+            background: #111;
+            color: #fff;
         }
         .toolbar {
             display: flex;
@@ -106,52 +115,52 @@
         }
         .tool-btn:hover { background: #555; color: white; }
         .tool-btn:active { background: #333; }
-        .grid { 
-            display: grid; 
-            gap: 2px; 
-            background: #444; 
-            padding: 2px; 
-            border-radius: 4px; 
-            margin-bottom: 20px; 
-            user-select: none; 
+        .grid {
+            display: grid;
+            gap: 2px;
+            background: #444;
+            padding: 2px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            user-select: none;
         }
-        .cell { 
-            width: 40px; 
-            height: 40px; 
-            background: #222; 
-            cursor: pointer; 
-            transition: 0.1s; 
-            border-radius: 2px; 
+        .cell {
+            width: 40px;
+            height: 40px;
+            background: #222;
+            cursor: pointer;
+            transition: 0.1s;
+            border-radius: 2px;
         }
-        .cell.active { 
-            background: #5865F2; 
-            box-shadow: 0 0 5px #5865F2; 
+        .cell.active {
+            background: #5865F2;
+            box-shadow: 0 0 5px #5865F2;
         }
-        .btn-group { 
-            display: flex; 
-            gap: 10px; 
-            width: 100%; 
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            width: 100%;
         }
-        button.action-btn { 
-            flex: 1; 
-            padding: 12px; 
-            cursor: pointer; 
-            color: white; 
-            border: none; 
-            border-radius: 6px; 
-            font-weight: bold; 
-            font-size: 14px; 
-            transition: 0.2s; 
+        button.action-btn {
+            flex: 1;
+            padding: 12px;
+            cursor: pointer;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            transition: 0.2s;
         }
         .clear-btn { background: #E0245E; }
         .clear-btn:hover { background: #be1e4d; }
         .save-btn { background: #10B981; }
         .save-btn:hover { background: #059669; }
-        .output-panel { 
-            flex: 1; 
-            min-width: 300px; 
-            display: flex; 
-            flex-direction: column; 
+        .output-panel {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
             background: #2d2d2d;
             padding: 20px;
             border-radius: 10px;
@@ -170,49 +179,52 @@
             transition: 0.2s;
         }
         .copy-btn:hover { background: #4338ca; }
-        textarea { 
-            flex: 1; 
-            width: 100%; 
-            min-height: 400px; 
-            background: #111; 
-            color: #10B981; 
-            padding: 15px; 
-            border-radius: 8px; 
-            font-family: monospace; 
-            font-size: 14px; 
-            border: 1px solid #444; 
-            resize: none; 
-            white-space: pre; 
+        textarea {
+            flex: 1;
+            width: 100%;
+            min-height: 400px;
+            background: #111;
+            color: #10B981;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 14px;
+            border: 1px solid #444;
+            resize: none;
+            white-space: pre;
             box-sizing: border-box;
         }
     </style>
 </head>
 <body>
+    <button type="button" id="heraLangFab" class="lang-toggle-fab" onclick="heraToggleLangSync()" aria-label="Switch language">ID ⇄ EN</button>
 
-    <h2 style="margin-top: 0;">🛠️ Pixel Font Dictionary Pro</h2>
-    
+    <h2 style="margin-top: 0; display:flex; gap:14px; align-items:center; flex-wrap:wrap; justify-content:center;">
+        <span><span class="lang-id">🛠️ Pixel Font Dictionary Pro</span><span class="lang-en">🛠️ Pixel Font Dictionary Pro</span></span>
+    </h2>
+
     <div class="container">
         <div class="editor-panel">
             <div class="char-menu" id="charMenu"></div>
             <div class="header-input">
-                <span style="font-size: 14px; color: #aaa;">Target Huruf:</span>
+                <span style="font-size: 14px; color: #aaa;"><span class="lang-id">Target Huruf:</span><span class="lang-en">Target Letter:</span></span>
                 <input type="text" id="charTarget" maxlength="1" value="A">
             </div>
             <div class="toolbar">
-                <button class="tool-btn" onclick="undo()" title="Shortcut: Ctrl + Z">↩️ Undo</button>
-                <button class="tool-btn" onclick="redo()" title="Shortcut: Ctrl + Y">↪️ Redo</button>
+                <button class="tool-btn" onclick="undo()" title="Shortcut: Ctrl + Z">↩️ <span class="lang-id">Urungkan</span><span class="lang-en">Undo</span></button>
+                <button class="tool-btn" onclick="redo()" title="Shortcut: Ctrl + Y">↪️ <span class="lang-id">Ulangi</span><span class="lang-en">Redo</span></button>
             </div>
             <div class="grid" id="pixelGrid" style="grid-template-columns: repeat(5, 40px);"></div>
             <div class="btn-group">
-                <button class="action-btn clear-btn" onclick="clearGrid()">Bersihkan</button>
-                <button class="action-btn save-btn" onclick="saveChar()">Simpan ke Kamus ➔</button>
+                <button class="action-btn clear-btn" onclick="clearGrid()"><span class="lang-id">Bersihkan</span><span class="lang-en">Clear</span></button>
+                <button class="action-btn save-btn" onclick="saveChar()"><span class="lang-id">Simpan ke Kamus ➔</span><span class="lang-en">Save to Dictionary ➔</span></button>
             </div>
         </div>
 
         <div class="output-panel">
             <h3>
-                Hasil Kamus
-                <button class="copy-btn" onclick="copyCode()" id="copyBtn">📋 Copy Code</button>
+                <span class="lang-id">Hasil Kamus</span><span class="lang-en">Dictionary Output</span>
+                <button class="copy-btn" onclick="copyCode()" id="copyBtn">📋 <span class="lang-id">Salin Kode</span><span class="lang-en">Copy Code</span></button>
             </h3>
             <textarea id="outputCode" readonly>const fontDict = {
 };</textarea>
@@ -226,7 +238,7 @@
     const charTarget = document.getElementById('charTarget');
     const output = document.getElementById('outputCode');
     const charMenu = document.getElementById('charMenu');
-    
+
     let fontDictionary = {};
 
     const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!? ".split('');
@@ -235,7 +247,7 @@
         btn.className = 'char-btn';
         btn.innerText = char === ' ' ? '␣' : char;
         btn.dataset.char = char;
-        
+
         btn.onclick = () => {
             charTarget.value = char;
             charTarget.dispatchEvent(new Event('input'));
@@ -263,7 +275,7 @@
         const currentState = getCurrentGridState();
         if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== currentState) {
             undoStack.push(currentState);
-            redoStack = []; 
+            redoStack = [];
         }
     }
 
@@ -284,7 +296,7 @@
     }
 
     document.addEventListener('keydown', (e) => {
-        if(document.activeElement === charTarget) return; 
+        if(document.activeElement === charTarget) return;
 
         if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
             e.preventDefault(); undo();
@@ -296,9 +308,9 @@
     for (let i = 0; i < width * height; i++) {
         const cell = document.createElement('div');
         cell.className = 'cell';
-        
+
         cell.addEventListener('mousedown', (e) => {
-            saveState(); 
+            saveState();
             togglePixel(e);
         });
         cell.addEventListener('mouseenter', (e) => {
@@ -310,15 +322,15 @@
     function togglePixel(e) { e.target.classList.toggle('active'); }
 
     function clearGrid() {
-        saveState(); 
+        saveState();
         document.querySelectorAll('.cell').forEach(c => c.classList.remove('active'));
     }
 
     function getGridArray() {
         const cells = document.querySelectorAll('.cell');
         let rawArr = [];
-        let minCol = width; 
-        let maxCol = -1;    
+        let minCol = width;
+        let maxCol = -1;
 
         for (let y = 0; y < height; y++) {
             let rowStr = "";
@@ -334,7 +346,7 @@
             rawArr.push(rowStr);
         }
 
-        if (maxCol === -1) return rawArr.map(() => '00'); 
+        if (maxCol === -1) return rawArr.map(() => '00');
         return rawArr.map(row => row.substring(minCol, maxCol + 1));
     }
 
@@ -354,8 +366,8 @@
 
     charTarget.addEventListener('input', () => {
         let char = charTarget.value.toUpperCase();
-        charTarget.value = char; 
-        
+        charTarget.value = char;
+
         document.querySelectorAll('.char-btn').forEach(btn => {
             if (btn.dataset.char === char) {
                 btn.classList.add('active');
@@ -374,42 +386,56 @@
         }
     });
 
+    function arrayLang() {
+        try { return localStorage.getItem('heraclaus_lang') === 'en' ? 'en' : 'id'; } catch (_) { return 'id'; }
+    }
+    function arrayT(en, id) { return arrayLang() === 'en' ? en : id; }
+    function applyArrayLang() {
+        const lang = arrayLang();
+        document.documentElement.lang = lang;
+        document.body.classList.remove('lang-id', 'lang-en');
+        document.body.classList.add('lang-' + lang);
+        document.title = lang === 'en' ? 'Pixel Font Dictionary Builder Pro' : 'Pixel Font Dictionary Builder Pro';
+        const toggle = document.getElementById('heraLangFab');
+        if (toggle) toggle.textContent = lang === 'en' ? 'EN ⇄ ID' : 'ID ⇄ EN';
+    }
+
     function saveChar() {
         let char = charTarget.value.toUpperCase();
         if (!char) return;
 
         fontDictionary[char] = getGridArray();
         updateOutput();
-        
+
         document.querySelectorAll('.char-btn').forEach(btn => {
             if (btn.dataset.char === char) btn.classList.add('saved');
         });
 
         const btn = document.querySelector('.save-btn');
         const oldText = btn.innerText;
-        btn.innerText = "Tersimpan! ✔️";
+        btn.innerText = arrayT("Saved! ✔️", "Tersimpan! ✔️");
         btn.style.background = "#047857";
         setTimeout(() => {
-            btn.innerText = oldText;
+            btn.innerText = arrayT("Save to Dictionary ➔", "Simpan ke Kamus ➔");
             btn.style.background = "#10B981";
         }, 1000);
 
         const currentIndex = characters.indexOf(char);
-        
+
         if (currentIndex !== -1 && currentIndex < characters.length - 1) {
             const nextChar = characters[currentIndex + 1];
-            
+
             setTimeout(() => {
                 charTarget.value = nextChar;
                 charTarget.dispatchEvent(new Event('input'));
-            }, 400); 
+            }, 400);
         }
     }
 
     function updateOutput() {
         let finalCode = "const fontDict = {\n";
-        const keys = Object.keys(fontDictionary).sort(); 
-        
+        const keys = Object.keys(fontDictionary).sort();
+
         for (let i = 0; i < keys.length; i++) {
             const k = keys[i];
             const arr = fontDictionary[k];
@@ -418,24 +444,24 @@
             if (i < keys.length - 1) finalCode += ",\n";
             else finalCode += "\n";
         }
-        
+
         finalCode += "\n};";
         output.value = finalCode;
     }
 
     function copyCode() {
         output.select();
-        output.setSelectionRange(0, 99999); 
+        output.setSelectionRange(0, 99999);
         navigator.clipboard.writeText(output.value).then(() => {
             const copyBtn = document.getElementById('copyBtn');
-            copyBtn.innerText = "✔️ Tersalin!";
+            copyBtn.innerText = arrayT("✔️ Copied!", "✔️ Tersalin!");
             copyBtn.style.background = "#10B981";
             setTimeout(() => {
-                copyBtn.innerText = "📋 Copy Code";
+                copyBtn.innerHTML = arrayT("📋 Copy Code", "📋 Salin Kode");
                 copyBtn.style.background = "#4F46E5";
             }, 2000);
         }).catch(err => {
-            alert('Gagal menyalin teks.');
+            alert(arrayT('Could not copy the text.', 'Gagal menyalin teks.'));
         });
     }
 
@@ -443,41 +469,16 @@
 </script>
 
 
-<!-- Synchronized Language Switcher (heraclaus_lang) -->
-<style>
-  .hera-lang-fab {
-    position: fixed; bottom: 16px; right: 16px; z-index: 9999;
-    padding: 8px 13px; border-radius: 999px;
-    background: rgba(13, 20, 36, 0.9); border: 1px solid rgba(99, 102, 241, 0.5);
-    color: #e2e8f0; font: 700 12px/1 'Inter', system-ui, sans-serif;
-    cursor: pointer; backdrop-filter: blur(10px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  }
-  .hera-lang-fab:hover { border-color: #818cf8; color: #fff; }
-</style>
-<button type="button" class="hera-lang-fab" id="heraLangFab" onclick="heraToggleLangSync()">ID ⇄ EN</button>
 <script>
-  (function () {
-    function applySync(lang) {
-      const next = lang === "en" ? "en" : "id";
-      document.documentElement.lang = next;
-      document.body.classList.remove("lang-id", "lang-en");
-      document.body.classList.add("lang-" + next);
-      const b = document.getElementById("heraLangFab");
-      if (b) b.textContent = next === "en" ? "EN ⇄ ID" : "ID ⇄ EN";
+    function heraToggleLangSync() {
+        const current = arrayLang();
+        const next = current === 'en' ? 'id' : 'en';
+        try { localStorage.setItem('heraclaus_lang', next); } catch (_) {}
+        applyArrayLang();
     }
-    window.heraToggleLangSync = function () {
-      const curr = (localStorage.getItem("heraclaus_lang") || "id").toLowerCase();
-      const next = curr === "en" ? "id" : "en";
-      try { localStorage.setItem("heraclaus_lang", next); } catch (_) {}
-      applySync(next);
-    };
-    try { applySync(localStorage.getItem("heraclaus_lang") || "id"); } catch (_) { applySync("id"); }
-    window.addEventListener("storage", function (e) {
-      if (e.key === "heraclaus_lang" && (e.newValue === "id" || e.newValue === "en")) applySync(e.newValue);
-    });
-  })();
+    applyArrayLang();
 </script>
 
+    <script src="site-language.js"></script>
 </body>
 </html>
