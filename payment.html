@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout Addon | Heraclaus Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        :root {
+            --bg: #060a13;
+            --surface: #0d1424;
+            --surface-2: #131c31;
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(99, 102, 241, 0.42);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #6366f1;
+            --primary-2: #8b5cf6;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at top left, rgba(99,102,241,0.12), transparent 45%), var(--bg);
+            color: var(--text); min-height: 100vh; line-height: 1.6;
+        }
+        a { color: inherit; text-decoration: none; }
+        button, input, select { font-family: inherit; }
+        .container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+        .navbar {
+            position: sticky; top: 0; z-index: 40;
+            background: rgba(6,10,19,0.85); backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 66px; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.02rem; }
+        .brand-logo {
+            width: 34px; height: 34px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-2));
+            display: grid; place-items: center; color: #fff;
+        }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 11px 18px; border-radius: 11px; font-weight: 600; font-size: 0.9rem;
+            border: 1px solid transparent; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; width: 100%; }
+        .btn-primary:hover { filter: brightness(1.07); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-ghost { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+        .btn-ghost:hover { border-color: var(--border-strong); }
+
+        .checkout-wrap { padding: 34px 0 64px; }
+        .page-head { margin-bottom: 24px; }
+        .page-head h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -0.025em; }
+        .page-head p { color: var(--muted); font-size: 0.94rem; }
+
+        .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: start; }
+        .card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px;
+        }
+        .card h2 { font-size: 1.12rem; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+        .account-banner {
+            background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 13px; padding: 14px 16px; margin-bottom: 18px;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+        }
+        .account-banner strong { color: #6ee7b7; display: block; font-size: 0.9rem; }
+        .account-banner span { font-size: 0.82rem; color: #cbd5e1; }
+
+        .field { margin-bottom: 15px; }
+        .field label { display: block; font-size: 0.84rem; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
+        .field input, .field select {
+            width: 100%; padding: 11px 14px; border-radius: 11px;
+            background: var(--bg); border: 1px solid var(--border); color: var(--text); font-size: 0.92rem; outline: none;
+        }
+        .field input:focus, .field select:focus { border-color: var(--primary); }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        .pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .pay-opt {
+            padding: 12px 10px; border-radius: 12px; background: var(--surface-2);
+            border: 1px solid var(--border); text-align: center; cursor: pointer;
+            font-size: 0.84rem; font-weight: 600; color: var(--muted); transition: all 0.18s;
+        }
+        .pay-opt i { display: block; font-size: 1.15rem; margin-bottom: 5px; }
+        .pay-opt.active { border-color: var(--primary); background: rgba(99,102,241,0.16); color: #fff; }
+        .pay-info {
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+            padding: 14px; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 16px;
+        }
+        .pay-info code {
+            font-family: 'JetBrains Mono', monospace; color: #fcd34d; background: rgba(0,0,0,0.3);
+            padding: 2px 6px; border-radius: 6px;
+        }
+
+        .upload-box {
+            border: 1.5px dashed rgba(148,163,184,0.3); border-radius: 13px;
+            padding: 20px; text-align: center; cursor: pointer; background: rgba(6,10,19,0.55);
+            transition: border-color 0.2s;
+        }
+        .upload-box:hover { border-color: var(--primary); }
+        .upload-preview { max-width: 100%; max-height: 220px; border-radius: 10px; margin-top: 10px; display: none; }
+
+        .summary-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+        .sum-item {
+            display: flex; gap: 12px; align-items: center;
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+        }
+        .sum-item img { width: 58px; height: 42px; object-fit: cover; border-radius: 8px; }
+        .sum-item .info { flex: 1; min-width: 0; }
+        .sum-item h4 { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sum-item span { font-size: 0.78rem; color: var(--muted); }
+        .sum-item .amt { font-weight: 700; color: #fcd34d; font-size: 0.88rem; white-space: nowrap; }
+        .rm-btn {
+            background: transparent; border: none; color: #fda4af; cursor: pointer; padding: 4px;
+        }
+        .total-box {
+            border-top: 1px solid var(--border); padding-top: 14px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .total-box strong { font-size: 1.25rem; color: #fff; }
+        .gateway-note {
+            margin-top: 14px; font-size: 0.78rem; color: var(--muted);
+            background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2);
+            padding: 10px 12px; border-radius: 10px;
+        }
+
+        .msg {
+            padding: 12px 14px; border-radius: 11px; font-size: 0.88rem; margin-top: 14px; display: none;
+        }
+        .msg.error { display: block; background: rgba(244,63,94,0.14); border: 1px solid rgba(244,63,94,0.35); color: #fda4af; }
+        .msg.success { display: block; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; }
+
+        @media (max-width: 860px) {
+            .grid { grid-template-columns: 1fr; }
+            .row-2 { grid-template-columns: 1fr; }
+            .pay-methods { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="index.html" class="brand">
+                <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
+                <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
+            </a>
+            <a href="index.html" class="btn btn-ghost" style="padding:8px 14px; font-size:0.84rem;">
+                <i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog
+            </a>
+        </div>
+    </header>
+
+    <main class="container checkout-wrap">
+        <div class="page-head">
+            <h1>Checkout Addon</h1>
+            <p>Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Setelah admin ACC, seluruh addon otomatis masuk ke Library akun kamu.</p>
+        </div>
+
+        <div class="grid">
+            <!-- Form Pembayaran Dinamis -->
+            <section class="card">
+                <h2><i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran</h2>
+
+                <!-- Jika sudah login (Form ringkas) -->
+                <div id="loggedInBox" style="display:none;">
+                    <div class="account-banner">
+                        <div>
+                            <strong id="buyerGreeting">Login sebagai Member</strong>
+                            <span id="buyerMetaText">-</span>
+                        </div>
+                        <span style="font-size:0.74rem; padding:4px 9px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-weight:700;">Form Cepat Aktif</span>
+                    </div>
+                </div>
+
+                <!-- Jika belum login / belum punya akun (Form lengkap) -->
+                <div id="guestBox">
+                    <div style="background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.28); border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:0.84rem; color:#cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <span>Sudah punya akun lama / Free Account?</span>
+                        <a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>
+                    </div>
+                    <div class="row-2">
+                        <div class="field">
+                            <label for="gamertag">Gamertag / Nama *</label>
+                            <input type="text" id="gamertag" placeholder="Contoh: SteveMC">
+                        </div>
+                        <div class="field">
+                            <label for="discord">Discord (opsional)</label>
+                            <input type="text" id="discord" placeholder="Contoh: steve#1234">
+                        </div>
+                    </div>
+                    <div class="row-2">
+                        <div class="field">
+                            <label for="email">Email Aktif *</label>
+                            <input type="email" id="email" placeholder="nama@email.com">
+                        </div>
+                        <div class="field">
+                            <label for="password">Password Akun Baru *</label>
+                            <input type="password" id="password" placeholder="Minimal 6 karakter">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Metode Pembayaran (Selalu muncul) -->
+                <div class="field">
+                    <label>Pilih Jenis Metode Pembayaran *</label>
+                    <div class="pay-methods" id="payMethods">
+                        <button type="button" class="pay-opt active" data-method="QRIS">
+                            <i class="fa-solid fa-qrcode"></i> QRIS
+                        </button>
+                        <button type="button" class="pay-opt" data-method="Transfer Bank">
+                            <i class="fa-solid fa-building-columns"></i> Transfer Bank
+                        </button>
+                        <button type="button" class="pay-opt" data-method="E-Wallet">
+                            <i class="fa-solid fa-wallet"></i> E-Wallet
+                        </button>
+                    </div>
+                    <div class="pay-info" id="payInfo">
+                        Scan <strong>QRIS Heraclaus Digital</strong> sesuai nominal total, lalu unggah bukti transfer di bawah ini. (Ubah detail nomor rekening/QRIS di sini sesuai data toko kamu.)
+                    </div>
+                </div>
+
+                <!-- Upload Bukti Bayar -->
+                <div class="field">
+                    <label>Upload Bukti Pembayaran (PNG / JPG / WEBP, maks. 3 MB) *</label>
+                    <label class="upload-box" for="receiptInput">
+                        <i class="fa-solid fa-cloud-arrow-up fa-2x" style="color:#818cf8; margin-bottom:8px; display:block;"></i>
+                        <span id="uploadLabel" style="font-size:0.88rem; color:#cbd5e1;">Klik untuk pilih gambar bukti transfer</span>
+                        <img id="uploadPreview" class="upload-preview" alt="Preview bukti bayar">
+                    </label>
+                    <input type="file" id="receiptInput" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                </div>
+
+                <button class="btn btn-primary" id="submitBtn" onclick="submitOrder()">
+                    <i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar
+                </button>
+                <div id="orderMsg" class="msg"></div>
+            </section>
+
+            <!-- Ringkasan Order -->
+            <aside class="card">
+                <h2><i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon</h2>
+                <div class="summary-list" id="summaryList"></div>
+                <div class="total-box">
+                    <span style="color:var(--muted); font-size:0.9rem;">Total Pembayaran</span>
+                    <strong id="orderTotal">Rp 0</strong>
+                </div>
+                <div style="margin-top:14px;">
+                    <a href="index.html#katalog" class="btn btn-ghost" style="width:100%; font-size:0.84rem;">
+                        <i class="fa-solid fa-plus"></i> Tambah Addon Lain
+                    </a>
+                </div>
+                <div class="gateway-note">
+                    <i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i>
+                    Sistem checkout ini sudah disiapkan mendukung multi-item &amp; struktur provider modular agar nantinya mudah dihubungkan ke payment gateway otomatis (Midtrans / Xendit / Tripay).
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <script src="config.js"></script>
+    <script src="store-utils.js"></script>
+    <script>
+        let allAddons = [];
+        let selectedIds = [];
+        let selectedMethod = "QRIS";
+        let receiptBase64 = "";
+        let isLoggedIn = false;
+
+        const $ = (id) => document.getElementById(id);
+
+        const PAY_INFO_TEXT = {
+            "QRIS": "Scan <strong>QRIS Heraclaus Digital</strong> sesuai nominal total, lalu unggah screenshot bukti pembayaran.",
+            "Transfer Bank": "Transfer ke rekening <code>BCA / BRI / Mandiri</code> Heraclaus Digital sesuai nominal total, lalu unggah bukti transfer.",
+            "E-Wallet": "Kirim ke <code>DANA / OVO / GoPay / ShopeePay</code> Heraclaus Digital sesuai nominal total, lalu unggah bukti pembayaran."
+        };
+
+        document.querySelectorAll("#payMethods .pay-opt").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("#payMethods .pay-opt").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                selectedMethod = btn.dataset.method;
+                $("payInfo").innerHTML = PAY_INFO_TEXT[selectedMethod] || "";
+            });
+        });
+
+        $("receiptInput").addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 3 * 1024 * 1024) {
+                showMsg("Ukuran gambar maksimal 3 MB.", "error");
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                receiptBase64 = reader.result;
+                $("uploadPreview").src = receiptBase64;
+                $("uploadPreview").style.display = "inline-block";
+                $("uploadLabel").textContent = file.name;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function showMsg(text, type) {
+            const el = $("orderMsg");
+            el.textContent = text;
+            el.className = `msg ${type}`;
+        }
+
+        function renderSummary() {
+            const box = $("summaryList");
+            const items = selectedIds.map(id => allAddons.find(a => a.id === id)).filter(Boolean);
+            if (!items.length) {
+                box.innerHTML = `<div style="color:var(--muted); font-size:0.88rem; padding:18px; text-align:center; background:var(--surface-2); border-radius:12px;">Keranjang kosong. Silakan pilih addon premium di katalog.</div>`;
+                $("orderTotal").textContent = "Rp 0";
+                $("submitBtn").disabled = true;
+                return;
+            }
+            $("submitBtn").disabled = false;
+            let total = 0;
+            box.innerHTML = items.map(a => {
+                total += Number(a.price_idr || 0);
+                return `
+                    <div class="sum-item">
+                        <img src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
+                        <div class="info">
+                            <h4>${HeraStore.escapeHtml(a.title)}</h4>
+                            <span>${HeraStore.escapeHtml(a.category || "Addon")} · ${HeraStore.escapeHtml(a.version || "v1.0")}</span>
+                        </div>
+                        <div class="amt">${HeraStore.formatIdr(a.price_idr)}</div>
+                        <button class="rm-btn" onclick="removeItem('${HeraStore.escapeHtml(a.id)}')" title="Hapus"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                `;
+            }).join("");
+            $("orderTotal").textContent = HeraStore.formatIdr(total);
+        }
+
+        function removeItem(id) {
+            selectedIds = selectedIds.filter(x => x !== id);
+            HeraStore.removeFromCart(id);
+            renderSummary();
+        }
+
+        async function submitOrder() {
+            if (!selectedIds.length) return showMsg("Pilih minimal 1 addon.", "error");
+            if (!receiptBase64) return showMsg("Harap unggah bukti pembayaran terlebih dahulu.", "error");
+
+            const payload = {
+                action: "create_addon_order",
+                addonIds: selectedIds,
+                paymentMethod: selectedMethod,
+                currency: "IDR",
+                fileBase64: receiptBase64
+            };
+
+            if (isLoggedIn) {
+                payload.memberToken = HeraStore.getMemberToken();
+            } else {
+                const gamertag = $("gamertag").value.trim();
+                const email = $("email").value.trim();
+                const password = $("password").value;
+                const discord = $("discord").value.trim() || "-";
+                if (gamertag.length < 2) return showMsg("Gamertag / Nama wajib diisi.", "error");
+                if (!email.includes("@")) return showMsg("Email valid wajib diisi.", "error");
+                if (password.length < 6) return showMsg("Password akun baru minimal 6 karakter.", "error");
+                payload.gamertag = gamertag;
+                payload.email = email;
+                payload.password = password;
+                payload.discord = discord;
+            }
+
+            $("submitBtn").disabled = true;
+            $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengirim pesanan...`;
+
+            try {
+                const res = await HeraStore.apiPost(payload);
+                if (res.status === "success") {
+                    HeraStore.clearCart();
+                    showMsg(`Pesanan ${res.orderId} berhasil dikirim! Admin akan segera memverifikasi pembayaran kamu. Setelah di-ACC, addon otomatis masuk ke Library.`, "success");
+                    $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> Pesanan Terkirim`;
+                } else {
+                    showMsg(res.message || "Gagal mengirim pesanan.", "error");
+                    $("submitBtn").disabled = false;
+                    $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar`;
+                }
+            } catch {
+                showMsg("Tidak dapat terhubung ke server API. Pastikan Supabase sudah aktif.", "error");
+                $("submitBtn").disabled = false;
+                $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar`;
+            }
+        }
+
+        async function init() {
+            const params = new URLSearchParams(window.location.search);
+            const fromQuery = (params.get("addons") || "").split(",").map(s => s.trim()).filter(Boolean);
+            selectedIds = fromQuery.length ? Array.from(new Set(fromQuery)) : HeraStore.getCart();
+
+            // Check session for dynamic form
+            const token = HeraStore.getMemberToken();
+            const prof = HeraStore.getMemberProfile();
+            if (token && prof) {
+                isLoggedIn = true;
+                $("loggedInBox").style.display = "block";
+                $("guestBox").style.display = "none";
+                $("buyerGreeting").textContent = `Login sebagai ${prof.gamertag || "Member"}`;
+                $("buyerMetaText").textContent = `${prof.email || ""} · Tier: ${prof.accountTier || "MEMBER"}`;
+            }
+
+            allAddons = [...HeraStore.DEFAULT_ADDONS];
+            try {
+                const res = await HeraStore.apiGet("get_addons");
+                if (res && res.status === "success" && Array.isArray(res.addons) && res.addons.length) {
+                    allAddons = res.addons;
+                }
+            } catch {}
+
+            // Filter only PAID addons that actually exist
+            selectedIds = selectedIds.filter(id => {
+                const a = allAddons.find(x => x.id === id);
+                return a && a.addon_type !== "FREE" && Number(a.price_idr) > 0;
+            });
+
+            renderSummary();
+        }
+
+        init();
+    </script>
+</body>
+</html>

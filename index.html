@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heraclaus Studio | Katalog Addon Minecraft Bedrock</title>
+    <meta name="description" content="Studio addon Minecraft Bedrock modern dengan katalog gratis & premium, library akun otomatis, dan dukungan update berkelanjutan.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        :root {
+            --bg: #060a13;
+            --surface: #0d1424;
+            --surface-2: #131c31;
+            --surface-3: #19243d;
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(99, 102, 241, 0.42);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #6366f1;
+            --primary-2: #8b5cf6;
+            --cyan: #38bdf8;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
+            --radius: 18px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        a { color: inherit; text-decoration: none; }
+        button, input, select { font-family: inherit; }
+        .container { max-width: 1220px; margin: 0 auto; padding: 0 20px; }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 10px 18px; border-radius: 11px; font-weight: 600; font-size: 0.88rem;
+            border: 1px solid transparent; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;
+        }
+        .btn-sm { padding: 8px 13px; font-size: 0.82rem; border-radius: 9px; }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-2));
+            color: #fff; box-shadow: 0 8px 24px rgba(99, 102, 241, 0.28);
+        }
+        .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.07); }
+        .btn-emerald {
+            background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35);
+        }
+        .btn-emerald:hover { background: rgba(16, 185, 129, 0.24); }
+        .btn-owned {
+            background: rgba(16, 185, 129, 0.12); color: #86efac; border-color: rgba(16, 185, 129, 0.32);
+            cursor: default;
+        }
+        .btn-ghost {
+            background: var(--surface-2); border-color: var(--border); color: var(--text);
+        }
+        .btn-ghost:hover { border-color: var(--border-strong); background: var(--surface-3); }
+        .btn-icon {
+            width: 40px; height: 40px; padding: 0; border-radius: 11px;
+            background: var(--surface); border: 1px solid var(--border); color: var(--text);
+            position: relative; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .btn-icon:hover { border-color: var(--border-strong); background: var(--surface-2); }
+        .cart-badge {
+            position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px;
+            padding: 0 5px; border-radius: 999px; background: var(--rose); color: #fff;
+            font-size: 0.7rem; font-weight: 700; display: grid; place-items: center;
+        }
+
+        /* Navbar */
+        .navbar {
+            position: sticky; top: 0; z-index: 50;
+            background: rgba(6, 10, 19, 0.84);
+            backdrop-filter: blur(18px);
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 70px; gap: 16px; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.06rem; letter-spacing: -0.02em; }
+        .brand-logo {
+            width: 36px; height: 36px; border-radius: 11px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-2));
+            display: grid; place-items: center; color: #fff;
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+        }
+        .nav-links { display: flex; align-items: center; gap: 24px; font-size: 0.9rem; color: var(--muted); }
+        .nav-links a:hover, .nav-links a.active { color: #fff; }
+        .nav-actions { display: flex; align-items: center; gap: 10px; }
+        .menu-toggle { display: none; }
+        .mobile-menu { display: none; }
+
+        /* Hero Banner Carousel */
+        .hero-wrap { padding: 24px 0 18px; }
+        .carousel {
+            position: relative; border-radius: 22px; overflow: hidden;
+            border: 1px solid var(--border); background: var(--surface);
+            min-height: 390px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        }
+        .slide {
+            position: absolute; inset: 0; opacity: 0; pointer-events: none;
+            transition: opacity 0.55s ease, transform 0.65s ease; transform: scale(1.02);
+            display: flex; align-items: flex-end;
+        }
+        .slide.active { opacity: 1; pointer-events: auto; transform: scale(1); position: relative; min-height: 390px; }
+        .slide-bg {
+            position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+            filter: brightness(0.45) saturate(1.1);
+        }
+        .slide-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(95deg, rgba(6, 10, 19, 0.95) 0%, rgba(6, 10, 19, 0.72) 52%, rgba(6, 10, 19, 0.25) 100%),
+                        linear-gradient(180deg, rgba(6, 10, 19, 0.15) 0%, rgba(6, 10, 19, 0.92) 100%);
+        }
+        .slide-content {
+            position: relative; z-index: 2; padding: 44px 48px 52px; max-width: 680px;
+        }
+        .slide-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+        .pill {
+            display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+            border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em;
+            background: rgba(99, 102, 241, 0.22); border: 1px solid rgba(99, 102, 241, 0.45); color: #c7d2fe;
+        }
+        .pill.free { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+        .pill.paid { background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+        .slide h1 {
+            font-size: clamp(1.65rem, 3.6vw, 2.75rem); font-weight: 800; line-height: 1.15;
+            letter-spacing: -0.03em; margin-bottom: 12px;
+        }
+        .slide p { color: #cbd5e1; font-size: 0.98rem; margin-bottom: 22px; max-width: 560px; }
+        .slide-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        .carousel-arrow {
+            position: absolute; top: 50%; transform: translateY(-50%); z-index: 5;
+            width: 40px; height: 40px; border-radius: 50%;
+            background: rgba(13, 20, 36, 0.75); border: 1px solid var(--border); color: #fff;
+            display: grid; place-items: center; cursor: pointer; transition: all 0.2s;
+        }
+        .carousel-arrow:hover { background: var(--primary); border-color: var(--primary); }
+        .carousel-arrow.prev { left: 16px; }
+        .carousel-arrow.next { right: 16px; }
+        .carousel-dots {
+            position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+            z-index: 5; display: flex; gap: 8px;
+        }
+        .dot {
+            width: 9px; height: 9px; border-radius: 999px; border: none;
+            background: rgba(255, 255, 255, 0.35); cursor: pointer; transition: all 0.25s;
+        }
+        .dot.active { width: 26px; background: #fff; }
+
+        /* Trust Metrics Strip */
+        .metrics-strip {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+            margin: 18px 0 42px;
+        }
+        .metric-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
+            padding: 18px 20px; display: flex; align-items: center; gap: 14px;
+        }
+        .metric-icon {
+            width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+            display: grid; place-items: center; font-size: 1.15rem;
+        }
+        .metric-val { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+        .metric-lbl { font-size: 0.8rem; color: var(--muted); }
+
+        /* Section Header */
+        .section { padding: 38px 0; }
+        .section-head {
+            display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+            gap: 14px; margin-bottom: 22px;
+        }
+        .section-head h2 { font-size: clamp(1.4rem, 2.6vw, 1.95rem); font-weight: 800; letter-spacing: -0.025em; }
+        .section-head p { color: var(--muted); font-size: 0.94rem; max-width: 560px; }
+
+        /* Filter Bar */
+        .catalog-controls {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+            padding: 16px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 14px;
+        }
+        .controls-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+        .search-box {
+            flex: 1; min-width: 220px; position: relative;
+        }
+        .search-box i {
+            position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+            color: var(--muted); font-size: 0.88rem;
+        }
+        .search-box input {
+            width: 100%; padding: 10px 14px 10px 40px; border-radius: 11px;
+            background: var(--bg); border: 1px solid var(--border); color: var(--text); font-size: 0.9rem;
+            outline: none;
+        }
+        .search-box input:focus { border-color: var(--primary); }
+        .select-ctrl {
+            padding: 10px 14px; border-radius: 11px; background: var(--bg);
+            border: 1px solid var(--border); color: var(--text); font-size: 0.88rem; outline: none;
+        }
+        .chips-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .chip {
+            padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+            background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+            cursor: pointer; transition: all 0.18s;
+        }
+        .chip:hover { color: #fff; border-color: var(--border-strong); }
+        .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .chips-divider { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+
+        /* Addon Grid */
+        .addon-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+            gap: 20px;
+        }
+        .addon-card {
+            background: linear-gradient(180deg, rgba(19, 28, 49, 0.88), rgba(13, 20, 36, 0.96));
+            border: 1px solid var(--border); border-radius: var(--radius);
+            overflow: hidden; display: flex; flex-direction: column;
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+        }
+        .addon-card:hover {
+            transform: translateY(-4px); border-color: var(--border-strong);
+            box-shadow: 0 20px 42px rgba(0, 0, 0, 0.36);
+        }
+        .card-thumb {
+            position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #0a101d; cursor: pointer;
+        }
+        .card-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
+        .addon-card:hover .card-thumb img { transform: scale(1.04); }
+        .thumb-badges {
+            position: absolute; top: 12px; left: 12px; right: 12px;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        }
+        .badge {
+            font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+            backdrop-filter: blur(8px); letter-spacing: 0.02em;
+        }
+        .badge-cat { background: rgba(6, 10, 19, 0.76); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); }
+        .badge-free { background: rgba(16, 185, 129, 0.88); color: #022c22; }
+        .badge-paid { background: rgba(245, 158, 11, 0.9); color: #451a03; }
+        .badge-owned { background: rgba(16, 185, 129, 0.92); color: #022c22; }
+        .card-body { padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1; gap: 10px; }
+        .card-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .card-title { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.015em; cursor: pointer; }
+        .card-title:hover { color: #a5b4fc; }
+        .card-ver {
+            font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--muted);
+            background: rgba(148, 163, 184, 0.1); padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+        }
+        .card-desc { font-size: 0.87rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .card-meta {
+            display: flex; align-items: center; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-top: 2px;
+        }
+        .card-meta i { color: #818cf8; margin-right: 4px; }
+        .card-foot {
+            margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .price { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.02em; }
+        .price.free { color: #6ee7b7; }
+        .card-btns { display: flex; gap: 6px; }
+        .empty-state {
+            grid-column: 1 / -1; text-align: center; padding: 54px 20px;
+            background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius);
+            color: var(--muted);
+        }
+
+        /* Trust & Stats Section */
+        .split-grid {
+            display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: stretch;
+        }
+        .panel {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 26px;
+        }
+        .panel h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
+        .panel-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 20px; }
+        .country-list { display: flex; flex-direction: column; gap: 12px; }
+        .country-row { display: flex; flex-direction: column; gap: 6px; }
+        .country-top { display: flex; justify-content: space-between; font-size: 0.88rem; }
+        .country-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+        .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+        .bar-fill {
+            height: 100%; border-radius: 999px;
+            background: linear-gradient(90deg, var(--primary), var(--cyan));
+            transition: width 0.6s ease;
+        }
+        .visit-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+        .mini-kpi {
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+        }
+        .mini-kpi strong { display: block; font-size: 1.3rem; font-weight: 800; }
+        .mini-kpi span { font-size: 0.75rem; color: var(--muted); }
+
+        .trust-list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .trust-item {
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+        }
+        .trust-item i { font-size: 1.15rem; color: #818cf8; margin-bottom: 8px; display: block; }
+        .trust-item h4 { font-size: 0.94rem; font-weight: 700; margin-bottom: 4px; }
+        .trust-item p { font-size: 0.82rem; color: var(--muted); }
+
+        /* Steps */
+        .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .step-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+        }
+        .step-num {
+            width: 32px; height: 32px; border-radius: 9px;
+            background: rgba(99, 102, 241, 0.18); color: #a5b4fc; font-weight: 800;
+            display: grid; place-items: center; font-size: 0.9rem; margin-bottom: 12px;
+        }
+        .step-card h4 { font-size: 1rem; margin-bottom: 6px; }
+        .step-card p { font-size: 0.86rem; color: var(--muted); }
+
+        /* FAQ */
+        .faq-list { display: flex; flex-direction: column; gap: 10px; }
+        .faq-item {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+        }
+        .faq-item summary {
+            padding: 16px 20px; font-weight: 600; font-size: 0.94rem; cursor: pointer;
+            list-style: none; display: flex; justify-content: space-between; align-items: center;
+        }
+        .faq-item p { padding: 0 20px 16px; font-size: 0.88rem; color: var(--muted); }
+
+        /* Drawer (Cart) */
+        .backdrop {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 80;
+            opacity: 0; pointer-events: none; transition: opacity 0.25s;
+        }
+        .backdrop.open { opacity: 1; pointer-events: auto; }
+        .drawer {
+            position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw);
+            background: #0b1120; border-left: 1px solid var(--border); z-index: 90;
+            transform: translateX(100%); transition: transform 0.28s ease;
+            display: flex; flex-direction: column;
+        }
+        .drawer.open { transform: translateX(0); }
+        .drawer-head {
+            padding: 18px 20px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+        .cart-item {
+            display: flex; gap: 12px; align-items: center; padding: 10px;
+            background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+        }
+        .cart-item img { width: 58px; height: 42px; object-fit: cover; border-radius: 8px; }
+        .cart-item-info { flex: 1; min-width: 0; }
+        .cart-item-info h4 { font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cart-item-info span { font-size: 0.8rem; color: #fcd34d; font-weight: 600; }
+        .drawer-foot { padding: 18px 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+        .total-row { display: flex; justify-content: space-between; font-size: 1rem; font-weight: 700; }
+
+        /* Modal Detail */
+        .modal {
+            position: fixed; inset: 0; z-index: 95; display: none; place-items: center; padding: 20px;
+        }
+        .modal.open { display: grid; }
+        .modal-card {
+            width: min(640px, 100%); max-height: 90vh; overflow-y: auto;
+            background: #0d1424; border: 1px solid var(--border); border-radius: 20px;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6); position: relative; z-index: 96;
+        }
+        .modal-cover { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; }
+        .modal-content { padding: 22px 24px 26px; display: flex; flex-direction: column; gap: 12px; }
+        .modal-close {
+            position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border-radius: 50%;
+            background: rgba(6, 10, 19, 0.78); border: 1px solid rgba(255,255,255,0.2); color: #fff; cursor: pointer;
+        }
+        .tags-row { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tag {
+            font-size: 0.74rem; padding: 3px 9px; border-radius: 6px;
+            background: rgba(148, 163, 184, 0.12); color: #cbd5e1;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(90px);
+            background: #111b31; border: 1px solid var(--border-strong); color: #fff;
+            padding: 12px 20px; border-radius: 12px; font-size: 0.88rem; font-weight: 600;
+            z-index: 120; opacity: 0; transition: all 0.28s ease; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+        /* Footer */
+        footer {
+            margin-top: 48px; border-top: 1px solid var(--border); padding: 36px 0 28px;
+            color: var(--muted); font-size: 0.86rem;
+        }
+        .foot-grid {
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+        }
+        .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
+        .foot-links a:hover { color: #fff; }
+
+        /* Responsive */
+        @media (max-width: 960px) {
+            .metrics-strip { grid-template-columns: repeat(2, 1fr); }
+            .split-grid { grid-template-columns: 1fr; }
+            .steps-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 820px) {
+            .nav-links { display: none; }
+            .menu-toggle { display: inline-flex; }
+            .mobile-menu.open {
+                display: flex; flex-direction: column; gap: 6px; padding: 10px 20px 18px;
+                border-top: 1px solid var(--border); background: #0a101e;
+            }
+            .mobile-menu a { padding: 10px 12px; border-radius: 10px; color: var(--muted); font-size: 0.92rem; }
+            .mobile-menu a:hover, .mobile-menu a.active { background: var(--surface); color: #fff; }
+            .slide-content { padding: 28px 24px 48px; }
+            .carousel-arrow { display: none; }
+        }
+        @media (max-width: 560px) {
+            .metrics-strip { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .metric-card { padding: 14px; gap: 10px; }
+            .trust-list { grid-template-columns: 1fr; }
+            .visit-kpis { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+            .btn-label-hide-xs { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="index.html" class="brand">
+                <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
+                <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
+            </a>
+            <nav class="nav-links">
+                <a href="#katalog" class="active">Katalog Addon</a>
+                <a href="#statistik">Statistik</a>
+                <a href="tools.html">Mini Tools</a>
+                <a href="portfolio.html">Portofolio</a>
+                <a href="changelog.html">Changelog</a>
+                <a href="docs.html">Docs</a>
+            </nav>
+            <div class="nav-actions">
+                <button class="btn-icon" onclick="openCart()" aria-label="Keranjang">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                    <span class="cart-badge" id="cartBadge" style="display:none;">0</span>
+                </button>
+                <a href="client.html" class="btn btn-primary btn-sm" id="navAccountBtn">
+                    <i class="fa-solid fa-user"></i>
+                    <span class="btn-label-hide-xs" id="navAccountLabel">Akun</span>
+                </a>
+                <button class="btn-icon menu-toggle" onclick="document.getElementById('mobileMenu').classList.toggle('open')" aria-label="Menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+            </div>
+        </div>
+        <div id="mobileMenu" class="mobile-menu">
+            <a href="#katalog" class="active">Katalog Addon</a>
+            <a href="#statistik">Statistik Kunjungan</a>
+            <a href="tools.html">Mini Tools</a>
+            <a href="portfolio.html">Portofolio</a>
+            <a href="changelog.html">Changelog</a>
+            <a href="docs.html">Docs</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Hero Banner Carousel -->
+        <section class="hero-wrap">
+            <div class="carousel" id="heroCarousel">
+                <button class="carousel-arrow prev" onclick="moveSlide(-1)" aria-label="Sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
+                <div id="carouselSlides"></div>
+                <button class="carousel-arrow next" onclick="moveSlide(1)" aria-label="Berikutnya"><i class="fa-solid fa-chevron-right"></i></button>
+                <div class="carousel-dots" id="carouselDots"></div>
+            </div>
+        </section>
+
+        <!-- Trust Metrics Strip -->
+        <section class="metrics-strip">
+            <div class="metric-card">
+                <div class="metric-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;"><i class="fa-solid fa-box-open"></i></div>
+                <div>
+                    <div class="metric-val" id="statAddons">6</div>
+                    <div class="metric-lbl">Addon Aktif</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i class="fa-solid fa-download"></i></div>
+                <div>
+                    <div class="metric-val" id="statDownloads">3.9K+</div>
+                    <div class="metric-lbl">Total Klaim &amp; Unduhan</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon" style="background:rgba(56,189,248,0.16); color:#7dd3fc;"><i class="fa-solid fa-users"></i></div>
+                <div>
+                    <div class="metric-val" id="statMembers">0</div>
+                    <div class="metric-lbl">Member Terdaftar</div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon" style="background:rgba(245,158,11,0.16); color:#fcd34d;"><i class="fa-solid fa-shield-halved"></i></div>
+                <div>
+                    <div class="metric-val">100%</div>
+                    <div class="metric-lbl">Aman &amp; Update Berkala</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Katalog Addon -->
+        <section id="katalog" class="section" style="padding-top:10px;">
+            <div class="section-head">
+                <div>
+                    <h2>Katalog Addon Studio</h2>
+                    <p>Pilih addon gratis untuk langsung diklaim ke Library, atau masukkan addon premium ke keranjang untuk checkout sekaligus.</p>
+                </div>
+                <a href="client.html" class="btn btn-ghost btn-sm"><i class="fa-solid fa-layer-group"></i> Buka Library Saya</a>
+            </div>
+
+            <div class="catalog-controls">
+                <div class="controls-top">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="searchInput" placeholder="Cari addon, fitur, atau versi Minecraft...">
+                    </div>
+                    <select class="select-ctrl" id="sortSelect" aria-label="Urutkan">
+                        <option value="featured">Urutkan: Unggulan</option>
+                        <option value="popular">Paling Populer</option>
+                        <option value="price_asc">Harga Termurah</option>
+                        <option value="price_desc">Harga Tertinggi</option>
+                    </select>
+                </div>
+                <div class="chips-row">
+                    <button class="chip active" data-type="ALL">Semua</button>
+                    <button class="chip" data-type="FREE">Gratis</button>
+                    <button class="chip" data-type="PAID">Premium</button>
+                    <span class="chips-divider"></span>
+                    <button class="chip active" data-cat="ALL">Semua Kategori</button>
+                    <button class="chip" data-cat="Suite">Suite</button>
+                    <button class="chip" data-cat="Gameplay">Gameplay</button>
+                    <button class="chip" data-cat="Visual">Visual</button>
+                    <button class="chip" data-cat="Utility">Utility</button>
+                    <button class="chip" data-cat="UI">UI</button>
+                </div>
+            </div>
+
+            <div class="addon-grid" id="addonGrid"></div>
+        </section>
+
+        <!-- Statistik Kunjungan & Asal Negara + Trust -->
+        <section id="statistik" class="section">
+            <div class="split-grid">
+                <div class="panel">
+                    <h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Statistik Kunjungan &amp; Asal Negara</h3>
+                    <p class="panel-sub">Data real-time langsung dari database studio kami tanpa pelacak pihak ketiga.</p>
+                    <div class="visit-kpis">
+                        <div class="mini-kpi">
+                            <strong id="visitTotal">0</strong>
+                            <span>Total Kunjungan</span>
+                        </div>
+                        <div class="mini-kpi">
+                            <strong id="visitUnique">0</strong>
+                            <span>Pengunjung Unik</span>
+                        </div>
+                        <div class="mini-kpi">
+                            <strong id="visitToday">0</strong>
+                            <span>Hari Ini</span>
+                        </div>
+                    </div>
+                    <div class="country-list" id="countryList">
+                        <div style="color:var(--muted); font-size:0.86rem;">Memuat data statistik negara...</div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3><i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Heraclaus Studio?</h3>
+                    <p class="panel-sub">Dibangun untuk pemilik server, komunitas, dan pemain yang mengutamakan stabilitas.</p>
+                    <div class="trust-list">
+                        <div class="trust-item">
+                            <i class="fa-solid fa-key"></i>
+                            <h4>Library Permanen</h4>
+                            <p>Addon yang diklaim atau dibeli tersimpan aman di akun dan tidak perlu klaim ulang.</p>
+                        </div>
+                        <div class="trust-item">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <h4>Pengguna Lama Aman</h4>
+                            <p>Pemilik Heraclaus Suite lama langsung login tanpa bikin akun baru — status otomatis Owned.</p>
+                        </div>
+                        <div class="trust-item">
+                            <i class="fa-solid fa-lock"></i>
+                            <h4>Lisensi Terenkripsi</h4>
+                            <p>Sistem verifikasi RSA-SHA256 &amp; bukti pembayaran privat terproteksi di Supabase.</p>
+                        </div>
+                        <div class="trust-item">
+                            <i class="fa-solid fa-mobile-screen-button"></i>
+                            <h4>Nyaman di Mobile</h4>
+                            <p>Seluruh katalog, keranjang, dan dashboard akun dirancang ringan untuk HP &amp; desktop.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cara Kerja -->
+        <section class="section">
+            <div class="section-head">
+                <div>
+                    <h2>Alur Klaim &amp; Pembelian</h2>
+                    <p>Cukup 3 langkah sederhana untuk mulai menggunakan addon dari Heraclaus Studio.</p>
+                </div>
+            </div>
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-num">1</div>
+                    <h4>Masuk atau Buat Free Account</h4>
+                    <p>Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">2</div>
+                    <h4>Klaim Gratis atau Checkout</h4>
+                    <p>Addon gratis langsung masuk Library. Addon premium bisa dibeli satuan atau banyak sekaligus via keranjang.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">3</div>
+                    <h4>Download dari Library Akun</h4>
+                    <p>Setelah admin mengonfirmasi pembayaran, seluruh addon otomatis aktif di Library dan siap diunduh kapan saja.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="section">
+            <div class="section-head">
+                <h2>Pertanyaan Umum</h2>
+            </div>
+            <div class="faq-list">
+                <details class="faq-item" open>
+                    <summary>Saya pengguna lama Heraclaus Suite, apakah harus daftar akun baru?</summary>
+                    <p>Tidak perlu. Gunakan email &amp; password / portal key lama (atau akun Google yang sudah terhubung). Sistem otomatis mendeteksi lisensi aktif kamu dan menandai Heraclaus Admin Suite Pro sebagai Owned di Library.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Bagaimana cara mendapatkan addon gratis?</summary>
+                    <p>Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim Gratis pada katalog. Addon langsung masuk ke Library akun kamu.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Apakah bisa membeli lebih dari 1 addon sekaligus?</summary>
+                    <p>Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu kali pembayaran dan upload bukti bayar.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Di mana Mini Tools seperti Glyph Studio dan Pixel Art?</summary>
+                    <p>Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa membukanya kapan saja melalui menu <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.</p>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container foot-grid">
+            <div>&copy; 2026 Heraclaus Digital — Addon Studio &amp; Developer Platform.</div>
+            <div class="foot-links">
+                <a href="tools.html">Mini Tools</a>
+                <a href="portfolio.html">Portofolio</a>
+                <a href="changelog.html">Changelog</a>
+                <a href="docs.html">Docs</a>
+                <a href="privacy.html">Privasi</a>
+                <a href="terms.html">Ketentuan</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Cart Drawer -->
+    <div class="backdrop" id="backdrop" onclick="closeOverlays()"></div>
+    <aside class="drawer" id="cartDrawer">
+        <div class="drawer-head">
+            <h3><i class="fa-solid fa-bag-shopping" style="color:#a5b4fc; margin-right:6px;"></i> Keranjang Addon</h3>
+            <button class="btn-icon" onclick="closeOverlays()" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="drawer-body" id="cartItems"></div>
+        <div class="drawer-foot">
+            <div class="total-row">
+                <span>Total Estimasi</span>
+                <span id="cartTotal">Rp 0</span>
+            </div>
+            <button class="btn btn-primary" onclick="goCheckout()" style="width:100%;">
+                <i class="fa-solid fa-arrow-right"></i> Lanjut Checkout
+            </button>
+        </div>
+    </aside>
+
+    <!-- Detail Modal -->
+    <div class="modal" id="detailModal">
+        <div class="modal-card" id="detailModalCard"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="config.js"></script>
+    <script src="store-utils.js"></script>
+    <script>
+        let allAddons = [];
+        let ownedIds = new Set();
+        let pendingIds = new Set();
+        let filterType = "ALL";
+        let filterCat = "ALL";
+        let currentSlide = 0;
+        let featuredSlides = [];
+        let slideTimer = null;
+
+        const $ = (id) => document.getElementById(id);
+
+        function showToast(msg) {
+            const el = $("toast");
+            el.textContent = msg;
+            el.classList.add("show");
+            setTimeout(() => el.classList.remove("show"), 3200);
+        }
+
+        function updateNavAccount() {
+            const prof = HeraStore.getMemberProfile();
+            const tok = HeraStore.getMemberToken();
+            if (tok && prof && prof.gamertag) {
+                $("navAccountLabel").textContent = prof.gamertag;
+                if (Array.isArray(prof.ownedAddonIds)) {
+                    prof.ownedAddonIds.forEach(id => ownedIds.add(String(id)));
+                }
+            }
+        }
+
+        function renderCarousel() {
+            featuredSlides = allAddons.filter(a => a.is_featured);
+            if (!featuredSlides.length) featuredSlides = allAddons.slice(0, 3);
+            const slidesEl = $("carouselSlides");
+            const dotsEl = $("carouselDots");
+
+            slidesEl.innerHTML = featuredSlides.map((a, idx) => {
+                const bg = a.banner_url || a.image_url || "https://images.unsplash.com/photo-1614850523459-c254e0100a24?auto=format&fit=crop&w=1600&q=80";
+                const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
+                const isOwned = ownedIds.has(String(a.id));
+                return `
+                    <div class="slide ${idx === 0 ? "active" : ""}">
+                        <img class="slide-bg" src="${HeraStore.escapeHtml(bg)}" alt="${HeraStore.escapeHtml(a.title)}">
+                        <div class="slide-overlay"></div>
+                        <div class="slide-content">
+                            <div class="slide-badges">
+                                <span class="pill"><i class="fa-solid fa-star"></i> Unggulan</span>
+                                <span class="pill ${isFree ? "free" : "paid"}">${isFree ? "GRATIS" : HeraStore.formatIdr(a.price_idr)}</span>
+                                <span class="pill" style="background:rgba(15,23,42,0.7); border-color:rgba(255,255,255,0.2); color:#e2e8f0;">MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
+                            </div>
+                            <h1>${HeraStore.escapeHtml(a.title)}</h1>
+                            <p>${HeraStore.escapeHtml(a.subtitle || a.description)}</p>
+                            <div class="slide-cta">
+                                ${isOwned
+                                    ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-circle-check"></i> Owned — Buka Library</a>`
+                                    : isFree
+                                        ? `<button class="btn btn-primary" onclick="claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> Klaim Gratis</button>`
+                                        : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-cart-shopping"></i> Beli Sekarang</button>`
+                                }
+                                <button class="btn btn-ghost" onclick="openDetail('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-circle-info"></i> Detail</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            dotsEl.innerHTML = featuredSlides.map((_, idx) =>
+                `<button class="dot ${idx === 0 ? "active" : ""}" onclick="goSlide(${idx})" aria-label="Slide ${idx + 1}"></button>`
+            ).join("");
+
+            if (slideTimer) clearInterval(slideTimer);
+            if (featuredSlides.length > 1) {
+                slideTimer = setInterval(() => moveSlide(1), 5800);
+            }
+        }
+
+        function goSlide(idx) {
+            if (!featuredSlides.length) return;
+            currentSlide = (idx + featuredSlides.length) % featuredSlides.length;
+            document.querySelectorAll("#carouselSlides .slide").forEach((el, i) => el.classList.toggle("active", i === currentSlide));
+            document.querySelectorAll("#carouselDots .dot").forEach((el, i) => el.classList.toggle("active", i === currentSlide));
+        }
+
+        function moveSlide(step) { goSlide(currentSlide + step); }
+
+        function renderCatalog() {
+            const q = $("searchInput").value.trim().toLowerCase();
+            const sort = $("sortSelect").value;
+            let list = allAddons.filter(a => {
+                if (filterType === "FREE" && a.addon_type !== "FREE" && Number(a.price_idr) > 0) return false;
+                if (filterType === "PAID" && (a.addon_type === "FREE" || Number(a.price_idr) <= 0)) return false;
+                if (filterCat !== "ALL" && String(a.category).toLowerCase() !== filterCat.toLowerCase()) return false;
+                if (q) {
+                    const hay = `${a.title} ${a.subtitle} ${a.description} ${a.category} ${a.mc_version} ${(a.tags || []).join(" ")}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (sort === "popular") list.sort((a, b) => Number(b.downloads_count || 0) - Number(a.downloads_count || 0));
+            else if (sort === "price_asc") list.sort((a, b) => Number(a.price_idr || 0) - Number(b.price_idr || 0));
+            else if (sort === "price_desc") list.sort((a, b) => Number(b.price_idr || 0) - Number(a.price_idr || 0));
+            else list.sort((a, b) => (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0));
+
+            const grid = $("addonGrid");
+            if (!list.length) {
+                grid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-box-open fa-2x" style="margin-bottom:10px; display:block;"></i>Tidak ada addon yang cocok dengan filter saat ini.</div>`;
+                return;
+            }
+
+            const cart = HeraStore.getCart();
+            grid.innerHTML = list.map(a => {
+                const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
+                const isOwned = ownedIds.has(String(a.id));
+                const isPending = pendingIds.has(String(a.id));
+                const inCart = cart.includes(a.id);
+                const img = a.image_url || "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=900&q=80";
+
+                let actionBtns = "";
+                if (isOwned) {
+                    actionBtns = `<a href="client.html" class="btn btn-sm btn-owned"><i class="fa-solid fa-check"></i> Owned</a>`;
+                } else if (isPending) {
+                    actionBtns = `<span class="btn btn-sm btn-ghost" style="color:#fcd34d; cursor:default;"><i class="fa-solid fa-clock"></i> Pending</span>`;
+                } else if (isFree) {
+                    actionBtns = `<button class="btn btn-sm btn-emerald" onclick="claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> Klaim</button>`;
+                } else {
+                    actionBtns = `
+                        <button class="btn btn-sm btn-ghost" onclick="toggleCartItem('${HeraStore.escapeHtml(a.id)}')" title="Keranjang">
+                            <i class="fa-solid ${inCart ? "fa-check" : "fa-cart-plus"}"></i>
+                        </button>
+                        <button class="btn btn-sm btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')">Beli</button>
+                    `;
+                }
+
+                return `
+                    <article class="addon-card">
+                        <div class="card-thumb" onclick="openDetail('${HeraStore.escapeHtml(a.id)}')">
+                            <img src="${HeraStore.escapeHtml(img)}" alt="${HeraStore.escapeHtml(a.title)}" loading="lazy">
+                            <div class="thumb-badges">
+                                <span class="badge badge-cat">${HeraStore.escapeHtml(a.category || "Addon")}</span>
+                                ${isOwned
+                                    ? `<span class="badge badge-owned"><i class="fa-solid fa-check"></i> Owned</span>`
+                                    : `<span class="badge ${isFree ? "badge-free" : "badge-paid"}">${isFree ? "GRATIS" : "PREMIUM"}</span>`
+                                }
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="card-title-row">
+                                <h3 class="card-title" onclick="openDetail('${HeraStore.escapeHtml(a.id)}')">${HeraStore.escapeHtml(a.title)}</h3>
+                                <span class="card-ver">${HeraStore.escapeHtml(a.version || "v1.0")}</span>
+                            </div>
+                            <p class="card-desc">${HeraStore.escapeHtml(a.subtitle || a.description)}</p>
+                            <div class="card-meta">
+                                <span><i class="fa-solid fa-cube"></i>MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
+                                <span><i class="fa-solid fa-download"></i>${Number(a.downloads_count || 0).toLocaleString("id-ID")}</span>
+                            </div>
+                            <div class="card-foot">
+                                <div class="price ${isFree ? "free" : ""}">${isFree ? "Gratis" : HeraStore.formatIdr(a.price_idr)}</div>
+                                <div class="card-btns">${actionBtns}</div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function renderCart() {
+            const cart = HeraStore.getCart();
+            const badge = $("cartBadge");
+            badge.textContent = cart.length;
+            badge.style.display = cart.length ? "grid" : "none";
+
+            const body = $("cartItems");
+            const items = cart.map(id => allAddons.find(a => a.id === id)).filter(Boolean);
+            if (!items.length) {
+                body.innerHTML = `<div class="empty-state" style="padding:36px 16px;"><i class="fa-solid fa-bag-shopping fa-2x" style="margin-bottom:8px; display:block;"></i>Keranjang masih kosong.<br><small>Pilih addon premium untuk checkout sekaligus.</small></div>`;
+                $("cartTotal").textContent = "Rp 0";
+                return;
+            }
+
+            let total = 0;
+            body.innerHTML = items.map(a => {
+                total += Number(a.price_idr || 0);
+                return `
+                    <div class="cart-item">
+                        <img src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
+                        <div class="cart-item-info">
+                            <h4>${HeraStore.escapeHtml(a.title)}</h4>
+                            <span>${HeraStore.formatIdr(a.price_idr)}</span>
+                        </div>
+                        <button class="btn-icon" style="width:32px;height:32px;" onclick="toggleCartItem('${HeraStore.escapeHtml(a.id)}')" aria-label="Hapus">
+                            <i class="fa-solid fa-trash-can" style="color:#fda4af; font-size:0.8rem;"></i>
+                        </button>
+                    </div>
+                `;
+            }).join("");
+            $("cartTotal").textContent = HeraStore.formatIdr(total);
+        }
+
+        function toggleCartItem(id) {
+            if (ownedIds.has(String(id))) {
+                showToast("Addon ini sudah ada di Library kamu.");
+                return;
+            }
+            const cart = HeraStore.getCart();
+            if (cart.includes(id)) {
+                HeraStore.removeFromCart(id);
+                showToast("Dihapus dari keranjang.");
+            } else {
+                HeraStore.addToCart(id);
+                showToast("Ditambahkan ke keranjang!");
+            }
+            renderCatalog();
+            renderCart();
+        }
+
+        function buyNow(id) {
+            if (ownedIds.has(String(id))) {
+                window.location.href = "client.html";
+                return;
+            }
+            HeraStore.addToCart(id);
+            goCheckout();
+        }
+
+        function goCheckout() {
+            const cart = HeraStore.getCart().filter(id => !ownedIds.has(String(id)));
+            if (!cart.length) {
+                showToast("Pilih minimal 1 addon premium dulu.");
+                return;
+            }
+            window.location.href = `payment.html?addons=${encodeURIComponent(cart.join(","))}`;
+        }
+
+        async function claimAddon(id) {
+            if (ownedIds.has(String(id))) {
+                showToast("Addon ini sudah ada di Library kamu.");
+                return;
+            }
+            const token = HeraStore.getMemberToken();
+            if (!token) {
+                showToast("Silakan login / buat Free Account dulu untuk klaim addon.");
+                setTimeout(() => { window.location.href = `client.html?claim=${encodeURIComponent(id)}`; }, 850);
+                return;
+            }
+            try {
+                const res = await HeraStore.apiPost({ action: "claim_free_addon", memberToken: token, addon_id: id });
+                if (res.status === "success") {
+                    ownedIds.add(String(id));
+                    const prof = HeraStore.getMemberProfile() || {};
+                    prof.ownedAddonIds = Array.from(ownedIds);
+                    HeraStore.saveMemberSession(token, prof);
+                    showToast(res.message || "Berhasil diklaim ke Library!");
+                    renderCarousel();
+                    renderCatalog();
+                } else {
+                    showToast(res.message || "Gagal mengklaim addon.");
+                }
+            } catch (e) {
+                showToast("Koneksi ke server belum aktif. Silakan coba lagi.");
+            }
+        }
+
+        function openDetail(id) {
+            const a = allAddons.find(x => x.id === id);
+            if (!a) return;
+            const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
+            const isOwned = ownedIds.has(String(a.id));
+            const cover = a.banner_url || a.image_url || "";
+            const tags = Array.isArray(a.tags) ? a.tags : [];
+            $("detailModalCard").innerHTML = `
+                <button class="modal-close" onclick="closeOverlays()" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+                ${cover ? `<img class="modal-cover" src="${HeraStore.escapeHtml(cover)}" alt="${HeraStore.escapeHtml(a.title)}">` : ""}
+                <div class="modal-content">
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                        <span class="pill">${HeraStore.escapeHtml(a.category || "Addon")}</span>
+                        <span class="pill ${isFree ? "free" : "paid"}">${isFree ? "GRATIS" : HeraStore.formatIdr(a.price_idr)}</span>
+                        <span class="tag">${HeraStore.escapeHtml(a.version || "v1.0")} · MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
+                    </div>
+                    <h2 style="font-size:1.5rem; font-weight:800;">${HeraStore.escapeHtml(a.title)}</h2>
+                    <p style="color:#cbd5e1; font-size:0.95rem;">${HeraStore.escapeHtml(a.description || a.subtitle)}</p>
+                    <div class="tags-row">${tags.map(t => `<span class="tag">#${HeraStore.escapeHtml(t)}</span>`).join("")}</div>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; padding-top:12px; border-top:1px solid var(--border); margin-top:6px;">
+                        ${isOwned
+                            ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-check"></i> Owned — Buka Library</a>`
+                            : isFree
+                                ? `<button class="btn btn-primary" onclick="closeOverlays(); claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> Klaim Gratis ke Library</button>`
+                                : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-bolt"></i> Beli Sekarang</button>
+                                   <button class="btn btn-ghost" onclick="toggleCartItem('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-cart-plus"></i> Tambah ke Keranjang</button>`
+                        }
+                    </div>
+                </div>
+            `;
+            $("backdrop").classList.add("open");
+            $("detailModal").classList.add("open");
+        }
+
+        function openCart() {
+            renderCart();
+            $("backdrop").classList.add("open");
+            $("cartDrawer").classList.add("open");
+        }
+
+        function closeOverlays() {
+            $("backdrop").classList.remove("open");
+            $("cartDrawer").classList.remove("open");
+            $("detailModal").classList.remove("open");
+        }
+
+        function renderStats(stats) {
+            if (!stats) return;
+            $("statAddons").textContent = stats.totalAddons ?? allAddons.length;
+            const dl = Number(stats.totalDownloads || 0);
+            $("statDownloads").textContent = dl >= 1000 ? `${(dl / 1000).toFixed(1)}K+` : dl.toLocaleString("id-ID");
+            $("statMembers").textContent = Number(stats.totalMembers || 0).toLocaleString("id-ID");
+            $("visitTotal").textContent = Number(stats.totalVisits || 0).toLocaleString("id-ID");
+            $("visitUnique").textContent = Number(stats.uniqueVisitors || 0).toLocaleString("id-ID");
+            $("visitToday").textContent = Number(stats.todayVisits || 0).toLocaleString("id-ID");
+
+            const countries = Array.isArray(stats.countries) ? stats.countries : [];
+            const box = $("countryList");
+            if (!countries.length) {
+                box.innerHTML = `<div style="color:var(--muted); font-size:0.86rem;">Belum ada riwayat kunjungan yang tercatat. Data negara akan terisi otomatis saat pengunjung membuka halaman.</div>`;
+                return;
+            }
+            const maxCount = Math.max(...countries.map(c => c.count), 1);
+            const totalC = countries.reduce((s, c) => s + Number(c.count || 0), 0) || 1;
+            box.innerHTML = countries.map(c => {
+                const pct = Math.round((c.count / totalC) * 100);
+                const w = Math.max(6, Math.round((c.count / maxCount) * 100));
+                return `
+                    <div class="country-row">
+                        <div class="country-top">
+                            <span class="country-name"><span>${HeraStore.countryFlag(c.code)}</span> ${HeraStore.escapeHtml(HeraStore.countryName(c.code))}</span>
+                            <span style="color:var(--muted);">${c.count.toLocaleString("id-ID")} (${pct}%)</span>
+                        </div>
+                        <div class="bar-track"><div class="bar-fill" style="width:${w}%;"></div></div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        // Filter events
+        $("searchInput").addEventListener("input", renderCatalog);
+        $("sortSelect").addEventListener("change", renderCatalog);
+        document.querySelectorAll("[data-type]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-type]").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                filterType = btn.dataset.type;
+                renderCatalog();
+            });
+        });
+        document.querySelectorAll("[data-cat]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-cat]").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                filterCat = btn.dataset.cat;
+                renderCatalog();
+            });
+        });
+
+        async function init() {
+            updateNavAccount();
+            allAddons = [...HeraStore.DEFAULT_ADDONS];
+            renderCarousel();
+            renderCatalog();
+            renderCart();
+
+            // Fetch live catalog from Supabase
+            try {
+                const res = await HeraStore.apiGet("get_addons");
+                if (res && res.status === "success" && Array.isArray(res.addons) && res.addons.length) {
+                    allAddons = res.addons;
+                    renderCarousel();
+                    renderCatalog();
+                    renderCart();
+                }
+            } catch (e) {
+                console.warn("Using fallback catalog:", e);
+            }
+
+            // Refresh logged-in member library to mark Owned / Pending
+            const tok = HeraStore.getMemberToken();
+            if (tok) {
+                try {
+                    const lib = await HeraStore.apiPost({ action: "get_my_library", memberToken: tok });
+                    if (lib && lib.status === "success") {
+                        ownedIds = new Set((lib.ownedAddonIds || []).map(String));
+                        pendingIds = new Set((lib.pendingAddonIds || []).map(String));
+                        const prof = HeraStore.getMemberProfile() || {};
+                        prof.ownedAddonIds = Array.from(ownedIds);
+                        HeraStore.saveMemberSession(tok, prof);
+                        renderCarousel();
+                        renderCatalog();
+                    }
+                } catch {}
+            }
+
+            // Track visit & render real visitor stats (no third party)
+            try {
+                const v = await HeraStore.apiPost({ action: "track_visit", pagePath: "/" });
+                if (v && v.status === "success" && v.stats) {
+                    renderStats(v.stats);
+                } else {
+                    const gs = await HeraStore.apiGet("get_visitor_stats");
+                    if (gs && gs.status === "success") renderStats(gs.stats);
+                }
+            } catch {
+                renderStats({
+                    totalAddons: allAddons.length,
+                    totalDownloads: allAddons.reduce((s, a) => s + Number(a.downloads_count || 0), 0),
+                    totalMembers: 0,
+                    totalVisits: 0,
+                    uniqueVisitors: 0,
+                    todayVisits: 0,
+                    countries: []
+                });
+            }
+        }
+
+        window.addEventListener("hera:cart-updated", () => { renderCart(); renderCatalog(); });
+        init();
+    </script>
+</body>
+</html>

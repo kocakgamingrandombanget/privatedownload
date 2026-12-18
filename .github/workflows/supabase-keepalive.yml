@@ -1,0 +1,15 @@
+name: Keep Supabase Awake
+
+on:
+  schedule:
+    - cron: "0 3 */3 * *" # jalan otomatis tiap 3 hari sekali (10:00 WIB)
+  workflow_dispatch:       # bisa dijalankan manual untuk tes
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase API & Database
+        run: |
+          curl -sf "https://rjapsznwuyklxezfufea.supabase.co/functions/v1/api?action=get_free_version" | grep -q '"status":"success"'
+          echo "Supabase database is awake!"
