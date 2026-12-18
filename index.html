@@ -1204,19 +1204,84 @@
         
         function applyIndexLang() {
             const isEn = window.HeraStore && HeraStore.getLang() === "en";
+            document.documentElement.lang = isEn ? "en" : "id";
+            document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add(isEn ? "lang-en" : "lang-id");
             const btn = document.getElementById("langToggleBtn");
             if (btn) btn.textContent = isEn ? "EN ⇄ ID" : "ID ⇄ EN";
+
+            // Nav links
             const navs = document.querySelectorAll(".nav-links a");
             if (navs[0]) navs[0].textContent = isEn ? "Addon Catalog" : "Katalog Addon";
             if (navs[1]) navs[1].textContent = isEn ? "Stats" : "Statistik";
             if (navs[2]) navs[2].textContent = "Mini Tools";
             if (navs[3]) navs[3].textContent = isEn ? "Portfolio" : "Portofolio";
+            if (navs[4]) navs[4].textContent = "Changelog";
+            if (navs[5]) navs[5].textContent = "Docs";
+
+            // Promo bar
+            const promoSpan = document.querySelector(".promo-bar span");
+            if (promoSpan) promoSpan.innerHTML = isEn
+                ? '<i class="fa-solid fa-fire"></i> STUDIO PROMO: Special discounts on premium addons &amp; extra <strong>10% off</strong> with code'
+                : '<i class="fa-solid fa-fire"></i> PROMO STUDIO: Diskon spesial addon premium &amp; ekstra potongan <strong>10%</strong> dengan kode';
+            const promoLink = document.querySelector(".promo-bar a");
+            if (promoLink) promoLink.textContent = isEn ? "Shop Now →" : "Belanja Sekarang →";
+
+            // Metrics labels
+            const mLbls = document.querySelectorAll(".metric-lbl");
+            if (mLbls[0]) mLbls[0].textContent = isEn ? "Active Addons" : "Addon Aktif";
+            if (mLbls[1]) mLbls[1].textContent = isEn ? "Total Claims & Downloads" : "Total Klaim & Unduhan";
+            if (mLbls[2]) mLbls[2].textContent = isEn ? "Registered Members" : "Member Terdaftar";
+            if (mLbls[3]) mLbls[3].textContent = isEn ? "Safe & Regular Updates" : "Aman & Update Berkala";
+
+            // Section headings
             const h2s = document.querySelectorAll(".section-head h2");
             if (h2s[0]) h2s[0].textContent = isEn ? "Studio Addon Catalog" : "Katalog Addon Studio";
             if (h2s[1]) h2s[1].textContent = isEn ? "How It Works" : "Alur Klaim & Pembelian";
             if (h2s[2]) h2s[2].textContent = isEn ? "Frequently Asked Questions" : "Pertanyaan Umum";
+            const ps = document.querySelectorAll(".section-head p");
+            if (ps[0]) ps[0].textContent = isEn
+                ? "Claim free addons straight to your Library, or add premium addons to your cart for multi-item checkout."
+                : "Pilih addon gratis untuk langsung diklaim ke Library, atau masukkan addon premium ke keranjang untuk checkout sekaligus.";
+            if (ps[1]) ps[1].textContent = isEn
+                ? "3 simple steps to get started with Heraclaus Studio addons."
+                : "Cukup 3 langkah sederhana untuk mulai menggunakan addon dari Heraclaus Studio.";
+
+            // Filter controls
             const srch = document.getElementById("searchInput");
             if (srch) srch.placeholder = isEn ? "Search addons, features, or Minecraft version..." : "Cari addon, fitur, atau versi Minecraft...";
+            const tAll = document.querySelector('[data-type="ALL"]');
+            const tFree = document.querySelector('[data-type="FREE"]');
+            const tPaid = document.querySelector('[data-type="PAID"]');
+            const cAll = document.querySelector('[data-cat="ALL"]');
+            if (tAll) tAll.textContent = isEn ? "All" : "Semua";
+            if (tFree) tFree.textContent = isEn ? "Free" : "Gratis";
+            if (tPaid) tPaid.textContent = isEn ? "Premium" : "Premium";
+            if (cAll) cAll.textContent = isEn ? "All Categories" : "Semua Kategori";
+
+            // Stats & Why Us panels
+            const panels = document.querySelectorAll("#statistik .panel h3");
+            if (panels[0]) panels[0].innerHTML = isEn ? '<i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Visitor &amp; Country Stats' : '<i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Statistik Kunjungan &amp; Asal Negara';
+            if (panels[1]) panels[1].innerHTML = isEn ? '<i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Why Choose Heraclaus Studio?' : '<i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Memilih Heraclaus Studio?';
+
+            const kpiSpans = document.querySelectorAll(".mini-kpi span");
+            if (kpiSpans[0]) kpiSpans[0].textContent = isEn ? "Total Visits" : "Total Kunjungan";
+            if (kpiSpans[1]) kpiSpans[1].textContent = isEn ? "Unique Visitors" : "Pengunjung Unik";
+            if (kpiSpans[2]) kpiSpans[2].textContent = isEn ? "Today" : "Hari Ini";
+
+            const trustH4 = document.querySelectorAll(".trust-item h4");
+            const trustP = document.querySelectorAll(".trust-item p");
+            if (trustH4[0]) trustH4[0].textContent = isEn ? "Code Optimization & Anti-Lag" : "Optimasi Kode & Anti-Lag";
+            if (trustP[0]) trustP[0].textContent = isEn ? "Script API built efficiently to keep TPS stable on Realms, busy SMPs, and mobile devices." : "Script API dirancang efisien dan hemat resource agar TPS server tetap stabil di Realms, SMP ramai, maupun perangkat mobile.";
+            if (trustH4[1]) trustH4[1].textContent = isEn ? "Experienced in Bedrock" : "Berpengalaman di Bedrock";
+            if (trustP[1]) trustP[1].textContent = isEn ? "Proven track record building admin tools, land protection, economy, and custom UI ready for community servers." : "Terbukti membangun sistem administrasi, proteksi lahan, ekonomi, dan UI kustom yang langsung siap pakai di server komunitas.";
+            if (trustH4[2]) trustH4[2].textContent = isEn ? "Ready for Latest Updates" : "Siap Update Versi Terbaru";
+            if (trustP[2]) trustP[2].textContent = isEn ? "Modular addon structure makes routine updates smooth whenever Minecraft releases new patches." : "Struktur addon modular memudahkan pembaruan rutin saat Minecraft merilis patch baru tanpa merusak data world kamu.";
+            if (trustH4[3]) trustH4[3].textContent = isEn ? "Support & Custom Services" : "Support & Layanan Custom";
+            if (trustP[3]) trustP[3].textContent = isEn ? "Direct consultation with the developer for setup help, tweaks, or bespoke server addons." : "Konsultasi langsung dengan developer jika butuh bantuan pemasangan, penyesuaian fitur, atau pembuatan addon khusus server.";
+
+            const navAcc = document.getElementById("navAccountLabel");
+            if (navAcc && !HeraStore.getMemberToken()) navAcc.textContent = isEn ? "Account" : "Akun";
         }
         function toggleIndexLang() {
             if (!window.HeraStore) return;

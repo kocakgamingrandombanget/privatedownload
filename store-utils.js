@@ -161,7 +161,7 @@
         return (window.HERA_CONFIG && window.HERA_CONFIG.API_URL) || "";
     }
 
-    const LANG_KEY = "hera_lang";
+    const LANG_KEY = "heraclaus_lang";
 
     function getLang() {
         try {
@@ -176,6 +176,10 @@
         const next = lang === "en" ? "en" : "id";
         try { localStorage.setItem(LANG_KEY, next); } catch {}
         document.documentElement.lang = next;
+        if (document.body) {
+            document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add("lang-" + next);
+        }
         window.dispatchEvent(new CustomEvent("hera:lang-changed", { detail: next }));
         return next;
     }
@@ -321,6 +325,17 @@
         });
         return await resp.json();
     }
+
+    window.addEventListener("storage", function (e) {
+        if (e.key === LANG_KEY && (e.newValue === "id" || e.newValue === "en")) {
+            document.documentElement.lang = e.newValue;
+            if (document.body) {
+                document.body.classList.remove("lang-id", "lang-en");
+                document.body.classList.add("lang-" + e.newValue);
+            }
+            window.dispatchEvent(new CustomEvent("hera:lang-changed", { detail: e.newValue }));
+        }
+    });
 
     window.HeraStore = {
         DEFAULT_ADDONS,
