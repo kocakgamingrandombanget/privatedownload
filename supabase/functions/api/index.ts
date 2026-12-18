@@ -526,6 +526,52 @@ function detectCountryCode(req: Request): string {
   return /^[A-Z]{2}$/.test(cleaned) && cleaned !== "XX" ? cleaned : "ID";
 }
 
+
+async function evaluateVoucher(rawCode: string, subtotalIdr: number) {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) return { valid: false, message: "Masukkan kode voucher." };
+
+  const { data: v } = await supabase
+    .from("vouchers")
+    .select("*")
+    .eq("code", code)
+    .maybeSingle();
+
+  if (!v || !v.is_active) {
+    return { valid: false, message: "Kode voucher tidak ditemukan atau sudah tidak aktif." };
+  }
+  if (v.expires_at && new Date(v.expires_at).getTime() < Date.now()) {
+    return { valid: false, message: "Kode voucher sudah kedaluwarsa." };
+  }
+  if (Number(v.max_uses) > 0 && Number(v.used_count) >= Number(v.max_uses)) {
+    return { valid: false, message: "Kuota penggunaan voucher sudah habis." };
+  }
+  if (subtotalIdr < Number(v.min_purchase_idr || 0)) {
+    return {
+      valid: false,
+      message: `Minimal belanja Rp ${Number(v.min_purchase_idr).toLocaleString("id-ID")} untuk voucher ini.`,
+    };
+  }
+
+  let discountIdr = 0;
+  if (v.discount_type === "PERCENT") {
+    discountIdr = Math.round((subtotalIdr * Number(v.discount_value || 0)) / 100);
+  } else {
+    discountIdr = Number(v.discount_value || 0);
+  }
+  discountIdr = Math.min(subtotalIdr, Math.max(0, discountIdr));
+
+  return {
+    valid: true,
+    code: v.code,
+    description: v.description || "",
+    discount_type: v.discount_type,
+    discount_value: Number(v.discount_value || 0),
+    discount_idr: discountIdr,
+    final_total_idr: Math.max(0, subtotalIdr - discountIdr),
+  };
+}
+
 async function getActiveAddons() {
   const { data, error } = await supabase
     .from("addons")
@@ -578,7 +624,8 @@ async function getVisitorStats() {
     .select("downloads_count")
     .eq("is_active", true);
 
-  const totalDownloads = (addons ?? []).reduce(
+  const CURSEFORGE_BASE_DOWNLOADS = 140000;
+  const totalDownloads = CURSEFORGE_BASE_DOWNLOADS + (addons ?? []).reduce(
     (sum, a) => sum + Number(a.downloads_count ?? 0),
     0,
   );
@@ -599,9 +646,10 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
   const tier = String(member.account_tier || "SUITE").toUpperCase();
   const isApproved = String(member.status || "") === "APPROVED";
   const hasLicense = String(member.addon_license ?? "").trim().length > 0;
+  const isLegacySuite = isApproved && (tier === "SUITE" || hasLicense);
 
   // Auto-grant Heraclaus Suite to legacy approved SUITE members (idempotent)
-  if (isApproved && (tier === "SUITE" || hasLicense)) {
+  if (isLegacySuite) {
     const { data: suiteAddons } = await supabase
       .from("addons")
       .select("id")
@@ -633,6 +681,39 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
     order_id: r.order_id,
     addon: r.addons ?? null,
   }));
+
+  // Guarantee Heraclaus Admin Suite Pro card is ALWAYS present for Suite members
+  // even if the DB row hasn't been seeded yet.
+  if (isLegacySuite && !library.some((x) => String(x.addon_id) === "heraclaus-suite")) {
+    const { data: suiteRow } = await supabase
+      .from("addons")
+      .select("*")
+      .eq("id", "heraclaus-suite")
+      .maybeSingle();
+    const history = await getAddonHistory();
+    const latestLink = history.length ? history[0].link : "changelog.html";
+    const latestVer = history.length ? history[0].version : "v4.0";
+    library.unshift({
+      addon_id: "heraclaus-suite",
+      source: "LEGACY_SUITE",
+      claimed_at: member.created_at ?? new Date().toISOString(),
+      order_id: null,
+      addon: suiteRow ?? {
+        id: "heraclaus-suite",
+        slug: "heraclaus-suite",
+        title: "Heraclaus Admin Suite Pro",
+        subtitle: "Sistem administrasi, moderasi, dan keamanan server Bedrock all-in-one.",
+        category: "Suite",
+        addon_type: "PAID",
+        version: latestVer,
+        mc_version: "1.21+",
+        image_url: "https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80",
+        download_url: latestLink,
+        is_suite_legacy: true,
+      },
+    });
+  }
+
   const ownedIds = library.map((x) => String(x.addon_id));
   return { library, ownedIds };
 }
@@ -1761,19 +1842,36 @@ serve(async (req: Request) => {
 
       const items = addonRows
         .filter((a) => !ownedSet.has(String(a.id)))
-        .map((a) => ({
-          addon_id: a.id,
-          title: a.title,
-          price_idr: Number(a.price_idr ?? 0),
-          price_usd: Number(a.price_usd ?? 0),
-          is_suite_legacy: !!a.is_suite_legacy,
-        }));
+        .map((a) => {
+          const origIdr = Number(a.price_idr ?? 0);
+          const discIdr = Number(a.discount_price_idr ?? 0);
+          const finalIdr = discIdr > 0 && discIdr < origIdr ? discIdr : origIdr;
+          return {
+            addon_id: a.id,
+            title: a.title,
+            price_idr: finalIdr,
+            original_price_idr: origIdr,
+            price_usd: Number(a.price_usd ?? 0),
+            is_suite_legacy: !!a.is_suite_legacy,
+          };
+        });
 
       if (!items.length) {
         throw new Error("Semua addon yang dipilih sudah ada di Library kamu.");
       }
 
-      const totalIdr = items.reduce((s, i) => s + i.price_idr, 0);
+      const subtotalIdr = items.reduce((s, i) => s + i.price_idr, 0);
+      let voucherCode = "";
+      let discountAmountIdr = 0;
+      if (String(data.voucherCode ?? "").trim()) {
+        const vCheck = await evaluateVoucher(String(data.voucherCode), subtotalIdr);
+        if (vCheck.valid) {
+          voucherCode = String(vCheck.code);
+          discountAmountIdr = Number(vCheck.discount_idr ?? 0);
+          await supabase.from("vouchers").update({ used_count: Number((await supabase.from("vouchers").select("used_count").eq("code", voucherCode).maybeSingle()).data?.used_count ?? 0) + 1 }).eq("code", voucherCode);
+        }
+      }
+      const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
       const totalUsd = Number(items.reduce((s, i) => s + i.price_usd, 0).toFixed(2));
 
       // Upload receipt
@@ -1798,6 +1896,8 @@ serve(async (req: Request) => {
         items,
         total_idr: totalIdr,
         total_usd: totalUsd,
+        voucher_code: voucherCode,
+        discount_amount_idr: discountAmountIdr,
         currency,
         payment_method: paymentMethod,
         payment_provider: "manual",
@@ -1872,6 +1972,7 @@ serve(async (req: Request) => {
         category: String(raw.category ?? "Utility").trim() || "Utility",
         addon_type: addonType,
         price_idr: addonType === "PAID" ? Math.max(0, Number(raw.price_idr ?? 0)) : 0,
+        discount_price_idr: addonType === "PAID" ? Math.max(0, Number(raw.discount_price_idr ?? 0)) : 0,
         price_usd: addonType === "PAID" ? Math.max(0, Number(raw.price_usd ?? 0)) : 0,
         version: String(raw.version ?? "v1.0").trim() || "v1.0",
         mc_version: String(raw.mc_version ?? "1.21+").trim() || "1.21+",
@@ -2060,6 +2161,60 @@ serve(async (req: Request) => {
       }
 
       return jsonResponse({ status: "success", decision }, origin);
+    }
+
+
+    // ---- Voucher & Diskon ----
+    if (action === "validate_voucher") {
+      const code = String(data.code ?? "").trim().toUpperCase();
+      const subtotalIdr = Math.max(0, Number(data.subtotalIdr ?? 0));
+      const res = await evaluateVoucher(code, subtotalIdr);
+      return jsonResponse({ status: res.valid ? "success" : "error", ...res }, origin, res.valid ? 200 : 400);
+    }
+
+    if (action === "admin_get_vouchers") {
+      await requireAdminSession(data);
+      const { data: rows, error } = await supabase
+        .from("vouchers")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success", vouchers: rows ?? [] }, origin);
+    }
+
+    if (action === "admin_save_voucher") {
+      await requireAdminSession(data);
+      const raw = (data.voucher ?? {}) as Record<string, unknown>;
+      const code = String(raw.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      if (code.length < 3) throw new Error("Kode voucher minimal 3 karakter (huruf/angka).");
+      const discountType = String(raw.discount_type ?? "PERCENT").toUpperCase() === "FIXED" ? "FIXED" : "PERCENT";
+      const discountValue = Math.max(1, Number(raw.discount_value ?? 10));
+      const payload = {
+        code,
+        description: String(raw.description ?? "").trim(),
+        discount_type: discountType,
+        discount_value: discountType === "PERCENT" ? Math.min(95, discountValue) : discountValue,
+        min_purchase_idr: Math.max(0, Number(raw.min_purchase_idr ?? 0)),
+        max_uses: Math.max(0, Number(raw.max_uses ?? 0)),
+        expires_at: raw.expires_at ? new Date(String(raw.expires_at)).toISOString() : null,
+        is_active: raw.is_active !== false,
+      };
+      const { data: saved, error } = await supabase
+        .from("vouchers")
+        .upsert(payload, { onConflict: "code" })
+        .select("*")
+        .single();
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success", voucher: saved }, origin);
+    }
+
+    if (action === "admin_delete_voucher") {
+      await requireAdminSession(data);
+      const code = String(data.code ?? "").trim().toUpperCase();
+      if (!code) throw new Error("Kode voucher wajib diisi.");
+      const { error } = await supabase.from("vouchers").delete().eq("code", code);
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success" }, origin);
     }
 
     return jsonResponse({ status: "error", message: "Action not recognized!" }, origin, 400);

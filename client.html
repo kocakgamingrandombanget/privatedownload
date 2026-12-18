@@ -1590,12 +1590,12 @@
                     style="font-size: 0.65rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin: 0.5rem 0 0.2rem 0.5rem; letter-spacing: 0.05em;">
                     <span class="lang-en">Main Menu</span><span class="lang-id">Menu Utama</span>
                 </p>
-                <a class="nav-item active" onclick="switchTab('user', 'overview', this)"><i
+                <a class="nav-item" style="display:none;" onclick="switchTab('user', 'overview', this)"><i
                         class="fa-solid fa-chart-pie"></i> <span class="lang-en">Overview</span><span
                         class="lang-id">Ringkasan</span></a>
-                <a class="nav-item" id="nav-user-library" onclick="switchTab('user', 'library', this); loadMemberStudioLibrary();"><i class="fa-solid fa-layer-group"></i> <span>Library Addon</span></a>
+                <a class="nav-item active" id="nav-user-library" onclick="switchTab('user', 'library', this); loadMemberStudioLibrary();"><i class="fa-solid fa-layer-group"></i> <span>Library Addon</span></a>
                 <a class="nav-item" id="nav-user-orders" onclick="switchTab('user', 'orders', this); loadMemberStudioLibrary();"><i class="fa-solid fa-receipt"></i> <span>Riwayat Order</span></a>
-                <a class="nav-item" onclick="switchTab('user', 'addons', this)"><i class="fa-solid fa-box-open"></i>
+                <a class="nav-item" style="display:none;" onclick="switchTab('user', 'addons', this)"><i class="fa-solid fa-box-open"></i>
                     <span class="lang-en">My Add-ons</span><span class="lang-id">Add-on Saya</span></a>
                 <a class="nav-item" onclick="switchTab('user', 'licenses', this)"><i class="fa-solid fa-key"></i> <span
                         class="lang-en">Licenses</span><span class="lang-id">Info Lisensi</span></a>
@@ -2099,7 +2099,7 @@
             </div>
             <nav class="sidebar-nav">
                 <div class="studio-group-label first accent"><i class="fa-solid fa-store"></i> Addon Studio (Baru)</div>
-                <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog();"><i class="fa-solid fa-boxes-stacked"></i> <span>Katalog Addon</span></a>
+                <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog(); loadAdminVouchers();"><i class="fa-solid fa-boxes-stacked"></i> <span>Katalog Addon</span></a>
                 <a class="nav-item" id="nav-admin-orders" onclick="switchTab('admin', 'orders', this); loadAdminOrders();"><i class="fa-solid fa-bag-shopping"></i> <span>Pesanan Store</span></a>
                 <div class="studio-group-label amber"><i class="fa-solid fa-shield-halved"></i> Admin Suite (Lama)</div>
                 <a class="nav-item admin-active" onclick="switchTab('admin', 'publish', this)"><i
@@ -2203,6 +2203,10 @@
                                 <input type="number" id="adm-addon-price-idr" min="0" value="0">
                             </div>
                             <div class="studio-field">
+                                <label>Harga Diskon IDR (0 = tidak diskon)</label>
+                                <input type="number" id="adm-addon-disc-idr" min="0" value="0">
+                            </div>
+                            <div class="studio-field">
                                 <label>Harga USD</label>
                                 <input type="number" id="adm-addon-price-usd" min="0" step="0.01" value="0">
                             </div>
@@ -2253,6 +2257,40 @@
                         <h3 style="margin-top:0;">Daftar Katalog Addon</h3>
                         <div id="adminCatalogList" class="studio-lib-grid">
                             <div style="color:#94a3b8;">Memuat katalog...</div>
+                        </div>
+                    </div>
+                    <div class="panel-card" style="margin-top:18px;">
+                        <h3 style="margin-top:0;"><i class="fa-solid fa-ticket" style="color:#f43f5e; margin-right:6px;"></i> Manajemen Kode Voucher &amp; Promo</h3>
+                        <form id="admin-voucher-form" class="studio-form-grid" style="margin-bottom:14px;">
+                            <div class="studio-field">
+                                <label>Kode Voucher *</label>
+                                <input type="text" id="v-code" required placeholder="Contoh: HERA20" style="text-transform:uppercase;">
+                            </div>
+                            <div class="studio-field">
+                                <label>Jenis Potongan</label>
+                                <select id="v-type">
+                                    <option value="PERCENT">Persen (%)</option>
+                                    <option value="FIXED">Nominal Tetap (IDR)</option>
+                                </select>
+                            </div>
+                            <div class="studio-field">
+                                <label>Nilai Diskon *</label>
+                                <input type="number" id="v-value" min="1" value="10" required>
+                            </div>
+                            <div class="studio-field">
+                                <label>Minimal Belanja (IDR)</label>
+                                <input type="number" id="v-min" min="0" value="0">
+                            </div>
+                            <div class="studio-field full">
+                                <label>Deskripsi Promo</label>
+                                <input type="text" id="v-desc" placeholder="Diskon spesial akhir tahun">
+                            </div>
+                            <div class="studio-field full">
+                                <button type="submit" class="studio-btn primary"><i class="fa-solid fa-plus"></i> Simpan Voucher</button>
+                            </div>
+                        </form>
+                        <div id="adminVoucherList" style="display:flex; flex-direction:column; gap:8px;">
+                            <div style="color:#94a3b8; font-size:0.86rem;">Memuat daftar voucher...</div>
                         </div>
                     </div>
                 </div>
@@ -4268,6 +4306,10 @@
                     ownedAddonIds: data.ownedAddonIds || []
                 });
             }
+            const libNav = document.getElementById("nav-user-library");
+            if (libNav && typeof switchTab === "function") {
+                switchTab("user", "library", libNav);
+            }
             window.loadMemberStudioLibrary();
         };
     }
@@ -4317,7 +4359,24 @@
                 ownedAddonIds: Array.from(ownedIds)
             });
 
-            const lib = libRes.library || [];
+            let lib = Array.isArray(libRes.library) ? [...libRes.library] : [];
+            const hasSuite = (tier === "SUITE") || !!libRes.hasSuiteAccess || !!sess.addonLicense;
+            if (hasSuite && !lib.some(e => String(e.addon_id) === "heraclaus-suite")) {
+                lib.unshift({
+                    addon_id: "heraclaus-suite",
+                    source: "LEGACY_SUITE",
+                    addon: {
+                        id: "heraclaus-suite",
+                        title: "Heraclaus Admin Suite Pro",
+                        version: (sess.addonHistory && sess.addonHistory[0] && sess.addonHistory[0].version) || "v4.0",
+                        mc_version: "1.21+",
+                        image_url: "https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80",
+                        download_url: sess.downloadLink || "changelog.html",
+                        is_suite_legacy: true
+                    }
+                });
+                ownedIds.add("heraclaus-suite");
+            }
             if (!lib.length) {
                 grid.innerHTML = `<div style="grid-column:1/-1; padding:26px; text-align:center; background:rgba(15,23,42,0.55); border:1px dashed rgba(148,163,184,0.25); border-radius:14px; color:#94a3b8;">Library kamu masih kosong. Klaim addon gratis di bawah atau jelajahi katalog!</div>`;
             } else {
@@ -4338,9 +4397,15 @@
                                     <span>${HeraStore.escapeHtml(a.version || "v1.0")}</span>
                                     <span>· MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                                 </div>
-                                <a href="${HeraStore.escapeHtml(dl)}" target="_blank" class="studio-btn primary" style="margin-top:auto;">
-                                    <i class="fa-solid fa-download"></i> Buka / Download
-                                </a>
+                                <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
+                                    <a href="${HeraStore.escapeHtml(dl)}" target="_blank" class="studio-btn primary" style="flex:1;">
+                                        <i class="fa-solid fa-download"></i> Download
+                                    </a>
+                                    ${(a.is_suite_legacy || String(entry.addon_id) === "heraclaus-suite") && sess.addonLicense ? `
+                                    <button type="button" class="studio-btn" onclick="copySuiteLicenseFromLibrary()" title="Salin Lisensi">
+                                        <i class="fa-solid fa-key"></i> Lisensi
+                                    </button>` : ""}
+                                </div>
                             </div>
                         </div>
                     `;
@@ -4391,6 +4456,16 @@
         }
     };
 
+
+    window.copySuiteLicenseFromLibrary = function () {
+        const sess = getLegacySess();
+        if (!sess || !sess.addonLicense) return;
+        navigator.clipboard.writeText(sess.addonLicense).then(() => {
+            if (typeof showToast === "function") showToast("Lisensi HERA2 berhasil disalin!");
+            else alert("Lisensi disalin!");
+        });
+    };
+
     window.claimFromLibrary = async function (addonId) {
         const sess = getLegacySess();
         if (!sess || !sess.memberToken) return;
@@ -4401,6 +4476,62 @@
 
     // ==================== ADMIN ADDON STUDIO ====================
     let adminCatalogCache = [];
+
+    
+    window.loadAdminVouchers = async function () {
+        const sess = getLegacySess();
+        const box = document.getElementById("adminVoucherList");
+        if (!sess || sess.role !== "admin" || !box) return;
+        try {
+            const res = await HeraStore.apiPost({ action: "admin_get_vouchers", adminToken: sess.adminToken });
+            if (res.status !== "success") return;
+            const list = res.vouchers || [];
+            box.innerHTML = list.length ? list.map(v => `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.18); border-radius:10px; padding:10px 14px;">
+                    <div>
+                        <strong style="font-family:'JetBrains Mono',monospace; color:#fda4af;">${HeraStore.escapeHtml(v.code)}</strong>
+                        <span class="studio-badge ${v.is_active ? "owned" : "rejected"}" style="margin-left:6px;">${v.discount_type === "PERCENT" ? `${v.discount_value}%` : HeraStore.formatIdr(v.discount_value)}</span>
+                        <div style="font-size:0.78rem; color:#94a3b8;">${HeraStore.escapeHtml(v.description || "")} · Terpakai: ${v.used_count || 0}</div>
+                    </div>
+                    <button type="button" class="studio-btn danger" onclick="deleteAdminVoucher('${HeraStore.escapeHtml(v.code)}')"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            `).join("") : `<div style="color:#94a3b8; font-size:0.86rem;">Belum ada voucher aktif.</div>`;
+        } catch {}
+    };
+
+    window.deleteAdminVoucher = async function (code) {
+        if (!confirm(`Hapus voucher ${code}?`)) return;
+        const sess = getLegacySess();
+        const res = await HeraStore.apiPost({ action: "admin_delete_voucher", adminToken: sess.adminToken, code });
+        if (res.status === "success") window.loadAdminVouchers();
+    };
+
+    const admVoucherForm = document.getElementById("admin-voucher-form");
+    if (admVoucherForm) {
+        admVoucherForm.addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const sess = getLegacySess();
+            const res = await HeraStore.apiPost({
+                action: "admin_save_voucher",
+                adminToken: sess.adminToken,
+                voucher: {
+                    code: document.getElementById("v-code").value.trim().toUpperCase(),
+                    discount_type: document.getElementById("v-type").value,
+                    discount_value: Number(document.getElementById("v-value").value || 10),
+                    min_purchase_idr: Number(document.getElementById("v-min").value || 0),
+                    description: document.getElementById("v-desc").value.trim(),
+                    is_active: true
+                }
+            });
+            if (res.status === "success") {
+                if (typeof showToast === "function") showToast("Voucher berhasil disimpan!");
+                admVoucherForm.reset();
+                window.loadAdminVouchers();
+            } else {
+                alert(res.message || "Gagal menyimpan voucher.");
+            }
+        });
+    }
 
     window.loadAdminCatalog = async function () {
         const sess = getLegacySess();
@@ -4444,6 +4575,7 @@
         document.getElementById("adm-addon-cat").value = a.category || "Utility";
         document.getElementById("adm-addon-type").value = a.addon_type || "FREE";
         document.getElementById("adm-addon-price-idr").value = a.price_idr || 0;
+        document.getElementById("adm-addon-disc-idr").value = a.discount_price_idr || 0;
         document.getElementById("adm-addon-price-usd").value = a.price_usd || 0;
         document.getElementById("adm-addon-version").value = a.version || "v1.0";
         document.getElementById("adm-addon-mc").value = a.mc_version || "1.21+";
@@ -4490,6 +4622,7 @@
                     category: document.getElementById("adm-addon-cat").value,
                     addon_type: document.getElementById("adm-addon-type").value,
                     price_idr: Number(document.getElementById("adm-addon-price-idr").value || 0),
+                    discount_price_idr: Number(document.getElementById("adm-addon-disc-idr").value || 0),
                     price_usd: Number(document.getElementById("adm-addon-price-usd").value || 0),
                     version: document.getElementById("adm-addon-version").value.trim(),
                     mc_version: document.getElementById("adm-addon-mc").value.trim(),

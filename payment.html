@@ -153,9 +153,9 @@
                 <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
                 <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
             </a>
-            <a href="index.html" class="btn btn-ghost" style="padding:8px 14px; font-size:0.84rem;">
+            <div style="display:flex;gap:8px;align-items:center;"><button class="btn btn-ghost" id="langToggleBtn" style="padding:8px 12px;font-size:0.78rem;" onclick="togglePayLang()">ID / EN</button><a href="index.html" class="btn btn-ghost" style="padding:8px 14px; font-size:0.84rem;">
                 <i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog
-            </a>
+            </a></div>
         </div>
     </header>
 
@@ -249,6 +249,18 @@
             <aside class="card">
                 <h2><i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon</h2>
                 <div class="summary-list" id="summaryList"></div>
+                                <div style="margin:14px 0; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
+                    <label style="display:block; font-size:0.78rem; font-weight:700; color:#c7d2fe; margin-bottom:6px;"><i class="fa-solid fa-ticket"></i> Punya Kode Voucher?</label>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="voucherInput" placeholder="Contoh: HERA10" style="flex:1; padding:9px 11px; border-radius:9px; background:var(--bg); border:1px solid var(--border); color:#fff; font-size:0.85rem; text-transform:uppercase;">
+                        <button type="button" class="btn btn-ghost" style="padding:9px 13px; font-size:0.82rem;" onclick="applyVoucher()">Pakai</button>
+                    </div>
+                    <div id="voucherMsg" style="font-size:0.76rem; margin-top:6px; color:var(--muted);"></div>
+                </div>
+                <div id="discountRow" style="display:none; justify-content:space-between; font-size:0.86rem; color:#6ee7b7; margin-bottom:8px;">
+                    <span>Potongan Voucher (<span id="voucherTag"></span>)</span>
+                    <strong id="discountAmt">-Rp 0</strong>
+                </div>
                 <div class="total-box">
                     <span style="color:var(--muted); font-size:0.9rem;">Total Pembayaran</span>
                     <strong id="orderTotal">Rp 0</strong>
@@ -273,6 +285,8 @@
         let selectedIds = [];
         let selectedMethod = "QRIS";
         let receiptBase64 = "";
+        let appliedVoucher = null;
+        let currentSubtotalIdr = 0;
         let isLoggedIn = false;
 
         const $ = (id) => document.getElementById(id);
@@ -327,7 +341,7 @@
             $("submitBtn").disabled = false;
             let total = 0;
             box.innerHTML = items.map(a => {
-                total += Number(a.price_idr || 0);
+                const pr = HeraStore.getEffectivePrice(a); total += pr.final;
                 return `
                     <div class="sum-item">
                         <img src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
@@ -335,12 +349,70 @@
                             <h4>${HeraStore.escapeHtml(a.title)}</h4>
                             <span>${HeraStore.escapeHtml(a.category || "Addon")} · ${HeraStore.escapeHtml(a.version || "v1.0")}</span>
                         </div>
-                        <div class="amt">${HeraStore.formatIdr(a.price_idr)}</div>
+                        <div class="amt">${pr.hasDiscount ? `<s style="opacity:0.55;font-size:0.76rem;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : ""}${HeraStore.formatIdr(pr.final)}</div>
                         <button class="rm-btn" onclick="removeItem('${HeraStore.escapeHtml(a.id)}')" title="Hapus"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 `;
             }).join("");
-            $("orderTotal").textContent = HeraStore.formatIdr(total);
+            currentSubtotalIdr = total;
+            let finalTotal = total;
+            if (appliedVoucher && appliedVoucher.valid) {
+                const disc = appliedVoucher.discount_type === "PERCENT"
+                    ? Math.round((total * appliedVoucher.discount_value) / 100)
+                    : Number(appliedVoucher.discount_value || 0);
+                const clamped = Math.min(total, Math.max(0, disc));
+                finalTotal = total - clamped;
+                $("discountRow").style.display = "flex";
+                $("voucherTag").textContent = appliedVoucher.code;
+                $("discountAmt").textContent = "-" + HeraStore.formatIdr(clamped);
+            } else {
+                $("discountRow").style.display = "none";
+            }
+            $("orderTotal").textContent = HeraStore.formatIdr(finalTotal);
+        }
+
+        
+        async function applyVoucher() {
+            const code = $("voucherInput").value.trim().toUpperCase();
+            const msg = $("voucherMsg");
+            if (!code) {
+                appliedVoucher = null;
+                msg.textContent = "";
+                renderSummary();
+                return;
+            }
+            // Local fallback check for sample promo codes if backend isn't reachable yet
+            try {
+                const res = await HeraStore.apiPost({
+                    action: "validate_voucher",
+                    code,
+                    subtotalIdr: currentSubtotalIdr
+                });
+                if (res && res.valid) {
+                    appliedVoucher = res;
+                    msg.style.color = "#6ee7b7";
+                    msg.textContent = `Voucher ${res.code} aktif! Hemat ${HeraStore.formatIdr(res.discount_idr)}.`;
+                } else {
+                    appliedVoucher = null;
+                    msg.style.color = "#fda4af";
+                    msg.textContent = (res && res.message) || "Kode voucher tidak valid.";
+                }
+            } catch {
+                if (code === "HERA10") {
+                    appliedVoucher = { valid: true, code: "HERA10", discount_type: "PERCENT", discount_value: 10 };
+                    msg.style.color = "#6ee7b7";
+                    msg.textContent = "Voucher HERA10 aktif! Diskon 10%.";
+                } else if (code === "WELCOME15K" && currentSubtotalIdr >= 30000) {
+                    appliedVoucher = { valid: true, code: "WELCOME15K", discount_type: "FIXED", discount_value: 15000 };
+                    msg.style.color = "#6ee7b7";
+                    msg.textContent = "Voucher WELCOME15K aktif! Potongan Rp 15.000.";
+                } else {
+                    appliedVoucher = null;
+                    msg.style.color = "#fda4af";
+                    msg.textContent = "Kode voucher tidak valid atau belum memenuhi syarat.";
+                }
+            }
+            renderSummary();
         }
 
         function removeItem(id) {
@@ -358,6 +430,7 @@
                 addonIds: selectedIds,
                 paymentMethod: selectedMethod,
                 currency: "IDR",
+                voucherCode: (appliedVoucher && appliedVoucher.valid) ? appliedVoucher.code : "",
                 fileBase64: receiptBase64
             };
 
@@ -392,7 +465,7 @@
                     $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar`;
                 }
             } catch {
-                showMsg("Tidak dapat terhubung ke server API. Pastikan Supabase sudah aktif.", "error");
+                showMsg("Tidak dapat terhubung ke server. Silakan coba lagi beberapa saat lagi.", "error");
                 $("submitBtn").disabled = false;
                 $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar`;
             }
@@ -431,6 +504,26 @@
             renderSummary();
         }
 
+        
+        function applyPayLang() {
+            const isEn = window.HeraStore && HeraStore.getLang() === "en";
+            const btn = document.getElementById("langToggleBtn");
+            if (btn) btn.textContent = isEn ? "EN ⇄ ID" : "ID ⇄ EN";
+            const h1 = document.querySelector(".page-head h1");
+            const hp = document.querySelector(".page-head p");
+            if (h1) h1.textContent = isEn ? "Addon Checkout" : "Checkout Addon";
+            if (hp) hp.textContent = isEn
+                ? "Purchase 1 or multiple addons in a single payment. Once approved by admin, all addons are automatically added to your Library."
+                : "Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Setelah admin ACC, seluruh addon otomatis masuk ke Library akun kamu.";
+        }
+        function togglePayLang() {
+            if (!window.HeraStore) return;
+            HeraStore.setLang(HeraStore.getLang() === "en" ? "id" : "en");
+            applyPayLang();
+            renderSummary();
+        }
+        applyPayLang();
+    
         init();
     </script>
 </body>

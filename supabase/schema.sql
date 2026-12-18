@@ -428,3 +428,34 @@ insert into public.addons (
     6
 )
 on conflict (id) do nothing;
+
+-- =============================================================================
+-- Diskon Addon & Kode Voucher Promosi
+-- =============================================================================
+alter table public.addons
+    add column if not exists discount_price_idr integer not null default 0;
+
+alter table public.addon_orders
+    add column if not exists voucher_code text default '',
+    add column if not exists discount_amount_idr integer not null default 0;
+
+create table if not exists public.vouchers (
+    code              text primary key,
+    description       text default '',
+    discount_type     text not null default 'PERCENT' check (discount_type in ('PERCENT', 'FIXED')),
+    discount_value    integer not null default 10,
+    min_purchase_idr  integer not null default 0,
+    max_uses          integer not null default 0,        -- 0 = unlimited
+    used_count        integer not null default 0,
+    expires_at        timestamptz,
+    is_active         boolean not null default true,
+    created_at        timestamptz not null default now()
+);
+
+alter table public.vouchers enable row level security;
+
+insert into public.vouchers (code, description, discount_type, discount_value, min_purchase_idr, max_uses, is_active)
+values
+    ('HERA10', 'Diskon 10% untuk semua addon premium', 'PERCENT', 10, 0, 0, true),
+    ('WELCOME15K', 'Potongan Rp 15.000 (min. belanja Rp 30.000)', 'FIXED', 15000, 30000, 0, true)
+on conflict (code) do nothing;

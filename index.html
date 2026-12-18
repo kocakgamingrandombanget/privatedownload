@@ -238,20 +238,43 @@
             display: flex; justify-content: space-between; align-items: center; gap: 8px;
         }
         .badge {
-            font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-            backdrop-filter: blur(8px); letter-spacing: 0.02em;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem; font-weight: 700; padding: 5px 11px; border-radius: 8px;
+            backdrop-filter: blur(12px); letter-spacing: 0.06em; text-transform: uppercase;
+            display: inline-flex; align-items: center; gap: 5px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
         }
-        .badge-cat { background: rgba(6, 10, 19, 0.76); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.14); }
-        .badge-free { background: rgba(16, 185, 129, 0.88); color: #022c22; }
-        .badge-paid { background: rgba(245, 158, 11, 0.9); color: #451a03; }
-        .badge-owned { background: rgba(16, 185, 129, 0.92); color: #022c22; }
+        .badge-cat {
+            background: rgba(9, 13, 24, 0.88);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.52);
+        }
+        .badge-free {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ecfdf5;
+            border: 1px solid rgba(110, 231, 183, 0.72);
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.38), 0 6px 16px rgba(0, 0, 0, 0.45);
+        }
+        .badge-paid {
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            color: #fffbeb;
+            border: 1px solid rgba(253, 224, 71, 0.72);
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.38), 0 6px 16px rgba(0, 0, 0, 0.45);
+        }
+        .badge-owned {
+            background: linear-gradient(135deg, #06b6d4, #10b981);
+            color: #022c22;
+            border: 1px solid rgba(167, 243, 208, 0.85);
+            box-shadow: 0 0 18px rgba(6, 182, 212, 0.38), 0 6px 16px rgba(0, 0, 0, 0.45);
+        }
         .card-body { padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1; gap: 10px; }
         .card-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
         .card-title { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.015em; cursor: pointer; }
         .card-title:hover { color: #a5b4fc; }
         .card-ver {
-            font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--muted);
-            background: rgba(148, 163, 184, 0.1); padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+            font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: #a5b4fc;
+            background: rgba(99, 102, 241, 0.16); border: 1px solid rgba(99, 102, 241, 0.38);
+            padding: 3px 8px; border-radius: 6px; white-space: nowrap;
         }
         .card-desc { font-size: 0.87rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .card-meta {
@@ -425,9 +448,38 @@
             .visit-kpis { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
             .btn-label-hide-xs { display: none; }
         }
+    
+        .promo-bar {
+            background: linear-gradient(90deg, #4f46e5, #7c3aed, #db2777);
+            color: #fff; font-size: 0.82rem; font-weight: 600;
+            padding: 8px 14px; text-align: center;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+        }
+        .promo-code {
+            font-family: 'JetBrains Mono', monospace; font-weight: 700;
+            background: rgba(6, 10, 19, 0.35); border: 1px dashed rgba(255,255,255,0.65);
+            padding: 2px 9px; border-radius: 6px; cursor: pointer; letter-spacing: 0.05em;
+        }
+        .promo-code:hover { background: rgba(6, 10, 19, 0.55); }
+        .badge-disc {
+            background: linear-gradient(135deg, #f43f5e, #e11d48);
+            color: #fff; border: 1px solid rgba(254, 205, 211, 0.7);
+            box-shadow: 0 0 16px rgba(244, 63, 94, 0.45);
+        }
+        .price-old {
+            font-size: 0.78rem; color: var(--muted); text-decoration: line-through;
+            font-weight: 500; margin-right: 6px;
+        }
+
     </style>
 </head>
 <body>
+        <div class="promo-bar">
+        <span><i class="fa-solid fa-fire"></i> PROMO STUDIO: Diskon spesial addon premium &amp; ekstra potongan <strong>10%</strong> dengan kode</span>
+        <button type="button" class="promo-code" onclick="copyPromoCode('HERA10')" title="Klik untuk salin kode">HERA10 <i class="fa-regular fa-copy"></i></button>
+        <a href="#katalog" style="text-decoration:underline; color:#fef08a;">Belanja Sekarang →</a>
+    </div>
+
     <header class="navbar">
         <div class="container nav-inner">
             <a href="index.html" class="brand">
@@ -443,6 +495,7 @@
                 <a href="docs.html">Docs</a>
             </nav>
             <div class="nav-actions">
+                <button class="btn btn-ghost btn-sm" id="langToggleBtn" style="padding:8px 10px;font-size:0.76rem;" onclick="toggleIndexLang()">ID / EN</button>
                 <button class="btn-icon" onclick="openCart()" aria-label="Keranjang">
                     <i class="fa-solid fa-bag-shopping"></i>
                     <span class="cart-badge" id="cartBadge" style="display:none;">0</span>
@@ -489,7 +542,7 @@
             <div class="metric-card">
                 <div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i class="fa-solid fa-download"></i></div>
                 <div>
-                    <div class="metric-val" id="statDownloads">3.9K+</div>
+                    <div class="metric-val" id="statDownloads">140K+</div>
                     <div class="metric-lbl">Total Klaim &amp; Unduhan</div>
                 </div>
             </div>
@@ -554,7 +607,7 @@
             <div class="split-grid">
                 <div class="panel">
                     <h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Statistik Kunjungan &amp; Asal Negara</h3>
-                    <p class="panel-sub">Data real-time langsung dari database studio kami tanpa pelacak pihak ketiga.</p>
+                    <p class="panel-sub">Ringkasan trafik kunjungan dan sebaran komunitas Heraclaus Studio secara langsung.</p>
                     <div class="visit-kpis">
                         <div class="mini-kpi">
                             <strong id="visitTotal">0</strong>
@@ -570,33 +623,33 @@
                         </div>
                     </div>
                     <div class="country-list" id="countryList">
-                        <div style="color:var(--muted); font-size:0.86rem;">Memuat data statistik negara...</div>
+                        <div style="color:var(--muted); font-size:0.86rem;">Belum ada data kunjungan negara yang tercatat.</div>
                     </div>
                 </div>
 
                 <div class="panel">
-                    <h3><i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Heraclaus Studio?</h3>
-                    <p class="panel-sub">Dibangun untuk pemilik server, komunitas, dan pemain yang mengutamakan stabilitas.</p>
+                    <h3><i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Memilih Heraclaus Studio?</h3>
+                    <p class="panel-sub">Dikembangkan oleh kreator &amp; developer Minecraft Bedrock berpengalaman — fokus pada performa, kerapian kode, dan kenyamanan pemain.</p>
                     <div class="trust-list">
                         <div class="trust-item">
-                            <i class="fa-solid fa-key"></i>
-                            <h4>Library Permanen</h4>
-                            <p>Addon yang diklaim atau dibeli tersimpan aman di akun dan tidak perlu klaim ulang.</p>
+                            <i class="fa-solid fa-gauge-high"></i>
+                            <h4>Optimasi Kode &amp; Anti-Lag</h4>
+                            <p>Script API dirancang efisien dan hemat resource agar TPS server tetap stabil di Realms, SMP ramai, maupun perangkat mobile.</p>
                         </div>
                         <div class="trust-item">
-                            <i class="fa-solid fa-arrows-rotate"></i>
-                            <h4>Pengguna Lama Aman</h4>
-                            <p>Pemilik Heraclaus Suite lama langsung login tanpa bikin akun baru — status otomatis Owned.</p>
+                            <i class="fa-solid fa-cubes"></i>
+                            <h4>Berpengalaman di Bedrock</h4>
+                            <p>Terbukti membangun sistem administrasi, proteksi lahan, ekonomi, dan UI kustom yang langsung siap pakai di server komunitas.</p>
                         </div>
                         <div class="trust-item">
-                            <i class="fa-solid fa-lock"></i>
-                            <h4>Lisensi Terenkripsi</h4>
-                            <p>Sistem verifikasi RSA-SHA256 &amp; bukti pembayaran privat terproteksi di Supabase.</p>
+                            <i class="fa-solid fa-code-branch"></i>
+                            <h4>Siap Update Versi Terbaru</h4>
+                            <p>Struktur addon modular memudahkan pembaruan rutin saat Minecraft merilis patch baru tanpa merusak data world kamu.</p>
                         </div>
                         <div class="trust-item">
-                            <i class="fa-solid fa-mobile-screen-button"></i>
-                            <h4>Nyaman di Mobile</h4>
-                            <p>Seluruh katalog, keranjang, dan dashboard akun dirancang ringan untuk HP &amp; desktop.</p>
+                            <i class="fa-solid fa-headset"></i>
+                            <h4>Support &amp; Layanan Custom</h4>
+                            <p>Konsultasi langsung dengan developer jika butuh bantuan pemasangan, penyesuaian fitur, atau pembuatan addon khusus server.</p>
                         </div>
                     </div>
                 </div>
@@ -710,6 +763,11 @@
 
         const $ = (id) => document.getElementById(id);
 
+        function copyPromoCode(code) {
+            navigator.clipboard.writeText(code).catch(() => {});
+            showToast(`Kode voucher "${code}" disalin! Gunakan saat checkout.`);
+        }
+
         function showToast(msg) {
             const el = $("toast");
             el.textContent = msg;
@@ -737,6 +795,7 @@
             slidesEl.innerHTML = featuredSlides.map((a, idx) => {
                 const bg = a.banner_url || a.image_url || "https://images.unsplash.com/photo-1614850523459-c254e0100a24?auto=format&fit=crop&w=1600&q=80";
                 const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
+                const pr = HeraStore.getEffectivePrice(a);
                 const isOwned = ownedIds.has(String(a.id));
                 return `
                     <div class="slide ${idx === 0 ? "active" : ""}">
@@ -840,7 +899,7 @@
                                 <span class="badge badge-cat">${HeraStore.escapeHtml(a.category || "Addon")}</span>
                                 ${isOwned
                                     ? `<span class="badge badge-owned"><i class="fa-solid fa-check"></i> Owned</span>`
-                                    : `<span class="badge ${isFree ? "badge-free" : "badge-paid"}">${isFree ? "GRATIS" : "PREMIUM"}</span>`
+                                    : `${(!isFree && pr.hasDiscount) ? `<span class="badge badge-disc">-${pr.percent}%</span>` : `<span class="badge ${isFree ? "badge-free" : "badge-paid"}">${isFree ? "GRATIS" : "PREMIUM"}</span>`}`
                                 }
                             </div>
                         </div>
@@ -855,7 +914,7 @@
                                 <span><i class="fa-solid fa-download"></i>${Number(a.downloads_count || 0).toLocaleString("id-ID")}</span>
                             </div>
                             <div class="card-foot">
-                                <div class="price ${isFree ? "free" : ""}">${isFree ? "Gratis" : HeraStore.formatIdr(a.price_idr)}</div>
+                                <div class="price ${isFree ? "free" : ""}">${isFree ? "Gratis" : (pr.hasDiscount ? `<span class="price-old">${HeraStore.formatIdr(pr.original)}</span>${HeraStore.formatIdr(pr.final)}` : HeraStore.formatIdr(pr.final))}</div>
                                 <div class="card-btns">${actionBtns}</div>
                             </div>
                         </div>
@@ -880,13 +939,13 @@
 
             let total = 0;
             body.innerHTML = items.map(a => {
-                total += Number(a.price_idr || 0);
+                const pr = HeraStore.getEffectivePrice(a); total += pr.final;
                 return `
                     <div class="cart-item">
                         <img src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
                         <div class="cart-item-info">
                             <h4>${HeraStore.escapeHtml(a.title)}</h4>
-                            <span>${HeraStore.formatIdr(a.price_idr)}</span>
+                            <span>${pr.hasDiscount ? `<s style="opacity:0.6;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : ""}${HeraStore.formatIdr(pr.final)}</span>
                         </div>
                         <button class="btn-icon" style="width:32px;height:32px;" onclick="toggleCartItem('${HeraStore.escapeHtml(a.id)}')" aria-label="Hapus">
                             <i class="fa-solid fa-trash-can" style="color:#fda4af; font-size:0.8rem;"></i>
@@ -1007,12 +1066,23 @@
             $("detailModal").classList.remove("open");
         }
 
+        const CURSEFORGE_BASE_DOWNLOADS = 140000;
+
+        function formatDownloads(n) {
+            const total = Number(n || 0);
+            if (total >= 1000000) return `${(total / 1000000).toFixed(1)}M+`;
+            if (total >= 1000) return `${Math.floor(total / 1000)}K+`;
+            return total.toLocaleString("id-ID");
+        }
+
         function renderStats(stats) {
             if (!stats) return;
             $("statAddons").textContent = stats.totalAddons ?? allAddons.length;
-            const dl = Number(stats.totalDownloads || 0);
-            $("statDownloads").textContent = dl >= 1000 ? `${(dl / 1000).toFixed(1)}K+` : dl.toLocaleString("id-ID");
-            $("statMembers").textContent = Number(stats.totalMembers || 0).toLocaleString("id-ID");
+            const dl = Math.max(CURSEFORGE_BASE_DOWNLOADS, Number(stats.totalDownloads || 0));
+            $("statDownloads").textContent = formatDownloads(dl);
+            if (Number(stats.totalMembers || 0) > 0) {
+                $("statMembers").textContent = Number(stats.totalMembers).toLocaleString("id-ID");
+            }
             $("visitTotal").textContent = Number(stats.totalVisits || 0).toLocaleString("id-ID");
             $("visitUnique").textContent = Number(stats.uniqueVisitors || 0).toLocaleString("id-ID");
             $("visitToday").textContent = Number(stats.todayVisits || 0).toLocaleString("id-ID");
@@ -1067,7 +1137,7 @@
             renderCatalog();
             renderCart();
 
-            // Fetch live catalog from Supabase
+            // Fetch live catalog
             try {
                 const res = await HeraStore.apiGet("get_addons");
                 if (res && res.status === "success" && Array.isArray(res.addons) && res.addons.length) {
@@ -1097,6 +1167,16 @@
                 } catch {}
             }
 
+            // Always fetch real existing approved member count from live get_stats endpoint
+            try {
+                const st = await HeraStore.apiGet("get_stats");
+                if (st && st.status === "success" && typeof st.activeUsers === "number") {
+                    $("statMembers").textContent = st.activeUsers.toLocaleString("id-ID");
+                }
+            } catch (e) {
+                console.warn("get_stats fallback:", e);
+            }
+
             // Track visit & render real visitor stats (no third party)
             try {
                 const v = await HeraStore.apiPost({ action: "track_visit", pagePath: "/" });
@@ -1120,6 +1200,33 @@
         }
 
         window.addEventListener("hera:cart-updated", () => { renderCart(); renderCatalog(); });
+        
+        function applyIndexLang() {
+            const isEn = window.HeraStore && HeraStore.getLang() === "en";
+            const btn = document.getElementById("langToggleBtn");
+            if (btn) btn.textContent = isEn ? "EN ⇄ ID" : "ID ⇄ EN";
+            const navs = document.querySelectorAll(".nav-links a");
+            if (navs[0]) navs[0].textContent = isEn ? "Addon Catalog" : "Katalog Addon";
+            if (navs[1]) navs[1].textContent = isEn ? "Stats" : "Statistik";
+            if (navs[2]) navs[2].textContent = "Mini Tools";
+            if (navs[3]) navs[3].textContent = isEn ? "Portfolio" : "Portofolio";
+            const h2s = document.querySelectorAll(".section-head h2");
+            if (h2s[0]) h2s[0].textContent = isEn ? "Studio Addon Catalog" : "Katalog Addon Studio";
+            if (h2s[1]) h2s[1].textContent = isEn ? "How It Works" : "Alur Klaim & Pembelian";
+            if (h2s[2]) h2s[2].textContent = isEn ? "Frequently Asked Questions" : "Pertanyaan Umum";
+            const srch = document.getElementById("searchInput");
+            if (srch) srch.placeholder = isEn ? "Search addons, features, or Minecraft version..." : "Cari addon, fitur, atau versi Minecraft...";
+        }
+        function toggleIndexLang() {
+            if (!window.HeraStore) return;
+            HeraStore.setLang(HeraStore.getLang() === "en" ? "id" : "en");
+            applyIndexLang();
+            renderCarousel();
+            renderCatalog();
+            renderCart();
+        }
+        applyIndexLang();
+    
         init();
     </script>
 </body>

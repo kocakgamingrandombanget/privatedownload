@@ -12,17 +12,18 @@
             slug: "heraclaus-suite",
             title: "Heraclaus Admin Suite Pro",
             subtitle: "Sistem administrasi, moderasi, dan keamanan server Bedrock all-in-one.",
-            description: "Addon flagship dengan proteksi anti-cheat ringan, manajemen pemain, log aktivitas, sistem whitelist, dan lisensi terenkripsi RSA-SHA256. Pemilik akun Suite lama otomatis memiliki addon ini di Library.",
+            description: "Addon flagship dengan proteksi anti-cheat ringan, manajemen pemain, log aktivitas, sistem whitelist, serta pembaruan versi berkelanjutan. Pemilik akun Suite lama otomatis memiliki addon ini di Library.",
             category: "Suite",
             addon_type: "PAID",
             price_idr: 75000,
+            discount_price_idr: 59000,
             price_usd: 5.0,
             version: "v4.0",
             mc_version: "1.21+",
             image_url: "https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80",
             banner_url: "https://images.unsplash.com/photo-1614850523459-c254e0100a24?auto=format&fit=crop&w=1600&q=80",
             download_url: "client.html",
-            tags: ["Flagship", "Anti-Cheat", "RSA License", "Lifetime Update"],
+            tags: ["Flagship", "Anti-Cheat", "Auto Update", "Lifetime Update"],
             is_featured: true,
             is_suite_legacy: true,
             is_active: true,
@@ -58,6 +59,7 @@
             category: "Gameplay",
             addon_type: "PAID",
             price_idr: 35000,
+            discount_price_idr: 25000,
             price_usd: 2.5,
             version: "v2.1",
             mc_version: "1.21+",
@@ -159,9 +161,32 @@
         return (window.HERA_CONFIG && window.HERA_CONFIG.API_URL) || "";
     }
 
+    const LANG_KEY = "hera_lang";
+
+    function getLang() {
+        try {
+            const v = (localStorage.getItem(LANG_KEY) || "id").toLowerCase();
+            return v === "en" ? "en" : "id";
+        } catch {
+            return "id";
+        }
+    }
+
+    function setLang(lang) {
+        const next = lang === "en" ? "en" : "id";
+        try { localStorage.setItem(LANG_KEY, next); } catch {}
+        document.documentElement.lang = next;
+        window.dispatchEvent(new CustomEvent("hera:lang-changed", { detail: next }));
+        return next;
+    }
+
+    function tr(idText, enText) {
+        return getLang() === "en" ? enText : idText;
+    }
+
     function formatIdr(amount) {
         const n = Number(amount || 0);
-        if (n <= 0) return "Gratis";
+        if (n <= 0) return tr("Gratis", "Free");
         return "Rp " + n.toLocaleString("id-ID");
     }
 
@@ -174,6 +199,16 @@
     function countryName(code) {
         const cc = String(code || "ID").toUpperCase();
         return COUNTRY_NAMES[cc] || cc;
+    }
+
+    function getEffectivePrice(addon) {
+        const orig = Number((addon && addon.price_idr) || 0);
+        const disc = Number((addon && addon.discount_price_idr) || 0);
+        if (disc > 0 && disc < orig) {
+            const pct = Math.round(((orig - disc) / orig) * 100);
+            return { final: disc, original: orig, hasDiscount: true, percent: pct };
+        }
+        return { final: orig, original: orig, hasDiscount: false, percent: 0 };
     }
 
     function escapeHtml(value) {
@@ -289,8 +324,12 @@
 
     window.HeraStore = {
         DEFAULT_ADDONS,
+        getLang,
+        setLang,
+        tr,
         getApiUrl,
         formatIdr,
+        getEffectivePrice,
         countryFlag,
         countryName,
         escapeHtml,
