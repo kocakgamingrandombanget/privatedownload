@@ -870,6 +870,7 @@
             const cart = HeraStore.getCart();
             grid.innerHTML = list.map(a => {
                 const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
+                const pr = HeraStore.getEffectivePrice(a);
                 const isOwned = ownedIds.has(String(a.id));
                 const isPending = pendingIds.has(String(a.id));
                 const inCart = cart.includes(a.id);
@@ -899,7 +900,7 @@
                                 <span class="badge badge-cat">${HeraStore.escapeHtml(a.category || "Addon")}</span>
                                 ${isOwned
                                     ? `<span class="badge badge-owned"><i class="fa-solid fa-check"></i> Owned</span>`
-                                    : `${(!isFree && pr.hasDiscount) ? `<span class="badge badge-disc">-${pr.percent}%</span>` : `<span class="badge ${isFree ? "badge-free" : "badge-paid"}">${isFree ? "GRATIS" : "PREMIUM"}</span>`}`
+                                    : (!isFree && pr.hasDiscount) ? `<span class="badge badge-disc">-${pr.percent}%</span>` : `<span class="badge ${isFree ? "badge-free" : "badge-paid"}">${isFree ? "GRATIS" : "PREMIUM"}</span>`
                                 }
                             </div>
                         </div>
