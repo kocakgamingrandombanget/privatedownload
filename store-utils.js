@@ -194,6 +194,12 @@
         return "Rp " + n.toLocaleString("id-ID");
     }
 
+    function formatUsd(amount) {
+        const n = Number(amount || 0);
+        if (n <= 0) return tr("Gratis", "Free");
+        return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function countryFlag(code) {
         const cc = String(code || "ID").toUpperCase();
         if (!/^[A-Z]{2}$/.test(cc)) return "🌐";
@@ -346,6 +352,7 @@
         tr,
         getApiUrl,
         formatIdr,
+        formatUsd,
         getEffectivePrice,
         countryFlag,
         countryName,

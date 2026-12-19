@@ -560,9 +560,17 @@ function detectCountryCode(req: Request): string {
 }
 
 
-async function evaluateVoucher(rawCode: string, subtotalIdr: number) {
+async function evaluateVoucher(
+  rawCode: string,
+  subtotalIdr: number,
+  subtotalUsd = 0,
+  checkoutCurrency = "IDR",
+  language = "id",
+) {
   const code = String(rawCode || "").trim().toUpperCase();
-  if (!code) return { valid: false, message: "Masukkan kode voucher." };
+  const currency = String(checkoutCurrency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+  const isEn = String(language || "id").toLowerCase() === "en";
+  if (!code) return { valid: false, message: isEn ? "Enter a voucher code." : "Masukkan kode voucher." };
 
   const { data: v } = await supabase
     .from("vouchers")
@@ -571,38 +579,78 @@ async function evaluateVoucher(rawCode: string, subtotalIdr: number) {
     .maybeSingle();
 
   if (!v || !v.is_active) {
-    return { valid: false, message: "Kode voucher tidak ditemukan atau sudah tidak aktif." };
+    return { valid: false, message: isEn ? "Voucher code was not found or is inactive." : "Kode voucher tidak ditemukan atau sudah tidak aktif." };
   }
-  if (v.expires_at && new Date(v.expires_at).getTime() < Date.now()) {
-    return { valid: false, message: "Kode voucher sudah kedaluwarsa." };
+  if (v.expires_at && new Date(v.expires_at).getTime() <= Date.now()) {
+    return { valid: false, message: isEn ? "This voucher has expired." : "Kode voucher sudah kedaluwarsa." };
   }
   if (Number(v.max_uses) > 0 && Number(v.used_count) >= Number(v.max_uses)) {
-    return { valid: false, message: "Kuota penggunaan voucher sudah habis." };
+    return { valid: false, message: isEn ? "This voucher has reached its usage limit." : "Kuota penggunaan voucher sudah habis." };
   }
-  if (subtotalIdr < Number(v.min_purchase_idr || 0)) {
+
+  const voucherCurrency = String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+  if (voucherCurrency !== currency) {
     return {
       valid: false,
-      message: `Minimal belanja Rp ${Number(v.min_purchase_idr).toLocaleString("id-ID")} untuk voucher ini.`,
+      message: isEn
+        ? (voucherCurrency === "USD" ? "This voucher can only be used with USD checkout." : "This voucher can only be used with IDR checkout.")
+        : (voucherCurrency === "USD" ? "Voucher ini hanya berlaku untuk checkout USD." : "Voucher ini hanya berlaku untuk checkout IDR."),
     };
   }
 
-  let discountIdr = 0;
-  if (v.discount_type === "PERCENT") {
-    discountIdr = Math.round((subtotalIdr * Number(v.discount_value || 0)) / 100);
-  } else {
-    discountIdr = Number(v.discount_value || 0);
+  const subtotal = currency === "USD" ? Math.max(0, Number(subtotalUsd || 0)) : Math.max(0, Number(subtotalIdr || 0));
+  const minPurchase = Number(v.min_purchase_value ?? (currency === "IDR" ? v.min_purchase_idr : 0) ?? 0);
+  if (subtotal < minPurchase) {
+    const minLabel = currency === "USD"
+      ? `$${minPurchase.toFixed(2)}`
+      : `Rp ${Math.round(minPurchase).toLocaleString("id-ID")}`;
+    return {
+      valid: false,
+      message: isEn
+        ? `Minimum purchase is ${minLabel} for this voucher.`
+        : `Minimal belanja ${minLabel} untuk voucher ini.`,
+    };
   }
-  discountIdr = Math.min(subtotalIdr, Math.max(0, discountIdr));
+
+  const value = Number(v.discount_value || 0);
+  let discount = v.discount_type === "PERCENT"
+    ? (subtotal * value) / 100
+    : value;
+  discount = currency === "USD" ? Number(Math.min(subtotal, Math.max(0, discount)).toFixed(2))
+    : Math.min(subtotal, Math.max(0, Math.round(discount)));
+  const discountIdr = currency === "IDR" ? discount : 0;
+  const discountUsd = currency === "USD" ? discount : 0;
 
   return {
     valid: true,
     code: v.code,
     description: v.description || "",
+    description_en: v.description_en || "",
+    description_id: v.description_id || "",
     discount_type: v.discount_type,
-    discount_value: Number(v.discount_value || 0),
+    discount_value: value,
+    currency,
     discount_idr: discountIdr,
-    final_total_idr: Math.max(0, subtotalIdr - discountIdr),
+    discount_usd: discountUsd,
+    final_total_idr: currency === "IDR" ? Math.max(0, subtotal - discount) : Math.max(0, Number(subtotalIdr || 0)),
+    final_total_usd: currency === "USD" ? Number(Math.max(0, subtotal - discount).toFixed(2)) : Number(subtotalUsd || 0),
   };
+}
+
+async function getActiveVouchers() {
+  const now = Date.now();
+  const { data, error } = await supabase
+    .from("vouchers")
+    .select("code, description_en, description_id, discount_type, discount_value, currency, min_purchase_value, max_uses, used_count, expires_at, created_at")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false })
+    .limit(30);
+  if (error) throw new Error(error.message);
+  return (data ?? []).filter((v) => {
+    const notExpired = !v.expires_at || new Date(v.expires_at).getTime() > now;
+    const hasQuota = Number(v.max_uses || 0) <= 0 || Number(v.used_count || 0) < Number(v.max_uses);
+    return notExpired && hasQuota;
+  });
 }
 
 async function getActiveAddons() {
@@ -856,6 +904,10 @@ serve(async (req: Request) => {
       if (action === "get_addons") {
         const addons = await getActiveAddons();
         return jsonResponse({ status: "success", addons }, origin);
+      }
+      if (action === "get_active_vouchers") {
+        const vouchers = await getActiveVouchers();
+        return jsonResponse({ status: "success", vouchers }, origin);
       }
       if (action === "get_visitor_stats") {
         const stats = await getVisitorStats();
@@ -1929,20 +1981,29 @@ serve(async (req: Request) => {
       if (!items.length) {
         throw new Error("Semua addon yang dipilih sudah ada di Library kamu.");
       }
+      if (currency === "USD" && items.some((item) => Number(item.price_usd || 0) <= 0)) {
+        throw new Error("Satu atau beberapa addon belum memiliki harga USD. Pilih IDR atau hubungi admin.");
+      }
+      if (currency === "IDR" && items.some((item) => Number(item.price_idr || 0) <= 0)) {
+        throw new Error("Satu atau beberapa addon belum memiliki harga IDR. Pilih USD atau hubungi admin.");
+      }
 
       const subtotalIdr = items.reduce((s, i) => s + i.price_idr, 0);
+      const subtotalUsd = Number(items.reduce((s, i) => s + i.price_usd, 0).toFixed(2));
       let voucherCode = "";
       let discountAmountIdr = 0;
+      let discountAmountUsd = 0;
       if (String(data.voucherCode ?? "").trim()) {
-        const vCheck = await evaluateVoucher(String(data.voucherCode), subtotalIdr);
-        if (vCheck.valid) {
-          voucherCode = String(vCheck.code);
-          discountAmountIdr = Number(vCheck.discount_idr ?? 0);
-          await supabase.from("vouchers").update({ used_count: Number((await supabase.from("vouchers").select("used_count").eq("code", voucherCode).maybeSingle()).data?.used_count ?? 0) + 1 }).eq("code", voucherCode);
-        }
+        const vCheck = await evaluateVoucher(String(data.voucherCode), subtotalIdr, subtotalUsd, currency, String(data.language ?? "id"));
+        if (!vCheck.valid) throw new Error(String(vCheck.message || "Voucher tidak valid."));
+        voucherCode = String(vCheck.code);
+        discountAmountIdr = Number(vCheck.discount_idr ?? 0);
+        discountAmountUsd = Number(vCheck.discount_usd ?? 0);
+        const currentVoucher = (await supabase.from("vouchers").select("used_count").eq("code", voucherCode).maybeSingle()).data;
+        await supabase.from("vouchers").update({ used_count: Number(currentVoucher?.used_count ?? 0) + 1 }).eq("code", voucherCode);
       }
       const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
-      const totalUsd = Number(items.reduce((s, i) => s + i.price_usd, 0).toFixed(2));
+      const totalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
 
       // Upload receipt
       const mimeType = match[1];
@@ -1968,6 +2029,7 @@ serve(async (req: Request) => {
         total_usd: totalUsd,
         voucher_code: voucherCode,
         discount_amount_idr: discountAmountIdr,
+        discount_amount_usd: discountAmountUsd,
         currency,
         payment_method: paymentMethod,
         payment_provider: "manual",
@@ -2316,7 +2378,9 @@ serve(async (req: Request) => {
     if (action === "validate_voucher") {
       const code = String(data.code ?? "").trim().toUpperCase();
       const subtotalIdr = Math.max(0, Number(data.subtotalIdr ?? 0));
-      const res = await evaluateVoucher(code, subtotalIdr);
+      const subtotalUsd = Math.max(0, Number(data.subtotalUsd ?? 0));
+      const currency = String(data.currency ?? "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+      const res = await evaluateVoucher(code, subtotalIdr, subtotalUsd, currency, String(data.language ?? "id"));
       return jsonResponse({ status: res.valid ? "success" : "error", ...res }, origin, res.valid ? 200 : 400);
     }
 
@@ -2336,17 +2400,37 @@ serve(async (req: Request) => {
       const code = String(raw.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
       if (code.length < 3) throw new Error("Kode voucher minimal 3 karakter (huruf/angka).");
       const discountType = String(raw.discount_type ?? "PERCENT").toUpperCase() === "FIXED" ? "FIXED" : "PERCENT";
-      const discountValue = Math.max(1, Number(raw.discount_value ?? 10));
+      const currency = String(raw.currency ?? "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+      const parsedValue = Number(raw.discount_value ?? 10);
+      if (!Number.isFinite(parsedValue) || parsedValue <= 0) throw new Error("Nilai diskon harus lebih besar dari 0.");
+      const rawValue = Math.max(0, parsedValue);
+      const parsedMinPurchase = Number(raw.min_purchase_value ?? raw.min_purchase_idr ?? 0);
+      if (!Number.isFinite(parsedMinPurchase) || parsedMinPurchase < 0) throw new Error("Minimal belanja voucher tidak valid.");
+      const parsedMaxUses = Number(raw.max_uses ?? 0);
+      if (!Number.isFinite(parsedMaxUses) || parsedMaxUses < 0) throw new Error("Batas penggunaan voucher tidak valid.");
+      const discountValue = discountType === "PERCENT"
+        ? Math.min(95, Math.max(1, rawValue))
+        : (currency === "USD" ? Number(rawValue.toFixed(2)) : Math.round(rawValue));
+      const minPurchaseValue = currency === "USD"
+        ? Number(parsedMinPurchase.toFixed(2))
+        : Math.round(parsedMinPurchase);
+      const expiryDate = raw.expires_at ? new Date(String(raw.expires_at)) : null;
+      if (expiryDate && !Number.isFinite(expiryDate.getTime())) {
+        throw new Error("Tanggal kedaluwarsa voucher tidak valid.");
+      }
+      const expiresAt = expiryDate ? expiryDate.toISOString() : null;
       const payload = {
         code,
         description: String(raw.description_id ?? raw.description ?? raw.description_en ?? "").trim(),
         description_en: String(raw.description_en ?? "").trim(),
         description_id: String(raw.description_id ?? raw.description ?? "").trim(),
         discount_type: discountType,
-        discount_value: discountType === "PERCENT" ? Math.min(95, discountValue) : discountValue,
-        min_purchase_idr: Math.max(0, Number(raw.min_purchase_idr ?? 0)),
-        max_uses: Math.max(0, Number(raw.max_uses ?? 0)),
-        expires_at: raw.expires_at ? new Date(String(raw.expires_at)).toISOString() : null,
+        discount_value: discountValue,
+        currency,
+        min_purchase_value: minPurchaseValue,
+        min_purchase_idr: currency === "IDR" ? minPurchaseValue : 0,
+        max_uses: Math.max(0, Math.round(parsedMaxUses)),
+        expires_at: expiresAt,
         is_active: raw.is_active !== false,
       };
       const { data: saved, error } = await supabase

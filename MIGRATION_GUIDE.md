@@ -119,3 +119,12 @@ Setelah SQL berhasil dijalankan, deploy ulang Edge Function `api` dan upload/pub
 - **Admin Suite:** gunakan form rilis Admin Suite yang lama/khusus. Form ini menambahkan riwayat ke produk Library `heraclaus-suite` yang sudah ada.
 - **Download:** setiap kartu Library menyediakan `Changelog` dan `Download`. Tombol Download membuka pemilih riwayat versi dan hanya menampilkan kanal Realms/BDS yang memiliki URL.
 - **Bahasa:** seluruh konten teks buatan admin di form produk, catatan rilis, Admin Suite, voucher, dan pengumuman memiliki input English serta Bahasa Indonesia yang terpisah.
+
+
+## Voucher currency and live promotion bar (19 December 2026)
+
+Run `supabase/migrations/20261219_voucher_currency_and_live_promos.sql` in Supabase SQL Editor before deploying the updated website and `supabase/functions/api` Edge Function. This migration preserves existing vouchers as IDR, backfills their old minimum-purchase thresholds, adds USD support and USD order discount tracking, and is safe to re-run.
+
+- Admin can choose IDR or USD for each voucher. Fixed discount and minimum purchase use that currency; percentage vouchers are also scoped to the selected checkout currency.
+- The index promo bar fetches the current active voucher list from Supabase and hides vouchers that are disabled, expired, or out of uses. It shows the voucher currency and any minimum purchase requirement.
+- Checkout can use IDR or USD product prices. The chosen currency must be supported by every selected addon; no approximate currency conversion is performed. The payment channel must support the currency chosen by the buyer.

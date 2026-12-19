@@ -144,6 +144,8 @@
             .row-2 { grid-template-columns: 1fr; }
             .pay-methods { grid-template-columns: repeat(3, 1fr); }
         }
+        body.lang-en .lang-id { display: none !important; }
+        body.lang-id .lang-en { display: none !important; }
     </style>
 </head>
 <body class="lang-id">
@@ -248,11 +250,19 @@
             <!-- Ringkasan Order -->
             <aside class="card">
                 <h2><i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon</h2>
+                <div class="field" style="margin-bottom:14px;">
+                    <label for="checkoutCurrency"><span class="lang-en">Checkout Currency</span><span class="lang-id">Mata Uang Checkout</span></label>
+                    <select id="checkoutCurrency" aria-label="Checkout currency">
+                        <option value="IDR">IDR — Indonesian Rupiah (Rp)</option>
+                        <option value="USD">USD — US Dollar ($)</option>
+                    </select>
+                    <small style="display:block;color:var(--muted);margin-top:5px;font-size:0.75rem;"><span class="lang-en">USD checkout uses each addon's USD price. Make sure your payment method supports USD.</span><span class="lang-id">Checkout USD memakai harga USD masing-masing addon. Pastikan metode pembayaran kamu mendukung USD.</span></small>
+                </div>
                 <div class="summary-list" id="summaryList"></div>
                                 <div style="margin:14px 0; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
                     <label style="display:block; font-size:0.78rem; font-weight:700; color:#c7d2fe; margin-bottom:6px;"><i class="fa-solid fa-ticket"></i> Punya Kode Voucher?</label>
                     <div style="display:flex; gap:8px;">
-                        <input type="text" id="voucherInput" placeholder="Contoh: HERA10" style="flex:1; padding:9px 11px; border-radius:9px; background:var(--bg); border:1px solid var(--border); color:#fff; font-size:0.85rem; text-transform:uppercase;">
+                        <input type="text" id="voucherInput" placeholder="Masukkan kode voucher" style="flex:1; padding:9px 11px; border-radius:9px; background:var(--bg); border:1px solid var(--border); color:#fff; font-size:0.85rem; text-transform:uppercase;">
                         <button type="button" class="btn btn-ghost" style="padding:9px 13px; font-size:0.82rem;" onclick="applyVoucher()">Pakai</button>
                     </div>
                     <div id="voucherMsg" style="font-size:0.76rem; margin-top:6px; color:var(--muted);"></div>
@@ -287,6 +297,8 @@
         let receiptBase64 = "";
         let appliedVoucher = null;
         let currentSubtotalIdr = 0;
+        let currentSubtotalUsd = 0;
+        let selectedCurrency = "IDR";
         let isLoggedIn = false;
 
         const $ = (id) => document.getElementById(id);
@@ -320,6 +332,41 @@
             });
         });
 
+        function updateCheckoutCurrencyAvailability() {
+            const items = selectedIds.map(id => allAddons.find(a => a.id === id)).filter(Boolean);
+            const idrOption = $("checkoutCurrency").querySelector('option[value="IDR"]');
+            const usdOption = $("checkoutCurrency").querySelector('option[value="USD"]');
+            const supportsIdr = items.every(a => Number(a.price_idr || 0) > 0);
+            const supportsUsd = items.every(a => Number(a.price_usd || 0) > 0);
+            if (idrOption) idrOption.disabled = items.length > 0 && !supportsIdr;
+            if (usdOption) usdOption.disabled = items.length > 0 && !supportsUsd;
+            if (items.length && !supportsIdr && !supportsUsd) return false;
+            if ($("checkoutCurrency").value === "IDR" && !supportsIdr && supportsUsd) {
+                $("checkoutCurrency").value = "USD";
+                selectedCurrency = "USD";
+            } else if ($("checkoutCurrency").value === "USD" && !supportsUsd && supportsIdr) {
+                $("checkoutCurrency").value = "IDR";
+                selectedCurrency = "IDR";
+            }
+            return selectedCurrency === "USD" ? supportsUsd : supportsIdr;
+        }
+
+        $("checkoutCurrency").addEventListener("change", () => {
+            const previousCurrency = selectedCurrency;
+            selectedCurrency = $("checkoutCurrency").value === "USD" ? "USD" : "IDR";
+            if (!updateCheckoutCurrencyAvailability()) {
+                selectedCurrency = previousCurrency;
+                $("checkoutCurrency").value = previousCurrency;
+                showMsg(payT("One or more selected addons do not have a price in this currency.", "Satu atau beberapa addon tidak memiliki harga dalam mata uang ini."), "error");
+                return;
+            }
+            if (appliedVoucher && appliedVoucher.currency !== selectedCurrency) {
+                appliedVoucher = null;
+                $("voucherMsg").textContent = payT("Currency changed. Please apply the voucher again.", "Mata uang berubah. Silakan gunakan voucher kembali.");
+            }
+            renderSummary();
+        });
+
         $("receiptInput").addEventListener("change", (e) => {
             const file = e.target.files[0];
             if (!file) return;
@@ -347,15 +394,32 @@
             const box = $("summaryList");
             const items = selectedIds.map(id => allAddons.find(a => a.id === id)).filter(Boolean);
             if (!items.length) {
-                box.innerHTML = `<div style="color:var(--muted); font-size:0.88rem; padding:18px; text-align:center; background:var(--surface-2); border-radius:12px;">${payT("Your cart is empty. Please choose premium addons from the catalog.", "Keranjang kosong. Silakan pilih addon premium di katalog.")}</div>`;
-                $("orderTotal").textContent = "Rp 0";
+                box.innerHTML = `<div style="color:var(--muted);font-size:0.88rem;padding:18px;text-align:center;background:var(--surface-2);border-radius:12px;">${payT("Your cart is empty. Please choose premium addons from the catalog.", "Keranjang kosong. Silakan pilih addon premium di katalog.")}</div>`;
+                $("orderTotal").textContent = selectedCurrency === "USD" ? "$0.00" : "Rp 0";
                 $("submitBtn").disabled = true;
+                currentSubtotalIdr = 0;
+                currentSubtotalUsd = 0;
+                $("discountRow").style.display = "none";
                 return;
             }
-            $("submitBtn").disabled = false;
-            let total = 0;
+            const currencyAvailable = updateCheckoutCurrencyAvailability();
+            $("submitBtn").disabled = !currencyAvailable;
+            if (!currencyAvailable) {
+                showMsg(payT("The selected addons do not share a common currency price. Please contact the store admin.", "Addon yang dipilih tidak memiliki mata uang harga yang sama. Hubungi admin toko."), "error");
+            }
+            let subtotalIdr = 0;
+            let subtotalUsd = 0;
             box.innerHTML = items.map(a => {
-                const pr = HeraStore.getEffectivePrice(a); total += pr.final;
+                const priceIdr = HeraStore.getEffectivePrice(a);
+                const priceUsd = Math.max(0, Number(a.price_usd || 0));
+                subtotalIdr += priceIdr.final;
+                subtotalUsd += priceUsd;
+                const priceLabel = selectedCurrency === "USD"
+                    ? HeraStore.formatUsd(priceUsd)
+                    : HeraStore.formatIdr(priceIdr.final);
+                const originalLabel = selectedCurrency === "USD"
+                    ? ""
+                    : (priceIdr.hasDiscount ? `<s style="opacity:0.55;font-size:0.76rem;margin-right:4px;">${HeraStore.formatIdr(priceIdr.original)}</s>` : "");
                 return `
                     <div class="sum-item">
                         <img src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
@@ -363,26 +427,31 @@
                             <h4>${HeraStore.escapeHtml(a.title)}</h4>
                             <span>${HeraStore.escapeHtml(a.category || "Addon")} · ${HeraStore.escapeHtml(a.version || "v1.0")}</span>
                         </div>
-                        <div class="amt">${pr.hasDiscount ? `<s style="opacity:0.55;font-size:0.76rem;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : ""}${HeraStore.formatIdr(pr.final)}</div>
+                        <div class="amt">${originalLabel}${priceLabel}</div>
                         <button class="rm-btn" onclick="removeItem('${HeraStore.escapeHtml(a.id)}')" title="${payT("Remove", "Hapus")}"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 `;
             }).join("");
-            currentSubtotalIdr = total;
-            let finalTotal = total;
-            if (appliedVoucher && appliedVoucher.valid) {
-                const disc = appliedVoucher.discount_type === "PERCENT"
-                    ? Math.round((total * appliedVoucher.discount_value) / 100)
-                    : Number(appliedVoucher.discount_value || 0);
-                const clamped = Math.min(total, Math.max(0, disc));
-                finalTotal = total - clamped;
+            currentSubtotalIdr = Math.round(subtotalIdr);
+            currentSubtotalUsd = Number(subtotalUsd.toFixed(2));
+
+            let discount = 0;
+            if (appliedVoucher && appliedVoucher.valid && appliedVoucher.currency === selectedCurrency) {
+                discount = selectedCurrency === "USD"
+                    ? Number(appliedVoucher.discount_usd || 0)
+                    : Number(appliedVoucher.discount_idr || 0);
                 $("discountRow").style.display = "flex";
                 $("voucherTag").textContent = appliedVoucher.code;
-                $("discountAmt").textContent = "-" + HeraStore.formatIdr(clamped);
+                $("discountAmt").textContent = "-" + (selectedCurrency === "USD" ? HeraStore.formatUsd(discount) : HeraStore.formatIdr(discount));
             } else {
                 $("discountRow").style.display = "none";
             }
-            $("orderTotal").textContent = HeraStore.formatIdr(finalTotal);
+            const finalTotal = selectedCurrency === "USD"
+                ? Number(Math.max(0, currentSubtotalUsd - discount).toFixed(2))
+                : Math.max(0, currentSubtotalIdr - discount);
+            $("orderTotal").textContent = selectedCurrency === "USD"
+                ? HeraStore.formatUsd(finalTotal)
+                : HeraStore.formatIdr(finalTotal);
         }
 
 
@@ -395,43 +464,43 @@
                 renderSummary();
                 return;
             }
-            // Local fallback check for sample promo codes if backend isn't reachable yet
             try {
                 const res = await HeraStore.apiPost({
                     action: "validate_voucher",
                     code,
-                    subtotalIdr: currentSubtotalIdr
+                    subtotalIdr: currentSubtotalIdr,
+                    subtotalUsd: currentSubtotalUsd,
+                    currency: selectedCurrency,
+                    language: HeraStore.getLang()
                 });
                 if (res && res.valid) {
                     appliedVoucher = res;
+                    const saving = selectedCurrency === "USD"
+                        ? HeraStore.formatUsd(res.discount_usd)
+                        : HeraStore.formatIdr(res.discount_idr);
                     msg.style.color = "#6ee7b7";
-                    msg.textContent = payT(`Voucher ${res.code} is active! You save ${HeraStore.formatIdr(res.discount_idr)}.`, `Voucher ${res.code} aktif! Hemat ${HeraStore.formatIdr(res.discount_idr)}.`);
+                    msg.textContent = payT(`Voucher ${res.code} is active! You save ${saving}.`, `Voucher ${res.code} aktif! Kamu hemat ${saving}.`);
                 } else {
                     appliedVoucher = null;
                     msg.style.color = "#fda4af";
                     msg.textContent = (res && res.message) || payT("This voucher code is invalid.", "Kode voucher tidak valid.");
                 }
             } catch {
-                if (code === "HERA10") {
-                    appliedVoucher = { valid: true, code: "HERA10", discount_type: "PERCENT", discount_value: 10 };
-                    msg.style.color = "#6ee7b7";
-                    msg.textContent = payT("HERA10 voucher applied! 10% off.", "Voucher HERA10 aktif! Diskon 10%.");
-                } else if (code === "WELCOME15K" && currentSubtotalIdr >= 30000) {
-                    appliedVoucher = { valid: true, code: "WELCOME15K", discount_type: "FIXED", discount_value: 15000 };
-                    msg.style.color = "#6ee7b7";
-                    msg.textContent = payT("WELCOME15K voucher applied! Rp 15,000 off.", "Voucher WELCOME15K aktif! Potongan Rp 15.000.");
-                } else {
-                    appliedVoucher = null;
-                    msg.style.color = "#fda4af";
-                    msg.textContent = payT("This voucher code is invalid or the requirements have not been met.", "Kode voucher tidak valid atau belum memenuhi syarat.");
-                }
+                appliedVoucher = null;
+                msg.style.color = "#fda4af";
+                msg.textContent = payT("Voucher validation is unavailable. Please try again.", "Validasi voucher tidak tersedia. Silakan coba lagi.");
             }
             renderSummary();
         }
 
+
         function removeItem(id) {
             selectedIds = selectedIds.filter(x => x !== id);
             HeraStore.removeFromCart(id);
+            if (appliedVoucher) {
+                appliedVoucher = null;
+                $("voucherMsg").textContent = payT("Cart changed. Please apply the voucher again.", "Keranjang berubah. Silakan gunakan voucher kembali.");
+            }
             renderSummary();
         }
 
@@ -443,7 +512,8 @@
                 action: "create_addon_order",
                 addonIds: selectedIds,
                 paymentMethod: selectedMethod,
-                currency: "IDR",
+                currency: selectedCurrency,
+                language: HeraStore.getLang(),
                 voucherCode: (appliedVoucher && appliedVoucher.valid) ? appliedVoucher.code : "",
                 fileBase64: receiptBase64
             };
@@ -512,8 +582,10 @@
             // Filter only PAID addons that actually exist
             selectedIds = selectedIds.filter(id => {
                 const a = allAddons.find(x => x.id === id);
-                return a && a.addon_type !== "FREE" && Number(a.price_idr) > 0;
+                return a && a.addon_type !== "FREE" && (Number(a.price_idr) > 0 || Number(a.price_usd) > 0);
             });
+            updateCheckoutCurrencyAvailability();
+            $("checkoutCurrency").value = selectedCurrency;
 
             renderSummary();
         }
@@ -600,7 +672,7 @@
             }
 
             const vInput = document.getElementById("voucherInput");
-            if (vInput) vInput.placeholder = isEn ? "Example: HERA10" : "Contoh: HERA10";
+            if (vInput) vInput.placeholder = isEn ? "Enter voucher code" : "Masukkan kode voucher";
             const vBtn = vInput ? vInput.nextElementSibling : null;
             if (vBtn) vBtn.textContent = isEn ? "Apply" : "Pakai";
 

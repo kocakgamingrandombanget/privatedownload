@@ -461,7 +461,8 @@ alter table public.addons
 
 alter table public.addon_orders
     add column if not exists voucher_code text default '',
-    add column if not exists discount_amount_idr integer not null default 0;
+    add column if not exists discount_amount_idr integer not null default 0,
+    add column if not exists discount_amount_usd numeric(12,2) not null default 0;
 
 create table if not exists public.vouchers (
     code              text primary key,
@@ -469,7 +470,9 @@ create table if not exists public.vouchers (
     description_en    text default '',
     description_id    text default '',
     discount_type     text not null default 'PERCENT' check (discount_type in ('PERCENT', 'FIXED')),
-    discount_value    integer not null default 10,
+    discount_value    numeric(12,2) not null default 10,
+    currency          text not null default 'IDR' check (currency in ('IDR', 'USD')),
+    min_purchase_value numeric(12,2) not null default 0,
     min_purchase_idr  integer not null default 0,
     max_uses          integer not null default 0,        -- 0 = unlimited
     used_count        integer not null default 0,
@@ -478,12 +481,17 @@ create table if not exists public.vouchers (
     created_at        timestamptz not null default now()
 );
 
+alter table public.vouchers
+    add column if not exists currency text not null default 'IDR',
+    add column if not exists min_purchase_value numeric(12,2) not null default 0;
+alter table public.vouchers alter column discount_value type numeric(12,2) using discount_value::numeric(12,2);
+
 alter table public.vouchers enable row level security;
 
-insert into public.vouchers (code, description, discount_type, discount_value, min_purchase_idr, max_uses, is_active)
+insert into public.vouchers (code, description, discount_type, discount_value, currency, min_purchase_value, min_purchase_idr, max_uses, is_active)
 values
-    ('HERA10', 'Diskon 10% untuk semua addon premium', 'PERCENT', 10, 0, 0, true),
-    ('WELCOME15K', 'Potongan Rp 15.000 (min. belanja Rp 30.000)', 'FIXED', 15000, 30000, 0, true)
+    ('HERA10', 'Diskon 10% untuk semua addon premium', 'PERCENT', 10, 'IDR', 0, 0, 0, true),
+    ('WELCOME15K', 'Potongan Rp 15.000 (min. belanja Rp 30.000)', 'FIXED', 15000, 'IDR', 30000, 30000, 0, true)
 on conflict (code) do nothing;
 
 update public.vouchers

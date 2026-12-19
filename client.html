@@ -2324,19 +2324,35 @@
                                 <input type="text" id="v-code" required placeholder="Contoh: HERA20" style="text-transform:uppercase;">
                             </div>
                             <div class="studio-field">
+                                <label><span class="lang-en">Voucher Currency *</span><span class="lang-id">Mata Uang Voucher *</span></label>
+                                <select id="v-currency">
+                                    <option value="IDR">IDR — Indonesian Rupiah (Rp)</option>
+                                    <option value="USD">USD — US Dollar ($)</option>
+                                </select>
+                            </div>
+                            <div class="studio-field">
                                 <label><span class="lang-en">Discount Type</span><span class="lang-id">Jenis Potongan</span></label>
                                 <select id="v-type">
                                     <option value="PERCENT" data-en="Percent (%)" data-id="Persen (%)">Percent (%)</option>
-                                    <option value="FIXED" data-en="Fixed Amount (IDR)" data-id="Nominal Tetap (IDR)">Fixed Amount (IDR)</option>
+                                    <option value="FIXED" data-en="Fixed Amount" data-id="Nominal Tetap">Fixed Amount</option>
                                 </select>
                             </div>
                             <div class="studio-field">
                                 <label><span class="lang-en">Discount Value *</span><span class="lang-id">Nilai Diskon *</span></label>
-                                <input type="number" id="v-value" min="1" value="10" required>
+                                <input type="number" id="v-value" min="1" step="0.01" value="10" required>
+                                <small id="v-value-hint" style="color:#94a3b8;"><span class="lang-en">Percentage or amount in the selected currency.</span><span class="lang-id">Persentase atau nominal sesuai mata uang yang dipilih.</span></small>
                             </div>
                             <div class="studio-field">
-                                <label><span class="lang-en">Minimum Spend (IDR)</span><span class="lang-id">Minimal Belanja (IDR)</span></label>
-                                <input type="number" id="v-min" min="0" value="0">
+                                <label id="v-min-label"><span class="lang-en">Minimum Spend (IDR)</span><span class="lang-id">Minimal Belanja (IDR)</span></label>
+                                <input type="number" id="v-min" min="0" step="0.01" value="0">
+                            </div>
+                            <div class="studio-field">
+                                <label><span class="lang-en">Usage Limit (0 = Unlimited)</span><span class="lang-id">Batas Penggunaan (0 = Tanpa Batas)</span></label>
+                                <input type="number" id="v-max-uses" min="0" step="1" value="0">
+                            </div>
+                            <div class="studio-field">
+                                <label><span class="lang-en">Expiry Date (Optional)</span><span class="lang-id">Tanggal Kedaluwarsa (Opsional)</span></label>
+                                <input type="datetime-local" id="v-expires">
                             </div>
                             <div class="studio-field full">
                                 <label><span class="lang-en">Promotion Description</span><span class="lang-id">Deskripsi Promo</span></label>
@@ -2344,6 +2360,12 @@
                                     <div><span class="language-input-label">English</span><input type="text" id="v-desc-en" placeholder="Special seasonal discount"></div>
                                     <div><span class="language-input-label">Bahasa Indonesia</span><input type="text" id="v-desc-id" placeholder="Diskon spesial musiman"></div>
                                 </div>
+                            </div>
+                            <div class="studio-field full">
+                                <label style="display:flex;align-items:center;gap:9px;cursor:pointer;">
+                                    <input type="checkbox" id="v-active" checked style="width:auto;">
+                                    <span class="lang-en">Voucher is active</span><span class="lang-id">Voucher aktif</span>
+                                </label>
                             </div>
                             <div class="studio-field full">
                                 <button type="submit" class="studio-btn primary"><i class="fa-solid fa-plus"></i><span class="lang-en">Save Voucher</span><span class="lang-id">Simpan Voucher</span></button>
@@ -3202,6 +3224,7 @@
                 localStorage.setItem('heraclaus_lang', 'id');
             }
             updateDynamicTexts();
+            if (typeof updateVoucherCurrencyLabels === "function") updateVoucherCurrencyLabels();
             if (typeof window.loadMemberStudioLibrary === "function") window.loadMemberStudioLibrary();
             if (typeof window.loadAdminOrders === "function") window.loadAdminOrders();
             if (typeof window.loadAdminVouchers === "function") window.loadAdminVouchers();
@@ -4533,7 +4556,7 @@
                                     <div style="font-size:0.84rem; color:#cbd5e1; margin-top:4px;">${HeraStore.escapeHtml(names)}</div>
                                     <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${new Date(o.created_at).toLocaleString(document.body.classList.contains("lang-en") ? "en-US" : "id-ID")}</div>
                                 </div>
-                                <div style="font-weight:800; color:#fcd34d;">${HeraStore.formatIdr(o.total_idr)}</div>
+                                <div style="font-weight:800;color:#fcd34d;">${String(o.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</div>
                             </div>
                         `;
                     }).join("")
@@ -4600,17 +4623,38 @@
             const res = await HeraStore.apiPost({ action: "admin_get_vouchers", adminToken: sess.adminToken });
             if (res.status !== "success") return;
             const list = res.vouchers || [];
-            box.innerHTML = list.length ? list.map(v => `
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.18); border-radius:10px; padding:10px 14px;">
-                    <div>
-                        <strong style="font-family:'JetBrains Mono',monospace; color:#fda4af;">${HeraStore.escapeHtml(v.code)}</strong>
-                        <span class="studio-badge ${v.is_active ? "owned" : "rejected"}" style="margin-left:6px;">${v.discount_type === "PERCENT" ? `${v.discount_value}%` : HeraStore.formatIdr(v.discount_value)}</span>
-                        <div style="font-size:0.78rem; color:#94a3b8;">${HeraStore.escapeHtml(document.body.classList.contains("lang-en") ? (v.description_en ?? "") : (v.description_id ?? ""))} · ${t("Used", "Terpakai")}: ${v.used_count || 0}</div>
+            const langEn = document.body.classList.contains("lang-en");
+            const money = (value, currency) => currency === "USD"
+                ? HeraStore.formatUsd(value)
+                : HeraStore.formatIdr(value);
+            box.innerHTML = list.length ? list.map(v => {
+                const currency = String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+                const discount = v.discount_type === "PERCENT" ? `${Number(v.discount_value)}%` : money(v.discount_value, currency);
+                const offLabel = langEn ? "OFF" : "POTONGAN";
+                const minSpend = Number(v.min_purchase_value ?? v.min_purchase_idr ?? 0);
+                const minSpendLabel = minSpend > 0 ? money(minSpend, currency) : (langEn ? "No minimum" : "Tanpa minimum");
+                const expiry = v.expires_at ? new Date(v.expires_at).toLocaleString(langEn ? "en-US" : "id-ID") : (langEn ? "No expiry" : "Tanpa kedaluwarsa");
+                const usage = Number(v.max_uses || 0) > 0 ? `${v.used_count || 0}/${v.max_uses}` : `${v.used_count || 0}/${langEn ? "Unlimited" : "Tanpa batas"}`;
+                const description = langEn ? (v.description_en || "") : (v.description_id || "");
+                return `
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:12px 14px;">
+                        <div style="min-width:0;flex:1;">
+                            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                <strong style="font-family:'JetBrains Mono',monospace;color:#fda4af;">${HeraStore.escapeHtml(v.code)}</strong>
+                                <span class="studio-badge ${v.is_active ? "owned" : "rejected"}">${v.is_active ? (langEn ? "ACTIVE" : "AKTIF") : (langEn ? "INACTIVE" : "NONAKTIF")}</span>
+                                <span class="studio-badge">${HeraStore.escapeHtml(discount)} ${offLabel}</span>
+                                <span class="studio-badge">${currency}</span>
+                            </div>
+                            <div style="font-size:0.78rem;color:#94a3b8;margin-top:5px;">${HeraStore.escapeHtml(description)} ${description ? "·" : ""} ${langEn ? "Min." : "Min."} ${HeraStore.escapeHtml(minSpendLabel)} · ${langEn ? "Used" : "Terpakai"}: ${usage}</div>
+                            <div style="font-size:0.74rem;color:#64748b;margin-top:2px;">${langEn ? "Expires" : "Kedaluwarsa"}: ${HeraStore.escapeHtml(expiry)}</div>
+                        </div>
+                        <button type="button" class="studio-btn danger" onclick="deleteAdminVoucher('${HeraStore.escapeHtml(v.code)}')" title="${langEn ? "Delete voucher" : "Hapus voucher"}"><i class="fa-solid fa-trash"></i></button>
                     </div>
-                    <button type="button" class="studio-btn danger" onclick="deleteAdminVoucher('${HeraStore.escapeHtml(v.code)}')"><i class="fa-solid fa-trash"></i></button>
-                </div>
-            `).join("") : `<div style="color:#94a3b8; font-size:0.86rem;">${t("No active vouchers.", "Belum ada voucher aktif.")}</div>`;
-        } catch {}
+                `;
+            }).join("") : `<div style="color:#94a3b8;font-size:0.86rem;">${t("No vouchers found.", "Belum ada voucher.")}</div>`;
+        } catch (error) {
+            box.innerHTML = `<div style="color:#fda4af;font-size:0.86rem;">${t("Failed to load vouchers.", "Gagal memuat voucher.")}</div>`;
+        }
     };
 
     window.deleteAdminVoucher = async function (code) {
@@ -4621,10 +4665,29 @@
     };
 
     const admVoucherForm = document.getElementById("admin-voucher-form");
+    const voucherCurrencyInput = document.getElementById("v-currency");
+    const voucherMinLabel = document.getElementById("v-min-label");
+    const voucherValueInput = document.getElementById("v-value");
+    function updateVoucherCurrencyLabels() {
+        if (!voucherCurrencyInput || !voucherMinLabel || !voucherValueInput) return;
+        const currency = voucherCurrencyInput.value === "USD" ? "USD" : "IDR";
+        const isEn = document.body.classList.contains("lang-en");
+        voucherMinLabel.innerHTML = isEn
+            ? `Minimum Spend (${currency})`
+            : `Minimal Belanja (${currency})`;
+        voucherValueInput.step = currency === "USD" ? "0.01" : "1";
+        const minInput = document.getElementById("v-min");
+        if (minInput) minInput.step = currency === "USD" ? "0.01" : "1";
+        voucherValueInput.placeholder = currency === "USD" ? "0.00" : "0";
+    }
+    if (voucherCurrencyInput) voucherCurrencyInput.addEventListener("change", updateVoucherCurrencyLabels);
     if (admVoucherForm) {
+        updateVoucherCurrencyLabels();
         admVoucherForm.addEventListener("submit", async function (e) {
             e.preventDefault();
             const sess = getLegacySess();
+            const currency = voucherCurrencyInput.value === "USD" ? "USD" : "IDR";
+            const expiryRaw = document.getElementById("v-expires").value;
             const res = await HeraStore.apiPost({
                 action: "admin_save_voucher",
                 adminToken: sess.adminToken,
@@ -4632,19 +4695,24 @@
                     code: document.getElementById("v-code").value.trim().toUpperCase(),
                     discount_type: document.getElementById("v-type").value,
                     discount_value: Number(document.getElementById("v-value").value || 10),
-                    min_purchase_idr: Number(document.getElementById("v-min").value || 0),
+                    currency,
+                    min_purchase_value: Number(document.getElementById("v-min").value || 0),
+                    max_uses: Number(document.getElementById("v-max-uses").value || 0),
+                    expires_at: expiryRaw ? new Date(expiryRaw).toISOString() : null,
                     description: document.getElementById("v-desc-id").value.trim() || document.getElementById("v-desc-en").value.trim(),
                     description_en: document.getElementById("v-desc-en").value.trim(),
                     description_id: document.getElementById("v-desc-id").value.trim(),
-                    is_active: true
+                    is_active: document.getElementById("v-active").checked
                 }
             });
             if (res.status === "success") {
-                if (typeof showToast === "function") showToast("Voucher berhasil disimpan!");
+                if (typeof showToast === "function") showToast(t("Voucher saved successfully!", "Voucher berhasil disimpan!"));
                 admVoucherForm.reset();
+                document.getElementById("v-active").checked = true;
+                updateVoucherCurrencyLabels();
                 window.loadAdminVouchers();
             } else {
-                alert(res.message || "Gagal menyimpan voucher.");
+                alert(res.message || t("Could not save voucher.", "Gagal menyimpan voucher."));
             }
         });
     }
@@ -4956,7 +5024,7 @@
                                     <strong>${HeraStore.escapeHtml(o.id)}</strong>
                                     <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span>
                                 </div>
-                                <strong style="color:#fcd34d;">${HeraStore.formatIdr(o.total_idr)}</strong>
+                                <strong style="color:#fcd34d;">${String(o.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</strong>
                             </div>
                             <div style="font-size:0.84rem; color:#cbd5e1;">
                                 <b>${t("Buyer:", "Pembeli:")}</b> ${HeraStore.escapeHtml(o.buyer_gamertag)} (${HeraStore.escapeHtml(o.buyer_email)}) · ${HeraStore.escapeHtml(o.payment_method || "Manual")}

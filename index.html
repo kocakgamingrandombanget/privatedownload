@@ -456,12 +456,19 @@
             padding: 8px 14px; text-align: center;
             display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
         }
+        .promo-voucher-list { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:7px; }
+        .promo-voucher-chip { display:inline-flex; align-items:center; gap:6px; padding:2px 7px; border:1px solid rgba(255,255,255,0.24); border-radius:8px; background:rgba(6,10,19,0.22); }
         .promo-code {
-            font-family: 'JetBrains Mono', monospace; font-weight: 700;
+            font-family: 'JetBrains Mono', monospace; font-weight: 800; color:#fff;
             background: rgba(6, 10, 19, 0.35); border: 1px dashed rgba(255,255,255,0.65);
-            padding: 2px 9px; border-radius: 6px; cursor: pointer; letter-spacing: 0.05em;
+            padding: 3px 8px; border-radius: 6px; cursor: pointer; letter-spacing: 0.05em;
         }
         .promo-code:hover { background: rgba(6, 10, 19, 0.55); }
+        .promo-voucher-discount { font-size:0.76rem; white-space:nowrap; color:#fef08a; font-weight:800; }
+        .promo-voucher-description { font-size:0.75rem; opacity:0.9; font-weight:500; }
+        .promo-voucher-min { font-size:0.7rem; opacity:0.86; white-space:nowrap; }
+        .promo-voucher-currency { font-size:0.68rem; font-weight:800; color:#fff; border:1px solid rgba(255,255,255,0.38); border-radius:5px; padding:1px 4px; }
+        @media (max-width:560px) { .promo-bar { gap:7px; } .promo-voucher-list { width:100%; } .promo-voucher-chip { max-width:100%; } }
         .badge-disc {
             background: linear-gradient(135deg, #f43f5e, #e11d48);
             color: #fff; border: 1px solid rgba(254, 205, 211, 0.7);
@@ -494,10 +501,10 @@
     </style>
 </head>
 <body>
-        <div class="promo-bar">
-        <span><i class="fa-solid fa-fire"></i> PROMO STUDIO: Diskon spesial addon premium &amp; ekstra potongan <strong>10%</strong> dengan kode</span>
-        <button type="button" class="promo-code" onclick="copyPromoCode('HERA10')" title="Klik untuk salin kode">HERA10 <i class="fa-regular fa-copy"></i></button>
-        <a href="#katalog" style="text-decoration:underline; color:#fef08a;">Belanja Sekarang →</a>
+        <div class="promo-bar" id="promoBar" style="display:none;">
+        <span id="promoText"><i class="fa-solid fa-fire"></i> PROMO AKTIF</span>
+        <div class="promo-voucher-list" id="promoVoucherList"></div>
+        <a id="promoCta" href="#katalog" style="text-decoration:underline; color:#fef08a;">Belanja Sekarang →</a>
     </div>
 
     <header class="navbar">
@@ -795,6 +802,7 @@
         let currentSlide = 0;
         let featuredSlides = [];
         let slideTimer = null;
+        let activePromoVouchers = [];
 
         const $ = (id) => document.getElementById(id);
         const indexT = (en, id) => (window.HeraStore && HeraStore.getLang() === "en") ? en : id;
@@ -821,6 +829,60 @@
         function copyPromoCode(code) {
             navigator.clipboard.writeText(code).catch(() => {});
             showToast(indexT(`Voucher code "${code}" copied! Use it at checkout.`, `Kode voucher "${code}" disalin! Gunakan saat checkout.`));
+        }
+
+        function formatPromoDiscount(voucher) {
+            const value = Number(voucher.discount_value || 0);
+            if (voucher.discount_type === "PERCENT") return `-${value}%`;
+            return String(voucher.currency || "IDR").toUpperCase() === "USD"
+                ? `-${HeraStore.formatUsd(value)}`
+                : `-${HeraStore.formatIdr(value)}`;
+        }
+
+        function renderActivePromoBar() {
+            const bar = $("promoBar");
+            const text = $("promoText");
+            const list = $("promoVoucherList");
+            const cta = $("promoCta");
+            if (!bar || !text || !list || !cta) return;
+            const vouchers = activePromoVouchers.slice(0, 5);
+            if (!vouchers.length) {
+                bar.style.display = "none";
+                list.innerHTML = "";
+                return;
+            }
+            const isEn = HeraStore.getLang() === "en";
+            bar.style.display = "flex";
+            text.innerHTML = `<i class="fa-solid fa-fire"></i> ${isEn ? "ACTIVE STUDIO PROMOS" : "PROMO STUDIO AKTIF"}`;
+            cta.textContent = isEn ? "Shop Now →" : "Belanja Sekarang →";
+            list.innerHTML = vouchers.map(v => {
+                const code = String(v.code || "").replace(/[^A-Z0-9_-]/gi, "").toUpperCase();
+                if (!code) return "";
+                const desc = isEn ? String(v.description_en || "") : String(v.description_id || "");
+                const discount = formatPromoDiscount(v);
+                const minValue = Number(v.min_purchase_value || 0);
+                const minLabel = minValue > 0
+                    ? `${isEn ? "Min." : "Min."} ${String(v.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(minValue) : HeraStore.formatIdr(minValue)}`
+                    : "";
+                const title = desc || (isEn ? `Active voucher ${code}` : `Voucher aktif ${code}`);
+                return `<div class="promo-voucher-chip" title="${HeraStore.escapeHtml(title)}">
+                    <button type="button" class="promo-code" onclick="copyPromoCode('${code}')" title="${isEn ? "Copy voucher code" : "Salin kode voucher"}">${HeraStore.escapeHtml(code)} <i class="fa-regular fa-copy"></i></button>
+                    <span class="promo-voucher-discount">${HeraStore.escapeHtml(discount)}</span>
+                    <span class="promo-voucher-currency">${String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR"}</span>
+                    ${minLabel ? `<span class="promo-voucher-min">${HeraStore.escapeHtml(minLabel)}</span>` : ""}
+                    ${desc ? `<span class="promo-voucher-description">${HeraStore.escapeHtml(desc)}</span>` : ""}
+                </div>`;
+            }).join("");
+        }
+
+        async function loadActivePromoVouchers() {
+            try {
+                const res = await HeraStore.apiGet("get_active_vouchers", { _: String(Date.now()) });
+                activePromoVouchers = res && res.status === "success" && Array.isArray(res.vouchers) ? res.vouchers : [];
+            } catch {
+                activePromoVouchers = [];
+            }
+            renderActivePromoBar();
         }
 
         function showToast(msg) {
@@ -1232,6 +1294,7 @@
             renderCarousel();
             renderCatalog();
             renderCart();
+            await loadActivePromoVouchers();
 
             // Fetch live catalog
             try {
@@ -1320,13 +1383,8 @@
                 : ["Katalog Addon", "Statistik Kunjungan", "Mini Tools", "Portofolio", "Changelog", "Docs"];
             mNavs.forEach((a, i) => { if (mNavText[i]) a.textContent = mNavText[i]; });
 
-            // Promo bar
-            const promoSpan = document.querySelector(".promo-bar span");
-            if (promoSpan) promoSpan.innerHTML = isEn
-                ? '<i class="fa-solid fa-fire"></i> STUDIO PROMO: Special discounts on premium addons &amp; extra <strong>10% off</strong> with code'
-                : '<i class="fa-solid fa-fire"></i> PROMO STUDIO: Diskon spesial addon premium &amp; ekstra potongan <strong>10%</strong> dengan kode';
-            const promoLink = document.querySelector(".promo-bar a");
-            if (promoLink) promoLink.textContent = isEn ? "Shop Now →" : "Belanja Sekarang →";
+            // Promo banner always reflects vouchers currently active in the database.
+            renderActivePromoBar();
 
             // Metrics labels
             const mLbls = document.querySelectorAll(".metric-lbl");
