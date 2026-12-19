@@ -883,17 +883,55 @@ async function getActiveVouchers() {
 }
 
 async function getActiveAddons() {
-  const { data, error } = await supabase
-    .from("addons")
-    .select("*")
-    .or("is_active.eq.true,id.eq.heraclaus-suite")
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false });
-  if (error) {
-    console.error("getActiveAddons error:", error);
-    throw new Error(`Could not load addon catalog: ${error.message}`);
+  // The Admin Suite card must show the existing real download total.
+  // Its legacy addons.downloads_count counter is separate from the per-release
+  // downloads stored in releases.downloads. The documented public total combines
+  // both, so expose the same combined value to the catalog without writing it back.
+  const [addonsResult, suiteReleasesResult] = await Promise.all([
+    supabase
+      .from("addons")
+      .select("*")
+      .or("is_active.eq.true,id.eq.heraclaus-suite")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("releases")
+      .select("downloads")
+      .eq("addon_id", "heraclaus-suite"),
+  ]);
+
+  if (addonsResult.error) {
+    console.error("getActiveAddons error:", addonsResult.error);
+    throw new Error(`Could not load addon catalog: ${addonsResult.error.message}`);
   }
-  return data ?? [];
+
+  const addons = addonsResult.data ?? [];
+  if (suiteReleasesResult.error) {
+    // Do not make the entire public catalog unavailable if release stats cannot
+    // be read; keep the persisted addon counter as a safe fallback.
+    console.error(
+      "Could not load Admin Suite release download totals:",
+      suiteReleasesResult.error.message,
+    );
+    return addons;
+  }
+
+  const suiteReleaseDownloads = (suiteReleasesResult.data ?? []).reduce(
+    (sum, release) => sum + Math.max(0, Number(release.downloads ?? 0)),
+    0,
+  );
+
+  return addons.map((addon) => {
+    if (String(addon.id) !== "heraclaus-suite") return addon;
+
+    const existingClaimDownloads = Math.max(0, Number(addon.downloads_count ?? 0));
+    return {
+      ...addon,
+      // Match the existing public statistics calculation: claims/purchases
+      // plus the download totals from every Admin Suite release.
+      downloads_count: existingClaimDownloads + suiteReleaseDownloads,
+    };
+  });
 }
 
 async function getVisitorStats() {
