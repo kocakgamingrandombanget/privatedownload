@@ -1,16 +1,15 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Documentation | Heraclaus Admin Suite</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Documentation | Heraclaus Admin Suite</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+<style>
         :root {
             --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03);
             --border-light: rgba(255, 255, 255, 0.08); --border-highlight: rgba(255, 255, 255, 0.15);
@@ -68,30 +67,26 @@
             .main-content h1 { font-size: 2rem; }
         }
     </style>
-    <script src="config.js"></script>
-</head>
+<script src="config.js"></script>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body class="lang-id">
-
-    <nav class="navbar">
-        <a href="index.html" class="text-gradient"><i class="fa-solid fa-book-open"></i> Heraclaus Docs</a>
-        <button onclick="toggleLang()" class="lang-toggle" title="Change Language">
-            <i class="fa-solid fa-globe"></i>
-            <span class="lang-en">ID</span>
-            <span class="lang-id">EN</span>
-        </button>
-    </nav>
-
-    <div class="docs-container">
-        <aside class="sidebar" id="sidebar">
-            <div style="text-align: center; color: var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i></div>
-        </aside>
-
-        <main class="main-content" id="content-area">
-            <div class="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading Documentation...</span><span class="lang-id">Memuat Dokumentasi...</span></div>
-        </main>
-    </div>
-
-    <script>
+<nav class="navbar">
+<a class="text-gradient" href="index.html"><i class="fa-solid fa-book-open"></i> Heraclaus Docs</a>
+<button class="lang-toggle" onclick="toggleLang()" title="Change Language">
+<i class="fa-solid fa-globe"></i>
+<span class="lang-en">ID</span>
+<span class="lang-id">EN</span>
+</button>
+</nav>
+<div class="docs-container">
+<aside class="sidebar" id="sidebar">
+<div style="text-align: center; color: var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i></div>
+</aside>
+<main class="main-content" id="content-area">
+<div class="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading Documentation...</span><span class="lang-id">Memuat Dokumentasi...</span></div>
+</main>
+</div>
+<script>
         // GANTI DENGAN URL WEB APP KAMU
         const WEB_APP_URL = (window.HERA_CONFIG && window.HERA_CONFIG.API_URL || "");
         let allDocs = [];
@@ -111,7 +106,8 @@
 
         document.addEventListener("DOMContentLoaded", () => {
             const savedLang = localStorage.getItem('heraclaus_lang') || 'id';
-            document.body.className = `lang-${savedLang}`;
+            document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add("lang-" + (savedLang === "en" ? "en" : "id"));
             document.documentElement.lang = savedLang;
             fetchDocs();
         });
@@ -181,6 +177,6 @@
             }
         }
     </script>
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

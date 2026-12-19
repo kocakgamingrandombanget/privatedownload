@@ -1,16 +1,17 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Heraclaus Studio | Katalog Addon Minecraft Bedrock</title>
-    <meta name="description" content="Studio addon Minecraft Bedrock modern dengan katalog gratis & premium, library akun otomatis, dan dukungan update berkelanjutan.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Heraclaus Studio | Katalog Addon Minecraft Bedrock</title>
+<meta content="Studio addon Minecraft Bedrock modern dengan katalog gratis &amp; premium, library akun otomatis, dan dukungan update berkelanjutan." name="description"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
         :root {
             --bg: #060a13;
             --surface: #0d1424;
@@ -577,314 +578,299 @@
         .addon-detail-description:empty { display:none; }
 
     </style>
-    <link rel="stylesheet" href="rich-text.css">
-</head>
+<link href="rich-text.css" rel="stylesheet"/>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body>
-        <div class="promo-bar" id="promoBar" style="display:none;">
-        <span id="promoText"><i class="fa-solid fa-fire"></i> PROMO AKTIF</span>
-        <div class="promo-voucher-list" id="promoVoucherList"></div>
-        <a id="promoCta" href="#katalog" style="text-decoration:underline; color:#fef08a;">Belanja Sekarang →</a>
-    </div>
-
-    <header class="navbar">
-        <div class="container nav-inner">
-            <a href="index.html" class="brand">
-                <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
-                <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
-            </a>
-            <nav class="nav-links">
-                <a href="#katalog" class="active">Katalog Addon</a>
-                <a href="#statistik">Statistik</a>
-                <a href="tools.html">Mini Tools</a>
-                <a href="portfolio.html">Portofolio</a>
-                <a href="changelog.html">Changelog</a>
-                <a href="docs.html">Docs</a>
-            </nav>
-            <div class="nav-actions">
-                <button class="btn btn-ghost btn-sm" id="langToggleBtn" style="padding:8px 10px;font-size:0.76rem;" onclick="toggleIndexLang()">ID / EN</button>
-                <button class="btn-icon" onclick="openCart()" aria-label="Keranjang">
-                    <i class="fa-solid fa-bag-shopping"></i>
-                    <span class="cart-badge" id="cartBadge" style="display:none;">0</span>
-                </button>
-                <a href="client.html" class="btn btn-primary btn-sm" id="navAccountBtn">
-                    <i class="fa-solid fa-user"></i>
-                    <span class="btn-label-hide-xs" id="navAccountLabel">Akun</span>
-                </a>
-                <button class="btn-icon menu-toggle" onclick="document.getElementById('mobileMenu').classList.toggle('open')" aria-label="Menu">
-                    <i class="fa-solid fa-bars"></i>
-                </button>
-            </div>
-        </div>
-        <div id="mobileMenu" class="mobile-menu">
-            <a href="#katalog" class="active">Katalog Addon</a>
-            <a href="#statistik">Statistik Kunjungan</a>
-            <a href="tools.html">Mini Tools</a>
-            <a href="portfolio.html">Portofolio</a>
-            <a href="changelog.html">Changelog</a>
-            <a href="docs.html">Docs</a>
-        </div>
-    </header>
-
-    <main class="container">
-        <!-- Hero Banner Carousel -->
-        <section class="hero-wrap">
-            <div class="carousel" id="heroCarousel">
-                <button class="carousel-arrow prev" onclick="moveSlide(-1)" aria-label="Sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>
-                <div id="carouselSlides"></div>
-                <button class="carousel-arrow next" onclick="moveSlide(1)" aria-label="Berikutnya"><i class="fa-solid fa-chevron-right"></i></button>
-                <div class="carousel-dots" id="carouselDots"></div>
-            </div>
-        </section>
-
-        <!-- Trust Metrics Strip -->
-        <section class="metrics-strip">
-            <div class="metric-card">
-                <div class="metric-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;"><i class="fa-solid fa-box-open"></i></div>
-                <div>
-                    <div class="metric-val" id="statAddons">6</div>
-                    <div class="metric-lbl">Addon Aktif</div>
-                </div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i class="fa-solid fa-download"></i></div>
-                <div>
-                    <div class="metric-val" id="statDownloads">140K+</div>
-                    <div class="metric-lbl">Total Klaim &amp; Unduhan</div>
-                </div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-icon" style="background:rgba(56,189,248,0.16); color:#7dd3fc;"><i class="fa-solid fa-users"></i></div>
-                <div>
-                    <div class="metric-val" id="statMembers">0</div>
-                    <div class="metric-lbl">Member Terdaftar</div>
-                </div>
-            </div>
-            <div class="metric-card">
-                <div class="metric-icon" style="background:rgba(245,158,11,0.16); color:#fcd34d;"><i class="fa-solid fa-shield-halved"></i></div>
-                <div>
-                    <div class="metric-val">100%</div>
-                    <div class="metric-lbl">Aman &amp; Update Berkala</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Katalog Addon -->
-        <section id="katalog" class="section" style="padding-top:10px;">
-            <div class="section-head">
-                <div>
-                    <h2>Katalog Addon Studio</h2>
-                    <p>Pilih addon gratis untuk langsung diklaim ke Library, atau masukkan addon premium ke keranjang untuk checkout sekaligus.</p>
-                </div>
-                <a href="client.html" class="btn btn-ghost btn-sm"><i class="fa-solid fa-layer-group"></i> Buka Library Saya</a>
-            </div>
-
-            <div class="catalog-controls" aria-label="Addon catalog search and filters">
-                <div class="controls-top">
-                    <div class="search-box">
-                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                        <input type="search" id="searchInput" autocomplete="off" aria-label="Search addons" placeholder="Cari addon, fitur, atau versi Minecraft...">
-                        <button type="button" class="search-clear" id="clearSearchBtn" aria-label="Clear search" title="Clear search"><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                    <select class="select-ctrl" id="categorySelect" aria-label="Filter category">
-                        <option value="ALL" data-en="All categories" data-id="Semua kategori">Semua kategori</option>
-                        <option value="Script">Script</option>
-                        <option value="Addon">Addon</option>
-                        <option value="Cosmetic" data-en="Cosmetic" data-id="Kosmetik">Kosmetik</option>
-                        <option value="Texture" data-en="Texture" data-id="Tekstur">Tekstur</option>
-                        <option value="World" data-en="World" data-id="Dunia">Dunia</option>
-                        <option value="Behavior Pack">Behavior Pack</option>
-                        <option value="Resource Pack">Resource Pack</option>
-                        <option value="UI" data-en="UI" data-id="Antarmuka">Antarmuka</option>
-                        <option value="Tool" data-en="Tool" data-id="Alat">Alat</option>
-                        <option value="Map" data-en="Map" data-id="Peta">Peta</option>
-                        <option value="Skin">Skin</option>
-                        <option value="Shader">Shader</option>
-                        <option value="Sound" data-en="Sound" data-id="Audio">Audio</option>
-                        <option value="Template">Template</option>
-                        <option value="Other" data-en="Other" data-id="Lainnya">Lainnya</option>
-                    </select>
-                    <select class="select-ctrl" id="sortSelect" aria-label="Sort catalog">
-                        <option value="featured">Urutkan: Unggulan</option>
-                        <option value="popular">Paling Populer</option>
-                        <option value="price_asc">Harga Termurah</option>
-                        <option value="price_desc">Harga Tertinggi</option>
-                    </select>
-                </div>
-                <div class="controls-bottom">
-                    <div class="filter-type-wrap">
-                        <span class="filter-caption"><i class="fa-solid fa-sliders"></i><span class="lang-en">Availability</span><span class="lang-id">Ketersediaan</span></span>
-                        <div class="chips-row" role="group" aria-label="Filter availability">
-                            <button class="chip active" data-type="ALL"><span class="lang-en">All</span><span class="lang-id">Semua</span></button>
-                            <button class="chip" data-type="FREE"><span class="lang-en">Free</span><span class="lang-id">Gratis</span></button>
-                            <button class="chip" data-type="PAID"><span class="lang-en">Premium</span><span class="lang-id">Premium</span></button>
-                        </div>
-                    </div>
-                    <div class="catalog-meta">
-                        <span class="catalog-result-count" id="catalogResultCount" aria-live="polite">0 hasil</span>
-                        <button type="button" class="catalog-reset" id="clearCatalogFilters"><i class="fa-solid fa-rotate-left"></i><span class="lang-en">Reset filters</span><span class="lang-id">Reset filter</span></button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="addon-grid" id="addonGrid"></div>
-        </section>
-
-        <!-- Statistik Kunjungan & Asal Negara + Trust -->
-        <section id="statistik" class="section">
-            <div class="split-grid">
-                <div class="panel">
-                    <h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Statistik Kunjungan &amp; Asal Negara</h3>
-                    <p class="panel-sub">Ringkasan trafik kunjungan dan sebaran komunitas Heraclaus Studio secara langsung.</p>
-                    <div class="visit-kpis">
-                        <div class="mini-kpi">
-                            <strong id="visitTotal">0</strong>
-                            <span>Total Kunjungan</span>
-                        </div>
-                        <div class="mini-kpi">
-                            <strong id="visitUnique">0</strong>
-                            <span>Pengunjung Unik</span>
-                        </div>
-                        <div class="mini-kpi">
-                            <strong id="visitToday">0</strong>
-                            <span>Hari Ini</span>
-                        </div>
-                    </div>
-                    <div class="stats-visual-grid">
-                        <div class="country-chart-wrap">
-                            <canvas id="countryChart"></canvas>
-                        </div>
-                        <div class="country-list" id="countryList">
-                            <div style="color:var(--muted); font-size:0.86rem;">${indexT("No country visit data has been recorded yet.", "Belum ada data kunjungan negara yang tercatat.")}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="panel">
-                    <h3><i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Memilih Heraclaus Studio?</h3>
-                    <p class="panel-sub">Dikembangkan oleh kreator &amp; developer Minecraft Bedrock berpengalaman — fokus pada performa, kerapian kode, dan kenyamanan pemain.</p>
-                    <div class="trust-list">
-                        <div class="trust-item">
-                            <i class="fa-solid fa-gauge-high"></i>
-                            <h4>Optimasi Kode &amp; Anti-Lag</h4>
-                            <p>Script API dirancang efisien dan hemat resource agar TPS server tetap stabil di Realms, SMP ramai, maupun perangkat mobile.</p>
-                        </div>
-                        <div class="trust-item">
-                            <i class="fa-solid fa-cubes"></i>
-                            <h4>Berpengalaman di Bedrock</h4>
-                            <p>Terbukti membangun sistem administrasi, proteksi lahan, ekonomi, dan UI kustom yang langsung siap pakai di server komunitas.</p>
-                        </div>
-                        <div class="trust-item">
-                            <i class="fa-solid fa-code-branch"></i>
-                            <h4>Siap Update Versi Terbaru</h4>
-                            <p>Struktur addon modular memudahkan pembaruan rutin saat Minecraft merilis patch baru tanpa merusak data world kamu.</p>
-                        </div>
-                        <div class="trust-item">
-                            <i class="fa-solid fa-headset"></i>
-                            <h4>Support &amp; Layanan Custom</h4>
-                            <p>Konsultasi langsung dengan developer jika butuh bantuan pemasangan, penyesuaian fitur, atau pembuatan addon khusus server.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Cara Kerja -->
-        <section class="section">
-            <div class="section-head">
-                <div>
-                    <h2>Alur Klaim &amp; Pembelian</h2>
-                    <p>Cukup 3 langkah sederhana untuk mulai menggunakan addon dari Heraclaus Studio.</p>
-                </div>
-            </div>
-            <div class="steps-grid">
-                <div class="step-card">
-                    <div class="step-num">1</div>
-                    <h4>Masuk atau Buat Free Account</h4>
-                    <p>Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.</p>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">2</div>
-                    <h4>Klaim Gratis atau Checkout</h4>
-                    <p>Addon gratis langsung masuk Library. Addon premium bisa dibeli satuan atau banyak sekaligus via keranjang.</p>
-                </div>
-                <div class="step-card">
-                    <div class="step-num">3</div>
-                    <h4>Download dari Library Akun</h4>
-                    <p>Setelah admin mengonfirmasi pembayaran, seluruh addon otomatis aktif di Library dan siap diunduh kapan saja.</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- FAQ -->
-        <section class="section">
-            <div class="section-head">
-                <h2>Pertanyaan Umum</h2>
-            </div>
-            <div class="faq-list">
-                <details class="faq-item" open>
-                    <summary>Saya pengguna lama Heraclaus Suite, apakah harus daftar akun baru?</summary>
-                    <p>Tidak perlu. Gunakan email &amp; password / portal key lama (atau akun Google yang sudah terhubung). Sistem otomatis mendeteksi lisensi aktif kamu dan menandai Heraclaus Admin Suite Pro sebagai Owned di Library.</p>
-                </details>
-                <details class="faq-item">
-                    <summary>Bagaimana cara mendapatkan addon gratis?</summary>
-                    <p>Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim Gratis pada katalog. Addon langsung masuk ke Library akun kamu.</p>
-                </details>
-                <details class="faq-item">
-                    <summary>Apakah bisa membeli lebih dari 1 addon sekaligus?</summary>
-                    <p>Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu kali pembayaran dan upload bukti bayar.</p>
-                </details>
-                <details class="faq-item">
-                    <summary>Di mana Mini Tools seperti Glyph Studio dan Pixel Art?</summary>
-                    <p>Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa membukanya kapan saja melalui menu <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.</p>
-                </details>
-            </div>
-        </section>
-    </main>
-
-    <footer>
-        <div class="container foot-grid">
-            <div>&copy; 2026 Heraclaus Digital — Addon Studio &amp; Developer Platform.</div>
-            <div class="foot-links">
-                <a href="tools.html">Mini Tools</a>
-                <a href="portfolio.html">Portofolio</a>
-                <a href="changelog.html">Changelog</a>
-                <a href="docs.html">Docs</a>
-                <a href="privacy.html">Privasi</a>
-                <a href="terms.html">Ketentuan</a>
-            </div>
-        </div>
-    </footer>
-
-    <!-- Cart Drawer -->
-    <div class="backdrop" id="backdrop" onclick="closeOverlays()"></div>
-    <aside class="drawer" id="cartDrawer">
-        <div class="drawer-head">
-            <h3><i class="fa-solid fa-bag-shopping" style="color:#a5b4fc; margin-right:6px;"></i> Keranjang Addon</h3>
-            <button class="btn-icon" onclick="closeOverlays()" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="drawer-body" id="cartItems"></div>
-        <div class="drawer-foot">
-            <div class="total-row">
-                <span>Total Estimasi</span>
-                <span id="cartTotal">Rp 0</span>
-            </div>
-            <button class="btn btn-primary" onclick="goCheckout()" style="width:100%;">
-                <i class="fa-solid fa-arrow-right"></i> Lanjut Checkout
+<div class="promo-bar" id="promoBar" style="display:none;">
+<span id="promoText"><i class="fa-solid fa-fire"></i> PROMO AKTIF</span>
+<div class="promo-voucher-list" id="promoVoucherList"></div>
+<a href="#katalog" id="promoCta" style="text-decoration:underline; color:#fef08a;">Belanja Sekarang →</a>
+</div>
+<header class="navbar">
+<div class="container nav-inner">
+<a class="brand" href="index.html">
+<span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
+<span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
+</a>
+<nav class="nav-links">
+<a class="active" href="#katalog">Katalog Addon</a>
+<a href="#statistik">Statistik</a>
+<a href="tools.html">Mini Tools</a>
+<a href="portfolio.html">Portofolio</a>
+<a href="changelog.html">Changelog</a>
+<a href="docs.html">Docs</a>
+</nav>
+<div class="nav-actions">
+<button class="btn btn-ghost btn-sm" id="langToggleBtn" onclick="toggleIndexLang()" style="padding:8px 10px;font-size:0.76rem;">ID / EN</button>
+<button aria-label="Keranjang" class="btn-icon" onclick="openCart()">
+<i class="fa-solid fa-bag-shopping"></i>
+<span class="cart-badge" id="cartBadge" style="display:none;">0</span>
+</button>
+<a class="btn btn-primary btn-sm" href="client.html" id="navAccountBtn">
+<i class="fa-solid fa-user"></i>
+<span class="btn-label-hide-xs" id="navAccountLabel">Akun</span>
+</a>
+<button aria-label="Menu" class="btn-icon menu-toggle" onclick="document.getElementById('mobileMenu').classList.toggle('open')">
+<i class="fa-solid fa-bars"></i>
+</button>
+</div>
+</div>
+<div class="mobile-menu" id="mobileMenu">
+<a class="active" href="#katalog">Katalog Addon</a>
+<a href="#statistik">Statistik Kunjungan</a>
+<a href="tools.html">Mini Tools</a>
+<a href="portfolio.html">Portofolio</a>
+<a href="changelog.html">Changelog</a>
+<a href="docs.html">Docs</a>
+</div>
+</header>
+<main class="container">
+<!-- Hero Banner Carousel -->
+<section class="hero-wrap">
+<div class="carousel" id="heroCarousel">
+<button aria-label="Sebelumnya" class="carousel-arrow prev" onclick="moveSlide(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+<div id="carouselSlides"></div>
+<button aria-label="Berikutnya" class="carousel-arrow next" onclick="moveSlide(1)"><i class="fa-solid fa-chevron-right"></i></button>
+<div class="carousel-dots" id="carouselDots"></div>
+</div>
+</section>
+<!-- Trust Metrics Strip -->
+<section class="metrics-strip">
+<div class="metric-card">
+<div class="metric-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;"><i class="fa-solid fa-box-open"></i></div>
+<div>
+<div class="metric-val" id="statAddons">6</div>
+<div class="metric-lbl">Addon Aktif</div>
+</div>
+</div>
+<div class="metric-card">
+<div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i class="fa-solid fa-download"></i></div>
+<div>
+<div class="metric-val" id="statDownloads">140K+</div>
+<div class="metric-lbl">Total Klaim &amp; Unduhan</div>
+</div>
+</div>
+<div class="metric-card">
+<div class="metric-icon" style="background:rgba(56,189,248,0.16); color:#7dd3fc;"><i class="fa-solid fa-users"></i></div>
+<div>
+<div class="metric-val" id="statMembers">0</div>
+<div class="metric-lbl">Member Terdaftar</div>
+</div>
+</div>
+<div class="metric-card">
+<div class="metric-icon" style="background:rgba(245,158,11,0.16); color:#fcd34d;"><i class="fa-solid fa-shield-halved"></i></div>
+<div>
+<div class="metric-val">100%</div>
+<div class="metric-lbl">Aman &amp; Update Berkala</div>
+</div>
+</div>
+</section>
+<!-- Katalog Addon -->
+<section class="section" id="katalog" style="padding-top:10px;">
+<div class="section-head">
+<div>
+<h2>Katalog Addon Studio</h2>
+<p>Pilih addon gratis untuk langsung diklaim ke Library, atau masukkan addon premium ke keranjang untuk checkout sekaligus.</p>
+</div>
+<a class="btn btn-ghost btn-sm" href="client.html"><i class="fa-solid fa-layer-group"></i> Buka Library Saya</a>
+</div>
+<div aria-label="Addon catalog search and filters" class="catalog-controls">
+<div class="controls-top">
+<div class="search-box">
+<i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i>
+<input aria-label="Search addons" autocomplete="off" id="searchInput" placeholder="Cari addon, fitur, atau versi Minecraft..." type="search"/>
+<button aria-label="Clear search" class="search-clear" id="clearSearchBtn" title="Clear search" type="button"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<select aria-label="Filter category" class="select-ctrl hera-select" id="categorySelect">
+<option data-en="All categories" data-id="Semua kategori" value="ALL">Semua kategori</option>
+<option value="Script" data-en="Script" data-id="Script">Script</option>
+<option value="Addon" data-en="Addon" data-id="Addon">Addon</option>
+<option data-en="Cosmetic" data-id="Kosmetik" value="Cosmetic">Kosmetik</option>
+<option data-en="Texture" data-id="Tekstur" value="Texture">Tekstur</option>
+<option data-en="World" data-id="Dunia" value="World">Dunia</option>
+<option value="Behavior Pack" data-en="Behavior Pack" data-id="Behavior Pack">Behavior Pack</option>
+<option value="Resource Pack" data-en="Resource Pack" data-id="Resource Pack">Resource Pack</option>
+<option data-en="UI" data-id="Antarmuka" value="UI">Antarmuka</option>
+<option data-en="Tool" data-id="Alat" value="Tool">Alat</option>
+<option data-en="Map" data-id="Peta" value="Map">Peta</option>
+<option value="Skin" data-en="Skin" data-id="Skin">Skin</option>
+<option value="Shader" data-en="Shader" data-id="Shader">Shader</option>
+<option data-en="Sound" data-id="Audio" value="Sound">Audio</option>
+<option value="Template" data-en="Template" data-id="Template">Template</option>
+<option data-en="Other" data-id="Lainnya" value="Other">Lainnya</option>
+</select>
+<select aria-label="Sort catalog" class="select-ctrl hera-select" id="sortSelect">
+<option value="featured">Urutkan: Unggulan</option>
+<option value="popular">Paling Populer</option>
+<option value="price_asc">Harga Termurah</option>
+<option value="price_desc">Harga Tertinggi</option>
+</select>
+</div>
+<div class="controls-bottom">
+<div class="filter-type-wrap">
+<span class="filter-caption"><i class="fa-solid fa-sliders"></i><span class="lang-en">Availability</span><span class="lang-id">Ketersediaan</span></span>
+<div aria-label="Filter availability" class="chips-row" role="group">
+<button class="chip active" data-type="ALL"><span class="lang-en">All</span><span class="lang-id">Semua</span></button>
+<button class="chip" data-type="FREE"><span class="lang-en">Free</span><span class="lang-id">Gratis</span></button>
+<button class="chip" data-type="PAID"><span class="lang-en">Premium</span><span class="lang-id">Premium</span></button>
+</div>
+</div>
+<div class="catalog-meta">
+<span aria-live="polite" class="catalog-result-count" id="catalogResultCount">0 hasil</span>
+<button class="catalog-reset" id="clearCatalogFilters" type="button"><i class="fa-solid fa-rotate-left"></i><span class="lang-en">Reset filters</span><span class="lang-id">Reset filter</span></button>
+</div>
+</div>
+</div>
+<div class="addon-grid" id="addonGrid"></div>
+</section>
+<!-- Statistik Kunjungan & Asal Negara + Trust -->
+<section class="section" id="statistik">
+<div class="split-grid">
+<div class="panel">
+<h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Statistik Kunjungan &amp; Asal Negara</h3>
+<p class="panel-sub">Ringkasan trafik kunjungan dan sebaran komunitas Heraclaus Studio secara langsung.</p>
+<div class="visit-kpis">
+<div class="mini-kpi">
+<strong id="visitTotal">0</strong>
+<span>Total Kunjungan</span>
+</div>
+<div class="mini-kpi">
+<strong id="visitUnique">0</strong>
+<span>Pengunjung Unik</span>
+</div>
+<div class="mini-kpi">
+<strong id="visitToday">0</strong>
+<span>Hari Ini</span>
+</div>
+</div>
+<div class="stats-visual-grid">
+<div class="country-chart-wrap">
+<canvas id="countryChart"></canvas>
+</div>
+<div class="country-list" id="countryList">
+<div style="color:var(--muted); font-size:0.86rem;">${indexT("No country visit data has been recorded yet.", "Belum ada data kunjungan negara yang tercatat.")}</div>
+</div>
+</div>
+</div>
+<div class="panel">
+<h3><i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Memilih Heraclaus Studio?</h3>
+<p class="panel-sub">Dikembangkan oleh kreator &amp; developer Minecraft Bedrock berpengalaman — fokus pada performa, kerapian kode, dan kenyamanan pemain.</p>
+<div class="trust-list">
+<div class="trust-item">
+<i class="fa-solid fa-gauge-high"></i>
+<h4>Optimasi Kode &amp; Anti-Lag</h4>
+<p>Script API dirancang efisien dan hemat resource agar TPS server tetap stabil di Realms, SMP ramai, maupun perangkat mobile.</p>
+</div>
+<div class="trust-item">
+<i class="fa-solid fa-cubes"></i>
+<h4>Berpengalaman di Bedrock</h4>
+<p>Terbukti membangun sistem administrasi, proteksi lahan, ekonomi, dan UI kustom yang langsung siap pakai di server komunitas.</p>
+</div>
+<div class="trust-item">
+<i class="fa-solid fa-code-branch"></i>
+<h4>Siap Update Versi Terbaru</h4>
+<p>Struktur addon modular memudahkan pembaruan rutin saat Minecraft merilis patch baru tanpa merusak data world kamu.</p>
+</div>
+<div class="trust-item">
+<i class="fa-solid fa-headset"></i>
+<h4>Support &amp; Layanan Custom</h4>
+<p>Konsultasi langsung dengan developer jika butuh bantuan pemasangan, penyesuaian fitur, atau pembuatan addon khusus server.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Cara Kerja -->
+<section class="section">
+<div class="section-head">
+<div>
+<h2>Alur Klaim &amp; Pembelian</h2>
+<p>Cukup 3 langkah sederhana untuk mulai menggunakan addon dari Heraclaus Studio.</p>
+</div>
+</div>
+<div class="steps-grid">
+<div class="step-card">
+<div class="step-num">1</div>
+<h4>Masuk atau Buat Free Account</h4>
+<p>Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.</p>
+</div>
+<div class="step-card">
+<div class="step-num">2</div>
+<h4>Klaim Gratis atau Checkout</h4>
+<p>Addon gratis langsung masuk Library. Addon premium bisa dibeli satuan atau banyak sekaligus via keranjang.</p>
+</div>
+<div class="step-card">
+<div class="step-num">3</div>
+<h4>Download dari Library Akun</h4>
+<p>Setelah admin mengonfirmasi pembayaran, seluruh addon otomatis aktif di Library dan siap diunduh kapan saja.</p>
+</div>
+</div>
+</section>
+<!-- FAQ -->
+<section class="section">
+<div class="section-head">
+<h2>Pertanyaan Umum</h2>
+</div>
+<div class="faq-list">
+<details class="faq-item" open="">
+<summary>Saya pengguna lama Heraclaus Suite, apakah harus daftar akun baru?</summary>
+<p>Tidak perlu. Gunakan email &amp; password / portal key lama (atau akun Google yang sudah terhubung). Sistem otomatis mendeteksi lisensi aktif kamu dan menandai Heraclaus Admin Suite Pro sebagai Owned di Library.</p>
+</details>
+<details class="faq-item">
+<summary>Bagaimana cara mendapatkan addon gratis?</summary>
+<p>Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim Gratis pada katalog. Addon langsung masuk ke Library akun kamu.</p>
+</details>
+<details class="faq-item">
+<summary>Apakah bisa membeli lebih dari 1 addon sekaligus?</summary>
+<p>Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu kali pembayaran dan upload bukti bayar.</p>
+</details>
+<details class="faq-item">
+<summary>Di mana Mini Tools seperti Glyph Studio dan Pixel Art?</summary>
+<p>Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa membukanya kapan saja melalui menu <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.</p>
+</details>
+</div>
+</section>
+</main>
+<footer>
+<div class="container foot-grid">
+<div>© 2026 Heraclaus Digital — Addon Studio &amp; Developer Platform.</div>
+<div class="foot-links">
+<a href="tools.html">Mini Tools</a>
+<a href="portfolio.html">Portofolio</a>
+<a href="changelog.html">Changelog</a>
+<a href="docs.html">Docs</a>
+<a href="privacy.html">Privasi</a>
+<a href="terms.html">Ketentuan</a>
+</div>
+</div>
+</footer>
+<!-- Cart Drawer -->
+<div class="backdrop" id="backdrop" onclick="closeOverlays()"></div>
+<aside class="drawer" id="cartDrawer">
+<div class="drawer-head">
+<h3><i class="fa-solid fa-bag-shopping" style="color:#a5b4fc; margin-right:6px;"></i> Keranjang Addon</h3>
+<button aria-label="Tutup" class="btn-icon" onclick="closeOverlays()"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<div class="drawer-body" id="cartItems"></div>
+<div class="drawer-foot">
+<div class="total-row">
+<span>Total Estimasi</span>
+<span id="cartTotal">Rp 0</span>
+</div>
+<button class="btn btn-primary" onclick="goCheckout()" style="width:100%;">
+<i class="fa-solid fa-arrow-right"></i> Lanjut Checkout
             </button>
-        </div>
-    </aside>
-
-    <!-- Detail Modal -->
-    <div class="modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
-        <div class="modal-card" id="detailModalCard"></div>
-    </div>
-
-    <div class="toast" id="toast"></div>
-
-    <script src="config.js"></script>
-    <script src="store-utils.js"></script>
-    <script src="rich-text.js"></script>
-    <script>
+</div>
+</aside>
+<!-- Detail Modal -->
+<div aria-labelledby="detailModalTitle" aria-modal="true" class="modal" id="detailModal" role="dialog">
+<div class="modal-card" id="detailModalCard"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="config.js"></script>
+<script src="store-utils.js"></script>
+<script src="rich-text.js"></script>
+<script>
         let allAddons = [];
         let ownedIds = new Set();
         let pendingIds = new Set();
@@ -1783,6 +1769,6 @@
 
         init();
     </script>
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

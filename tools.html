@@ -1,15 +1,16 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mini Tools | Heraclaus Addon Studio</title>
-    <meta name="description" content="Koleksi mini tools gratis dari Heraclaus Digital untuk kreator Minecraft Bedrock & developer.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Mini Tools | Heraclaus Addon Studio</title>
+<meta content="Koleksi mini tools gratis dari Heraclaus Digital untuk kreator Minecraft Bedrock &amp; developer." name="description"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet"/>
+<style>
         :root {
             --bg: #070b14;
             --surface: #0f1626;
@@ -158,147 +159,138 @@
         }
         @media (min-width: 821px) { .mobile-menu { display: none !important; } }
     </style>
-</head>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body>
-    <header class="navbar">
-        <div class="container nav-inner">
-            <a href="index.html" class="brand">
-                <span class="brand-badge"><i class="fa-solid fa-cubes"></i></span>
-                <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
-            </a>
-            <nav class="nav-links">
-                <a href="index.html">Katalog Addon</a>
-                <a href="tools.html" class="active">Mini Tools</a>
-                <a href="portfolio.html">Portofolio</a>
-                <a href="changelog.html">Changelog</a>
-                <a href="docs.html">Docs</a>
-            </nav>
-            <div class="nav-actions">
-                <button class="btn btn-ghost" id="langToggleBtn" style="padding:8px 12px;font-size:0.78rem;" onclick="toggleStudioLang()">ID / EN</button>
-                <a href="client.html" class="btn btn-primary"><i class="fa-solid fa-user-shield"></i> <span>Dashboard Akun</span></a>
-                <button class="menu-toggle" onclick="document.getElementById('mobileMenu').classList.toggle('open')" aria-label="Menu">
-                    <i class="fa-solid fa-bars"></i>
-                </button>
-            </div>
-        </div>
-        <div id="mobileMenu" class="mobile-menu">
-            <a href="index.html">Katalog Addon</a>
-            <a href="tools.html" class="active">Mini Tools</a>
-            <a href="portfolio.html">Portofolio</a>
-            <a href="changelog.html">Changelog</a>
-            <a href="docs.html">Docs</a>
-        </div>
-    </header>
-
-    <main class="container">
-        <section class="hero">
-            <div class="pill"><i class="fa-solid fa-toolbox"></i> Utilitas Kreator & Developer</div>
-            <h1>Mini Tools Heraclaus Studio</h1>
-            <p>Semua alat bantu praktis yang dulu ada di halaman utama sekarang dirapikan di sini — cepat, ringan, dan langsung berjalan di browser tanpa instalasi.</p>
-        </section>
-
-        <div class="filter-bar" id="filterBar">
-            <button class="chip active" data-cat="all">Semua</button>
-            <button class="chip" data-cat="texture">Teksture & UI</button>
-            <button class="chip" data-cat="generator">Generator & Utility</button>
-            <button class="chip" data-cat="service">Layanan</button>
-        </div>
-
-        <section class="tools-grid" id="toolsGrid">
-            <article class="tool-card" data-cat="texture">
-                <div class="tool-top">
-                    <div class="tool-icon" style="background:rgba(56,189,248,0.14); color:#38bdf8;">
-                        <i class="fa-solid fa-font"></i>
-                    </div>
-                    <span class="tool-badge">Gratis</span>
-                </div>
-                <h3>Glyph Studio</h3>
-                <p>Desain dan ekspor Unicode glyph sheet / ikon kustom untuk resource pack Minecraft Bedrock, lengkap dengan preview instan.</p>
-                <div class="tool-meta">
-                    <span class="tag">glyph_E0.png</span>
-                    <span class="tag">Bedrock UI</span>
-                </div>
-                <a href="glyph.html" class="btn btn-ghost"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
-            </article>
-
-            <article class="tool-card" data-cat="texture">
-                <div class="tool-top">
-                    <div class="tool-icon" style="background:rgba(139,92,246,0.16); color:#c4b5fd;">
-                        <i class="fa-solid fa-border-all"></i>
-                    </div>
-                    <span class="tool-badge">Gratis</span>
-                </div>
-                <h3>Pixel Art Converter</h3>
-                <p>Ubah gambar atau logo menjadi tekstur pixel art bersih yang siap diimpor ke Minecraft, ikon item, atau banner server.</p>
-                <div class="tool-meta">
-                    <span class="tag">PNG Export</span>
-                    <span class="tag">Resize Grid</span>
-                </div>
-                <a href="pixel.html" class="btn btn-ghost"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
-            </article>
-
-            <article class="tool-card" data-cat="generator">
-                <div class="tool-top">
-                    <div class="tool-icon" style="background:rgba(16,185,129,0.15); color:#6ee7b7;">
-                        <i class="fa-solid fa-code"></i>
-                    </div>
-                    <span class="tool-badge">Gratis</span>
-                </div>
-                <h3>Array & Data Formatter</h3>
-                <p>Bantu susun, rapikan, dan konversi array JSON/JavaScript untuk kebutuhan Script API addon Minecraft Bedrock lebih cepat.</p>
-                <div class="tool-meta">
-                    <span class="tag">Script API</span>
-                    <span class="tag">JSON</span>
-                </div>
-                <a href="array.html" class="btn btn-ghost"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
-            </article>
-
-            <article class="tool-card" data-cat="texture">
-                <div class="tool-top">
-                    <div class="tool-icon" style="background:rgba(245,158,11,0.16); color:#fcd34d;">
-                        <i class="fa-solid fa-sun"></i>
-                    </div>
-                    <span class="tool-badge">Gratis</span>
-                </div>
-                <h3>Lumiere Studio</h3>
-                <p>Utilitas visual dan pencahayaan kreatif untuk eksperimen warna, palet, dan preview estetika resource pack.</p>
-                <div class="tool-meta">
-                    <span class="tag">Visual</span>
-                    <span class="tag">Palette</span>
-                </div>
-                <a href="lumiere.html" class="btn btn-ghost"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
-            </article>
-
-            <article class="tool-card" data-cat="service">
-                <div class="tool-top">
-                    <div class="tool-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;">
-                        <i class="fa-solid fa-globe"></i>
-                    </div>
-                    <span class="tool-badge service">Layanan</span>
-                </div>
-                <h3>Heraclaus Web Service</h3>
-                <p>Butuh website studio, portal member, atau landing page server custom seperti Heraclaus Digital? Lihat paket pembuatan web kami.</p>
-                <div class="tool-meta">
-                    <span class="tag">Custom Web</span>
-                    <span class="tag">Responsive</span>
-                </div>
-                <a href="web-service.html" class="btn btn-primary"><i class="fa-solid fa-rocket"></i> Lihat Layanan</a>
-            </article>
-        </section>
-    </main>
-
-    <footer>
-        <div class="container">
-            &copy; 2026 Heraclaus Digital — Addon Studio &amp; Developer Tools.
-            &nbsp;·&nbsp; <a href="index.html">Beranda</a>
-            &nbsp;·&nbsp; <a href="privacy.html">Privasi</a>
-            &nbsp;·&nbsp; <a href="terms.html">Ketentuan</a>
-        </div>
-    </footer>
-
-    <script src="config.js"></script>
-    <script src="store-utils.js"></script>
-    <script>
+<header class="navbar">
+<div class="container nav-inner">
+<a class="brand" href="index.html">
+<span class="brand-badge"><i class="fa-solid fa-cubes"></i></span>
+<span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
+</a>
+<nav class="nav-links">
+<a href="index.html">Katalog Addon</a>
+<a class="active" href="tools.html">Mini Tools</a>
+<a href="portfolio.html">Portofolio</a>
+<a href="changelog.html">Changelog</a>
+<a href="docs.html">Docs</a>
+</nav>
+<div class="nav-actions">
+<button class="btn btn-ghost" id="langToggleBtn" onclick="toggleStudioLang()" style="padding:8px 12px;font-size:0.78rem;">ID / EN</button>
+<a class="btn btn-primary" href="client.html"><i class="fa-solid fa-user-shield"></i> <span>Dashboard Akun</span></a>
+<button aria-label="Menu" class="menu-toggle" onclick="document.getElementById('mobileMenu').classList.toggle('open')">
+<i class="fa-solid fa-bars"></i>
+</button>
+</div>
+</div>
+<div class="mobile-menu" id="mobileMenu">
+<a href="index.html">Katalog Addon</a>
+<a class="active" href="tools.html">Mini Tools</a>
+<a href="portfolio.html">Portofolio</a>
+<a href="changelog.html">Changelog</a>
+<a href="docs.html">Docs</a>
+</div>
+</header>
+<main class="container">
+<section class="hero">
+<div class="pill"><i class="fa-solid fa-toolbox"></i> Utilitas Kreator &amp; Developer</div>
+<h1>Mini Tools Heraclaus Studio</h1>
+<p>Semua alat bantu praktis yang dulu ada di halaman utama sekarang dirapikan di sini — cepat, ringan, dan langsung berjalan di browser tanpa instalasi.</p>
+</section>
+<div class="filter-bar" id="filterBar">
+<button class="chip active" data-cat="all">Semua</button>
+<button class="chip" data-cat="texture">Teksture &amp; UI</button>
+<button class="chip" data-cat="generator">Generator &amp; Utility</button>
+<button class="chip" data-cat="service">Layanan</button>
+</div>
+<section class="tools-grid" id="toolsGrid">
+<article class="tool-card" data-cat="texture">
+<div class="tool-top">
+<div class="tool-icon" style="background:rgba(56,189,248,0.14); color:#38bdf8;">
+<i class="fa-solid fa-font"></i>
+</div>
+<span class="tool-badge">Gratis</span>
+</div>
+<h3>Glyph Studio</h3>
+<p>Desain dan ekspor Unicode glyph sheet / ikon kustom untuk resource pack Minecraft Bedrock, lengkap dengan preview instan.</p>
+<div class="tool-meta">
+<span class="tag">glyph_E0.png</span>
+<span class="tag">Bedrock UI</span>
+</div>
+<a class="btn btn-ghost" href="glyph.html"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
+</article>
+<article class="tool-card" data-cat="texture">
+<div class="tool-top">
+<div class="tool-icon" style="background:rgba(139,92,246,0.16); color:#c4b5fd;">
+<i class="fa-solid fa-border-all"></i>
+</div>
+<span class="tool-badge">Gratis</span>
+</div>
+<h3>Pixel Art Converter</h3>
+<p>Ubah gambar atau logo menjadi tekstur pixel art bersih yang siap diimpor ke Minecraft, ikon item, atau banner server.</p>
+<div class="tool-meta">
+<span class="tag">PNG Export</span>
+<span class="tag">Resize Grid</span>
+</div>
+<a class="btn btn-ghost" href="pixel.html"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
+</article>
+<article class="tool-card" data-cat="generator">
+<div class="tool-top">
+<div class="tool-icon" style="background:rgba(16,185,129,0.15); color:#6ee7b7;">
+<i class="fa-solid fa-code"></i>
+</div>
+<span class="tool-badge">Gratis</span>
+</div>
+<h3>Array &amp; Data Formatter</h3>
+<p>Bantu susun, rapikan, dan konversi array JSON/JavaScript untuk kebutuhan Script API addon Minecraft Bedrock lebih cepat.</p>
+<div class="tool-meta">
+<span class="tag">Script API</span>
+<span class="tag">JSON</span>
+</div>
+<a class="btn btn-ghost" href="array.html"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
+</article>
+<article class="tool-card" data-cat="texture">
+<div class="tool-top">
+<div class="tool-icon" style="background:rgba(245,158,11,0.16); color:#fcd34d;">
+<i class="fa-solid fa-sun"></i>
+</div>
+<span class="tool-badge">Gratis</span>
+</div>
+<h3>Lumiere Studio</h3>
+<p>Utilitas visual dan pencahayaan kreatif untuk eksperimen warna, palet, dan preview estetika resource pack.</p>
+<div class="tool-meta">
+<span class="tag">Visual</span>
+<span class="tag">Palette</span>
+</div>
+<a class="btn btn-ghost" href="lumiere.html"><i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Tool</a>
+</article>
+<article class="tool-card" data-cat="service">
+<div class="tool-top">
+<div class="tool-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;">
+<i class="fa-solid fa-globe"></i>
+</div>
+<span class="tool-badge service">Layanan</span>
+</div>
+<h3>Heraclaus Web Service</h3>
+<p>Butuh website studio, portal member, atau landing page server custom seperti Heraclaus Digital? Lihat paket pembuatan web kami.</p>
+<div class="tool-meta">
+<span class="tag">Custom Web</span>
+<span class="tag">Responsive</span>
+</div>
+<a class="btn btn-primary" href="web-service.html"><i class="fa-solid fa-rocket"></i> Lihat Layanan</a>
+</article>
+</section>
+</main>
+<footer>
+<div class="container">
+            © 2026 Heraclaus Digital — Addon Studio &amp; Developer Tools.
+             ·  <a href="index.html">Beranda</a>
+             ·  <a href="privacy.html">Privasi</a>
+             ·  <a href="terms.html">Ketentuan</a>
+</div>
+</footer>
+<script src="config.js"></script>
+<script src="store-utils.js"></script>
+<script>
         function applyToolsLang() {
             const isEn = window.HeraStore && HeraStore.getLang() === "en";
             document.documentElement.lang = isEn ? "en" : "id";
@@ -368,7 +360,7 @@
         applyToolsLang();
 
     </script>
-    <script>
+<script>
         document.querySelectorAll('#filterBar .chip').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('#filterBar .chip').forEach(b => b.classList.remove('active'));
@@ -380,6 +372,6 @@
             });
         });
     </script>
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

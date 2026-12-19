@@ -1,17 +1,15 @@
 <!DOCTYPE html>
-<html lang="id">
 
+<html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Heraclaus | Addon Changelog</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Heraclaus | Addon Changelog</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+<style>
         :root {
             --bg-base: #050505;
             --bg-surface: #0a0a0a;
@@ -532,96 +530,82 @@
         .changelog-rich-body li { margin: .3rem 0; }
 
     </style>
-    <script src="config.js"></script>
-    <script src="rich-text.js"></script>
-    <link rel="stylesheet" href="rich-text.css">
-</head>
-
+<script src="config.js"></script>
+<script src="rich-text.js"></script>
+<link href="rich-text.css" rel="stylesheet"/>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body class="lang-id">
-    <div class="ambient-bg">
-        <div class="blob blob-1"></div>
-        <div class="blob blob-2"></div>
-    </div>
-
-    <header class="app-bar">
-        <div class="container flex justify-between items-center w-full">
-            <a href="index.html" class="font-outfit"
-                style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none;">
-                <i class="fa-solid fa-code text-gradient mr-1"></i> Heraclaus
-                <span style="color: var(--text-muted); font-weight: 500; font-size: 0.85rem; font-family: 'Inter';"
-                    class="desktop-only">
+<div class="ambient-bg">
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+</div>
+<header class="app-bar">
+<div class="container flex justify-between items-center w-full">
+<a class="font-outfit" href="index.html" style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none;">
+<i class="fa-solid fa-code text-gradient mr-1"></i> Heraclaus
+                <span class="desktop-only" style="color: var(--text-muted); font-weight: 500; font-size: 0.85rem; font-family: 'Inter';">
                     | <span class="lang-en">Global Changelog</span><span class="lang-id">Riwayat Pembaruan</span>
-                </span>
-            </a>
-
-            <button onclick="toggleLang()" class="lang-toggle" title="Change Language">
-                <i class="fa-solid fa-globe"></i>
-                <span class="lang-en">ID</span>
-                <span class="lang-id">EN</span>
-            </button>
-        </div>
-    </header>
-
-    <main class="container main-content">
-        <div id="changelog-scope" style="font-size:.78rem;color:var(--text-muted);margin:0 0 .65rem;display:none;"></div>
-        <section class="changelog-toolbar" aria-label="Changelog search and filters">
-            <div class="search-wrapper changelog-search">
-                <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
-                <input type="search" id="search-input" class="search-input" autocomplete="off"
-                    placeholder="Search versions, features, or fixes..." aria-label="Search changelog">
-                <button type="button" class="search-clear-btn" id="changelog-search-clear" aria-label="Clear search" title="Clear search"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="changelog-filter-panel">
-                <div class="filter-panel-head">
-                    <div class="filter-panel-title"><i class="fa-solid fa-sliders"></i><span class="lang-en">Filter updates</span><span class="lang-id">Filter pembaruan</span></div>
-                    <span class="filter-panel-hint"><span class="lang-en">Narrow releases by product, category, version, or date</span><span class="lang-id">Saring rilis berdasarkan produk, kategori, versi, atau tanggal</span></span>
-                </div>
-                <div class="changelog-filter-grid">
-                    <div class="filter-field"><label for="filter-product"><span class="lang-en">Product</span><span class="lang-id">Produk</span></label><select class="filter-control" id="filter-product"><option value="">All products</option></select></div>
-                    <div class="filter-field"><label for="filter-category"><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label><select class="filter-control" id="filter-category"><option value="">All categories</option></select></div>
-                    <div class="filter-field"><label for="filter-mc-version"><span class="lang-en">Minecraft version</span><span class="lang-id">Versi Minecraft</span></label><select class="filter-control" id="filter-mc-version"><option value="">All versions</option></select></div>
-                    <div class="filter-field"><label for="filter-date-from"><span class="lang-en">From date</span><span class="lang-id">Dari tanggal</span></label><input class="filter-control" type="date" id="filter-date-from"></div>
-                    <div class="filter-field"><label for="filter-date-to"><span class="lang-en">To date</span><span class="lang-id">Sampai tanggal</span></label><input class="filter-control" type="date" id="filter-date-to"></div>
-                    <div class="filter-field"><label for="filter-sort"><span class="lang-en">Sort by date</span><span class="lang-id">Urutkan tanggal</span></label><select class="filter-control" id="filter-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div>
-                </div>
-                <div class="filter-actions">
-                    <div class="filter-count" id="changelog-result-count" aria-live="polite">0 updates</div>
-                    <button type="button" class="filter-reset" id="changelog-filter-reset"><i class="fa-solid fa-rotate-left"></i><span class="lang-en">Reset filters</span><span class="lang-id">Reset filter</span></button>
-                </div>
-            </div>
-        </section>
-        <div class="results-divider"><span class="lang-en">Release history</span><span class="lang-id">Riwayat rilis</span></div>
-
-        <div id="loading-state" class="state-container">
-            <span class="loader"></span>
-            <p style="color: var(--text-secondary); margin-top: 0.75rem; font-weight: 500; font-size: 0.8rem;"
-                id="loading-text">Connecting to database...</p>
-        </div>
-
-        <div id="empty-state" class="hidden state-container">
-            <div class="state-icon"><i class="fa-regular fa-folder-open"></i></div>
-            <p class="font-outfit" style="font-size: 1.1rem; font-weight: 600; color: var(--text-primary);"
-                id="empty-title">No history found</p>
-            <p style="color: var(--text-muted); margin-top: 0.25rem; font-size: 0.8rem;" id="empty-msg"></p>
-        </div>
-
-        <div id="changelog-container"></div>
-    </main>
-
-    <footer>
-        <div class="container">
-            <div class="social-links">
-                <a href="https://www.youtube.com/@heraclaus" target="_blank"><i class="fa-brands fa-youtube"></i></a>
-                <a href="https://discord.gg/xQStZUvukS" target="_blank"><i class="fa-brands fa-discord"></i></a>
-            </div>
-            <p>© 2026 Heraclaus.
+</span>
+</a>
+<button class="lang-toggle" onclick="toggleLang()" title="Change Language">
+<i class="fa-solid fa-globe"></i>
+<span class="lang-en">ID</span>
+<span class="lang-id">EN</span>
+</button>
+</div>
+</header>
+<main class="container main-content">
+<div id="changelog-scope" style="font-size:.78rem;color:var(--text-muted);margin:0 0 .65rem;display:none;"></div>
+<section aria-label="Changelog search and filters" class="changelog-toolbar">
+<div class="search-wrapper changelog-search">
+<i aria-hidden="true" class="fa-solid fa-magnifying-glass search-icon"></i>
+<input aria-label="Search changelog" autocomplete="off" class="search-input" id="search-input" placeholder="Search versions, features, or fixes..." type="search"/>
+<button aria-label="Clear search" class="search-clear-btn" id="changelog-search-clear" title="Clear search" type="button"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<div class="changelog-filter-panel">
+<div class="filter-panel-head">
+<div class="filter-panel-title"><i class="fa-solid fa-sliders"></i><span class="lang-en">Filter updates</span><span class="lang-id">Filter pembaruan</span></div>
+<span class="filter-panel-hint"><span class="lang-en">Narrow releases by product, category, version, or date</span><span class="lang-id">Saring rilis berdasarkan produk, kategori, versi, atau tanggal</span></span>
+</div>
+<div class="changelog-filter-grid">
+<div class="filter-field"><label for="filter-product"><span class="lang-en">Product</span><span class="lang-id">Produk</span></label><select class="filter-control hera-select" id="filter-product"><option value="">All products</option></select></div>
+<div class="filter-field"><label for="filter-category"><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label><select class="filter-control hera-select" id="filter-category"><option value="">All categories</option></select></div>
+<div class="filter-field"><label for="filter-mc-version"><span class="lang-en">Minecraft version</span><span class="lang-id">Versi Minecraft</span></label><select class="filter-control hera-select" id="filter-mc-version"><option value="">All versions</option></select></div>
+<div class="filter-field"><label for="filter-date-from"><span class="lang-en">From date</span><span class="lang-id">Dari tanggal</span></label><input class="filter-control" id="filter-date-from" type="date"/></div>
+<div class="filter-field"><label for="filter-date-to"><span class="lang-en">To date</span><span class="lang-id">Sampai tanggal</span></label><input class="filter-control" id="filter-date-to" type="date"/></div>
+<div class="filter-field"><label for="filter-sort"><span class="lang-en">Sort by date</span><span class="lang-id">Urutkan tanggal</span></label><select class="filter-control hera-select" id="filter-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div>
+</div>
+<div class="filter-actions">
+<div aria-live="polite" class="filter-count" id="changelog-result-count">0 updates</div>
+<button class="filter-reset" id="changelog-filter-reset" type="button"><i class="fa-solid fa-rotate-left"></i><span class="lang-en">Reset filters</span><span class="lang-id">Reset filter</span></button>
+</div>
+</div>
+</section>
+<div class="results-divider"><span class="lang-en">Release history</span><span class="lang-id">Riwayat rilis</span></div>
+<div class="state-container" id="loading-state">
+<span class="loader"></span>
+<p id="loading-text" style="color: var(--text-secondary); margin-top: 0.75rem; font-weight: 500; font-size: 0.8rem;">Connecting to database...</p>
+</div>
+<div class="hidden state-container" id="empty-state">
+<div class="state-icon"><i class="fa-regular fa-folder-open"></i></div>
+<p class="font-outfit" id="empty-title" style="font-size: 1.1rem; font-weight: 600; color: var(--text-primary);">No history found</p>
+<p id="empty-msg" style="color: var(--text-muted); margin-top: 0.25rem; font-size: 0.8rem;"></p>
+</div>
+<div id="changelog-container"></div>
+</main>
+<footer>
+<div class="container">
+<div class="social-links">
+<a href="https://www.youtube.com/@heraclaus" target="_blank"><i class="fa-brands fa-youtube"></i></a>
+<a href="https://discord.gg/xQStZUvukS" target="_blank"><i class="fa-brands fa-discord"></i></a>
+</div>
+<p>© 2026 Heraclaus.
                 <span class="lang-en">Not associated with Mojang or Microsoft.</span>
-                <span class="lang-id">Tidak berafiliasi dengan Mojang atau Microsoft.</span>
-            </p>
-        </div>
-    </footer>
-
-    <script>
+<span class="lang-id">Tidak berafiliasi dengan Mojang atau Microsoft.</span>
+</p>
+</div>
+</footer>
+<script>
         document.addEventListener('contextmenu', e => { if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
         document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
         if (window.location.protocol.startsWith('http')) {
@@ -704,12 +688,23 @@
 
         function localizedAddonName(log) {
             const isEn = document.body.classList.contains('lang-en');
-            return String(isEn ? (log.addonTitleEn ?? '') : (log.addonTitleId ?? '')).trim() || String(log.addonTitle || log.addonId || 'Addon');
+            const localizedKey = isEn ? 'addonTitleEn' : 'addonTitleId';
+            if (Object.prototype.hasOwnProperty.call(log, localizedKey)) return String(log[localizedKey] ?? '').trim();
+            // Legacy rows without language-specific fields keep their original label.
+            return String(log.addonTitle || log.addonId || 'Addon').trim();
         }
 
         function localizedCategory(category) {
             const raw = String(category || 'Addon');
-            const translations = { 'cosmetic': ['Cosmetic', 'Kosmetik'], 'texture': ['Texture', 'Tekstur'], 'world': ['World', 'Dunia'], 'tool': ['Tool', 'Alat'], 'map': ['Map', 'Peta'], 'other': ['Other', 'Lainnya'], 'sound': ['Sound', 'Audio'], 'ui': ['UI', 'Antarmuka'] };
+            const translations = {
+                'script': ['Script', 'Script'], 'addon': ['Addon', 'Addon'],
+                'cosmetic': ['Cosmetic', 'Kosmetik'], 'texture': ['Texture', 'Tekstur'],
+                'world': ['World', 'Dunia'], 'behavior pack': ['Behavior Pack', 'Behavior Pack'],
+                'resource pack': ['Resource Pack', 'Resource Pack'], 'tool': ['Tool', 'Alat'],
+                'map': ['Map', 'Peta'], 'skin': ['Skin', 'Skin'], 'shader': ['Shader', 'Shader'],
+                'other': ['Other', 'Lainnya'], 'sound': ['Sound', 'Audio'],
+                'ui': ['UI', 'Antarmuka'], 'template': ['Template', 'Template']
+            };
             const pair = translations[raw.toLowerCase()];
             return pair ? t(pair[0], pair[1]) : raw;
         }
@@ -780,7 +775,8 @@
         document.addEventListener("DOMContentLoaded", () => {
             let savedLang = 'id';
             try { savedLang = localStorage.getItem('heraclaus_lang') || 'id'; } catch (e) { }
-            document.body.className = `lang-${savedLang === 'en' ? 'en' : 'id'}`;
+            document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add("lang-" + (savedLang === "en" ? "en" : "id"));
             updateDynamicTexts();
             attachFilterEvents();
 
@@ -912,7 +908,6 @@
             });
         }
     </script>
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
-
 </html>

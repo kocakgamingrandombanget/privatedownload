@@ -1,16 +1,15 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio | Heraclaus Web Studio</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Portfolio | Heraclaus Web Studio</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+<style>
         :root {
             --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03); --bg-card-hover: rgba(255, 255, 255, 0.05);
             --border-light: rgba(255, 255, 255, 0.08); --border-highlight: rgba(255, 255, 255, 0.15);
@@ -138,287 +137,264 @@
         .toast.error { background: rgba(244, 63, 94, 0.95); }
         .toast.show { transform: translateY(0); opacity: 1; }
     </style>
-    <script src="config.js"></script>
-</head>
+<script src="config.js"></script>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body class="lang-id">
-
-    <div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
-    <div id="toast-container"></div>
-
-    <nav class="navbar" id="navbar">
-        <div class="container flex justify-between items-center w-full">
-            <a href="web-service.html" class="font-outfit" style="font-size: 1.2rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
-                <i class="fa-solid fa-code text-gradient mr-2"></i> Heraclaus <span class="desktop-only" style="color: var(--text-muted); font-weight: 500; font-family: 'Inter'; font-size: 0.9rem; margin-left: 0.3rem;">| Web Studio</span>
-            </a>
-
-            <div class="nav-actions">
-                <button id="open-admin-btn" class="nav-btn" title="Admin Login" style="color: #f59e0b; border-color: rgba(245, 158, 11, 0.3); background: rgba(245, 158, 11, 0.05);">
-                    <i class="fa-solid fa-shield-halved"></i>
-                    <span class="desktop-only" style="font-size: 0.75rem;">Admin</span>
-                </button>
-
-                <button onclick="toggleLang()" class="nav-btn lang-toggle" title="Change Language">
-                    <i class="fa-solid fa-globe"></i>
-                    <span class="lang-en">ID</span>
-                    <span class="lang-id">EN</span>
-                </button>
-                <a href="web-service.html" class="nav-btn">
-                    <i class="fa-solid fa-arrow-left"></i>
-                    <span class="desktop-only">
-                        <span class="lang-en">Back to Services</span>
-                        <span class="lang-id">Kembali ke Layanan</span>
-                    </span>
-                </a>
-            </div>
-        </div>
-    </nav>
-
-    <main class="main-content">
-        <div class="container">
-            <div class="text-center">
-                <span class="badge-hero">
-                    <i class="fa-solid fa-images"></i>
-                    <span class="lang-en">Project Showcase</span>
-                    <span class="lang-id">Etalase Proyek</span>
-                </span>
-                <h1>
-                    <span class="lang-en">Our <span class="text-gradient">Portfolio.</span></span>
-                    <span class="lang-id">Katalog <span class="text-gradient">Portofolio.</span></span>
-                </h1>
-                <p style="max-width: 36rem; margin: 1rem auto 0;">
-                    <span class="lang-en">Explore a collection of premium websites and dynamic web applications we have crafted with passion and precision.</span>
-                    <span class="lang-id">Jelajahi koleksi website premium dan aplikasi web dinamis yang telah kami rancang dengan penuh dedikasi.</span>
-                </p>
-            </div>
-
-            <div class="filter-container" id="filter-buttons">
-                <button class="filter-btn active" data-filter="all">
-                    <span class="lang-en">All Projects</span><span class="lang-id">Semua Proyek</span>
-                </button>
-                <button class="filter-btn" data-filter="landingpage"><span class="lang-en">Landing Page</span><span class="lang-id">Halaman Landing</span></button>
-                <button class="filter-btn" data-filter="webapp"><span class="lang-en">Web App</span><span class="lang-id">Aplikasi Web</span></button>
-                <button class="filter-btn" data-filter="custom"><span class="lang-en">Enterprise / Custom</span><span class="lang-id">Enterprise / Kustom</span></button>
-            </div>
-
-            <div class="portfolio-grid" id="portfolio-grid">
-                <div class="empty-state">
-                    <i class="fa-solid fa-circle-notch fa-spin"></i>
-                    <p style="margin-top: 1rem;" class="lang-en">Connecting to database...</p>
-                    <p style="margin-top: 1rem;" class="lang-id">Menghubungkan ke database...</p>
-                </div>
-            </div>
-        </div>
-    </main>
-
-    <footer>
-        <div class="container">
-            <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 0.5rem;">
-                <i class="fa-solid fa-code text-gradient" style="font-size: 1rem;"></i>
-                <span class="font-outfit" style="color: #fff; font-size: 1rem; font-weight: 700;">Heraclaus Web Studio</span>
-            </div>
-            <p>© 2026 Heraclaus. <span class="lang-en">Crafted with precision.</span><span class="lang-id">Dibuat dengan presisi.</span></p>
-        </div>
-    </footer>
-
-    <div class="modal-overlay" id="login-modal">
-        <div class="modal-card">
-            <div class="modal-header">
-                <h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
-                    <i class="fa-solid fa-shield-halved text-gradient" style="margin-right: 0.5rem;"></i>
-                    <span class="lang-en">Master Panel</span><span class="lang-id">Panel Master</span>
-                </h2>
-                <button class="btn-icon danger" onclick="closeModal('login-modal')"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="modal-body">
-                <p style="text-align:center; color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.85rem;">
-                    <span class="lang-en">Restricted access. Authentication required.</span>
-                    <span class="lang-id">Akses terbatas. Otentikasi keamanan diperlukan.</span>
-                </p>
-                <form id="admin-login-form">
-                    <div class="form-group">
-                        <label><span class="lang-en">Master Password</span><span class="lang-id">Kata Sandi Master</span></label>
-                        <div class="pwd-wrapper">
-                            <input type="password" id="admin-key" required placeholder="Enter password...">
-                            <i class="fa-solid fa-eye pwd-toggle" onclick="togglePassword('admin-key', this)"></i>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn-admin" id="btn-admin-login">
-                        <i class="fa-solid fa-unlock-keyhole"></i>
-                        <span class="lang-en">Authenticate</span><span class="lang-id">Otentikasi</span>
-                    </button>
-                    <div id="admin-login-msg" class="msg-box"></div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="modal-overlay" id="dashboard-modal">
-        <div class="modal-card large">
-            <div class="modal-header">
-                <h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
-                    <i class="fa-solid fa-laptop-code text-gradient" style="margin-right: 0.5rem;"></i>
-                    <span class="lang-en">Manage Portfolio</span><span class="lang-id">Kelola Portofolio</span>
-                </h2>
-                <div style="display: flex; gap: 0.5rem;">
-                    <button class="btn-icon" onclick="adminLogout()" title="Logout" style="border-color: rgba(244,63,94,0.3); color: var(--accent-danger);"><i class="fa-solid fa-right-from-bracket"></i></button>
-                    <button class="btn-icon danger" onclick="closeModal('dashboard-modal')"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-            </div>
-            <div class="modal-body">
-                <div class="admin-grid">
-                    <div style="background: rgba(255,255,255,0.02); padding: 1.25rem; border-radius: 12px; border: 1px solid var(--border-light);">
-                        <h3 class="font-outfit" style="font-size: 1.1rem; color: #fff; margin-bottom: 1rem; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
-                            <i class="fa-solid fa-plus text-gradient" style="margin-right: 0.4rem;"></i>
-                            <span class="lang-en">Add New Project</span><span class="lang-id">Tambah Proyek Baru</span>
-                        </h3>
-                        <form id="add-project-form">
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                                <div class="form-group">
-                                    <label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
-                                    <select id="p-category" required>
-                                        <option value="landingpage" style="color:#000;" data-en="Landing Page" data-id="Halaman Landing">Landing Page</option>
-                                        <option value="webapp" style="color:#000;" data-en="Web App" data-id="Aplikasi Web">Web App</option>
-                                        <option value="custom" style="color:#000;" data-en="Enterprise / Custom" data-id="Enterprise / Kustom">Enterprise / Custom</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label><span class="lang-en">Target Link</span><span class="lang-id">Tautan Web</span></label>
-                                    <input type="url" id="p-link" required placeholder="https://...">
-                                </div>
-                            </div>
-
-                            <div class="form-group">
-                                <label><span class="lang-en">Image URL (Cover)</span><span class="lang-id">URL Gambar (Cover)</span></label>
-                                <input type="url" id="p-image" required placeholder="https://images.unsplash.com/...">
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                                <div class="form-group">
-                                    <label><span class="lang-en">Title (English)</span><span class="lang-id">Judul (Inggris)</span></label>
-                                    <input type="text" id="p-title-en" required>
-                                </div>
-                                <div class="form-group">
-                                    <label><span class="lang-en">Title (Indonesia)</span><span class="lang-id">Judul (Indo)</span></label>
-                                    <input type="text" id="p-title-id" required>
-                                </div>
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                                <div class="form-group">
-                                    <label><span class="lang-en">Desc (English)</span><span class="lang-id">Deskripsi (Inggris)</span></label>
-                                    <textarea id="p-desc-en" required rows="2"></textarea>
-                                </div>
-                                <div class="form-group">
-                                    <label><span class="lang-en">Desc (Indonesia)</span><span class="lang-id">Deskripsi (Indo)</span></label>
-                                    <textarea id="p-desc-id" required rows="2"></textarea>
-                                </div>
-                            </div>
-
-                            <div class="form-group">
-                                <label><span class="lang-en">Tags (Comma Separated)</span><span class="lang-id">Tags (Pisahkan Koma)</span></label>
-                                <input type="text" id="p-tags" required placeholder="e.g., Web App, Database, React">
-                            </div>
-
-                            <button type="submit" class="btn-admin" id="btn-save-project">
-                                <i class="fa-solid fa-cloud-arrow-up"></i>
-                                <span class="lang-en">Upload Project</span><span class="lang-id">Unggah Proyek</span>
-                            </button>
-                        </form>
-                    </div>
-
-                    <div style="background: rgba(255,255,255,0.02); padding: 1.25rem; border-radius: 12px; border: 1px solid var(--border-light); display: flex; flex-direction: column;">
-                        <h3 class="font-outfit" style="font-size: 1.1rem; color: #fff; margin-bottom: 1rem; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
-                            <i class="fa-solid fa-list-check text-gradient" style="margin-right: 0.4rem;"></i>
-                            <span class="lang-en">Existing Projects</span><span class="lang-id">Daftar Proyek</span>
-                        </h3>
-                        <div style="overflow-y: auto; flex-grow: 1; max-height: 400px; padding-right: 0.5rem;">
-                            <table class="admin-table" id="admin-portfolio-table">
-                                <thead>
-                                    <tr>
-                                        <th><span class="lang-en">Project Name</span><span class="lang-id">Nama Proyek</span></th>
-                                        <th><span class="lang-en">Category</span><span class="lang-id">Kategori</span></th>
-                                        <th style="text-align: right;"><span class="lang-en">Action</span><span class="lang-id">Aksi</span></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="modal-overlay" id="edit-project-modal">
-        <div class="modal-card">
-            <div class="modal-header">
-                <h2 class="font-outfit" style="margin: 0; font-size: 1.1rem; color: #fff;">
-                    <i class="fa-solid fa-pen-to-square text-gradient" style="margin-right: 0.4rem;"></i>
-                    <span class="lang-en">Edit Project</span><span class="lang-id">Edit Proyek</span>
-                </h2>
-                <button class="btn-icon danger" onclick="closeModal('edit-project-modal')" style="border: none;"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="modal-body">
-                <form id="edit-project-form">
-                    <input type="hidden" id="ep-id">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                        <div class="form-group">
-                            <label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
-                            <select id="ep-category" required>
-                                <option value="landingpage" style="color:#000;" data-en="Landing Page" data-id="Halaman Landing">Landing Page</option>
-                                <option value="webapp" style="color:#000;" data-en="Web App" data-id="Aplikasi Web">Web App</option>
-                                <option value="custom" style="color:#000;" data-en="Enterprise / Custom" data-id="Enterprise / Kustom">Enterprise / Custom</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label><span class="lang-en">Target Link</span><span class="lang-id">Tautan Web</span></label>
-                            <input type="url" id="ep-link" required>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label><span class="lang-en">Image URL (Cover)</span><span class="lang-id">URL Gambar (Cover)</span></label>
-                        <input type="url" id="ep-image" required>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                        <div class="form-group">
-                            <label><span class="lang-en">Title (English)</span><span class="lang-id">Judul (Inggris)</span></label>
-                            <input type="text" id="ep-title-en" required>
-                        </div>
-                        <div class="form-group">
-                            <label><span class="lang-en">Title (Indonesia)</span><span class="lang-id">Judul (Indo)</span></label>
-                            <input type="text" id="ep-title-id" required>
-                        </div>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                        <div class="form-group">
-                            <label><span class="lang-en">Desc (English)</span><span class="lang-id">Deskripsi (Inggris)</span></label>
-                            <textarea id="ep-desc-en" required rows="2"></textarea>
-                        </div>
-                        <div class="form-group">
-                            <label><span class="lang-en">Desc (Indonesia)</span><span class="lang-id">Deskripsi (Indo)</span></label>
-                            <textarea id="ep-desc-id" required rows="2"></textarea>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label><span class="lang-en">Tags (Comma Separated)</span><span class="lang-id">Tags (Pisahkan Koma)</span></label>
-                        <input type="text" id="ep-tags" required>
-                    </div>
-
-                    <button type="submit" class="btn-admin" id="btn-save-edit-project" style="margin-top: 0.5rem;">
-                        <i class="fa-solid fa-floppy-disk"></i>
-                        <span class="lang-en">Save Changes</span><span class="lang-id">Simpan Perubahan</span>
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <script>
+<div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
+<div id="toast-container"></div>
+<nav class="navbar" id="navbar">
+<div class="container flex justify-between items-center w-full">
+<a class="font-outfit" href="web-service.html" style="font-size: 1.2rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
+<i class="fa-solid fa-code text-gradient mr-2"></i> Heraclaus <span class="desktop-only" style="color: var(--text-muted); font-weight: 500; font-family: 'Inter'; font-size: 0.9rem; margin-left: 0.3rem;">| Web Studio</span>
+</a>
+<div class="nav-actions">
+<button class="nav-btn" id="open-admin-btn" style="color: #f59e0b; border-color: rgba(245, 158, 11, 0.3); background: rgba(245, 158, 11, 0.05);" title="Admin Login">
+<i class="fa-solid fa-shield-halved"></i>
+<span class="desktop-only" style="font-size: 0.75rem;">Admin</span>
+</button>
+<button class="nav-btn lang-toggle" onclick="toggleLang()" title="Change Language">
+<i class="fa-solid fa-globe"></i>
+<span class="lang-en">ID</span>
+<span class="lang-id">EN</span>
+</button>
+<a class="nav-btn" href="web-service.html">
+<i class="fa-solid fa-arrow-left"></i>
+<span class="desktop-only">
+<span class="lang-en">Back to Services</span>
+<span class="lang-id">Kembali ke Layanan</span>
+</span>
+</a>
+</div>
+</div>
+</nav>
+<main class="main-content">
+<div class="container">
+<div class="text-center">
+<span class="badge-hero">
+<i class="fa-solid fa-images"></i>
+<span class="lang-en">Project Showcase</span>
+<span class="lang-id">Etalase Proyek</span>
+</span>
+<h1>
+<span class="lang-en">Our <span class="text-gradient">Portfolio.</span></span>
+<span class="lang-id">Katalog <span class="text-gradient">Portofolio.</span></span>
+</h1>
+<p style="max-width: 36rem; margin: 1rem auto 0;">
+<span class="lang-en">Explore a collection of premium websites and dynamic web applications we have crafted with passion and precision.</span>
+<span class="lang-id">Jelajahi koleksi website premium dan aplikasi web dinamis yang telah kami rancang dengan penuh dedikasi.</span>
+</p>
+</div>
+<div class="filter-container" id="filter-buttons">
+<button class="filter-btn active" data-filter="all">
+<span class="lang-en">All Projects</span><span class="lang-id">Semua Proyek</span>
+</button>
+<button class="filter-btn" data-filter="landingpage"><span class="lang-en">Landing Page</span><span class="lang-id">Halaman Landing</span></button>
+<button class="filter-btn" data-filter="webapp"><span class="lang-en">Web App</span><span class="lang-id">Aplikasi Web</span></button>
+<button class="filter-btn" data-filter="custom"><span class="lang-en">Enterprise / Custom</span><span class="lang-id">Enterprise / Kustom</span></button>
+</div>
+<div class="portfolio-grid" id="portfolio-grid">
+<div class="empty-state">
+<i class="fa-solid fa-circle-notch fa-spin"></i>
+<p class="lang-en" style="margin-top: 1rem;">Connecting to database...</p>
+<p class="lang-id" style="margin-top: 1rem;">Menghubungkan ke database...</p>
+</div>
+</div>
+</div>
+</main>
+<footer>
+<div class="container">
+<div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+<i class="fa-solid fa-code text-gradient" style="font-size: 1rem;"></i>
+<span class="font-outfit" style="color: #fff; font-size: 1rem; font-weight: 700;">Heraclaus Web Studio</span>
+</div>
+<p>© 2026 Heraclaus. <span class="lang-en">Crafted with precision.</span><span class="lang-id">Dibuat dengan presisi.</span></p>
+</div>
+</footer>
+<div class="modal-overlay" id="login-modal">
+<div class="modal-card">
+<div class="modal-header">
+<h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
+<i class="fa-solid fa-shield-halved text-gradient" style="margin-right: 0.5rem;"></i>
+<span class="lang-en">Master Panel</span><span class="lang-id">Panel Master</span>
+</h2>
+<button class="btn-icon danger" onclick="closeModal('login-modal')"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<div class="modal-body">
+<p style="text-align:center; color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.85rem;">
+<span class="lang-en">Restricted access. Authentication required.</span>
+<span class="lang-id">Akses terbatas. Otentikasi keamanan diperlukan.</span>
+</p>
+<form id="admin-login-form">
+<div class="form-group">
+<label><span class="lang-en">Master Password</span><span class="lang-id">Kata Sandi Master</span></label>
+<div class="pwd-wrapper">
+<input id="admin-key" placeholder="Enter password..." required="" type="password"/>
+<i class="fa-solid fa-eye pwd-toggle" onclick="togglePassword('admin-key', this)"></i>
+</div>
+</div>
+<button class="btn-admin" id="btn-admin-login" type="submit">
+<i class="fa-solid fa-unlock-keyhole"></i>
+<span class="lang-en">Authenticate</span><span class="lang-id">Otentikasi</span>
+</button>
+<div class="msg-box" id="admin-login-msg"></div>
+</form>
+</div>
+</div>
+</div>
+<div class="modal-overlay" id="dashboard-modal">
+<div class="modal-card large">
+<div class="modal-header">
+<h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
+<i class="fa-solid fa-laptop-code text-gradient" style="margin-right: 0.5rem;"></i>
+<span class="lang-en">Manage Portfolio</span><span class="lang-id">Kelola Portofolio</span>
+</h2>
+<div style="display: flex; gap: 0.5rem;">
+<button class="btn-icon" onclick="adminLogout()" style="border-color: rgba(244,63,94,0.3); color: var(--accent-danger);" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+<button class="btn-icon danger" onclick="closeModal('dashboard-modal')"><i class="fa-solid fa-xmark"></i></button>
+</div>
+</div>
+<div class="modal-body">
+<div class="admin-grid">
+<div style="background: rgba(255,255,255,0.02); padding: 1.25rem; border-radius: 12px; border: 1px solid var(--border-light);">
+<h3 class="font-outfit" style="font-size: 1.1rem; color: #fff; margin-bottom: 1rem; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
+<i class="fa-solid fa-plus text-gradient" style="margin-right: 0.4rem;"></i>
+<span class="lang-en">Add New Project</span><span class="lang-id">Tambah Proyek Baru</span>
+</h3>
+<form id="add-project-form">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+<div class="form-group">
+<label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
+<select class="hera-select" id="p-category" required="">
+<option data-en="Landing Page" data-id="Halaman Landing" value="landingpage">Landing Page</option>
+<option data-en="Web App" data-id="Aplikasi Web" value="webapp">Web App</option>
+<option data-en="Enterprise / Custom" data-id="Enterprise / Kustom" value="custom">Enterprise / Custom</option>
+</select>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Target Link</span><span class="lang-id">Tautan Web</span></label>
+<input id="p-link" placeholder="https://..." required="" type="url"/>
+</div>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Image URL (Cover)</span><span class="lang-id">URL Gambar (Cover)</span></label>
+<input id="p-image" placeholder="https://images.unsplash.com/..." required="" type="url"/>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+<div class="form-group">
+<label><span class="lang-en">Title (English)</span><span class="lang-id">Judul (Inggris)</span></label>
+<input id="p-title-en" required="" type="text"/>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Title (Indonesia)</span><span class="lang-id">Judul (Indo)</span></label>
+<input id="p-title-id" required="" type="text"/>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+<div class="form-group">
+<label><span class="lang-en">Desc (English)</span><span class="lang-id">Deskripsi (Inggris)</span></label>
+<textarea id="p-desc-en" required="" rows="2"></textarea>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Desc (Indonesia)</span><span class="lang-id">Deskripsi (Indo)</span></label>
+<textarea id="p-desc-id" required="" rows="2"></textarea>
+</div>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Tags (Comma Separated)</span><span class="lang-id">Tags (Pisahkan Koma)</span></label>
+<input id="p-tags" placeholder="e.g., Web App, Database, React" required="" type="text"/>
+</div>
+<button class="btn-admin" id="btn-save-project" type="submit">
+<i class="fa-solid fa-cloud-arrow-up"></i>
+<span class="lang-en">Upload Project</span><span class="lang-id">Unggah Proyek</span>
+</button>
+</form>
+</div>
+<div style="background: rgba(255,255,255,0.02); padding: 1.25rem; border-radius: 12px; border: 1px solid var(--border-light); display: flex; flex-direction: column;">
+<h3 class="font-outfit" style="font-size: 1.1rem; color: #fff; margin-bottom: 1rem; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
+<i class="fa-solid fa-list-check text-gradient" style="margin-right: 0.4rem;"></i>
+<span class="lang-en">Existing Projects</span><span class="lang-id">Daftar Proyek</span>
+</h3>
+<div style="overflow-y: auto; flex-grow: 1; max-height: 400px; padding-right: 0.5rem;">
+<table class="admin-table" id="admin-portfolio-table">
+<thead>
+<tr>
+<th><span class="lang-en">Project Name</span><span class="lang-id">Nama Proyek</span></th>
+<th><span class="lang-en">Category</span><span class="lang-id">Kategori</span></th>
+<th style="text-align: right;"><span class="lang-en">Action</span><span class="lang-id">Aksi</span></th>
+</tr>
+</thead>
+<tbody>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-overlay" id="edit-project-modal">
+<div class="modal-card">
+<div class="modal-header">
+<h2 class="font-outfit" style="margin: 0; font-size: 1.1rem; color: #fff;">
+<i class="fa-solid fa-pen-to-square text-gradient" style="margin-right: 0.4rem;"></i>
+<span class="lang-en">Edit Project</span><span class="lang-id">Edit Proyek</span>
+</h2>
+<button class="btn-icon danger" onclick="closeModal('edit-project-modal')" style="border: none;"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<div class="modal-body">
+<form id="edit-project-form">
+<input id="ep-id" type="hidden"/>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+<div class="form-group">
+<label><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label>
+<select class="hera-select" id="ep-category" required="">
+<option data-en="Landing Page" data-id="Halaman Landing" value="landingpage">Landing Page</option>
+<option data-en="Web App" data-id="Aplikasi Web" value="webapp">Web App</option>
+<option data-en="Enterprise / Custom" data-id="Enterprise / Kustom" value="custom">Enterprise / Custom</option>
+</select>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Target Link</span><span class="lang-id">Tautan Web</span></label>
+<input id="ep-link" required="" type="url"/>
+</div>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Image URL (Cover)</span><span class="lang-id">URL Gambar (Cover)</span></label>
+<input id="ep-image" required="" type="url"/>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+<div class="form-group">
+<label><span class="lang-en">Title (English)</span><span class="lang-id">Judul (Inggris)</span></label>
+<input id="ep-title-en" required="" type="text"/>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Title (Indonesia)</span><span class="lang-id">Judul (Indo)</span></label>
+<input id="ep-title-id" required="" type="text"/>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+<div class="form-group">
+<label><span class="lang-en">Desc (English)</span><span class="lang-id">Deskripsi (Inggris)</span></label>
+<textarea id="ep-desc-en" required="" rows="2"></textarea>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Desc (Indonesia)</span><span class="lang-id">Deskripsi (Indo)</span></label>
+<textarea id="ep-desc-id" required="" rows="2"></textarea>
+</div>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Tags (Comma Separated)</span><span class="lang-id">Tags (Pisahkan Koma)</span></label>
+<input id="ep-tags" required="" type="text"/>
+</div>
+<button class="btn-admin" id="btn-save-edit-project" style="margin-top: 0.5rem;" type="submit">
+<i class="fa-solid fa-floppy-disk"></i>
+<span class="lang-en">Save Changes</span><span class="lang-id">Simpan Perubahan</span>
+</button>
+</form>
+</div>
+</div>
+</div>
+<script>
         document.addEventListener('contextmenu', e => { if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
         document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
         if (window.location.protocol.startsWith('http')) {
@@ -773,7 +749,8 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             const savedLang = localStorage.getItem('heraclaus_lang') || 'id';
-            document.body.className = `lang-${savedLang}`;
+            document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add("lang-" + (savedLang === "en" ? "en" : "id"));
             updatePortfolioSelectTexts();
             fetchPortfolioData();
 
@@ -787,6 +764,6 @@
             });
         });
     </script>
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

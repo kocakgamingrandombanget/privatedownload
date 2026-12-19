@@ -1,10 +1,11 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pixel Font Dictionary Builder Pro</title>
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Pixel Font Dictionary Builder Pro</title>
+<style>
         body {
             font-family: 'Segoe UI', sans-serif;
             background: #1e1e1e;
@@ -195,42 +196,38 @@
             box-sizing: border-box;
         }
     </style>
-</head>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body>
-    <button type="button" id="heraLangFab" class="lang-toggle-fab" onclick="heraToggleLangSync()" aria-label="Switch language">ID ⇄ EN</button>
-
-    <h2 style="margin-top: 0; display:flex; gap:14px; align-items:center; flex-wrap:wrap; justify-content:center;">
-        <span><span class="lang-id">🛠️ Pixel Font Dictionary Pro</span><span class="lang-en">🛠️ Pixel Font Dictionary Pro</span></span>
-    </h2>
-
-    <div class="container">
-        <div class="editor-panel">
-            <div class="char-menu" id="charMenu"></div>
-            <div class="header-input">
-                <span style="font-size: 14px; color: #aaa;"><span class="lang-id">Target Huruf:</span><span class="lang-en">Target Letter:</span></span>
-                <input type="text" id="charTarget" maxlength="1" value="A">
-            </div>
-            <div class="toolbar">
-                <button class="tool-btn" onclick="undo()" title="Shortcut: Ctrl + Z">↩️ <span class="lang-id">Urungkan</span><span class="lang-en">Undo</span></button>
-                <button class="tool-btn" onclick="redo()" title="Shortcut: Ctrl + Y">↪️ <span class="lang-id">Ulangi</span><span class="lang-en">Redo</span></button>
-            </div>
-            <div class="grid" id="pixelGrid" style="grid-template-columns: repeat(5, 40px);"></div>
-            <div class="btn-group">
-                <button class="action-btn clear-btn" onclick="clearGrid()"><span class="lang-id">Bersihkan</span><span class="lang-en">Clear</span></button>
-                <button class="action-btn save-btn" onclick="saveChar()"><span class="lang-id">Simpan ke Kamus ➔</span><span class="lang-en">Save to Dictionary ➔</span></button>
-            </div>
-        </div>
-
-        <div class="output-panel">
-            <h3>
-                <span class="lang-id">Hasil Kamus</span><span class="lang-en">Dictionary Output</span>
-                <button class="copy-btn" onclick="copyCode()" id="copyBtn">📋 <span class="lang-id">Salin Kode</span><span class="lang-en">Copy Code</span></button>
-            </h3>
-            <textarea id="outputCode" readonly>const fontDict = {
+<button aria-label="Switch language" class="lang-toggle-fab" id="heraLangFab" onclick="heraToggleLangSync()" type="button">ID ⇄ EN</button>
+<h2 style="margin-top: 0; display:flex; gap:14px; align-items:center; flex-wrap:wrap; justify-content:center;">
+<span><span class="lang-id">🛠️ Pixel Font Dictionary Pro</span><span class="lang-en">🛠️ Pixel Font Dictionary Pro</span></span>
+</h2>
+<div class="container">
+<div class="editor-panel">
+<div class="char-menu" id="charMenu"></div>
+<div class="header-input">
+<span style="font-size: 14px; color: #aaa;"><span class="lang-id">Target Huruf:</span><span class="lang-en">Target Letter:</span></span>
+<input id="charTarget" maxlength="1" type="text" value="A"/>
+</div>
+<div class="toolbar">
+<button class="tool-btn" onclick="undo()" title="Shortcut: Ctrl + Z">↩️ <span class="lang-id">Urungkan</span><span class="lang-en">Undo</span></button>
+<button class="tool-btn" onclick="redo()" title="Shortcut: Ctrl + Y">↪️ <span class="lang-id">Ulangi</span><span class="lang-en">Redo</span></button>
+</div>
+<div class="grid" id="pixelGrid" style="grid-template-columns: repeat(5, 40px);"></div>
+<div class="btn-group">
+<button class="action-btn clear-btn" onclick="clearGrid()"><span class="lang-id">Bersihkan</span><span class="lang-en">Clear</span></button>
+<button class="action-btn save-btn" onclick="saveChar()"><span class="lang-id">Simpan ke Kamus ➔</span><span class="lang-en">Save to Dictionary ➔</span></button>
+</div>
+</div>
+<div class="output-panel">
+<h3>
+<span class="lang-id">Hasil Kamus</span><span class="lang-en">Dictionary Output</span>
+<button class="copy-btn" id="copyBtn" onclick="copyCode()">📋 <span class="lang-id">Salin Kode</span><span class="lang-en">Copy Code</span></button>
+</h3>
+<textarea id="outputCode" readonly="">const fontDict = {
 };</textarea>
-        </div>
-    </div>
-
+</div>
+</div>
 <script>
     const width = 5;
     const height = 5;
@@ -467,8 +464,6 @@
 
     charTarget.dispatchEvent(new Event('input'));
 </script>
-
-
 <script>
     function heraToggleLangSync() {
         const current = arrayLang();
@@ -478,7 +473,6 @@
     }
     applyArrayLang();
 </script>
-
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

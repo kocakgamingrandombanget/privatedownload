@@ -1,16 +1,15 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Glyph Studio | Heraclaus Web Tools</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Glyph Studio | Heraclaus Web Tools</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+<style>
         :root {
             --bg-base: #050505;
             --bg-surface: #0a0a0a;
@@ -252,162 +251,147 @@
             .col-m-4  { grid-column: span 4; }
         }
     </style>
-</head>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body class="lang-id">
-
 <div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
-
 <div class="container">
-
-    <a href="index.html" class="nav-btn home-btn" title="Back to Home">
-        <i class="fa-solid fa-arrow-left"></i>
-        <span class="lang-en">Home</span>
-        <span class="lang-id">Kembali</span>
-    </a>
-
-    <button onclick="toggleLang()" class="nav-btn lang-toggle" title="Change Language">
-        <i class="fa-solid fa-globe"></i>
-        <span class="lang-en">ID</span>
-        <span class="lang-id">EN</span>
-    </button>
-
-    <div class="header-title">
-        <h2 class="font-outfit"><i class="fa-solid fa-layer-group text-gradient"></i> Glyph Studio</h2>
-        <p>
-            <span class="lang-en">Pixel-Perfect Generator Tool by Heraclaus</span>
-            <span class="lang-id">Alat Generator Pixel-Perfect oleh Heraclaus</span>
-        </p>
-    </div>
-
-    <div class="form-grid">
-        <div class="col-12 col-m-12">
-            <label>
-                <span class="lang-en">Character Text / Glyph</span>
-                <span class="lang-id">Teks Karakter / Glyph</span>
-            </label>
-            <input type="text" id="textInput" value="PIXEL">
-        </div>
-
-        <div class="col-6 col-m-8">
-            <label>
-                <span class="lang-en">Export Resolution</span>
-                <span class="lang-id">Resolusi Ekspor</span>
-            </label>
-            <select id="targetHeightSelect" class="lang-select">
-                <option value="16" data-en="16px Height (Retro)" data-id="16px Tinggi (Retro)">16px Height (Retro)</option>
-                <option value="32" data-en="32px Height (Standard)" data-id="32px Tinggi (Standar)">32px Height (Standard)</option>
-                <option value="64" selected data-en="64px Height (HD)" data-id="64px Tinggi (HD)">64px Height (HD)</option>
-                <option value="custom" data-en="Custom Height..." data-id="Custom Tinggi...">Custom Height...</option>
-            </select>
-        </div>
-        <div class="col-6 col-m-4">
-            <label>
-                <span class="lang-en">Custom (px)</span>
-                <span class="lang-id">Custom (px)</span>
-            </label>
-            <input type="number" id="customHeight" value="12" disabled min="5">
-        </div>
-
-        <div class="col-8 col-m-8">
-            <label>
-                <span class="lang-en">Background</span>
-                <span class="lang-id">Background</span>
-            </label>
-            <select id="bgTemplate" class="lang-select">
-                <optgroup data-en="Basic Colors" data-id="Warna Dasar" label="Basic Colors">
-                    <option value="transparent" data-en="Transparent" data-id="Transparan (Bolong)">Transparent</option>
-                    <option value="dark" data-en="Solid Black" data-id="Solid Hitam">Solid Black</option>
-                    <option value="light" data-en="Solid White" data-id="Solid Putih">Solid White</option>
-                    <option value="solid-custom" data-en="Solid Custom..." data-id="Solid Custom...">Solid Custom...</option>
-                    <option value="grid" data-en="Grid Editor" data-id="Grid Editor (Garis)">Grid Editor (Lines)</option>
-                </optgroup>
-                <optgroup data-en="Premium Gradients" data-id="Preset Gradasi Premium" label="Premium Gradients">
-                    <option value="grad-admin" data-en="Heraclaus Admin" data-id="Heraclaus Admin">Heraclaus Admin</option>
-                    <option value="grad-hero" data-en="Heraclaus Hero" data-id="Heraclaus Hero">Heraclaus Hero</option>
-                    <option value="grad-sunset" data-en="Sunset (Orange)" data-id="Sunset (Oranye)">Sunset (Orange)</option>
-                    <option value="grad-ocean" data-en="Ocean (Cyan)" data-id="Ocean (Cyan)">Ocean (Cyan)</option>
-                    <option value="grad-forest" data-en="Forest (Green)" data-id="Forest (Hijau)">Forest (Green)</option>
-                    <option value="grad-cyberpunk" data-en="Cyberpunk (Pink)" data-id="Cyberpunk (Pink)">Cyberpunk (Pink)</option>
-                    <option value="grad-gold" data-en="Luxury Gold" data-id="Luxury Gold">Luxury Gold</option>
-                    <option value="grad-custom" data-en="Custom Gradient..." data-id="Custom Gradasi...">Custom Gradient...</option>
-                </optgroup>
-                <optgroup data-en="Patterns" data-id="Pola Geometris" label="Patterns">
-                    <option value="pattern-dots" data-en="Polka Dots" data-id="Polka Dots (Titik)">Polka Dots</option>
-                    <option value="pattern-checker" data-en="Checkerboard" data-id="Checkerboard">Checkerboard</option>
-                </optgroup>
-            </select>
-
-            <div id="solidCustomSettings" class="dynamic-bg-panel" style="display: none;">
-                <label style="margin-top: 0;">
-                    <span class="lang-en">Choose Solid Color</span>
-                    <span class="lang-id">Pilih Warna Solid</span>
-                </label>
-                <input type="color" id="solidCustomColor" value="#0a0a0a">
-            </div>
-
-            <div id="gradCustomSettings" class="dynamic-bg-panel" style="display: none;">
-                <label style="margin-top: 0;">
-                    <span class="lang-en">Color Count</span>
-                    <span class="lang-id">Jumlah Gradasi</span>
-                </label>
-                <select id="gradColorCount" class="lang-select">
-                    <option value="2" selected data-en="2 Colors" data-id="2 Warna">2 Colors</option>
-                    <option value="3" data-en="3 Colors" data-id="3 Warna">3 Colors</option>
-                    <option value="4" data-en="4 Colors" data-id="4 Warna">4 Colors</option>
-                </select>
-                <label style="margin-top: 0.5rem;">
-                    <span class="lang-en">Set Palette</span>
-                    <span class="lang-id">Atur Palet</span>
-                </label>
-                <div id="gradColorPickers" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
-            </div>
-        </div>
-
-        <div class="col-4 col-m-4">
-            <label>
-                <span class="lang-en">Text Color</span>
-                <span class="lang-id">Warna Teks</span>
-            </label>
-            <input type="color" id="textColor" value="#ffffff">
-        </div>
-
-        <div class="col-4 col-m-12">
-            <label>
-                <span class="lang-en">Frame (Border)</span>
-                <span class="lang-id">Bingkai (Border)</span>
-            </label>
-            <select id="borderToggle" class="lang-select">
-                <option value="none" selected data-en="No Border" data-id="Tanpa Border">No Border</option>
-                <option value="solid" data-en="Use Border (Auto Gap)" data-id="Gunakan Border">Use Border (Auto Gap)</option>
-            </select>
-        </div>
-        <div class="col-4 col-m-6">
-            <label>
-                <span class="lang-en">Border Color</span>
-                <span class="lang-id">Warna Border</span>
-            </label>
-            <input type="color" id="borderColor" value="#8b5cf6" disabled>
-        </div>
-        <div class="col-4 col-m-6">
-            <label>
-                <span class="lang-en">Thickness (px)</span>
-                <span class="lang-id">Tebal (px)</span>
-            </label>
-            <input type="number" id="borderThickness" value="1" min="1" disabled>
-        </div>
-    </div>
-
-    <div class="canvas-container">
-        <canvas id="previewCanvas"></canvas>
-    </div>
-
-    <button class="btn-gradient" onclick="downloadPNG()">
-        <i class="fa-solid fa-download"></i>
-        <span class="lang-en">Export Pixel Art</span>
-        <span class="lang-id">Ekspor Pixel Art</span>
-    </button>
+<a class="nav-btn home-btn" href="index.html" title="Back to Home">
+<i class="fa-solid fa-arrow-left"></i>
+<span class="lang-en">Home</span>
+<span class="lang-id">Kembali</span>
+</a>
+<button class="nav-btn lang-toggle" onclick="toggleLang()" title="Change Language">
+<i class="fa-solid fa-globe"></i>
+<span class="lang-en">ID</span>
+<span class="lang-id">EN</span>
+</button>
+<div class="header-title">
+<h2 class="font-outfit"><i class="fa-solid fa-layer-group text-gradient"></i> Glyph Studio</h2>
+<p>
+<span class="lang-en">Pixel-Perfect Generator Tool by Heraclaus</span>
+<span class="lang-id">Alat Generator Pixel-Perfect oleh Heraclaus</span>
+</p>
 </div>
-
+<div class="form-grid">
+<div class="col-12 col-m-12">
+<label>
+<span class="lang-en">Character Text / Glyph</span>
+<span class="lang-id">Teks Karakter / Glyph</span>
+</label>
+<input id="textInput" type="text" value="PIXEL"/>
+</div>
+<div class="col-6 col-m-8">
+<label>
+<span class="lang-en">Export Resolution</span>
+<span class="lang-id">Resolusi Ekspor</span>
+</label>
+<select class="lang-select hera-select" id="targetHeightSelect">
+<option data-en="16px Height (Retro)" data-id="16px Tinggi (Retro)" value="16">16px Height (Retro)</option>
+<option data-en="32px Height (Standard)" data-id="32px Tinggi (Standar)" value="32">32px Height (Standard)</option>
+<option data-en="64px Height (HD)" data-id="64px Tinggi (HD)" selected="" value="64">64px Height (HD)</option>
+<option data-en="Custom Height..." data-id="Custom Tinggi..." value="custom">Custom Height...</option>
+</select>
+</div>
+<div class="col-6 col-m-4">
+<label>
+<span class="lang-en">Custom (px)</span>
+<span class="lang-id">Custom (px)</span>
+</label>
+<input disabled="" id="customHeight" min="5" type="number" value="12"/>
+</div>
+<div class="col-8 col-m-8">
+<label>
+<span class="lang-en">Background</span>
+<span class="lang-id">Background</span>
+</label>
+<select class="lang-select hera-select" id="bgTemplate">
+<optgroup data-en="Basic Colors" data-id="Warna Dasar" label="Basic Colors">
+<option data-en="Transparent" data-id="Transparan (Bolong)" value="transparent">Transparent</option>
+<option data-en="Solid Black" data-id="Solid Hitam" value="dark">Solid Black</option>
+<option data-en="Solid White" data-id="Solid Putih" value="light">Solid White</option>
+<option data-en="Solid Custom..." data-id="Solid Custom..." value="solid-custom">Solid Custom...</option>
+<option data-en="Grid Editor" data-id="Grid Editor (Garis)" value="grid">Grid Editor (Lines)</option>
+</optgroup>
+<optgroup data-en="Premium Gradients" data-id="Preset Gradasi Premium" label="Premium Gradients">
+<option data-en="Heraclaus Admin" data-id="Heraclaus Admin" value="grad-admin">Heraclaus Admin</option>
+<option data-en="Heraclaus Hero" data-id="Heraclaus Hero" value="grad-hero">Heraclaus Hero</option>
+<option data-en="Sunset (Orange)" data-id="Sunset (Oranye)" value="grad-sunset">Sunset (Orange)</option>
+<option data-en="Ocean (Cyan)" data-id="Ocean (Cyan)" value="grad-ocean">Ocean (Cyan)</option>
+<option data-en="Forest (Green)" data-id="Forest (Hijau)" value="grad-forest">Forest (Green)</option>
+<option data-en="Cyberpunk (Pink)" data-id="Cyberpunk (Pink)" value="grad-cyberpunk">Cyberpunk (Pink)</option>
+<option data-en="Luxury Gold" data-id="Luxury Gold" value="grad-gold">Luxury Gold</option>
+<option data-en="Custom Gradient..." data-id="Custom Gradasi..." value="grad-custom">Custom Gradient...</option>
+</optgroup>
+<optgroup data-en="Patterns" data-id="Pola Geometris" label="Patterns">
+<option data-en="Polka Dots" data-id="Polka Dots (Titik)" value="pattern-dots">Polka Dots</option>
+<option data-en="Checkerboard" data-id="Checkerboard" value="pattern-checker">Checkerboard</option>
+</optgroup>
+</select>
+<div class="dynamic-bg-panel" id="solidCustomSettings" style="display: none;">
+<label style="margin-top: 0;">
+<span class="lang-en">Choose Solid Color</span>
+<span class="lang-id">Pilih Warna Solid</span>
+</label>
+<input id="solidCustomColor" type="color" value="#0a0a0a"/>
+</div>
+<div class="dynamic-bg-panel" id="gradCustomSettings" style="display: none;">
+<label style="margin-top: 0;">
+<span class="lang-en">Color Count</span>
+<span class="lang-id">Jumlah Gradasi</span>
+</label>
+<select class="lang-select hera-select" id="gradColorCount">
+<option data-en="2 Colors" data-id="2 Warna" selected="" value="2">2 Colors</option>
+<option data-en="3 Colors" data-id="3 Warna" value="3">3 Colors</option>
+<option data-en="4 Colors" data-id="4 Warna" value="4">4 Colors</option>
+</select>
+<label style="margin-top: 0.5rem;">
+<span class="lang-en">Set Palette</span>
+<span class="lang-id">Atur Palet</span>
+</label>
+<div id="gradColorPickers" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+</div>
+</div>
+<div class="col-4 col-m-4">
+<label>
+<span class="lang-en">Text Color</span>
+<span class="lang-id">Warna Teks</span>
+</label>
+<input id="textColor" type="color" value="#ffffff"/>
+</div>
+<div class="col-4 col-m-12">
+<label>
+<span class="lang-en">Frame (Border)</span>
+<span class="lang-id">Bingkai (Border)</span>
+</label>
+<select class="lang-select hera-select" id="borderToggle">
+<option data-en="No Border" data-id="Tanpa Border" selected="" value="none">No Border</option>
+<option data-en="Use Border (Auto Gap)" data-id="Gunakan Border" value="solid">Use Border (Auto Gap)</option>
+</select>
+</div>
+<div class="col-4 col-m-6">
+<label>
+<span class="lang-en">Border Color</span>
+<span class="lang-id">Warna Border</span>
+</label>
+<input disabled="" id="borderColor" type="color" value="#8b5cf6"/>
+</div>
+<div class="col-4 col-m-6">
+<label>
+<span class="lang-en">Thickness (px)</span>
+<span class="lang-id">Tebal (px)</span>
+</label>
+<input disabled="" id="borderThickness" min="1" type="number" value="1"/>
+</div>
+</div>
+<div class="canvas-container">
+<canvas id="previewCanvas"></canvas>
+</div>
+<button class="btn-gradient" onclick="downloadPNG()">
+<i class="fa-solid fa-download"></i>
+<span class="lang-en">Export Pixel Art</span>
+<span class="lang-id">Ekspor Pixel Art</span>
+</button>
+</div>
 <script>
     // =====================================
     // LANGUAGE LOGIC
@@ -444,7 +428,8 @@
     document.addEventListener("DOMContentLoaded", () => {
         let savedLang = 'id';
         try { savedLang = localStorage.getItem('heraclaus_lang') || 'id'; } catch(e) {}
-        document.body.className = `lang-${savedLang}`;
+        document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add("lang-" + (savedLang === "en" ? "en" : "id"));
         updateSelectTexts();
     });
 
@@ -697,7 +682,6 @@ const fontDict = {
 
     renderCanvas();
 </script>
-
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

@@ -1,14 +1,15 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Checkout Addon | Heraclaus Studio</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Checkout Addon | Heraclaus Studio</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet"/>
+<style>
         :root {
             --bg: #060a13;
             --surface: #0d1424;
@@ -147,150 +148,141 @@
         body.lang-en .lang-id { display: none !important; }
         body.lang-id .lang-en { display: none !important; }
     </style>
-</head>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body class="lang-id">
-    <header class="navbar">
-        <div class="container nav-inner">
-            <a href="index.html" class="brand">
-                <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
-                <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
-            </a>
-            <div style="display:flex;gap:8px;align-items:center;"><button class="btn btn-ghost" id="langToggleBtn" style="padding:8px 12px;font-size:0.78rem;" onclick="togglePayLang()">ID / EN</button><a href="index.html" class="btn btn-ghost" style="padding:8px 14px; font-size:0.84rem;">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog
+<header class="navbar">
+<div class="container nav-inner">
+<a class="brand" href="index.html">
+<span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
+<span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
+</a>
+<div style="display:flex;gap:8px;align-items:center;"><button class="btn btn-ghost" id="langToggleBtn" onclick="togglePayLang()" style="padding:8px 12px;font-size:0.78rem;">ID / EN</button><a class="btn btn-ghost" href="index.html" style="padding:8px 14px; font-size:0.84rem;">
+<i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog
             </a></div>
-        </div>
-    </header>
-
-    <main class="container checkout-wrap">
-        <div class="page-head">
-            <h1>Checkout Addon</h1>
-            <p>Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Setelah admin ACC, seluruh addon otomatis masuk ke Library akun kamu.</p>
-        </div>
-
-        <div class="grid">
-            <!-- Form Pembayaran Dinamis -->
-            <section class="card">
-                <h2><i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran</h2>
-
-                <!-- Jika sudah login (Form ringkas) -->
-                <div id="loggedInBox" style="display:none;">
-                    <div class="account-banner">
-                        <div>
-                            <strong id="buyerGreeting">Login sebagai Member</strong>
-                            <span id="buyerMetaText">-</span>
-                        </div>
-                        <span style="font-size:0.74rem; padding:4px 9px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-weight:700;">Form Cepat Aktif</span>
-                    </div>
-                </div>
-
-                <!-- Jika belum login / belum punya akun (Form lengkap) -->
-                <div id="guestBox">
-                    <div style="background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.28); border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:0.84rem; color:#cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                        <span>Sudah punya akun lama / Free Account?</span>
-                        <a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>
-                    </div>
-                    <div class="row-2">
-                        <div class="field">
-                            <label for="gamertag">Gamertag / Nama *</label>
-                            <input type="text" id="gamertag" placeholder="Contoh: SteveMC">
-                        </div>
-                        <div class="field">
-                            <label for="discord">Discord (opsional)</label>
-                            <input type="text" id="discord" placeholder="Contoh: steve#1234">
-                        </div>
-                    </div>
-                    <div class="row-2">
-                        <div class="field">
-                            <label for="email">Email Aktif *</label>
-                            <input type="email" id="email" placeholder="nama@email.com">
-                        </div>
-                        <div class="field">
-                            <label for="password">Password Akun Baru *</label>
-                            <input type="password" id="password" placeholder="Minimal 6 karakter">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Metode Pembayaran (Selalu muncul) -->
-                <div class="field">
-                    <label>Pilih Jenis Metode Pembayaran *</label>
-                    <div class="pay-methods" id="payMethods">
-                        <button type="button" class="pay-opt active" data-method="QRIS">
-                            <i class="fa-solid fa-qrcode"></i> QRIS
+</div>
+</header>
+<main class="container checkout-wrap">
+<div class="page-head">
+<h1>Checkout Addon</h1>
+<p>Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Setelah admin ACC, seluruh addon otomatis masuk ke Library akun kamu.</p>
+</div>
+<div class="grid">
+<!-- Form Pembayaran Dinamis -->
+<section class="card">
+<h2><i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran</h2>
+<!-- Jika sudah login (Form ringkas) -->
+<div id="loggedInBox" style="display:none;">
+<div class="account-banner">
+<div>
+<strong id="buyerGreeting">Login sebagai Member</strong>
+<span id="buyerMetaText">-</span>
+</div>
+<span style="font-size:0.74rem; padding:4px 9px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-weight:700;">Form Cepat Aktif</span>
+</div>
+</div>
+<!-- Jika belum login / belum punya akun (Form lengkap) -->
+<div id="guestBox">
+<div style="background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.28); border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:0.84rem; color:#cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+<span>Sudah punya akun lama / Free Account?</span>
+<a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>
+</div>
+<div class="row-2">
+<div class="field">
+<label for="gamertag">Gamertag / Nama *</label>
+<input id="gamertag" placeholder="Contoh: SteveMC" type="text"/>
+</div>
+<div class="field">
+<label for="discord">Discord (opsional)</label>
+<input id="discord" placeholder="Contoh: steve#1234" type="text"/>
+</div>
+</div>
+<div class="row-2">
+<div class="field">
+<label for="email">Email Aktif *</label>
+<input id="email" placeholder="nama@email.com" type="email"/>
+</div>
+<div class="field">
+<label for="password">Password Akun Baru *</label>
+<input id="password" placeholder="Minimal 6 karakter" type="password"/>
+</div>
+</div>
+</div>
+<!-- Metode Pembayaran (Selalu muncul) -->
+<div class="field">
+<label>Pilih Jenis Metode Pembayaran *</label>
+<div class="pay-methods" id="payMethods">
+<button class="pay-opt active" data-method="QRIS" type="button">
+<i class="fa-solid fa-qrcode"></i> QRIS
                         </button>
-                        <button type="button" class="pay-opt" data-method="Transfer Bank">
-                            <i class="fa-solid fa-building-columns"></i> Transfer Bank
+<button class="pay-opt" data-method="Transfer Bank" type="button">
+<i class="fa-solid fa-building-columns"></i> Transfer Bank
                         </button>
-                        <button type="button" class="pay-opt" data-method="E-Wallet">
-                            <i class="fa-solid fa-wallet"></i> E-Wallet
+<button class="pay-opt" data-method="E-Wallet" type="button">
+<i class="fa-solid fa-wallet"></i> E-Wallet
                         </button>
-                    </div>
-                    <div class="pay-info" id="payInfo">
+</div>
+<div class="pay-info" id="payInfo">
                         Scan <strong>QRIS Heraclaus Digital</strong> sesuai nominal total, lalu unggah bukti transfer di bawah ini. (Ubah detail nomor rekening/QRIS di sini sesuai data toko kamu.)
                     </div>
-                </div>
-
-                <!-- Upload Bukti Bayar -->
-                <div class="field">
-                    <label>Upload Bukti Pembayaran (PNG / JPG / WEBP, maks. 3 MB) *</label>
-                    <label class="upload-box" for="receiptInput">
-                        <i class="fa-solid fa-cloud-arrow-up fa-2x" style="color:#818cf8; margin-bottom:8px; display:block;"></i>
-                        <span id="uploadLabel" style="font-size:0.88rem; color:#cbd5e1;">Klik untuk pilih gambar bukti transfer</span>
-                        <img id="uploadPreview" class="upload-preview" alt="Preview bukti bayar">
-                    </label>
-                    <input type="file" id="receiptInput" accept="image/png,image/jpeg,image/webp" style="display:none;">
-                </div>
-
-                <button class="btn btn-primary" id="submitBtn" onclick="submitOrder()">
-                    <i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar
+</div>
+<!-- Upload Bukti Bayar -->
+<div class="field">
+<label>Upload Bukti Pembayaran (PNG / JPG / WEBP, maks. 3 MB) *</label>
+<label class="upload-box" for="receiptInput">
+<i class="fa-solid fa-cloud-arrow-up fa-2x" style="color:#818cf8; margin-bottom:8px; display:block;"></i>
+<span id="uploadLabel" style="font-size:0.88rem; color:#cbd5e1;">Klik untuk pilih gambar bukti transfer</span>
+<img alt="Preview bukti bayar" class="upload-preview" id="uploadPreview"/>
+</label>
+<input accept="image/png,image/jpeg,image/webp" id="receiptInput" style="display:none;" type="file"/>
+</div>
+<button class="btn btn-primary" id="submitBtn" onclick="submitOrder()">
+<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar
                 </button>
-                <div id="orderMsg" class="msg"></div>
-            </section>
-
-            <!-- Ringkasan Order -->
-            <aside class="card">
-                <h2><i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon</h2>
-                <div class="field" style="margin-bottom:14px;">
-                    <label for="checkoutCurrency"><span class="lang-en">Checkout Currency</span><span class="lang-id">Mata Uang Checkout</span></label>
-                    <select id="checkoutCurrency" aria-label="Checkout currency">
-                        <option value="IDR">IDR — Indonesian Rupiah (Rp)</option>
-                        <option value="USD">USD — US Dollar ($)</option>
-                    </select>
-                    <small style="display:block;color:var(--muted);margin-top:5px;font-size:0.75rem;"><span class="lang-en">USD checkout uses each addon's USD price. Make sure your payment method supports USD.</span><span class="lang-id">Checkout USD memakai harga USD masing-masing addon. Pastikan metode pembayaran kamu mendukung USD.</span></small>
-                </div>
-                <div class="summary-list" id="summaryList"></div>
-                                <div style="margin:14px 0; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
-                    <label style="display:block; font-size:0.78rem; font-weight:700; color:#c7d2fe; margin-bottom:6px;"><i class="fa-solid fa-ticket"></i> Punya Kode Voucher?</label>
-                    <div style="display:flex; gap:8px;">
-                        <input type="text" id="voucherInput" placeholder="Masukkan kode voucher" style="flex:1; padding:9px 11px; border-radius:9px; background:var(--bg); border:1px solid var(--border); color:#fff; font-size:0.85rem; text-transform:uppercase;">
-                        <button type="button" class="btn btn-ghost" style="padding:9px 13px; font-size:0.82rem;" onclick="applyVoucher()">Pakai</button>
-                    </div>
-                    <div id="voucherMsg" style="font-size:0.76rem; margin-top:6px; color:var(--muted);"></div>
-                </div>
-                <div id="discountRow" style="display:none; justify-content:space-between; font-size:0.86rem; color:#6ee7b7; margin-bottom:8px;">
-                    <span>Potongan Voucher (<span id="voucherTag"></span>)</span>
-                    <strong id="discountAmt">-Rp 0</strong>
-                </div>
-                <div class="total-box">
-                    <span style="color:var(--muted); font-size:0.9rem;">Total Pembayaran</span>
-                    <strong id="orderTotal">Rp 0</strong>
-                </div>
-                <div style="margin-top:14px;">
-                    <a href="index.html#katalog" class="btn btn-ghost" style="width:100%; font-size:0.84rem;">
-                        <i class="fa-solid fa-plus"></i> Tambah Addon Lain
+<div class="msg" id="orderMsg"></div>
+</section>
+<!-- Ringkasan Order -->
+<aside class="card">
+<h2><i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon</h2>
+<div class="field" style="margin-bottom:14px;">
+<label for="checkoutCurrency"><span class="lang-en">Checkout Currency</span><span class="lang-id">Mata Uang Checkout</span></label>
+<select aria-label="Checkout currency" class="hera-select" id="checkoutCurrency">
+<option value="IDR" data-en="IDR — Indonesian Rupiah (Rp)" data-id="IDR — Rupiah Indonesia (Rp)">IDR — Indonesian Rupiah (Rp)</option>
+<option value="USD" data-en="USD — US Dollar ($)" data-id="USD — Dolar Amerika ($)">USD — US Dollar ($)</option>
+</select>
+<small style="display:block;color:var(--muted);margin-top:5px;font-size:0.75rem;"><span class="lang-en">USD checkout uses each addon's USD price. Make sure your payment method supports USD.</span><span class="lang-id">Checkout USD memakai harga USD masing-masing addon. Pastikan metode pembayaran kamu mendukung USD.</span></small>
+</div>
+<div class="summary-list" id="summaryList"></div>
+<div style="margin:14px 0; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
+<label style="display:block; font-size:0.78rem; font-weight:700; color:#c7d2fe; margin-bottom:6px;"><i class="fa-solid fa-ticket"></i> Punya Kode Voucher?</label>
+<div style="display:flex; gap:8px;">
+<input id="voucherInput" placeholder="Masukkan kode voucher" style="flex:1; padding:9px 11px; border-radius:9px; background:var(--bg); border:1px solid var(--border); color:#fff; font-size:0.85rem; text-transform:uppercase;" type="text"/>
+<button class="btn btn-ghost" onclick="applyVoucher()" style="padding:9px 13px; font-size:0.82rem;" type="button">Pakai</button>
+</div>
+<div id="voucherMsg" style="font-size:0.76rem; margin-top:6px; color:var(--muted);"></div>
+</div>
+<div id="discountRow" style="display:none; justify-content:space-between; font-size:0.86rem; color:#6ee7b7; margin-bottom:8px;">
+<span>Potongan Voucher (<span id="voucherTag"></span>)</span>
+<strong id="discountAmt">-Rp 0</strong>
+</div>
+<div class="total-box">
+<span style="color:var(--muted); font-size:0.9rem;">Total Pembayaran</span>
+<strong id="orderTotal">Rp 0</strong>
+</div>
+<div style="margin-top:14px;">
+<a class="btn btn-ghost" href="index.html#katalog" style="width:100%; font-size:0.84rem;">
+<i class="fa-solid fa-plus"></i> Tambah Addon Lain
                     </a>
-                </div>
-                <div class="gateway-note">
-                    <i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i>
+</div>
+<div class="gateway-note">
+<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i>
                     Sistem checkout ini sudah disiapkan mendukung multi-item &amp; struktur provider modular agar nantinya mudah dihubungkan ke payment gateway otomatis (Midtrans / Xendit / Tripay).
                 </div>
-            </aside>
-        </div>
-    </main>
-
-    <script src="config.js"></script>
-    <script src="store-utils.js"></script>
-    <script>
+</aside>
+</div>
+</main>
+<script src="config.js"></script>
+<script src="store-utils.js"></script>
+<script>
         let allAddons = [];
         let selectedIds = [];
         let selectedMethod = "QRIS";
@@ -695,6 +687,6 @@
 
         init();
     </script>
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

@@ -1,12 +1,13 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Admin - Documentations</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Admin - Documentations</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+<style>
         :root {
             --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03);
             --border-light: rgba(255, 255, 255, 0.08); --border-highlight: rgba(255, 255, 255, 0.15);
@@ -63,86 +64,76 @@
         .admin-lang-toggle:hover { background:#292018; }
         .cat-group { background: rgba(245, 158, 11, 0.05); border: 1px dashed rgba(245, 158, 11, 0.3); padding: 1rem; border-radius: 8px; margin-bottom: 1rem; }
     </style>
-    <script src="config.js"></script>
-</head>
+<script src="config.js"></script>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body class="lang-id">
-    <button type="button" class="admin-lang-toggle" id="adminLangToggle" onclick="toggleAdminDocsLang()">ID ⇄ EN</button>
-
-    <div id="toast"></div>
-
-    <div class="auth-wrapper" id="auth-section">
-        <div class="auth-container">
-            <h1 class="font-outfit text-admin" style="text-align: center; margin-bottom: 0.25rem;"><span class="lang-en">Docs Master Panel</span><span class="lang-id">Panel Utama Dokumen</span></h1>
-            <p style="text-align:center; color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.85rem;"><span class="lang-en">Authentication required.</span><span class="lang-id">Autentikasi diperlukan.</span></p>
-            <form id="login-form">
-                <div class="form-group">
-                    <label><span class="lang-en">Master Password</span><span class="lang-id">Kata Sandi Master</span></label>
-                    <input type="password" id="admin-key" required placeholder="Masukkan kata sandi admin" data-placeholder-en="Enter admin password" data-placeholder-id="Masukkan kata sandi admin">
-                </div>
-                <button type="submit" class="btn btn-master w-full" id="btn-login"><i class="fa-solid fa-unlock-keyhole"></i> <span class="lang-en">Authenticate</span><span class="lang-id">Autentikasi</span></button>
-            </form>
-        </div>
-    </div>
-
-    <div class="dashboard-wrapper" id="dashboard-section">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-            <h1 class="font-outfit text-admin"><i class="fa-solid fa-book-open"></i> <span class="lang-en">Docs Manager</span><span class="lang-id">Pengelola Dokumentasi</span></h1>
-            <button onclick="logout()" class="btn btn-outline" style="min-height: 2rem; padding: 0 1rem;"><i class="fa-solid fa-right-from-bracket"></i> <span class="lang-en">Lock Console</span><span class="lang-id">Kunci Konsol</span></button>
-        </div>
-
-        <div class="card">
-            <h2 class="font-outfit" id="form-title" style="margin-bottom: 1.5rem; color: #fff;"><span class="lang-en">Add New Document</span><span class="lang-id">Tambah Dokumen Baru</span></h2>
-            <input type="hidden" id="doc-id">
-
-            <div class="cat-group">
-                <div class="form-group" style="margin-bottom: 1rem;">
-                    <label style="color: var(--accent-admin);"><i class="fa-solid fa-layer-group"></i> <span class="lang-en">Select an Existing Category (Auto-fill)</span><span class="lang-id">Pilih Kategori yang Sudah Ada (Otomatis Isi)</span></label>
-                    <select id="existing-cat" onchange="populateCategoryFields()" style="background: rgba(0,0,0,0.6); border-color: rgba(245, 158, 11, 0.4);">
-                        <option value="">-- Buat Kategori Baru (Ketik Manual di Bawah) --</option>
-                    </select>
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
-                    <div class="form-group"><label><span class="lang-en">Category Name (English)</span><span class="lang-id">Nama Kategori (English)</span></label><input type="text" id="cat-en" placeholder="e.g. Getting Started"></div>
-                    <div class="form-group"><label><span class="lang-en">Category Name (Indonesian)</span><span class="lang-id">Nama Kategori (Indonesia)</span></label><input type="text" id="cat-id" placeholder="Contoh: Persiapan Awal"></div>
-                    <div class="form-group"><label><span class="lang-en">Category Order</span><span class="lang-id">Urutan Kategori</span></label><input type="number" id="cat-order" value="1" placeholder="1"></div>
-                </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-top: 1.5rem;">
-                <div class="form-group" style="grid-column: span 2;"><label><span class="lang-en">Document Title (English)</span><span class="lang-id">Judul Dokumen (English)</span></label><input type="text" id="title-en" placeholder="Document Title"></div>
-                <div class="form-group"><label><span class="lang-en">Article Order (Within Category)</span><span class="lang-id">Urutan Artikel (Di dalam Kategori)</span></label><input type="number" id="doc-order" value="1"></div>
-            </div>
-            <div class="form-group"><label><span class="lang-en">Document Title (Indonesian)</span><span class="lang-id">Judul Dokumen (Indonesia)</span></label><input type="text" id="title-id" placeholder="Judul Dokumen"></div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
-                <div class="form-group"><label><span class="lang-en">Content (English) - HTML Supported</span><span class="lang-id">Konten (English) - Mendukung HTML</span></label><textarea id="content-en" placeholder="<p>Write your english content here...</p>"></textarea></div>
-                <div class="form-group"><label><span class="lang-en">Content (Indonesian) - HTML Supported</span><span class="lang-id">Konten (Indonesia) - Mendukung HTML</span></label><textarea id="content-id" placeholder="<p>Tulis konten indonesia di sini...</p>"></textarea></div>
-            </div>
-
-            <div style="display: flex; gap: 1rem; margin-top: 1rem;">
-                <button onclick="saveDoc()" class="btn btn-master"><i class="fa-solid fa-floppy-disk"></i> <span class="lang-en">Save Document</span><span class="lang-id">Simpan Dokumen</span></button>
-                <button onclick="resetForm()" class="btn btn-outline"><span class="lang-en">Cancel / Reset</span><span class="lang-id">Batal / Atur Ulang</span></button>
-            </div>
-        </div>
-
-        <div class="card">
-            <h2 class="font-outfit" style="margin-bottom: 1rem; color: #fff;"><span class="lang-en">Documents List (Auto Sorted)</span><span class="lang-id">Daftar Dokumen (Diurutkan Otomatis)</span></h2>
-            <div style="overflow-x: auto;">
-                <table>
-                    <thead><tr>
-                        <th><span class="lang-en">Category Info</span><span class="lang-id">Info Kategori</span></th>
-                        <th style="text-align:center;"><span class="lang-en">Category Order</span><span class="lang-id">Urutan Kategori</span></th>
-                        <th><span class="lang-en">Document Title</span><span class="lang-id">Judul Dokumen</span></th>
-                        <th style="text-align:center;"><span class="lang-en">Document Order</span><span class="lang-id">Urutan Dokumen</span></th>
-                        <th style="text-align: right;"><span class="lang-en">Action</span><span class="lang-id">Aksi</span></th>
-                    </tr></thead>
-                    <tbody id="docs-tbody"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <script>
+<button class="admin-lang-toggle" id="adminLangToggle" onclick="toggleAdminDocsLang()" type="button">ID ⇄ EN</button>
+<div id="toast"></div>
+<div class="auth-wrapper" id="auth-section">
+<div class="auth-container">
+<h1 class="font-outfit text-admin" style="text-align: center; margin-bottom: 0.25rem;"><span class="lang-en">Docs Master Panel</span><span class="lang-id">Panel Utama Dokumen</span></h1>
+<p style="text-align:center; color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.85rem;"><span class="lang-en">Authentication required.</span><span class="lang-id">Autentikasi diperlukan.</span></p>
+<form id="login-form">
+<div class="form-group">
+<label><span class="lang-en">Master Password</span><span class="lang-id">Kata Sandi Master</span></label>
+<input data-placeholder-en="Enter admin password" data-placeholder-id="Masukkan kata sandi admin" id="admin-key" placeholder="Masukkan kata sandi admin" required="" type="password"/>
+</div>
+<button class="btn btn-master w-full" id="btn-login" type="submit"><i class="fa-solid fa-unlock-keyhole"></i> <span class="lang-en">Authenticate</span><span class="lang-id">Autentikasi</span></button>
+</form>
+</div>
+</div>
+<div class="dashboard-wrapper" id="dashboard-section">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+<h1 class="font-outfit text-admin"><i class="fa-solid fa-book-open"></i> <span class="lang-en">Docs Manager</span><span class="lang-id">Pengelola Dokumentasi</span></h1>
+<button class="btn btn-outline" onclick="logout()" style="min-height: 2rem; padding: 0 1rem;"><i class="fa-solid fa-right-from-bracket"></i> <span class="lang-en">Lock Console</span><span class="lang-id">Kunci Konsol</span></button>
+</div>
+<div class="card">
+<h2 class="font-outfit" id="form-title" style="margin-bottom: 1.5rem; color: #fff;"><span class="lang-en">Add New Document</span><span class="lang-id">Tambah Dokumen Baru</span></h2>
+<input id="doc-id" type="hidden"/>
+<div class="cat-group">
+<div class="form-group" style="margin-bottom: 1rem;">
+<label style="color: var(--accent-admin);"><i class="fa-solid fa-layer-group"></i> <span class="lang-en">Select an Existing Category (Auto-fill)</span><span class="lang-id">Pilih Kategori yang Sudah Ada (Otomatis Isi)</span></label>
+<select class="hera-select" id="existing-cat" onchange="populateCategoryFields()" style="background: rgba(0,0,0,0.6); border-color: rgba(245, 158, 11, 0.4);">
+<option value="">-- Buat Kategori Baru (Ketik Manual di Bawah) --</option>
+</select>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+<div class="form-group"><label><span class="lang-en">Category Name (English)</span><span class="lang-id">Nama Kategori (English)</span></label><input id="cat-en" placeholder="e.g. Getting Started" type="text"/></div>
+<div class="form-group"><label><span class="lang-en">Category Name (Indonesian)</span><span class="lang-id">Nama Kategori (Indonesia)</span></label><input id="cat-id" placeholder="Contoh: Persiapan Awal" type="text"/></div>
+<div class="form-group"><label><span class="lang-en">Category Order</span><span class="lang-id">Urutan Kategori</span></label><input id="cat-order" placeholder="1" type="number" value="1"/></div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-top: 1.5rem;">
+<div class="form-group" style="grid-column: span 2;"><label><span class="lang-en">Document Title (English)</span><span class="lang-id">Judul Dokumen (English)</span></label><input id="title-en" placeholder="Document Title" type="text"/></div>
+<div class="form-group"><label><span class="lang-en">Article Order (Within Category)</span><span class="lang-id">Urutan Artikel (Di dalam Kategori)</span></label><input id="doc-order" type="number" value="1"/></div>
+</div>
+<div class="form-group"><label><span class="lang-en">Document Title (Indonesian)</span><span class="lang-id">Judul Dokumen (Indonesia)</span></label><input id="title-id" placeholder="Judul Dokumen" type="text"/></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
+<div class="form-group"><label><span class="lang-en">Content (English) - HTML Supported</span><span class="lang-id">Konten (English) - Mendukung HTML</span></label><textarea id="content-en" placeholder="&lt;p&gt;Write your english content here...&lt;/p&gt;"></textarea></div>
+<div class="form-group"><label><span class="lang-en">Content (Indonesian) - HTML Supported</span><span class="lang-id">Konten (Indonesia) - Mendukung HTML</span></label><textarea id="content-id" placeholder="&lt;p&gt;Tulis konten indonesia di sini...&lt;/p&gt;"></textarea></div>
+</div>
+<div style="display: flex; gap: 1rem; margin-top: 1rem;">
+<button class="btn btn-master" onclick="saveDoc()"><i class="fa-solid fa-floppy-disk"></i> <span class="lang-en">Save Document</span><span class="lang-id">Simpan Dokumen</span></button>
+<button class="btn btn-outline" onclick="resetForm()"><span class="lang-en">Cancel / Reset</span><span class="lang-id">Batal / Atur Ulang</span></button>
+</div>
+</div>
+<div class="card">
+<h2 class="font-outfit" style="margin-bottom: 1rem; color: #fff;"><span class="lang-en">Documents List (Auto Sorted)</span><span class="lang-id">Daftar Dokumen (Diurutkan Otomatis)</span></h2>
+<div style="overflow-x: auto;">
+<table>
+<thead><tr>
+<th><span class="lang-en">Category Info</span><span class="lang-id">Info Kategori</span></th>
+<th style="text-align:center;"><span class="lang-en">Category Order</span><span class="lang-id">Urutan Kategori</span></th>
+<th><span class="lang-en">Document Title</span><span class="lang-id">Judul Dokumen</span></th>
+<th style="text-align:center;"><span class="lang-en">Document Order</span><span class="lang-id">Urutan Dokumen</span></th>
+<th style="text-align: right;"><span class="lang-en">Action</span><span class="lang-id">Aksi</span></th>
+</tr></thead>
+<tbody id="docs-tbody"></tbody>
+</table>
+</div>
+</div>
+</div>
+<script>
         const WEB_APP_URL = (window.HERA_CONFIG && window.HERA_CONFIG.API_URL || "");
         let allDocs = [];
 
@@ -474,9 +465,6 @@
             loadDocs();
         }
     </script>
-
-
-
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>

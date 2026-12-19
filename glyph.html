@@ -1,17 +1,16 @@
 <!DOCTYPE html>
+
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Glyph Studio | Heraclaus</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-
-    <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Glyph Studio | Heraclaus</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
         :root {
             --bg-base: #050505; --bg-surface: #0a0a0a; --bg-card: rgba(255, 255, 255, 0.03);
             --border-light: rgba(255, 255, 255, 0.08); --border-highlight: rgba(255, 255, 255, 0.15);
@@ -153,262 +152,238 @@
         .split-image-container a { font-size: 0.8rem; margin-top: 0.75rem; color: var(--accent-secondary); text-decoration: none; font-weight: 500; }
         .split-image-container a:hover { text-decoration: underline; }
     </style>
-</head>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
 <body class="lang-id">
-
-    <div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
-
-    <nav class="navbar">
-        <div class="nav-container">
-            <a href="index.html" class="font-outfit" style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
-                <i class="fa-solid fa-code text-gradient" style="margin-right: 0.5rem;"></i> Heraclaus
+<div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
+<nav class="navbar">
+<div class="nav-container">
+<a class="font-outfit" href="index.html" style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
+<i class="fa-solid fa-code text-gradient" style="margin-right: 0.5rem;"></i> Heraclaus
             </a>
-
-            <div style="display: flex; align-items: center; gap: 1rem;">
-                <button onclick="toggleLang()" class="lang-toggle" title="Change Language">
-                    <i class="fa-solid fa-globe"></i>
-                    <span class="lang-en">ID</span>
-                    <span class="lang-id">EN</span>
-                </button>
-                <a href="index.html" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 500;">
-                    <i class="fa-solid fa-arrow-left"></i>
-                    <span class="lang-en">Back</span>
-                    <span class="lang-id">Kembali</span>
-                </a>
-            </div>
-        </div>
-    </nav>
-
-    <div class="container">
-        <div class="studio-card">
-            <div class="studio-header">
-                <h1><i class="fa-solid fa-layer-group text-gradient"></i> Glyph Studio</h1>
-                <p>
-                    <span class="lang-en">Pixel-perfect manipulation tool for spritesheets, textures, and UI.</span>
-                    <span class="lang-id">Alat manipulasi pixel-perfect untuk spritesheet, tekstur, dan antarmuka (UI).</span>
-                </p>
-            </div>
-
-            <div class="tabs">
-                <button class="tab-button active" onclick="openTab(event, 'Merger')">
-                    <i class="fa-solid fa-object-group"></i>
-                    <span class="lang-en">Merger</span><span class="lang-id">Penggabung</span>
-                </button>
-                <button class="tab-button" onclick="openTab(event, 'Splitter')">
-                    <i class="fa-solid fa-scissors"></i>
-                    <span class="lang-en">Splitter</span><span class="lang-id">Pemotong</span>
-                </button>
-                <button class="tab-button" onclick="openTab(event, 'Extractor')">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    <span class="lang-en">Extractor</span><span class="lang-id">Ekstraktor JSON</span>
-                </button>
-            </div>
-
-            <div id="Merger" class="tab-content active">
-                <h2><i class="fa-solid fa-object-group" style="color: var(--accent-secondary);"></i>
-                    <span class="lang-en">Spritesheet Merger</span><span class="lang-id">Penggabung Spritesheet</span>
-                </h2>
-
-                <div class="control-group radio-group">
-                    <div><input type="radio" id="mergerModeFile" name="mergerMode" value="file" checked>
-                        <label for="mergerModeFile"><span class="lang-en">Image File Input</span><span class="lang-id">Input File Gambar</span></label>
-                    </div>
-                    <div><input type="radio" id="mergerModeEmoji" name="mergerMode" value="emoji">
-                        <label for="mergerModeEmoji"><span class="lang-en">Emoji Text Input</span><span class="lang-id">Input Teks Emoji</span></label>
-                    </div>
-                </div>
-
-                <div id="merger-file-input-group">
-                    <div class="control-group">
-                        <label for="imageMergerLoader">
-                            <span class="lang-en">Select multiple image files (.png):</span>
-                            <span class="lang-id">Pilih beberapa file gambar (.png):</span>
-                        </label>
-                        <input type="file" id="imageMergerLoader" accept="image/png" multiple>
-                    </div>
-                    <div class="control-group checkbox-group">
-                        <div style="width: 100%;">
-                            <input type="checkbox" id="preserveAspectRatio" checked>
-                            <label for="preserveAspectRatio">
-                                <span class="lang-en">Preserve Aspect Ratio (Prevent stretching)</span>
-                                <span class="lang-id">Jaga Aspek Rasio (Cegah gambar gepeng)</span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="merger-emoji-input-group" style="display: none;">
-                    <div class="control-group">
-                        <label for="emojiMergerInput">
-                            <span class="lang-en">Enter a sequence of Emojis:</span>
-                            <span class="lang-id">Masukkan deretan Emoji:</span>
-                        </label>
-                        <input type="text" id="emojiMergerInput" placeholder="🍎🍊🍋🍓🍇">
-                    </div>
-                </div>
-
-                <div class="grid-controls">
-                    <div class="control-group">
-                        <label for="numCols">
-                            <span class="lang-en">Number of Grid Columns:</span>
-                            <span class="lang-id">Jumlah Kolom Grid:</span>
-                        </label>
-                        <input type="number" id="numCols" value="16">
-                    </div>
-                    <div class="control-group">
-                        <label for="numRows">
-                            <span class="lang-en">Number of Grid Rows:</span>
-                            <span class="lang-id">Jumlah Baris Grid:</span>
-                        </label>
-                        <input type="number" id="numRows" value="1">
-                    </div>
-                </div>
-
-                <h3><span class="lang-en">Cell Size Options</span><span class="lang-id">Opsi Ukuran Cell</span></h3>
-                <div class="control-group radio-group">
-                    <div id="size-mode-first-wrapper"><input type="radio" id="sizeModeFirst" name="sizeMode" value="first" checked>
-                        <label for="sizeModeFirst"><span class="lang-en">Match First Image</span><span class="lang-id">Sesuai Gambar Pertama</span></label>
-                    </div>
-                    <div id="size-mode-largest-wrapper"><input type="radio" id="sizeModeLargest" name="sizeMode" value="largest">
-                        <label for="sizeModeLargest"><span class="lang-en">Match Largest Image</span><span class="lang-id">Sesuai Gambar Terbesar</span></label>
-                    </div>
-                    <div><input type="radio" id="sizeModeManual" name="sizeMode" value="manual">
-                        <label for="sizeModeManual"><span class="lang-en">Manual Size</span><span class="lang-id">Ukuran Manual</span></label>
-                    </div>
-                </div>
-
-                <div id="manual-size-inputs" class="grid-controls">
-                    <div>
-                        <label for="manualWidth"><span class="lang-en">Cell Width (px)</span><span class="lang-id">Lebar Cell (px)</span></label>
-                        <input type="number" id="manualWidth" value="32">
-                    </div>
-                    <div>
-                        <label for="manualHeight"><span class="lang-en">Cell Height (px)</span><span class="lang-id">Tinggi Cell (px)</span></label>
-                        <input type="number" id="manualHeight" value="32">
-                    </div>
-                </div>
-
-                <button id="mergeBtn" class="action-button">
-                    <i class="fa-solid fa-play"></i>
-                    <span class="lang-en">Process Merge</span><span class="lang-id">Proses Penggabungan</span>
-                </button>
-                <div id="merger-output" class="output-area"></div>
-            </div>
-
-            <div id="Splitter" class="tab-content">
-                <h2><i class="fa-solid fa-scissors" style="color: var(--accent-secondary);"></i>
-                    <span class="lang-en">Spritesheet Splitter</span><span class="lang-id">Pemotong Spritesheet</span>
-                </h2>
-                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
-                    <span class="lang-en">Upload a large spritesheet and split it into smaller parts based on columns and rows.</span>
-                    <span class="lang-id">Unggah satu file spritesheet besar dan potong menjadi bagian-bagian kecil sesuai kolom dan baris.</span>
-                </p>
-
-                <div class="control-group">
-                    <label for="imageSplitterLoader">
-                        <span class="lang-en">Select one spritesheet file (.png):</span>
-                        <span class="lang-id">Pilih satu file spritesheet (.png):</span>
-                    </label>
-                    <input type="file" id="imageSplitterLoader" accept="image/png">
-                </div>
-
-                <div class="grid-controls">
-                    <div class="control-group">
-                        <label for="splitNumCols">
-                            <span class="lang-en">Split into how many Columns?</span>
-                            <span class="lang-id">Potong menjadi berapa Kolom?</span>
-                        </label>
-                        <input type="number" id="splitNumCols" value="4">
-                    </div>
-                    <div class="control-group">
-                        <label for="splitNumRows">
-                            <span class="lang-en">Split into how many Rows?</span>
-                            <span class="lang-id">Potong menjadi berapa Baris?</span>
-                        </label>
-                        <input type="number" id="splitNumRows" value="4">
-                    </div>
-                </div>
-
-                <button id="splitBtn" class="action-button">
-                    <i class="fa-solid fa-crop-simple"></i>
-                    <span class="lang-en">Split Image</span><span class="lang-id">Potong Gambar</span>
-                </button>
-                <div id="splitter-output" class="output-area"></div>
-            </div>
-
-            <div id="Extractor" class="tab-content">
-                <h2><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent-secondary);"></i>
-                    <span class="lang-en">JSON Character Extractor</span><span class="lang-id">Ekstraktor Karakter JSON</span>
-                </h2>
-
-                <div class="control-group radio-group" style="margin-bottom: 1.5rem;">
-                    <div><input type="radio" id="extractorModeFile" name="extractorMode" value="file" checked>
-                        <label for="extractorModeFile"><span class="lang-en">Extract from Spritesheet</span><span class="lang-id">Ekstrak dari Spritesheet</span></label>
-                    </div>
-                    <div><input type="radio" id="extractorModeEmoji" name="extractorMode" value="emoji">
-                        <label for="extractorModeEmoji"><span class="lang-en">Convert from Emoji</span><span class="lang-id">Konversi dari Emoji</span></label>
-                    </div>
-                </div>
-
-                <div id="extractor-file-input-group">
-                    <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem;">
-                        <p style="font-size: 0.85rem; color: #c4b5fd; margin: 0;"><i class="fa-solid fa-circle-info"></i>
-                            <span class="lang-en">Ensure your spritesheet filename uses hex format, e.g.: <strong>glyph_E1.png</strong></span>
-                            <span class="lang-id">Pastikan nama file spritesheet Anda menggunakan format hex, contoh: <strong>glyph_E1.png</strong></span>
-                        </p>
-                    </div>
-                    <div class="control-group">
-                        <label for="imageExtractorLoader">
-                            <span class="lang-en">Select spritesheet file (.png):</span>
-                            <span class="lang-id">Pilih file spritesheet (.png):</span>
-                        </label>
-                        <input type="file" id="imageExtractorLoader" accept="image/png">
-                    </div>
-                    <div class="control-group">
-                        <label>
-                            <span class="lang-en">Set Single Icon Size (Width x Height px):</span>
-                            <span class="lang-id">Atur Ukuran Satu Ikon (Width x Height px):</span>
-                        </label>
-                        <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;">
-                            <input type="number" id="iconWidth" value="32">
-                            <span style="color: var(--text-muted);"><i class="fa-solid fa-xmark"></i></span>
-                            <input type="number" id="iconHeight" value="32">
-                        </div>
-                    </div>
-                </div>
-
-                <div id="extractor-emoji-input-group" style="display: none;">
-                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem;">
-                        <span class="lang-en">Enter a single emoji character to preview and get its Unicode codepoint.</span>
-                        <span class="lang-id">Masukkan satu karakter emoji untuk melihat pratinjau dan mendapatkan Unicode codepoint-nya.</span>
-                    </p>
-                    <div class="control-group">
-                        <label for="emojiExtractorInput">
-                            <span class="lang-en">Emoji Character:</span>
-                            <span class="lang-id">Karakter Emoji:</span>
-                        </label>
-                        <input type="text" id="emojiExtractorInput" placeholder="✨">
-                    </div>
-                </div>
-
-                <button id="extractBtn" class="action-button">
-                    <i class="fa-solid fa-bolt"></i>
-                    <span class="lang-en">Generate Data</span><span class="lang-id">Proses Data</span>
-                </button>
-
-                <div id="extractor-output" class="output-area"></div>
-                <div id="json-result-container" style="display: none;">
-                    <h3><i class="fa-solid fa-code"></i>
-                        <span class="lang-en">JSON String Result (chars)</span><span class="lang-id">Hasil String JSON (chars)</span>
-                    </h3>
-                    <button class="copy-btn" id="copy-all-btn"><i class="fa-regular fa-copy"></i> <span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
-                    <pre id="json-result"></pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
+<div style="display: flex; align-items: center; gap: 1rem;">
+<button class="lang-toggle" onclick="toggleLang()" title="Change Language">
+<i class="fa-solid fa-globe"></i>
+<span class="lang-en">ID</span>
+<span class="lang-id">EN</span>
+</button>
+<a href="index.html" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; font-weight: 500;">
+<i class="fa-solid fa-arrow-left"></i>
+<span class="lang-en">Back</span>
+<span class="lang-id">Kembali</span>
+</a>
+</div>
+</div>
+</nav>
+<div class="container">
+<div class="studio-card">
+<div class="studio-header">
+<h1><i class="fa-solid fa-layer-group text-gradient"></i> Glyph Studio</h1>
+<p>
+<span class="lang-en">Pixel-perfect manipulation tool for spritesheets, textures, and UI.</span>
+<span class="lang-id">Alat manipulasi pixel-perfect untuk spritesheet, tekstur, dan antarmuka (UI).</span>
+</p>
+</div>
+<div class="tabs">
+<button class="tab-button active" onclick="openTab(event, 'Merger')">
+<i class="fa-solid fa-object-group"></i>
+<span class="lang-en">Merger</span><span class="lang-id">Penggabung</span>
+</button>
+<button class="tab-button" onclick="openTab(event, 'Splitter')">
+<i class="fa-solid fa-scissors"></i>
+<span class="lang-en">Splitter</span><span class="lang-id">Pemotong</span>
+</button>
+<button class="tab-button" onclick="openTab(event, 'Extractor')">
+<i class="fa-solid fa-wand-magic-sparkles"></i>
+<span class="lang-en">Extractor</span><span class="lang-id">Ekstraktor JSON</span>
+</button>
+</div>
+<div class="tab-content active" id="Merger">
+<h2><i class="fa-solid fa-object-group" style="color: var(--accent-secondary);"></i>
+<span class="lang-en">Spritesheet Merger</span><span class="lang-id">Penggabung Spritesheet</span>
+</h2>
+<div class="control-group radio-group">
+<div><input checked="" id="mergerModeFile" name="mergerMode" type="radio" value="file"/>
+<label for="mergerModeFile"><span class="lang-en">Image File Input</span><span class="lang-id">Input File Gambar</span></label>
+</div>
+<div><input id="mergerModeEmoji" name="mergerMode" type="radio" value="emoji"/>
+<label for="mergerModeEmoji"><span class="lang-en">Emoji Text Input</span><span class="lang-id">Input Teks Emoji</span></label>
+</div>
+</div>
+<div id="merger-file-input-group">
+<div class="control-group">
+<label for="imageMergerLoader">
+<span class="lang-en">Select multiple image files (.png):</span>
+<span class="lang-id">Pilih beberapa file gambar (.png):</span>
+</label>
+<input accept="image/png" id="imageMergerLoader" multiple="" type="file"/>
+</div>
+<div class="control-group checkbox-group">
+<div style="width: 100%;">
+<input checked="" id="preserveAspectRatio" type="checkbox"/>
+<label for="preserveAspectRatio">
+<span class="lang-en">Preserve Aspect Ratio (Prevent stretching)</span>
+<span class="lang-id">Jaga Aspek Rasio (Cegah gambar gepeng)</span>
+</label>
+</div>
+</div>
+</div>
+<div id="merger-emoji-input-group" style="display: none;">
+<div class="control-group">
+<label for="emojiMergerInput">
+<span class="lang-en">Enter a sequence of Emojis:</span>
+<span class="lang-id">Masukkan deretan Emoji:</span>
+</label>
+<input id="emojiMergerInput" placeholder="🍎🍊🍋🍓🍇" type="text"/>
+</div>
+</div>
+<div class="grid-controls">
+<div class="control-group">
+<label for="numCols">
+<span class="lang-en">Number of Grid Columns:</span>
+<span class="lang-id">Jumlah Kolom Grid:</span>
+</label>
+<input id="numCols" type="number" value="16"/>
+</div>
+<div class="control-group">
+<label for="numRows">
+<span class="lang-en">Number of Grid Rows:</span>
+<span class="lang-id">Jumlah Baris Grid:</span>
+</label>
+<input id="numRows" type="number" value="1"/>
+</div>
+</div>
+<h3><span class="lang-en">Cell Size Options</span><span class="lang-id">Opsi Ukuran Cell</span></h3>
+<div class="control-group radio-group">
+<div id="size-mode-first-wrapper"><input checked="" id="sizeModeFirst" name="sizeMode" type="radio" value="first"/>
+<label for="sizeModeFirst"><span class="lang-en">Match First Image</span><span class="lang-id">Sesuai Gambar Pertama</span></label>
+</div>
+<div id="size-mode-largest-wrapper"><input id="sizeModeLargest" name="sizeMode" type="radio" value="largest"/>
+<label for="sizeModeLargest"><span class="lang-en">Match Largest Image</span><span class="lang-id">Sesuai Gambar Terbesar</span></label>
+</div>
+<div><input id="sizeModeManual" name="sizeMode" type="radio" value="manual"/>
+<label for="sizeModeManual"><span class="lang-en">Manual Size</span><span class="lang-id">Ukuran Manual</span></label>
+</div>
+</div>
+<div class="grid-controls" id="manual-size-inputs">
+<div>
+<label for="manualWidth"><span class="lang-en">Cell Width (px)</span><span class="lang-id">Lebar Cell (px)</span></label>
+<input id="manualWidth" type="number" value="32"/>
+</div>
+<div>
+<label for="manualHeight"><span class="lang-en">Cell Height (px)</span><span class="lang-id">Tinggi Cell (px)</span></label>
+<input id="manualHeight" type="number" value="32"/>
+</div>
+</div>
+<button class="action-button" id="mergeBtn">
+<i class="fa-solid fa-play"></i>
+<span class="lang-en">Process Merge</span><span class="lang-id">Proses Penggabungan</span>
+</button>
+<div class="output-area" id="merger-output"></div>
+</div>
+<div class="tab-content" id="Splitter">
+<h2><i class="fa-solid fa-scissors" style="color: var(--accent-secondary);"></i>
+<span class="lang-en">Spritesheet Splitter</span><span class="lang-id">Pemotong Spritesheet</span>
+</h2>
+<p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">
+<span class="lang-en">Upload a large spritesheet and split it into smaller parts based on columns and rows.</span>
+<span class="lang-id">Unggah satu file spritesheet besar dan potong menjadi bagian-bagian kecil sesuai kolom dan baris.</span>
+</p>
+<div class="control-group">
+<label for="imageSplitterLoader">
+<span class="lang-en">Select one spritesheet file (.png):</span>
+<span class="lang-id">Pilih satu file spritesheet (.png):</span>
+</label>
+<input accept="image/png" id="imageSplitterLoader" type="file"/>
+</div>
+<div class="grid-controls">
+<div class="control-group">
+<label for="splitNumCols">
+<span class="lang-en">Split into how many Columns?</span>
+<span class="lang-id">Potong menjadi berapa Kolom?</span>
+</label>
+<input id="splitNumCols" type="number" value="4"/>
+</div>
+<div class="control-group">
+<label for="splitNumRows">
+<span class="lang-en">Split into how many Rows?</span>
+<span class="lang-id">Potong menjadi berapa Baris?</span>
+</label>
+<input id="splitNumRows" type="number" value="4"/>
+</div>
+</div>
+<button class="action-button" id="splitBtn">
+<i class="fa-solid fa-crop-simple"></i>
+<span class="lang-en">Split Image</span><span class="lang-id">Potong Gambar</span>
+</button>
+<div class="output-area" id="splitter-output"></div>
+</div>
+<div class="tab-content" id="Extractor">
+<h2><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent-secondary);"></i>
+<span class="lang-en">JSON Character Extractor</span><span class="lang-id">Ekstraktor Karakter JSON</span>
+</h2>
+<div class="control-group radio-group" style="margin-bottom: 1.5rem;">
+<div><input checked="" id="extractorModeFile" name="extractorMode" type="radio" value="file"/>
+<label for="extractorModeFile"><span class="lang-en">Extract from Spritesheet</span><span class="lang-id">Ekstrak dari Spritesheet</span></label>
+</div>
+<div><input id="extractorModeEmoji" name="extractorMode" type="radio" value="emoji"/>
+<label for="extractorModeEmoji"><span class="lang-en">Convert from Emoji</span><span class="lang-id">Konversi dari Emoji</span></label>
+</div>
+</div>
+<div id="extractor-file-input-group">
+<div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem;">
+<p style="font-size: 0.85rem; color: #c4b5fd; margin: 0;"><i class="fa-solid fa-circle-info"></i>
+<span class="lang-en">Ensure your spritesheet filename uses hex format, e.g.: <strong>glyph_E1.png</strong></span>
+<span class="lang-id">Pastikan nama file spritesheet Anda menggunakan format hex, contoh: <strong>glyph_E1.png</strong></span>
+</p>
+</div>
+<div class="control-group">
+<label for="imageExtractorLoader">
+<span class="lang-en">Select spritesheet file (.png):</span>
+<span class="lang-id">Pilih file spritesheet (.png):</span>
+</label>
+<input accept="image/png" id="imageExtractorLoader" type="file"/>
+</div>
+<div class="control-group">
+<label>
+<span class="lang-en">Set Single Icon Size (Width x Height px):</span>
+<span class="lang-id">Atur Ukuran Satu Ikon (Width x Height px):</span>
+</label>
+<div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;">
+<input id="iconWidth" type="number" value="32"/>
+<span style="color: var(--text-muted);"><i class="fa-solid fa-xmark"></i></span>
+<input id="iconHeight" type="number" value="32"/>
+</div>
+</div>
+</div>
+<div id="extractor-emoji-input-group" style="display: none;">
+<p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem;">
+<span class="lang-en">Enter a single emoji character to preview and get its Unicode codepoint.</span>
+<span class="lang-id">Masukkan satu karakter emoji untuk melihat pratinjau dan mendapatkan Unicode codepoint-nya.</span>
+</p>
+<div class="control-group">
+<label for="emojiExtractorInput">
+<span class="lang-en">Emoji Character:</span>
+<span class="lang-id">Karakter Emoji:</span>
+</label>
+<input id="emojiExtractorInput" placeholder="✨" type="text"/>
+</div>
+</div>
+<button class="action-button" id="extractBtn">
+<i class="fa-solid fa-bolt"></i>
+<span class="lang-en">Generate Data</span><span class="lang-id">Proses Data</span>
+</button>
+<div class="output-area" id="extractor-output"></div>
+<div id="json-result-container" style="display: none;">
+<h3><i class="fa-solid fa-code"></i>
+<span class="lang-en">JSON String Result (chars)</span><span class="lang-id">Hasil String JSON (chars)</span>
+</h3>
+<button class="copy-btn" id="copy-all-btn"><i class="fa-regular fa-copy"></i> <span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
+<pre id="json-result"></pre>
+</div>
+</div>
+</div>
+</div>
+<script>
         // --- Language System ---
         function toggleLang() {
             const body = document.body;
@@ -428,7 +403,8 @@
         document.addEventListener("DOMContentLoaded", () => {
             let savedLang = 'id';
             try { savedLang = localStorage.getItem('heraclaus_lang') || 'id'; } catch(e) {}
-            document.body.className = `lang-${savedLang}`;
+            document.body.classList.remove("lang-id", "lang-en");
+            document.body.classList.add("lang-" + (savedLang === "en" ? "en" : "id"));
         });
 
         function t(en, id) {
@@ -791,6 +767,6 @@
             btn.disabled = false; btn.innerHTML = html;
         }
     </script>
-    <script src="site-language.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
 </html>
