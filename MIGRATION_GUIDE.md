@@ -133,3 +133,25 @@ The earlier migration `20261219_voucher_currency_and_live_promos.sql` adds the f
 - Checkout still requires every selected addon to have a price in the selected currency. The payment channel must support that currency.
 
 The migration is safe to rerun and retains legacy columns for compatibility. Deploy the updated website and Supabase Edge Function `api` after applying it.
+
+## Member profiles and thumbnails for all addons (19 December 2026)
+
+Run this migration once on the existing Supabase database:
+
+`supabase/migrations/20261219_member_profiles_and_all_addon_thumbnails.sql`
+
+It adds member profile fields (`full_name`, `display_name`, `country`, `bio`, and `profile_photo_path`), the `thumbnail_url` field for release records, and two public-read Storage buckets: `member-avatars` and `addon-thumbnails`. The website sends image data to the Supabase Edge Function; uploads are performed server-side with the service-role key. The browser is not granted direct Storage upload access. PNG/JPG/WEBP uploads are limited to 2 MB.
+
+The same thumbnail flow is available on regular addon product forms, regular addon release forms, and the separate Admin Suite publish/edit forms. Each form accepts either an uploaded image or an HTTP/HTTPS image URL; when both are provided, the uploaded image takes priority. Release images appear in changelog/release history. The latest published thumbnail also updates the matching existing Library product card. Admin Suite remains connected to the existing `heraclaus-suite` product; no duplicate product is created.
+
+After the migration, deploy the updated `supabase/functions/api` Edge Function and publish the updated static website. No other previously applied migration needs to be rerun.
+
+## Rich Text Descriptions & Addon Detail Popup
+
+The addon creation/edit form now keeps **Short Summary** (`subtitle_en` / `subtitle_id`) separate from **Full Description** (`description_en` / `description_id`). Full descriptions and bilingual release-note fields use the built-in rich-text editor. It supports headings, bold/italic/underline, lists, quotes, code blocks, text alignment, text color, links, images by direct URL, tables, preview, and HTML source mode.
+
+The public catalog opens a detail popup when any non-action area of an addon card is clicked. The popup shows the localized short summary and full rich description in separate sections, along with category, price, version, Minecraft compatibility, tags, and the relevant Claim/Buy action. Card buttons such as Claim, Buy, Cart, and Library continue to perform their own actions rather than opening the popup. Pressing Escape closes the detail popup.
+
+HTML is sanitized on the Supabase Edge Function before it is stored and sanitized again before it is rendered in the browser. Scripts, event-handler attributes, embedded frames, and unsafe URL schemes are not allowed. Existing plain-text descriptions and changelog notes remain supported and display as formatted paragraphs/lists.
+
+**No new SQL migration is required** for this update because the existing bilingual summary, description, and release-note columns can store HTML. Publish the updated static website and deploy the updated `supabase/functions/api` Edge Function so server-side sanitization is active.

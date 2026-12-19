@@ -1224,9 +1224,27 @@
                 grid-template-columns: 1fr !important;
             }
         }
-    </style>
+    
+        .profile-photo-editor{display:grid;grid-template-columns:150px minmax(0,1fr);gap:1.35rem;align-items:center;max-width:52rem;margin:0 0 1.25rem;padding:1.25rem;border:1px solid var(--border-light);border-radius:16px;background:linear-gradient(135deg,rgba(139,92,246,.10),rgba(255,255,255,.02));}
+        .profile-photo-preview{width:112px;height:112px;border-radius:50%;overflow:hidden;border:3px solid rgba(167,139,250,.55);background:var(--gradient-admin);display:flex;align-items:center;justify-content:center;color:white;font:800 2.1rem 'Outfit';box-shadow:0 10px 28px rgba(0,0,0,.22);}
+        .profile-photo-preview img{width:100%;height:100%;object-fit:cover;display:none;}
+        .profile-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;max-width:52rem;}
+        .profile-form-grid .full{grid-column:1/-1;}
+        .profile-form-grid input,.profile-form-grid textarea{width:100%;}
+        .suite-thumb-field{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:1rem;align-items:end;}
+        .suite-thumb-preview{width:150px;aspect-ratio:16/9;border-radius:10px;border:1px solid var(--border-light);background:rgba(255,255,255,.04);object-fit:cover;display:none;}
+        .thumbnail-upload-input{display:block;width:100%;max-width:420px;margin-top:.55rem;font-size:.78rem;color:var(--text-secondary);}
+        .thumbnail-helper{display:block;margin-top:.4rem;color:var(--text-muted);font-size:.72rem;line-height:1.5;}
+        .thumbnail-field{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:end;gap:1rem;}
+        .thumbnail-field .suite-thumb-preview{width:170px;}
+        @media(max-width:640px){.thumbnail-field{grid-template-columns:1fr}.thumbnail-field .suite-thumb-preview{width:100%;max-width:280px}}
+
+        .top-avatar-photo{width:100%;height:100%;object-fit:cover;border-radius:50%;}
+        @media(max-width:640px){.profile-photo-editor{grid-template-columns:1fr;text-align:center;justify-items:center}.profile-form-grid{grid-template-columns:1fr}.profile-form-grid .full{grid-column:auto}.suite-thumb-field{grid-template-columns:1fr}.suite-thumb-preview{width:100%;max-width:260px}}
+</style>
     <script src="config.js"></script>
     <script src="store-utils.js"></script>
+    <script src="rich-text.js"></script>
 
 <style id="hera-studio-upgrade-css">
     .studio-group-label {
@@ -1330,6 +1348,7 @@
     }
 </style>
 
+    <link rel="stylesheet" href="rich-text.css">
 </head>
 
 <body class="lang-id">
@@ -1433,28 +1452,38 @@
                         <div class="form-group" style="margin-bottom: 0;"><label>BDS Link</label><input type="url"
                                 id="e-link-bds"></div>
                     </div>
+                    <div class="form-group suite-thumb-field">
+                        <div>
+                            <label for="e-thumbnail-url"><span class="lang-en">Release Thumbnail (Optional)</span><span class="lang-id">Thumbnail Rilis (Opsional)</span></label>
+                            <input type="url" id="e-thumbnail-url" placeholder="https://image-url...">
+                            <label for="e-thumbnail-file" style="display:block;margin-top:.65rem;"><span class="lang-en">Or upload image</span><span class="lang-id">Atau unggah gambar</span></label>
+                            <input class="thumbnail-upload-input" type="file" id="e-thumbnail-file" accept="image/png,image/jpeg,image/webp">
+                            <small class="thumbnail-helper"><span class="lang-en">Uploaded file takes priority over URL. The latest release image also updates the Library card.</span><span class="lang-id">File yang diunggah diprioritaskan daripada URL. Gambar rilis terbaru juga memperbarui kartu Library.</span></small>
+                        </div>
+                        <img id="e-thumbnail-preview" class="suite-thumb-preview" alt="Release thumbnail preview">
+                    </div>
                     <div class="form-group">
                         <label style="color: #f59e0b;"><i class="fa-solid fa-star" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label>
                         <div class="bilingual-input-grid">
-                            <div><span class="language-input-label">English</span><textarea id="e-special-en" placeholder="English text..."></textarea></div>
-                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-special-id" placeholder="Teks Indonesia..."></textarea></div>
+                            <div><span class="language-input-label">English</span><textarea id="e-special-en" data-richtext="true" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-special-id" data-richtext="true" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
                         <label style="color: #10b981;"><i class="fa-solid fa-rocket" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label>
                         <div class="bilingual-input-grid">
-                            <div><span class="language-input-label">English</span><textarea id="e-added-en" placeholder="English text..."></textarea></div>
-                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-added-id" placeholder="Teks Indonesia..."></textarea></div>
+                            <div><span class="language-input-label">English</span><textarea id="e-added-en" data-richtext="true" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-added-id" data-richtext="true" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
                         <label style="color: #3b82f6;"><i class="fa-solid fa-bug" style="margin-right: 0.3rem;"></i>
                             <span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label>
                         <div class="bilingual-input-grid">
-                            <div><span class="language-input-label">English</span><textarea id="e-fixed-en" placeholder="English text..."></textarea></div>
-                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-fixed-id" placeholder="Teks Indonesia..."></textarea></div>
+                            <div><span class="language-input-label">English</span><textarea id="e-fixed-en" data-richtext="true" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-fixed-id" data-richtext="true" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
@@ -1462,8 +1491,8 @@
                                 style="margin-right: 0.3rem;"></i> <span class="lang-en">Removed</span><span
                                 class="lang-id">Dihapus</span></label>
                         <div class="bilingual-input-grid">
-                            <div><span class="language-input-label">English</span><textarea id="e-removed-en" placeholder="English text..."></textarea></div>
-                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-removed-id" placeholder="Teks Indonesia..."></textarea></div>
+                            <div><span class="language-input-label">English</span><textarea id="e-removed-en" data-richtext="true" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-removed-id" data-richtext="true" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <div class="form-group">
@@ -1471,8 +1500,8 @@
                             <span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
                         </label>
                         <div class="bilingual-input-grid">
-                            <div><span class="language-input-label">English</span><textarea id="e-maintenance-en" placeholder="English text..."></textarea></div>
-                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
+                            <div><span class="language-input-label">English</span><textarea id="e-maintenance-en" data-richtext="true" placeholder="English text..."></textarea></div>
+                            <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="e-maintenance-id" data-richtext="true" placeholder="Teks Indonesia..."></textarea></div>
                         </div>
                     </div>
                     <button type="submit" class="btn btn-master w-full" id="btn-save-edit" style="margin-top: 0.5rem;">
@@ -2076,22 +2105,61 @@
                     <h2 class="section-title font-outfit">
                         <span class="lang-en">Profile Settings</span><span class="lang-id">Pengaturan Profil</span>
                     </h2>
-                    <div class="profile-grid">
-                        <div class="profile-field"><label><span class="lang-en">Gamertag (Xbox/Minecraft)</span><span class="lang-id">Gamertag (Xbox/Minecraft)</span></label>
-                            <div class="value" id="profile-gamertag"><span class="lang-en">Loading...</span><span class="lang-id">Memuat...</span></div>
+                    <div class="profile-photo-editor">
+                        <div class="profile-photo-preview" id="profile-photo-preview"><span id="profile-photo-initial">P</span><img id="profile-photo-image" alt="Profile photo"></div>
+                        <div style="min-width:0;width:100%;">
+                            <h3 class="font-outfit" style="margin:0 0 .35rem;color:#fff;"><span class="lang-en">Profile Photo</span><span class="lang-id">Foto Profil</span></h3>
+                            <p style="color:var(--text-muted);font-size:.82rem;margin:0 0 .8rem;"><span class="lang-en">PNG, JPG, or WEBP · Maximum 2 MB.</span><span class="lang-id">PNG, JPG, atau WEBP · Maksimal 2 MB.</span></p>
+                            <input type="file" id="profile-photo-file" accept="image/png,image/jpeg,image/webp" hidden>
+                            <div style="display:flex;gap:.55rem;flex-wrap:wrap;">
+                                <button type="button" class="studio-btn primary" id="btn-choose-profile-photo"><i class="fa-solid fa-camera"></i><span class="lang-en">Choose Photo</span><span class="lang-id">Pilih Foto</span></button>
+                                <button type="button" class="studio-btn danger" id="btn-remove-profile-photo"><i class="fa-solid fa-trash-can"></i><span class="lang-en">Remove</span><span class="lang-id">Hapus</span></button>
+                            </div>
                         </div>
-                        <div class="profile-field">
-                            <label><span class="lang-en">Account Email</span><span class="lang-id">Email
-                                    Akun</span></label>
-                            <div class="value" id="profile-email" style="font-family: monospace;"><span class="lang-en">Loading...</span><span class="lang-id">Memuat...</span></div>
+                    </div>
+                    <form id="member-profile-form" style="max-width:52rem;">
+                        <div class="profile-form-grid">
+                            <div class="form-group">
+                                <label for="profile-full-name"><span class="lang-en">Full Name</span><span class="lang-id">Nama Lengkap</span></label>
+                                <input type="text" id="profile-full-name" maxlength="80" placeholder="Your full name">
+                            </div>
+                            <div class="form-group">
+                                <label for="profile-display-name"><span class="lang-en">Display Name</span><span class="lang-id">Nama Tampilan</span></label>
+                                <input type="text" id="profile-display-name" maxlength="40" required placeholder="Your display name">
+                            </div>
+                            <div class="form-group">
+                                <label for="profile-country"><span class="lang-en">Country / Region</span><span class="lang-id">Negara / Wilayah</span></label>
+                                <input type="text" id="profile-country" maxlength="60" placeholder="Indonesia">
+                            </div>
+                            <div class="form-group">
+                                <label for="profile-discord">Discord</label>
+                                <input type="text" id="profile-discord" maxlength="80" placeholder="username or @username">
+                            </div>
+                            <div class="form-group">
+                                <label><span class="lang-en">Minecraft Gamertag</span><span class="lang-id">Gamertag Minecraft</span></label>
+                                <div class="value" id="profile-gamertag" style="padding:.75rem;border:1px solid var(--border-light);border-radius:9px;background:rgba(255,255,255,.025);">Loading...</div>
+                            </div>
+                            <div class="form-group full">
+                                <label><span class="lang-en">Account Email (read-only)</span><span class="lang-id">Email Akun (tidak dapat diubah)</span></label>
+                                <div class="value" id="profile-email" style="font-family:monospace;padding:.75rem;border:1px solid var(--border-light);border-radius:9px;background:rgba(255,255,255,.025);">Loading...</div>
+                            </div>
+                            <div class="form-group full">
+                                <label for="profile-bio"><span class="lang-en">About Me</span><span class="lang-id">Tentang Saya</span></label>
+                                <textarea id="profile-bio" rows="3" maxlength="280" placeholder="Tell the community a little about yourself..."></textarea>
+                                <small style="color:var(--text-muted);"><span class="lang-en">Up to 280 characters.</span><span class="lang-id">Maksimal 280 karakter.</span></small>
+                            </div>
                         </div>
+                        <div style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin-top:1rem;">
+                            <button type="submit" class="studio-btn primary" id="btn-save-member-profile"><i class="fa-solid fa-floppy-disk"></i><span class="lang-en">Save Profile</span><span class="lang-id">Simpan Profil</span></button>
+                            <div id="profile-save-msg" class="msg-box" style="margin:0;flex:1;"></div>
+                        </div>
+                    </form>
+                    <div class="profile-grid" style="margin-top:1.25rem;">
                         <div class="profile-field">
-                            <label><span class="lang-en">Account Status</span><span class="lang-id">Status
-                                    Akun</span></label>
-                            <div class="value"
-                                style="color: var(--accent-success); display: flex; align-items: center; gap: 0.5rem;">
-                                <i class="fa-solid fa-circle-check"></i> <span class="lang-en">Verified Pro
-                                    Member</span><span class="lang-id">Anggota Pro Terverifikasi</span></div>
+                            <label><span class="lang-en">Account Status</span><span class="lang-id">Status Akun</span></label>
+                            <div class="value" style="color:var(--accent-success);display:flex;align-items:center;gap:.5rem;">
+                                <i class="fa-solid fa-circle-check"></i> <span class="lang-en">Verified Member</span><span class="lang-id">Anggota Terverifikasi</span>
+                            </div>
                         </div>
                     </div>
 
@@ -2294,9 +2362,15 @@
                                 <label><span class="lang-en">Minecraft Compatibility</span><span class="lang-id">Kompatibilitas MC</span></label>
                                 <input type="text" id="adm-addon-mc" value="1.21+">
                             </div>
-                            <div class="studio-field">
-                                <label><span class="lang-en">Card Thumbnail URL</span><span class="lang-id">URL Thumbnail Card</span></label>
-                                <input type="url" id="adm-addon-img" placeholder="https://...">
+                            <div class="studio-field full thumbnail-field">
+                                <div>
+                                    <label for="adm-addon-img"><span class="lang-en">Product Thumbnail (Optional)</span><span class="lang-id">Thumbnail Produk (Opsional)</span></label>
+                                    <input type="url" id="adm-addon-img" placeholder="https://image-url...">
+                                    <label for="adm-addon-img-file" style="display:block;margin-top:.65rem;"><span class="lang-en">Or upload image</span><span class="lang-id">Atau unggah gambar</span></label>
+                                    <input class="thumbnail-upload-input" type="file" id="adm-addon-img-file" accept="image/png,image/jpeg,image/webp">
+                                    <small class="thumbnail-helper"><span class="lang-en">PNG, JPG, WEBP · max 2 MB. Uploaded file takes priority over the URL.</span><span class="lang-id">PNG, JPG, WEBP · maks. 2 MB. File yang diunggah diprioritaskan daripada URL.</span></small>
+                                </div>
+                                <img id="adm-addon-img-preview" class="suite-thumb-preview" alt="Addon product thumbnail preview">
                             </div>
                             <div class="studio-field">
                                 <label><span class="lang-en">Carousel Banner URL</span><span class="lang-id">URL Banner Carousel</span></label>
@@ -2317,9 +2391,10 @@
                             <div class="studio-field full">
                                 <label><span class="lang-en">Full Description</span><span class="lang-id">Deskripsi Lengkap</span></label>
                                 <div class="bilingual-input-grid">
-                                    <div><span class="language-input-label">English</span><textarea id="adm-addon-desc-en" placeholder="Describe the addon features..."></textarea></div>
-                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="adm-addon-desc-id" placeholder="Jelaskan fitur utama addon..."></textarea></div>
+                                    <div><span class="language-input-label">English</span><textarea id="adm-addon-desc-en" data-richtext="true" placeholder="Describe the addon features..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="adm-addon-desc-id" data-richtext="true" placeholder="Jelaskan fitur utama addon..."></textarea></div>
                                 </div>
+                                <small class="rich-editor-help"><span class="lang-en">Rich formatting: headings, bold, italic, lists, links, images, tables, preview, and HTML source mode.</span><span class="lang-id">Format kaya: heading, tebal, miring, daftar, tautan, gambar, tabel, pratinjau, dan mode sumber HTML.</span></small>
                             </div>
                             <div class="studio-field full">
                                 <label><span class="lang-en">Tags (comma separated)</span><span class="lang-id">Tags (pisahkan koma)</span></label>
@@ -2426,11 +2501,21 @@
                             <div class="studio-field"><label><span class="lang-en">Release Date *</span><span class="lang-id">Tanggal Rilis *</span></label><input type="date" id="ar-date" required></div>
                             <div class="studio-field"><label><span class="lang-en">Realms Download (Optional)</span><span class="lang-id">Unduhan Realms (Opsional)</span></label><input type="url" id="ar-link-realms" placeholder="https://..."></div>
                             <div class="studio-field"><label><span class="lang-en">BDS Download (Optional)</span><span class="lang-id">Unduhan BDS (Opsional)</span></label><input type="url" id="ar-link-bds" placeholder="https://..."></div>
-                            <div class="studio-field full"><label><span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-special-en" placeholder="English notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-special-id" placeholder="Catatan Bahasa Indonesia..."></textarea></div></div></div>
-                            <div class="studio-field full"><label><span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-added-en" placeholder="New features..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-added-id" placeholder="Fitur baru..."></textarea></div></div></div>
-                            <div class="studio-field full"><label><span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-fixed-en" placeholder="Bug fixes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-fixed-id" placeholder="Perbaikan bug..."></textarea></div></div></div>
-                            <div class="studio-field full"><label><span class="lang-en">Removed</span><span class="lang-id">Dihapus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-removed-en" placeholder="Removed items..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-removed-id" placeholder="Item yang dihapus..."></textarea></div></div></div>
-                            <div class="studio-field full"><label><span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-maintenance-en" placeholder="Maintenance notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-maintenance-id" placeholder="Catatan pemeliharaan..."></textarea></div></div></div>
+                            <div class="studio-field full thumbnail-field">
+                                <div>
+                                    <label for="ar-thumbnail-url"><span class="lang-en">Release Thumbnail (Optional)</span><span class="lang-id">Thumbnail Rilis (Opsional)</span></label>
+                                    <input type="url" id="ar-thumbnail-url" placeholder="https://image-url...">
+                                    <label for="ar-thumbnail-file" style="display:block;margin-top:.65rem;"><span class="lang-en">Or upload image</span><span class="lang-id">Atau unggah gambar</span></label>
+                                    <input class="thumbnail-upload-input" type="file" id="ar-thumbnail-file" accept="image/png,image/jpeg,image/webp">
+                                    <small class="thumbnail-helper"><span class="lang-en">PNG, JPG, WEBP · max 2 MB. This image appears in changelog and updates the Library card.</span><span class="lang-id">PNG, JPG, WEBP · maks. 2 MB. Gambar tampil di changelog dan memperbarui kartu Library.</span></small>
+                                </div>
+                                <img id="ar-thumbnail-preview" class="suite-thumb-preview" alt="Addon release thumbnail preview">
+                            </div>
+                            <div class="studio-field full"><label><span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-special-en" data-richtext="true" placeholder="English notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-special-id" data-richtext="true" placeholder="Catatan Bahasa Indonesia..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-added-en" data-richtext="true" placeholder="New features..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-added-id" data-richtext="true" placeholder="Fitur baru..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-fixed-en" data-richtext="true" placeholder="Bug fixes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-fixed-id" data-richtext="true" placeholder="Perbaikan bug..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">Removed</span><span class="lang-id">Dihapus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-removed-en" data-richtext="true" placeholder="Removed items..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-removed-id" data-richtext="true" placeholder="Item yang dihapus..."></textarea></div></div></div>
+                            <div class="studio-field full"><label><span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="ar-maintenance-en" data-richtext="true" placeholder="Maintenance notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="ar-maintenance-id" data-richtext="true" placeholder="Catatan pemeliharaan..."></textarea></div></div></div>
                             <div class="studio-field full" style="display:flex;gap:10px;flex-wrap:wrap;"><button type="submit" class="studio-btn primary" id="btn-publish-addon-release"><i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Addon Release</span><span class="lang-id">Terbitkan Rilis Addon</span></button><button type="reset" class="studio-btn"><span class="lang-en">Reset Form</span><span class="lang-id">Reset Form</span></button></div>
                             <div class="studio-field full"><div id="addon-release-msg" class="msg-box"></div></div>
                         </form>
@@ -2493,13 +2578,24 @@
                                 </div>
                             </div>
 
+                            <div class="form-group suite-thumb-field">
+                                <div>
+                                    <label for="p-thumbnail-url"><span class="lang-en">Admin Suite Release Thumbnail (Optional)</span><span class="lang-id">Thumbnail Rilis Admin Suite (Opsional)</span></label>
+                                    <input type="url" id="p-thumbnail-url" placeholder="https://image-url...">
+                                    <label for="p-thumbnail-file" style="display:block;margin-top:.65rem;"><span class="lang-en">Or upload image</span><span class="lang-id">Atau unggah gambar</span></label>
+                                    <input class="thumbnail-upload-input" type="file" id="p-thumbnail-file" accept="image/png,image/jpeg,image/webp">
+                                    <small class="thumbnail-helper"><span class="lang-en">PNG, JPG, WEBP · max 2 MB. Updates this release and the existing Admin Suite Library card.</span><span class="lang-id">PNG, JPG, WEBP · maks. 2 MB. Memperbarui rilis ini dan kartu Admin Suite yang sudah ada di Library.</span></small>
+                                </div>
+                                <img id="p-thumbnail-preview" class="suite-thumb-preview" alt="Admin Suite thumbnail preview">
+                            </div>
+
                             <div class="form-group">
                                 <label style="color: #f59e0b;"><i class="fa-solid fa-star"
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">Special
                                         Note</span><span class="lang-id">Catatan Khusus</span></label>
                                 <div class="bilingual-input-grid">
-                                    <div><span class="language-input-label">English</span><textarea id="p-special-en" class="focus-amber" placeholder="English text..."></textarea></div>
-                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-special-id" class="focus-amber" placeholder="Teks Indonesia..."></textarea></div>
+                                    <div><span class="language-input-label">English</span><textarea id="p-special-en" data-richtext="true" class="focus-amber" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-special-id" data-richtext="true" class="focus-amber" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
 
@@ -2508,8 +2604,8 @@
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">New
                                         Features</span><span class="lang-id">Fitur Baru</span></label>
                                 <div class="bilingual-input-grid">
-                                    <div><span class="language-input-label">English</span><textarea id="p-added-en" class="focus-emerald" placeholder="English text..."></textarea></div>
-                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-added-id" class="focus-emerald" placeholder="Teks Indonesia..."></textarea></div>
+                                    <div><span class="language-input-label">English</span><textarea id="p-added-en" data-richtext="true" class="focus-emerald" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-added-id" data-richtext="true" class="focus-emerald" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
                             <div class="form-group">
@@ -2517,8 +2613,8 @@
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">Bug Fixes</span><span
                                         class="lang-id">Perbaikan Bug</span></label>
                                 <div class="bilingual-input-grid">
-                                    <div><span class="language-input-label">English</span><textarea id="p-fixed-en" class="focus-blue" placeholder="English text..."></textarea></div>
-                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-fixed-id" class="focus-blue" placeholder="Teks Indonesia..."></textarea></div>
+                                    <div><span class="language-input-label">English</span><textarea id="p-fixed-en" data-richtext="true" class="focus-blue" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-fixed-id" data-richtext="true" class="focus-blue" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
                             <div class="form-group">
@@ -2526,8 +2622,8 @@
                                         style="margin-right: 0.3rem;"></i> <span class="lang-en">Removed</span><span
                                         class="lang-id">Dihapus</span></label>
                                 <div class="bilingual-input-grid">
-                                    <div><span class="language-input-label">English</span><textarea id="p-removed-en" class="focus-rose" placeholder="English text..."></textarea></div>
-                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-removed-id" class="focus-rose" placeholder="Teks Indonesia..."></textarea></div>
+                                    <div><span class="language-input-label">English</span><textarea id="p-removed-en" data-richtext="true" class="focus-rose" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-removed-id" data-richtext="true" class="focus-rose" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
                             <div class="form-group">
@@ -2535,8 +2631,8 @@
                                     <span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
                                 </label>
                                 <div class="bilingual-input-grid">
-                                    <div><span class="language-input-label">English</span><textarea id="p-maintenance-en" placeholder="English text..."></textarea></div>
-                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
+                                    <div><span class="language-input-label">English</span><textarea id="p-maintenance-en" data-richtext="true" placeholder="English text..."></textarea></div>
+                                    <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="p-maintenance-id" data-richtext="true" placeholder="Teks Indonesia..."></textarea></div>
                                 </div>
                             </div>
 
@@ -3162,8 +3258,8 @@
         }
 
         async function validateMemberSession(data) {
-            if (!data || !/^[a-f0-9]{64}$/.test(data.memberToken || '')) return false;
-            if (data.expiresAt && Number(data.expiresAt) <= Date.now()) return false;
+            if (!data || !/^[a-f0-9]{64}$/.test(data.memberToken || '')) return null;
+            if (data.expiresAt && Number(data.expiresAt) <= Date.now()) return null;
             const res = await fetch(HERA_API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -3171,7 +3267,7 @@
             });
             if (!res.ok) throw new Error('Unable to verify the account with Supabase.');
             const result = await res.json();
-            return result.status === 'success';
+            return result.status === 'success' ? result : null;
         }
 
         function migrateLegacyLoginStorage() {
@@ -3209,16 +3305,21 @@
             }
 
             try {
-                const valid = data.role === 'admin'
+                const verification = data.role === 'admin'
                     ? await validateAdminSession(data)
                     : await validateMemberSession(data);
+                const valid = data.role === 'admin' ? verification === true : !!verification;
                 if (!valid) {
                     localStorage.removeItem('heraclaus_auth');
                     HeraStore.clearMemberSession();
                     return;
                 }
                 if (data.role === 'admin') showAdminDashboard(data);
-                else showUserDashboard(data);
+                else {
+                    Object.assign(data, verification.profile || {});
+                    localStorage.setItem('heraclaus_auth', JSON.stringify(data));
+                    showUserDashboard(data);
+                }
             } catch (error) {
                 // Keep the saved credential when the API is temporarily unreachable,
                 // but do not show a logged-in dashboard without database verification.
@@ -3366,6 +3467,89 @@
             loadAdminAuthMode();
 
             restoreDashboardLogin();
+            const profilePhotoInput = document.getElementById('profile-photo-file');
+            const profilePhotoPreview = document.getElementById('profile-photo-image');
+            const profilePhotoInitial = document.getElementById('profile-photo-initial');
+            const profilePhotoButton = document.getElementById('btn-choose-profile-photo');
+            if (profilePhotoButton && profilePhotoInput) profilePhotoButton.addEventListener('click', () => profilePhotoInput.click());
+            if (profilePhotoInput) profilePhotoInput.addEventListener('change', () => {
+                const file = profilePhotoInput.files && profilePhotoInput.files[0];
+                if (!file) return;
+                if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                    showToast(t('Choose PNG, JPG, or WEBP up to 2 MB.', 'Pilih PNG, JPG, atau WEBP maksimal 2 MB.'), true);
+                    profilePhotoInput.value = '';
+                    return;
+                }
+                profilePhotoRemoved = false;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (profilePhotoPreview) { profilePhotoPreview.src = String(reader.result); profilePhotoPreview.style.display = 'block'; }
+                    if (profilePhotoInitial) profilePhotoInitial.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            });
+            safelyAttachListener('btn-remove-profile-photo', 'click', () => {
+                profilePhotoRemoved = true;
+                if (profilePhotoInput) profilePhotoInput.value = '';
+                if (profilePhotoPreview) { profilePhotoPreview.removeAttribute('src'); profilePhotoPreview.style.display = 'none'; }
+                if (profilePhotoInitial) profilePhotoInitial.style.display = 'block';
+            });
+            safelyAttachListener('member-profile-form', 'submit', async (e) => {
+                e.preventDefault();
+                const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
+                if (!session || session.role !== 'user') return;
+                const btn = document.getElementById('btn-save-member-profile');
+                const msg = document.getElementById('profile-save-msg');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Saving...', 'Menyimpan...');
+                msg.style.display = 'none';
+                try {
+                    let avatarDataUrl = '';
+                    const file = profilePhotoInput && profilePhotoInput.files && profilePhotoInput.files[0];
+                    if (file) avatarDataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result || ''));
+                        reader.onerror = () => reject(new Error('Could not read the selected image.'));
+                        reader.readAsDataURL(file);
+                    });
+                    const response = await fetch(HERA_API_URL, {
+                        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'member_update_profile', memberToken: session.memberToken,
+                            fullName: document.getElementById('profile-full-name').value.trim(),
+                            displayName: document.getElementById('profile-display-name').value.trim(),
+                            country: document.getElementById('profile-country').value.trim(),
+                            discord: document.getElementById('profile-discord').value.trim(),
+                            bio: document.getElementById('profile-bio').value.trim(),
+                            avatarDataUrl, removeProfilePhoto: profilePhotoRemoved
+                        })
+                    });
+                    const result = await response.json();
+                    if (result.status !== 'success') throw new Error(result.message || t('Could not save your profile.', 'Gagal menyimpan profil.'));
+                    Object.assign(session, result.profile || {});
+                    localStorage.setItem('heraclaus_auth', JSON.stringify(session));
+                    if (window.HeraStore) HeraStore.saveMemberSession(session.memberToken, {
+                        gamertag: session.gamertag, email: session.email, fullName: session.fullName, displayName: session.displayName,
+                        discord: session.discord, country: session.country, bio: session.bio,
+                        profilePhotoUrl: session.profilePhotoUrl, accountTier: session.accountTier || 'FREE',
+                        ownedAddonIds: session.ownedAddonIds || []
+                    });
+                    profilePhotoRemoved = false;
+                    if (profilePhotoInput) profilePhotoInput.value = '';
+                    fillMemberProfileForm(session);
+                    msg.className = 'msg-box msg-success';
+                    msg.textContent = t('Profile updated successfully.', 'Profil berhasil diperbarui.');
+                    msg.style.display = 'block';
+                    showToast(t('Profile saved.', 'Profil tersimpan.'));
+                } catch (error) {
+                    msg.className = 'msg-box msg-error';
+                    msg.textContent = error.message || String(error);
+                    msg.style.display = 'block';
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Profile', 'Simpan Profil');
+                }
+            });
             const pDate = document.getElementById('p-date');
             if (pDate && !pDate.value) { const now = new Date(); const pad = (v) => String(v).padStart(2, '0'); pDate.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
 
@@ -3467,7 +3651,7 @@
             safelyAttachListener("btn-download-realms", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
             safelyAttachListener("btn-download-bds", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
 
-            safelyAttachListener("admin-publish-form", "submit", function (e) {
+            safelyAttachListener("admin-publish-form", "submit", async function (e) {
                 e.preventDefault();
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 if (!session || session.role !== 'admin') return logout();
@@ -3475,12 +3659,14 @@
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Publishing...', 'Mengunggah...'); msgBox.style.display = "none";
 
                 const linkObj = { realms: convertDriveLink(document.getElementById("p-link-realms").value.trim()), bds: convertDriveLink(document.getElementById("p-link-bds").value.trim()) };
+                let thumbnailDataUrl = "";
+                try { thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> ' + t('Publish & Update All', 'Terbitkan & Perbarui Semua'); return; }
 
-                const packedSpecial = document.getElementById("p-special-en").value.trim() + "|||" + document.getElementById("p-special-id").value.trim();
-                const packedAdded = document.getElementById("p-added-en").value.trim() + "|||" + document.getElementById("p-added-id").value.trim();
-                const packedFixed = document.getElementById("p-fixed-en").value.trim() + "|||" + document.getElementById("p-fixed-id").value.trim();
-                const packedRemoved = document.getElementById("p-removed-en").value.trim() + "|||" + document.getElementById("p-removed-id").value.trim();
-                const packedMaintenance = document.getElementById("p-maintenance-en").value.trim() + "|||" + document.getElementById("p-maintenance-id").value.trim();
+                const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("p-special-en") : document.getElementById("p-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-special-id") : document.getElementById("p-special-id").value.trim());
+                const packedAdded = (window.HeraRichText ? HeraRichText.getValue("p-added-en") : document.getElementById("p-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-added-id") : document.getElementById("p-added-id").value.trim());
+                const packedFixed = (window.HeraRichText ? HeraRichText.getValue("p-fixed-en") : document.getElementById("p-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id") : document.getElementById("p-fixed-id").value.trim());
+                const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("p-removed-en") : document.getElementById("p-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-removed-id") : document.getElementById("p-removed-id").value.trim());
+                const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("p-maintenance-en") : document.getElementById("p-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-maintenance-id") : document.getElementById("p-maintenance-id").value.trim());
 
                 fetch(HERA_API_URL, {
                     method: "POST",
@@ -3490,6 +3676,8 @@
                         action: "admin_publish_release", adminToken: session.adminToken,
                         versionName: document.getElementById("p-version").value.trim(), mcVersion: document.getElementById("p-mcversion").value.trim(),
                         date: document.getElementById("p-date").value, link: JSON.stringify(linkObj),
+                        thumbnailUrl: document.getElementById("p-thumbnail-url").value.trim(),
+                        thumbnailDataUrl,
                         special: packedSpecial,
                         added: packedAdded, fixed: packedFixed,
                         removed: packedRemoved, maintenance: packedMaintenance, sendEmail: document.getElementById("p-send-email").checked
@@ -3498,6 +3686,8 @@
                     .then(res => res.json()).then(data => {
                         if (data.status === "success") {
                             document.getElementById("admin-publish-form").reset();
+                            const pThumbPreview = document.getElementById("p-thumbnail-preview"); if (pThumbPreview) { pThumbPreview.removeAttribute("src"); pThumbPreview.style.display = "none"; }
+                            document.getElementById("p-thumbnail-file").value = "";
                             { const now = new Date(); const pad = (v) => String(v).padStart(2, '0'); document.getElementById('p-date').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
                             session.history = data.history;
                             localStorage.setItem("heraclaus_auth", JSON.stringify(session));
@@ -3600,7 +3790,7 @@
                     });
             });
 
-            safelyAttachListener("edit-release-form", "submit", function (e) {
+            safelyAttachListener("edit-release-form", "submit", async function (e) {
                 e.preventDefault();
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
                 if (!session || session.role !== 'admin') return;
@@ -3608,12 +3798,14 @@
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Saving...', 'Menyimpan...'); msgBox.style.display = "none";
 
                 const linkObj = { realms: convertDriveLink(document.getElementById("e-link-realms").value.trim()), bds: convertDriveLink(document.getElementById("e-link-bds").value.trim()) };
+                let thumbnailDataUrl = "";
+                try { thumbnailDataUrl = await readOptionalImageDataUrl("e-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Changes', 'Simpan Perubahan'); return; }
 
-                const packedSpecial = document.getElementById("e-special-en").value.trim() + "|||" + document.getElementById("e-special-id").value.trim();
-                const packedAdded = document.getElementById("e-added-en").value.trim() + "|||" + document.getElementById("e-added-id").value.trim();
-                const packedFixed = document.getElementById("e-fixed-en").value.trim() + "|||" + document.getElementById("e-fixed-id").value.trim();
-                const packedRemoved = document.getElementById("e-removed-en").value.trim() + "|||" + document.getElementById("e-removed-id").value.trim();
-                const packedMaintenance = document.getElementById("e-maintenance-en").value.trim() + "|||" + document.getElementById("e-maintenance-id").value.trim();
+                const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("e-special-en") : document.getElementById("e-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-special-id") : document.getElementById("e-special-id").value.trim());
+                const packedAdded = (window.HeraRichText ? HeraRichText.getValue("e-added-en") : document.getElementById("e-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-added-id") : document.getElementById("e-added-id").value.trim());
+                const packedFixed = (window.HeraRichText ? HeraRichText.getValue("e-fixed-en") : document.getElementById("e-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-fixed-id") : document.getElementById("e-fixed-id").value.trim());
+                const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("e-removed-en") : document.getElementById("e-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-removed-id") : document.getElementById("e-removed-id").value.trim());
+                const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("e-maintenance-en") : document.getElementById("e-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-maintenance-id") : document.getElementById("e-maintenance-id").value.trim());
 
                 fetch(HERA_API_URL, {
                     method: "POST",
@@ -3623,10 +3815,12 @@
                         action: "admin_edit_release", adminToken: session.adminToken, logId: document.getElementById("e-logid").value,
                         versionName: document.getElementById("e-version").value.trim(), mcVersion: document.getElementById("e-mcversion").value.trim(),
                         date: document.getElementById("e-date").value, link: JSON.stringify(linkObj),
+                        thumbnailUrl: document.getElementById("e-thumbnail-url").value.trim(),
+                        thumbnailDataUrl,
                         special: packedSpecial, added: packedAdded, fixed: packedFixed, removed: packedRemoved, maintenance: packedMaintenance
                     })
                 })
-                    .then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
+                    .then(res => res.json()).then(data => { if (data.status === "success") { document.getElementById("e-thumbnail-file").value = ""; session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Changes', 'Simpan Perubahan'); });
             });
@@ -3806,12 +4000,64 @@
             });
         }
 
+        let profilePhotoRemoved = false;
+
+        function renderMemberAvatar(data) {
+            const avatar = document.getElementById("top-avatar");
+            const initial = String(data.displayName || data.gamertag || "P").trim().charAt(0).toUpperCase() || "P";
+            if (avatar) {
+                avatar.replaceChildren();
+                if (data.profilePhotoUrl) {
+                    const img = document.createElement("img");
+                    img.className = "top-avatar-photo";
+                    img.alt = t("Profile photo", "Foto profil");
+                    img.src = data.profilePhotoUrl;
+                    img.onerror = () => { avatar.textContent = initial; };
+                    avatar.appendChild(img);
+                } else avatar.textContent = initial;
+            }
+            const initialEl = document.getElementById("profile-photo-initial");
+            const photoImg = document.getElementById("profile-photo-image");
+            if (initialEl) initialEl.textContent = initial;
+            if (photoImg) {
+                if (data.profilePhotoUrl) {
+                    photoImg.src = data.profilePhotoUrl;
+                    photoImg.style.display = "block";
+                    if (initialEl) initialEl.style.display = "none";
+                } else {
+                    photoImg.removeAttribute("src");
+                    photoImg.style.display = "none";
+                    if (initialEl) initialEl.style.display = "block";
+                }
+            }
+        }
+
+        function fillMemberProfileForm(data) {
+            const values = {
+                "profile-full-name": data.fullName || "",
+                "profile-display-name": data.displayName || data.gamertag || "",
+                "profile-country": data.country || "",
+                "profile-discord": data.discord || "",
+                "profile-bio": data.bio || ""
+            };
+            Object.entries(values).forEach(([id, value]) => { const el = document.getElementById(id); if (el) el.value = value; });
+            const displayName = String(data.displayName || data.gamertag || "Player").trim();
+            const topName = document.getElementById("top-gamertag");
+            const welcomeName = document.getElementById("welcome-name");
+            if (topName) topName.textContent = displayName;
+            if (welcomeName) welcomeName.textContent = displayName;
+            renderMemberAvatar(data);
+        }
+
         function showUserDashboard(data) {
             document.getElementById("main-navbar").style.display = "none"; document.getElementById("auth-section").style.display = "none"; document.getElementById("user-dashboard").classList.add("active");
             const cleanGamertag = data.gamertag ? data.gamertag.trim() : "Player";
-            document.getElementById("top-gamertag").innerText = cleanGamertag; document.getElementById("top-avatar").innerText = cleanGamertag.charAt(0).toUpperCase();
-            document.getElementById("welcome-name").innerText = cleanGamertag; document.getElementById("profile-email").innerText = data.email || "-";
+            const displayName = String(data.displayName || cleanGamertag).trim() || cleanGamertag;
+            document.getElementById("top-gamertag").innerText = displayName;
+            document.getElementById("welcome-name").innerText = displayName;
+            document.getElementById("profile-email").innerText = data.email || "-";
             document.getElementById("profile-gamertag").innerText = cleanGamertag;
+            fillMemberProfileForm(data);
             updateGoogleLinkDisplay(data);
 
             const keyEl = document.getElementById("display-key");
@@ -4031,12 +4277,74 @@
             });
         }
 
+        function updateThumbnailPreview(urlInputId, fileInputId, previewId) {
+            const urlInput = document.getElementById(urlInputId);
+            const fileInput = document.getElementById(fileInputId);
+            const preview = document.getElementById(previewId);
+            if (!preview) return;
+            const file = fileInput && fileInput.files && fileInput.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = () => { preview.src = String(reader.result || ''); preview.style.display = 'block'; };
+                reader.onerror = () => { preview.removeAttribute('src'); preview.style.display = 'none'; };
+                reader.readAsDataURL(file);
+                return;
+            }
+            const value = urlInput ? urlInput.value.trim() : '';
+            if (!value) { preview.removeAttribute('src'); preview.style.display = 'none'; return; }
+            try {
+                const parsed = new URL(value);
+                if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('invalid protocol');
+                preview.src = parsed.href;
+                preview.style.display = 'block';
+                preview.onerror = () => { preview.style.display = 'none'; };
+            } catch (_) { preview.removeAttribute('src'); preview.style.display = 'none'; }
+        }
+
+        function bindThumbnailInput(urlInputId, fileInputId, previewId) {
+            const urlInput = document.getElementById(urlInputId);
+            const fileInput = document.getElementById(fileInputId);
+            if (urlInput) urlInput.addEventListener('input', () => updateThumbnailPreview(urlInputId, fileInputId, previewId));
+            if (fileInput) fileInput.addEventListener('change', () => {
+                const file = fileInput.files && fileInput.files[0];
+                if (file && (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024)) {
+                    alert(t('Choose a PNG, JPG, or WEBP image up to 2 MB.', 'Pilih gambar PNG, JPG, atau WEBP maksimal 2 MB.'));
+                    fileInput.value = '';
+                }
+                updateThumbnailPreview(urlInputId, fileInputId, previewId);
+            });
+        }
+
+        async function readOptionalImageDataUrl(fileInputId) {
+            const fileInput = document.getElementById(fileInputId);
+            const file = fileInput && fileInput.files && fileInput.files[0];
+            if (!file) return '';
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error(t('Thumbnail must be PNG, JPG, or WEBP.', 'Thumbnail harus PNG, JPG, atau WEBP.'));
+            if (file.size > 2 * 1024 * 1024) throw new Error(t('Thumbnail image must be 2 MB or smaller.', 'Ukuran thumbnail maksimal 2 MB.'));
+            return await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error(t('Could not read the selected image.', 'Gagal membaca gambar yang dipilih.')));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        [
+            ['adm-addon-img','adm-addon-img-file','adm-addon-img-preview'],
+            ['ar-thumbnail-url','ar-thumbnail-file','ar-thumbnail-preview'],
+            ['p-thumbnail-url','p-thumbnail-file','p-thumbnail-preview'],
+            ['e-thumbnail-url','e-thumbnail-file','e-thumbnail-preview'],
+        ].forEach(([urlId, fileId, previewId]) => bindThumbnailInput(urlId, fileId, previewId));
+
         window.openEditReleaseModal = function (id) {
             const session = JSON.parse(localStorage.getItem("heraclaus_auth")); const release = session.history.find(h => h.id === id); if (!release) return;
             document.getElementById("e-logid").value = release.id; document.getElementById("e-version").value = release.versionName;
             document.getElementById("e-mcversion").value = release.mcVersion || ""; document.getElementById("e-date").value = release.date;
             let linkData = { realms: '', bds: '' }; try { linkData = JSON.parse(release.link); } catch (e) { linkData = { realms: release.link, bds: release.link }; }
             document.getElementById("e-link-realms").value = linkData.realms || ""; document.getElementById("e-link-bds").value = linkData.bds || "";
+            document.getElementById("e-thumbnail-url").value = release.thumbnailUrl || "";
+            document.getElementById("e-thumbnail-file").value = "";
+            updateThumbnailPreview("e-thumbnail-url", "e-thumbnail-file", "e-thumbnail-preview");
 
             const splitText = (text) => {
                 if (!text) return ["", ""];
@@ -4046,24 +4354,24 @@
             };
 
             const [spEn, spId] = splitText(release.special);
-            document.getElementById("e-special-en").value = spEn.trim();
-            document.getElementById("e-special-id").value = spId.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-special-en", spEn.trim()); else document.getElementById("e-special-en").value = spEn.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-special-id", spId.trim()); else document.getElementById("e-special-id").value = spId.trim();
 
             const [addEn, addId] = splitText(release.added);
-            document.getElementById("e-added-en").value = addEn.trim();
-            document.getElementById("e-added-id").value = addId.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-added-en", addEn.trim()); else document.getElementById("e-added-en").value = addEn.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-added-id", addId.trim()); else document.getElementById("e-added-id").value = addId.trim();
 
             const [fixEn, fixId] = splitText(release.fixed);
-            document.getElementById("e-fixed-en").value = fixEn.trim();
-            document.getElementById("e-fixed-id").value = fixId.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-fixed-en", fixEn.trim()); else document.getElementById("e-fixed-en").value = fixEn.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-fixed-id", fixId.trim()); else document.getElementById("e-fixed-id").value = fixId.trim();
 
             const [rmEn, rmId] = splitText(release.removed);
-            document.getElementById("e-removed-en").value = rmEn.trim();
-            document.getElementById("e-removed-id").value = rmId.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-removed-en", rmEn.trim()); else document.getElementById("e-removed-en").value = rmEn.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-removed-id", rmId.trim()); else document.getElementById("e-removed-id").value = rmId.trim();
 
             const [maintEn, maintId] = splitText(release.maintenance);
-            document.getElementById("e-maintenance-en").value = maintEn.trim();
-            document.getElementById("e-maintenance-id").value = maintId.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-maintenance-en", maintEn.trim()); else document.getElementById("e-maintenance-en").value = maintEn.trim();
+            if (window.HeraRichText) HeraRichText.setValue("e-maintenance-id", maintId.trim()); else document.getElementById("e-maintenance-id").value = maintId.trim();
 
             document.getElementById("edit-release-modal").classList.add("show");
         }
@@ -4440,6 +4748,12 @@
                 HeraStore.saveMemberSession(data.memberToken, {
                     gamertag: data.gamertag,
                     email: data.email,
+                    fullName: data.fullName || "",
+                    displayName: data.displayName || data.gamertag,
+                    discord: data.discord || "",
+                    country: data.country || "",
+                    bio: data.bio || "",
+                    profilePhotoUrl: data.profilePhotoUrl || "",
                     accountTier: data.accountTier || "SUITE",
                     ownedAddonIds: data.ownedAddonIds || []
                 });
@@ -4814,12 +5128,14 @@
         document.getElementById("adm-addon-version").value = a.version || "v1.0";
         document.getElementById("adm-addon-mc").value = a.mc_version || "1.21+";
         document.getElementById("adm-addon-img").value = a.image_url || "";
+        document.getElementById("adm-addon-img-file").value = "";
+        updateThumbnailPreview("adm-addon-img", "adm-addon-img-file", "adm-addon-img-preview");
         document.getElementById("adm-addon-banner").value = a.banner_url || "";
         document.getElementById("adm-addon-download").value = a.download_url || "";
         document.getElementById("adm-addon-subtitle-en").value = String(a.subtitle_en ?? a.subtitle ?? "");
         document.getElementById("adm-addon-subtitle-id").value = String(a.subtitle_id ?? a.subtitle ?? "");
-        document.getElementById("adm-addon-desc-en").value = String(a.description_en ?? a.description ?? "");
-        document.getElementById("adm-addon-desc-id").value = String(a.description_id ?? a.description ?? "");
+        if (window.HeraRichText) HeraRichText.setValue("adm-addon-desc-en", String(a.description_en ?? a.description ?? "")); else document.getElementById("adm-addon-desc-en").value = String(a.description_en ?? a.description ?? "");
+        if (window.HeraRichText) HeraRichText.setValue("adm-addon-desc-id", String(a.description_id ?? a.description ?? "")); else document.getElementById("adm-addon-desc-id").value = String(a.description_id ?? a.description ?? "");
         document.getElementById("adm-addon-tags").value = Array.isArray(a.tags) ? a.tags.join(", ") : "";
         document.getElementById("adm-addon-featured").checked = !!a.is_featured;
         document.getElementById("adm-addon-suite").checked = !!a.is_suite_legacy;
@@ -4830,6 +5146,8 @@
     window.resetAdminAddonForm = function () {
         document.getElementById("admin-addon-form").reset();
         document.getElementById("adm-addon-id").value = "";
+        document.getElementById("adm-addon-img-file").value = "";
+        updateThumbnailPreview("adm-addon-img", "adm-addon-img-file", "adm-addon-img-preview");
         document.getElementById("adm-addon-active").checked = true;
     };
 
@@ -4849,6 +5167,8 @@
         admAddonForm.addEventListener("submit", async function (e) {
             e.preventDefault();
             const sess = getLegacySess();
+            try {
+            const thumbnailDataUrl = await readOptionalImageDataUrl("adm-addon-img-file");
             const res = await HeraStore.apiPost({
                 action: "admin_save_addon",
                 adminToken: sess.adminToken,
@@ -4866,6 +5186,7 @@
                     version: document.getElementById("adm-addon-version").value.trim(),
                     mc_version: document.getElementById("adm-addon-mc").value.trim(),
                     image_url: document.getElementById("adm-addon-img").value.trim(),
+                    thumbnail_data_url: thumbnailDataUrl,
                     banner_url: document.getElementById("adm-addon-banner").value.trim(),
                     download_url: document.getElementById("adm-addon-download").value.trim(),
                     subtitle_en: document.getElementById("adm-addon-subtitle-en").value.trim(),
@@ -4885,11 +5206,15 @@
             } else {
                 alert(res.message || "Gagal menyimpan addon.");
             }
+            } catch (error) {
+                alert(error.message || String(error));
+            }
         });
     }
 
     function packAddonReleaseNotes(prefix) {
-        return document.getElementById(`ar-${prefix}-en`).value.trim() + "|||" + document.getElementById(`ar-${prefix}-id`).value.trim();
+        const get = (id) => window.HeraRichText ? HeraRichText.getValue(id) : document.getElementById(id).value.trim();
+        return get(`ar-${prefix}-en`) + "|||" + get(`ar-${prefix}-id`);
     }
 
     function localDateInputValue() {
@@ -4927,6 +5252,7 @@
             window.adminAddonReleaseCache = releases;
             listBox.innerHTML = releases.length ? releases.map(r => `
                 <div class="release-admin-card">
+                    ${r.thumbnailUrl ? `<img src="${HeraStore.escapeHtml(r.thumbnailUrl)}" alt="${HeraStore.escapeHtml(r.versionName)}" style="width:104px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;border:1px solid var(--border-light);" loading="lazy">` : ""}
                     <div style="min-width:220px;flex:1;">
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                             <strong style="color:#f8fafc;">${HeraStore.escapeHtml(document.body.classList.contains("lang-en") ? r.addonTitleEn : r.addonTitleId)}</strong>
@@ -4965,6 +5291,8 @@
                     date: document.getElementById("ar-date").value,
                     downloadRealms: convertDriveLink(document.getElementById("ar-link-realms").value.trim()),
                     downloadBds: convertDriveLink(document.getElementById("ar-link-bds").value.trim()),
+                    thumbnailUrl: document.getElementById("ar-thumbnail-url").value.trim(),
+                    thumbnailDataUrl: await readOptionalImageDataUrl("ar-thumbnail-file"),
                     special: packAddonReleaseNotes("special"),
                     added: packAddonReleaseNotes("added"),
                     fixed: packAddonReleaseNotes("fixed"),
@@ -4976,6 +5304,8 @@
                 addonReleaseForm.reset();
                 document.getElementById("ar-addon-id").value = keepAddon;
                 document.getElementById("ar-date").value = localDateInputValue();
+                document.getElementById("ar-thumbnail-preview").removeAttribute("src");
+                document.getElementById("ar-thumbnail-preview").style.display = "none";
                 if (typeof showToast === "function") showToast(t("Addon release published.", "Rilis addon berhasil diterbitkan."));
                 await window.loadAdminAddonReleases();
             } catch (err) {
@@ -5037,7 +5367,8 @@
                 if (bdsUrl) {
                     platforms.push(`<a class="studio-btn" href="${HeraStore.escapeHtml(bdsUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a>`);
                 }
-                return `<div class="release-admin-card"><div><strong style="color:#fff;">${HeraStore.escapeHtml(r.versionName)}</strong><div style="color:#94a3b8;font-size:.75rem;margin-top:3px;">${formatReleaseDate(r.date)} · MC ${HeraStore.escapeHtml(r.mcVersion || "—")}</div></div><div class="release-platform-links">${platforms.length ? platforms.join("") : `<span style="font-size:.76rem;color:#94a3b8;">${t("No download link for this release", "Belum ada link unduh untuk rilis ini")}</span>`}</div></div>`;
+                const thumbnail = r.thumbnailUrl ? `<img src="${HeraStore.escapeHtml(r.thumbnailUrl)}" alt="${HeraStore.escapeHtml(r.versionName)}" style="width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;border:1px solid var(--border-light);" loading="lazy">` : '';
+                return `<div class="release-admin-card" style="align-items:center;gap:12px;">${thumbnail}<div style="flex:1;min-width:160px;"><strong style="color:#fff;">${HeraStore.escapeHtml(r.versionName)}</strong><div style="color:#94a3b8;font-size:.75rem;margin-top:3px;">${formatReleaseDate(r.date)} · MC ${HeraStore.escapeHtml(r.mcVersion || "—")}</div></div><div class="release-platform-links">${platforms.length ? platforms.join("") : `<span style="font-size:.76rem;color:#94a3b8;">${t("No download link for this release", "Belum ada link unduh untuk rilis ini")}</span>`}</div></div>`;
             }).join("");
         } catch (err) {
             list.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;

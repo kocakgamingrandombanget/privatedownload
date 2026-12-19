@@ -262,18 +262,23 @@
         saveCart([]);
     }
 
-    // Member login helpers. The database credential is stored persistently and
-    // revalidated by the API; local profile/token caches are convenience only.
-    function getSavedMemberLogin() {
+    // Shared authentication reader for every page. The dashboard and public
+    // storefront must read the same persistent database-backed login record.
+    function getAuthSession() {
         try {
             const raw = localStorage.getItem("heraclaus_auth") ||
                 localStorage.getItem("heraclaus_session") ||
                 sessionStorage.getItem("heraclaus_session");
             const data = raw ? JSON.parse(raw) : null;
-            return (data && data.role === "user") ? data : null;
+            return data && (data.role === "user" || data.role === "admin") ? data : null;
         } catch {
             return null;
         }
+    }
+
+    function getSavedMemberLogin() {
+        const data = getAuthSession();
+        return data && data.role === "user" ? data : null;
     }
 
     function getMemberToken() {
@@ -362,6 +367,7 @@
         addToCart,
         removeFromCart,
         clearCart,
+        getAuthSession,
         getMemberToken,
         getMemberProfile,
         saveMemberSession,

@@ -13,6 +13,11 @@ create table if not exists public.members (
     status          text not null default 'PENDING' check (status in ('PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED')),
     portal_key      text not null,             -- mendukung hash SHA-256 ('sha256:salt:hash') atau plaintext legacy
     discord         text default '-',
+    full_name       text default '',
+    display_name    text default '',
+    country         text default '',
+    bio             text default '',
+    profile_photo_path text default '',
     addon_license   text default '',           -- lisensi HERA2.* (RSA-SHA256)
     last_pw_change  timestamptz,
     last_active     timestamptz,
@@ -21,6 +26,13 @@ create table if not exists public.members (
 
 create index if not exists idx_members_email_lower on public.members (lower(email));
 create index if not exists idx_members_status on public.members (status);
+
+alter table public.members add column if not exists full_name text default '';
+alter table public.members add column if not exists display_name text default '';
+alter table public.members add column if not exists country text default '';
+alter table public.members add column if not exists bio text default '';
+alter table public.members add column if not exists profile_photo_path text default '';
+update public.members set display_name = gamertag where coalesce(btrim(display_name), '') = '';
 
 -- 2. Member Google Account Links (pengganti HERA_GOOGLE_LINKS)
 create table if not exists public.member_google_links (
@@ -66,9 +78,12 @@ create table if not exists public.releases (
     fixed           text default '',
     removed         text default '',
     maintenance     text default '',
+    thumbnail_url   text default '',
     downloads       integer not null default 0,
     sort_order      timestamptz not null default now()
 );
+
+alter table public.releases add column if not exists thumbnail_url text default '';
 
 create index if not exists idx_releases_sort_order on public.releases (sort_order desc, id desc);
 
@@ -168,6 +183,19 @@ alter table public.portfolio_items enable row level security;
 alter table public.docs_items enable row level security;
 alter table public.subscribers enable row level security;
 alter table public.app_settings enable row level security;
+
+
+
+-- =============================================================================
+-- Public-read image buckets. Uploads are performed only by the Supabase Edge Function.
+-- =============================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('member-avatars', 'member-avatars', true, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 2097152, allowed_mime_types = excluded.allowed_mime_types;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('addon-thumbnails', 'addon-thumbnails', true, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 2097152, allowed_mime_types = excluded.allowed_mime_types;
 
 -- =============================================================================
 -- Storage Bucket Privat untuk Bukti Pembayaran (pengganti Google Drive)

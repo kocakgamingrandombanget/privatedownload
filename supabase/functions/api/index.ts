@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import sanitizeHtml from "https://esm.sh/sanitize-html@2.18.2?target=deno";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -33,6 +34,8 @@ const ALLOWED_ORIGINS = new Set(
 );
 
 const RECEIPT_BUCKET = "receipts";
+const MEMBER_AVATAR_BUCKET = "member-avatars";
+const ADDON_THUMBNAIL_BUCKET = "addon-thumbnails";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -72,6 +75,73 @@ function escapeHtml(value: unknown): string {
       default: return ch;
     }
   });
+}
+
+const RICH_TEXT_SANITIZER_OPTIONS = {
+  allowedTags: [
+    "p", "br", "strong", "b", "em", "i", "u", "s", "del", "strike",
+    "h1", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "pre", "code",
+    "a", "img", "hr", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "div", "span",
+  ],
+  allowedAttributes: {
+    a: ["href", "title", "target", "rel", "style"],
+    img: ["src", "alt", "title", "width", "height", "loading", "style"],
+    th: ["colspan", "rowspan", "style"],
+    td: ["colspan", "rowspan", "style"],
+    p: ["style"], h1: ["style"], h2: ["style"], h3: ["style"], h4: ["style"],
+    div: ["style"], span: ["style"], blockquote: ["style"], table: ["style"],
+    ul: ["style"], ol: ["style"], li: ["style"],
+  },
+  allowedStyles: {
+    "*": {
+      "text-align": [/^(left|right|center|justify)$/],
+      "color": [/^#[0-9a-f]{3,8}$/i, /^rgba?\([0-9.,%\s]+\)$/i],
+    },
+  },
+  allowedSchemes: ["http", "https", "mailto"],
+  allowedSchemesByTag: { img: ["http", "https"] },
+  allowProtocolRelative: false,
+  disallowedTagsMode: "discard",
+  nestingLimit: 10,
+  transformTags: {
+    a: sanitizeHtml.simpleTransform("a", { target: "_blank", rel: "noopener noreferrer nofollow" }, true),
+    img: sanitizeHtml.simpleTransform("img", { loading: "lazy" }, true),
+  },
+};
+
+function sanitizeRichHtml(value: unknown, maxLength = 60000): string {
+  const raw = String(value ?? "");
+  if (raw.length > maxLength) throw new Error(`Rich text content is too long (max ${maxLength} characters).`);
+  return sanitizeHtml(raw, RICH_TEXT_SANITIZER_OPTIONS).trim();
+}
+
+function sanitizeBilingualRichText(value: unknown): string {
+  const raw = String(value ?? "");
+  const parts = raw.split("|||");
+  if (parts.length <= 1) return sanitizeRichHtml(raw, 30000);
+  return parts.slice(0, 2).map((part) => sanitizeRichHtml(part, 30000)).join("|||");
+}
+
+function richHtmlToPlainText(value: unknown): string {
+  return sanitizeRichHtml(value, 30000)
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function richHtmlForEmail(value: unknown): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  if (/<\/?[a-z][^>]*>/i.test(raw)) return sanitizeRichHtml(raw, 30000);
+  return escapeHtml(raw).replace(/\r?\n/g, "<br>");
 }
 
 function bytesToHex(bytes: Uint8Array): string {
@@ -308,7 +378,7 @@ async function getAddonHistory(addonId?: string) {
 
   const addonIds = Array.from(new Set((data ?? []).map((r) => String(r.addon_id || "heraclaus-suite"))));
   const { data: addons } = addonIds.length
-    ? await supabase.from("addons").select("id, slug, title, title_en, title_id, category").in("id", addonIds)
+    ? await supabase.from("addons").select("id, slug, title, title_en, title_id, category, image_url").in("id", addonIds)
     : { data: [] };
   const addonMap = new Map((addons ?? []).map((a) => [String(a.id), a]));
 
@@ -344,6 +414,7 @@ async function getAddonHistory(addonId?: string) {
       fixed: r.fixed ?? "",
       removed: r.removed ?? "",
       maintenance: r.maintenance ?? "",
+      thumbnailUrl: r.thumbnail_url || addon?.image_url || "",
       downloads: r.downloads ?? 0,
     };
   });
@@ -520,8 +591,8 @@ async function postDiscord(webhookUrl: string, payload: unknown) {
 function formatDiscordNotes(rawNotes: string): string {
   if (!rawNotes || !rawNotes.trim()) return "";
   const parts = rawNotes.split("|||");
-  const en = parts[0]?.trim() ?? "";
-  const id = parts[1]?.trim() ?? "";
+  const en = richHtmlToPlainText(parts[0] ?? "");
+  const id = richHtmlToPlainText(parts[1] ?? "");
   const lines: string[] = [];
   if (en) lines.push(`🇬🇧 ${en}`);
   if (id) lines.push(`🇮🇩 ${id}`);
@@ -531,8 +602,8 @@ function formatDiscordNotes(rawNotes: string): string {
 function formatEmailNotes(rawNotes: string, title: string, icon: string, color: string): string {
   if (!rawNotes || !rawNotes.trim()) return "";
   const parts = rawNotes.split("|||");
-  const enNotes = parts[0] ? escapeHtml(parts[0].trim()).replace(/\n/g, "<br>") : "";
-  const idNotes = parts[1] ? escapeHtml(parts[1].trim()).replace(/\n/g, "<br>") : "";
+  const enNotes = parts[0] ? richHtmlForEmail(parts[0]) : "";
+  const idNotes = parts[1] ? richHtmlForEmail(parts[1]) : "";
   if (!enNotes && !idNotes) return "";
   let html = `<h3 style="color:#3f3f46;border-bottom:2px solid #f4f4f5;padding-bottom:5px;margin-top:25px;font-size:16px;">${icon} ${title}</h3>`;
   if (enNotes) {
@@ -815,6 +886,65 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
   return { library, ownedIds };
 }
 
+function getMemberProfileFields(member: Record<string, unknown>) {
+  const photoPath = String(member.profile_photo_path ?? "");
+  const photoUrl = photoPath
+    ? supabase.storage.from(MEMBER_AVATAR_BUCKET).getPublicUrl(photoPath).data.publicUrl
+    : "";
+  return {
+    fullName: String(member.full_name || ""),
+    displayName: String(member.display_name || member.gamertag || "Player"),
+    discord: String(member.discord || ""),
+    country: String(member.country || ""),
+    bio: String(member.bio || ""),
+    profilePhotoUrl: photoUrl,
+  };
+}
+
+function validateOptionalHttpUrl(raw: unknown, label: string): string {
+  const value = String(raw ?? "").trim();
+  if (!value) return "";
+  let parsed: URL;
+  try { parsed = new URL(value); } catch { throw new Error(`${label} must be a valid URL.`); }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`${label} must use HTTP or HTTPS.`);
+  }
+  return parsed.toString();
+}
+
+async function resolveAddonThumbnail(
+  dataUrlRaw: unknown,
+  urlRaw: unknown,
+  entityFolder: string,
+  label: string,
+): Promise<string> {
+  const dataUrl = String(dataUrlRaw ?? "").trim();
+  if (!dataUrl) return validateOptionalHttpUrl(urlRaw, label);
+  if (dataUrl.length > 2850000) throw new Error(`${label} image is too large. Maximum file size is 2 MB.`);
+  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new Error(`${label} must be a PNG, JPG, or WEBP image.`);
+  const mimeType = match[1];
+  const bytes = base64ToBytes(match[2]);
+  if (bytes.byteLength > 2097152) throw new Error(`${label} image is too large. Maximum file size is 2 MB.`);
+
+  const isPng = mimeType === "image/png" && bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  const isJpeg = mimeType === "image/jpeg" && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isWebp = mimeType === "image/webp" && bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  if (!isPng && !isJpeg && !isWebp) throw new Error(`${label} is not a valid PNG, JPG, or WEBP image.`);
+
+  const extension = mimeType === "image/png" ? "png" : mimeType === "image/jpeg" ? "jpg" : "webp";
+  const safeFolder = String(entityFolder || "general").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 80) || "general";
+  const path = `${safeFolder}/${Date.now()}-${randomHex(4)}.${extension}`;
+  const { error } = await supabase.storage.from(ADDON_THUMBNAIL_BUCKET).upload(path, bytes, {
+    contentType: mimeType,
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) throw new Error(`Could not upload ${label.toLowerCase()}: ${error.message}`);
+  return supabase.storage.from(ADDON_THUMBNAIL_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+
 async function memberLoginResult(member: Record<string, unknown>) {
   const history = await getAddonHistory("heraclaus-suite");
   const accountTier = String(member.account_tier || "SUITE").toUpperCase();
@@ -851,6 +981,7 @@ async function memberLoginResult(member: Record<string, unknown>) {
     gamertag: member.gamertag,
     email: member.email,
     discord: member.discord ?? "-",
+    ...getMemberProfileFields(member),
     accountTier,
     hasSuiteAccess: isSuiteMember || addonLicense.startsWith("HERA2."),
     ownedAddonIds: ownedIds,
@@ -943,7 +1074,12 @@ serve(async (req: Request) => {
     // ---- Database Login Status & Optional Google Identity ----
     if (action === "member_session_status") {
       const m = await getValidMemberLogin(data);
-      return jsonResponse({ status: m ? "success" : "error" }, origin);
+      return jsonResponse({ status: m ? "success" : "error", profile: m ? {
+        gamertag: m.gamertag,
+        email: m.email,
+        accountTier: String(m.account_tier || "SUITE").toUpperCase(),
+        ...getMemberProfileFields(m),
+      } : null }, origin);
     }
 
     if (action === "member_logout") {
@@ -1049,6 +1185,69 @@ serve(async (req: Request) => {
         linked_at: new Date().toISOString(),
       }, { onConflict: "heraclaus_email" });
       return jsonResponse({ status: "success", googleLinked: true, googleEmail: identity.email }, origin);
+    }
+
+    if (action === "member_update_profile") {
+      const member = await requireMemberLogin(data);
+      const fullName = String(data.fullName ?? "").trim();
+      const displayName = String(data.displayName ?? "").trim();
+      const discord = String(data.discord ?? "").trim();
+      const country = String(data.country ?? "").trim();
+      const bio = String(data.bio ?? "").trim();
+      if (fullName.length > 80) throw new Error("Full name must be 80 characters or fewer.");
+      if (!displayName || displayName.length > 40) throw new Error("Display name must contain 1-40 characters.");
+      if (discord.length > 80) throw new Error("Discord username must be 80 characters or fewer.");
+      if (country.length > 60) throw new Error("Country must be 60 characters or fewer.");
+      if (bio.length > 280) throw new Error("About me must be 280 characters or fewer.");
+
+      const oldPhotoPath = String(member.profile_photo_path ?? "");
+      let nextPhotoPath = oldPhotoPath;
+      const avatarDataUrl = String(data.avatarDataUrl ?? "");
+      if (avatarDataUrl) {
+        if (avatarDataUrl.length > 2850000) throw new Error("Profile photo is too large. Maximum file size is 2 MB.");
+        const match = avatarDataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+        if (!match) throw new Error("Use a PNG, JPG, or WEBP profile photo.");
+        const mimeType = match[1];
+        const bytes = base64ToBytes(match[2]);
+        if (bytes.byteLength > 2097152) throw new Error("Profile photo is too large. Maximum file size is 2 MB.");
+        const isPng = mimeType === "image/png" && bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+        const isJpeg = mimeType === "image/jpeg" && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+        const isWebp = mimeType === "image/webp" && bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+        if (!isPng && !isJpeg && !isWebp) throw new Error("The selected file is not a valid PNG, JPG, or WEBP image.");
+        const ext = mimeType === "image/png" ? "png" : mimeType === "image/jpeg" ? "jpg" : "webp";
+        nextPhotoPath = `${member.id}/avatar-${Date.now()}-${randomHex(4)}.${ext}`;
+        const { error: uploadError } = await supabase.storage.from(MEMBER_AVATAR_BUCKET).upload(nextPhotoPath, bytes, {
+          contentType: mimeType,
+          cacheControl: "3600",
+          upsert: false,
+        });
+        if (uploadError) throw new Error(`Could not upload profile photo: ${uploadError.message}`);
+      } else if (data.removeProfilePhoto === true) {
+        nextPhotoPath = "";
+      }
+
+      const updatePayload = {
+        full_name: fullName,
+        display_name: displayName,
+        discord: discord || "-",
+        country,
+        bio,
+        profile_photo_path: nextPhotoPath,
+      };
+      const { data: updated, error: updateError } = await supabase.from("members")
+        .update(updatePayload).eq("id", member.id).select("*").single();
+      if (updateError || !updated) {
+        if (nextPhotoPath && nextPhotoPath !== oldPhotoPath) await supabase.storage.from(MEMBER_AVATAR_BUCKET).remove([nextPhotoPath]);
+        throw new Error(updateError?.message || "Could not save member profile.");
+      }
+      if (oldPhotoPath && oldPhotoPath !== nextPhotoPath && oldPhotoPath.startsWith(`${member.id}/`)) {
+        await supabase.storage.from(MEMBER_AVATAR_BUCKET).remove([oldPhotoPath]);
+      }
+      return jsonResponse({ status: "success", profile: {
+        gamertag: updated.gamertag,
+        email: updated.email,
+        ...getMemberProfileFields(updated),
+      } }, origin);
     }
 
     if (action === "change_password") {
@@ -1376,6 +1575,7 @@ serve(async (req: Request) => {
       if (suiteLookupError || !suiteProduct) throw new Error("The existing Admin Suite Library product could not be found.");
 
       const id = Date.now();
+      const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
       let suiteLinks: Record<string, string> = {};
       try { suiteLinks = JSON.parse(String(data.link ?? "{}")); } catch (_) { suiteLinks = {}; }
       const { error: releaseInsertError } = await supabase.from("releases").insert({
@@ -1387,11 +1587,12 @@ serve(async (req: Request) => {
         download_link: String(data.link ?? ""),
         download_realms_url: String(suiteLinks.realms ?? ""),
         download_bds_url: String(suiteLinks.bds ?? ""),
-        special: String(data.special ?? ""),
-        added: String(data.added ?? ""),
-        fixed: String(data.fixed ?? ""),
-        removed: String(data.removed ?? ""),
-        maintenance: String(data.maintenance ?? ""),
+        special: sanitizeBilingualRichText(data.special),
+        added: sanitizeBilingualRichText(data.added),
+        fixed: sanitizeBilingualRichText(data.fixed),
+        removed: sanitizeBilingualRichText(data.removed),
+        maintenance: sanitizeBilingualRichText(data.maintenance),
+        thumbnail_url: thumbnailUrl,
         downloads: 0,
         sort_order: new Date().toISOString(),
       });
@@ -1403,6 +1604,10 @@ serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
       }).eq("id", "heraclaus-suite");
       if (suiteUpdateError) throw new Error(suiteUpdateError.message);
+      if (thumbnailUrl) {
+        const { error: imageUpdateError } = await supabase.from("addons").update({ image_url: thumbnailUrl }).eq("id", "heraclaus-suite");
+        if (imageUpdateError) throw new Error(imageUpdateError.message);
+      }
 
       const fields = [
         { name: "⭐ Special Note", value: formatDiscordNotes(String(data.special ?? "")) },
@@ -1454,6 +1659,7 @@ serve(async (req: Request) => {
       const versionName = String(data.versionName ?? "").trim();
       const releaseDate = String(data.date ?? "").trim();
       if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
+      const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
       let suiteLinks: Record<string, string> = {};
       try { suiteLinks = JSON.parse(String(data.link ?? "{}")); } catch (_) { suiteLinks = {}; }
       const { error: editError } = await supabase.from("releases").update({
@@ -1464,13 +1670,21 @@ serve(async (req: Request) => {
         download_link: String(data.link ?? ""),
         download_realms_url: String(suiteLinks.realms ?? ""),
         download_bds_url: String(suiteLinks.bds ?? ""),
-        special: String(data.special ?? ""),
-        added: String(data.added ?? ""),
-        fixed: String(data.fixed ?? ""),
-        removed: String(data.removed ?? ""),
-        maintenance: String(data.maintenance ?? ""),
+        special: sanitizeBilingualRichText(data.special),
+        added: sanitizeBilingualRichText(data.added),
+        fixed: sanitizeBilingualRichText(data.fixed),
+        removed: sanitizeBilingualRichText(data.removed),
+        maintenance: sanitizeBilingualRichText(data.maintenance),
+        thumbnail_url: thumbnailUrl,
       }).eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
       if (editError) throw new Error(editError.message);
+      if (thumbnailUrl) {
+        const { data: latestRelease } = await supabase.from("releases").select("id").eq("addon_id", "heraclaus-suite").order("sort_order", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+        if (Number(latestRelease?.id) === Number(data.logId)) {
+          const { error: imageUpdateError } = await supabase.from("addons").update({ image_url: thumbnailUrl }).eq("id", "heraclaus-suite");
+          if (imageUpdateError) throw new Error(imageUpdateError.message);
+        }
+      }
       return jsonResponse({
         status: "success",
         message: "Release updated successfully!",
@@ -2100,6 +2314,7 @@ serve(async (req: Request) => {
       if (!versionName || !releaseDate) throw new Error("Versi dan tanggal rilis wajib diisi.");
       const realms = String(data.downloadRealms ?? "").trim();
       const bds = String(data.downloadBds ?? "").trim();
+      const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, `${addonId}/releases`, "Addon release thumbnail");
       const id = Date.now();
       const { error: insertError } = await supabase.from("releases").insert({
         id,
@@ -2110,20 +2325,24 @@ serve(async (req: Request) => {
         download_link: JSON.stringify({ realms, bds }),
         download_realms_url: realms,
         download_bds_url: bds,
-        special: String(data.special ?? ""),
-        added: String(data.added ?? ""),
-        fixed: String(data.fixed ?? ""),
-        removed: String(data.removed ?? ""),
-        maintenance: String(data.maintenance ?? ""),
+        special: sanitizeBilingualRichText(data.special),
+        added: sanitizeBilingualRichText(data.added),
+        fixed: sanitizeBilingualRichText(data.fixed),
+        removed: sanitizeBilingualRichText(data.removed),
+        maintenance: sanitizeBilingualRichText(data.maintenance),
+        thumbnail_url: thumbnailUrl,
         downloads: 0,
         sort_order: new Date().toISOString(),
       });
       if (insertError) throw new Error(insertError.message);
-      await supabase.from("addons").update({
+      const addonUpdate: Record<string, unknown> = {
         version: versionName,
         mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
         updated_at: new Date().toISOString(),
-      }).eq("id", addonId);
+      };
+      if (thumbnailUrl) addonUpdate.image_url = thumbnailUrl;
+      const { error: addonUpdateError } = await supabase.from("addons").update(addonUpdate).eq("id", addonId);
+      if (addonUpdateError) throw new Error(addonUpdateError.message);
       return jsonResponse({ status: "success", history: await getAddonHistory(addonId) }, origin);
     }
 
@@ -2189,9 +2408,9 @@ serve(async (req: Request) => {
         subtitle: String(raw.subtitle_id ?? raw.subtitle ?? "").trim(),
         subtitle_en: String(raw.subtitle_en ?? "").trim(),
         subtitle_id: String(raw.subtitle_id ?? raw.subtitle ?? "").trim(),
-        description: String(raw.description_id ?? raw.description ?? "").trim(),
-        description_en: String(raw.description_en ?? "").trim(),
-        description_id: String(raw.description_id ?? raw.description ?? "").trim(),
+        description: sanitizeRichHtml(raw.description_id ?? raw.description ?? ""),
+        description_en: sanitizeRichHtml(raw.description_en ?? ""),
+        description_id: sanitizeRichHtml(raw.description_id ?? raw.description ?? ""),
         category,
         addon_type: addonType,
         price_idr: addonType === "PAID" ? Math.max(0, Number(raw.price_idr ?? 0)) : 0,
@@ -2199,7 +2418,7 @@ serve(async (req: Request) => {
         price_usd: addonType === "PAID" ? Math.max(0, Number(raw.price_usd ?? 0)) : 0,
         version: String(raw.version ?? "v1.0").trim() || "v1.0",
         mc_version: String(raw.mc_version ?? "1.21+").trim() || "1.21+",
-        image_url: String(raw.image_url ?? "").trim(),
+        image_url: await resolveAddonThumbnail(raw.thumbnail_data_url, raw.image_url, `${id}/product`, "Addon card thumbnail"),
         banner_url: String(raw.banner_url ?? "").trim(),
         download_url: String(raw.download_url ?? "").trim(),
         tags: tagsArr,

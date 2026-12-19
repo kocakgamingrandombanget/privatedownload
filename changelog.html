@@ -526,8 +526,15 @@
         @media (max-width: 900px) { .changelog-filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
         @media (max-width: 600px) { .main-content { padding-top:4.8rem; } .changelog-search .search-input { min-height:48px; } .changelog-filter-panel { padding:.85rem; } .changelog-filter-grid { grid-template-columns:1fr 1fr; gap:8px; } .filter-panel-head { align-items:flex-start; flex-direction:column; gap:4px; } .filter-actions { align-items:flex-start; } }
         @media (max-width: 380px) { .changelog-filter-grid { grid-template-columns:1fr; } }
+    
+        .changelog-rich-body { margin-top: .65rem; color: var(--text-secondary); }
+        .changelog-rich-body ul, .changelog-rich-body ol { padding-left: 1.45rem; }
+        .changelog-rich-body li { margin: .3rem 0; }
+
     </style>
     <script src="config.js"></script>
+    <script src="rich-text.js"></script>
+    <link rel="stylesheet" href="rich-text.css">
 </head>
 
 <body class="lang-id">
@@ -800,8 +807,19 @@
         }
 
         function renderList(text, iconClass, label, badgeClass, dotClass) {
-            if (!text) return ''; const items = text.split('\n').filter(i => i.trim()); if (!items.length) return '';
-            return `<div class="changelog-list"><span class="badge badge-lg ${badgeClass}"><i class="fa-solid ${iconClass}"></i> ${label}</span><ul>${items.map(i => `<li class="${dotClass}">${escapeHtml(i)}</li>`).join('')}</ul></div>`;
+            if (!text || !String(text).trim()) return '';
+            const raw = String(text).trim();
+            const containsRichMarkup = /<\s*(p|br|strong|b|em|i|u|s|del|strike|h[1-4]|ul|ol|li|blockquote|pre|code|a|img|hr|table|thead|tbody|tfoot|tr|th|td|caption|div|span)\b/i.test(raw);
+            let body = '';
+            if (containsRichMarkup && window.HeraRichText) {
+                body = HeraRichText.sanitizeHtml(raw);
+            } else {
+                const items = raw.split('\n').map(item => item.trim()).filter(Boolean);
+                if (!items.length) return '';
+                body = `<ul>${items.map(item => `<li class="${dotClass}">${escapeHtml(item)}</li>`).join('')}</ul>`;
+            }
+            if (!body) return '';
+            return `<div class="changelog-list"><span class="badge badge-lg ${badgeClass}"><i class="fa-solid ${iconClass}"></i> ${label}</span><div class="rich-content changelog-rich-body">${body}</div></div>`;
         }
 
         function render() {
@@ -889,7 +907,7 @@
                             </div>
                             <div class="expand-icon"><i class="fa-solid fa-chevron-down"></i></div>
                         </button>
-                        <div class="accordion-wrapper"><div class="accordion-inner"><div class="accordion-content-area">${content}</div></div></div>
+                        <div class="accordion-wrapper"><div class="accordion-inner"><div class="accordion-content-area">${log.thumbnailUrl ? `<img src="${escapeHtml(log.thumbnailUrl)}" alt="${escapeHtml(log.versionName)}" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin:0 0 1rem;border:1px solid var(--border-light);" loading="lazy">` : ''}${content}</div></div></div>
                     </div>`;
             });
         }

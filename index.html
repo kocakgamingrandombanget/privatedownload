@@ -421,8 +421,26 @@
             background: #0d1424; border: 1px solid var(--border); border-radius: 20px;
             box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6); position: relative; z-index: 96;
         }
-        .modal-cover { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; }
-        .modal-content { padding: 22px 24px 26px; display: flex; flex-direction: column; gap: 12px; }
+        .modal-cover { width: 100%; max-height: 330px; aspect-ratio: 16 / 8; object-fit: cover; display:block; }
+        .modal-content { padding: 22px 24px 26px; display: flex; flex-direction: column; gap: 14px; }
+        .addon-card { cursor: pointer; }
+        .addon-card:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
+        .addon-card .card-btns, .addon-card .card-btns * { cursor: pointer; }
+        .addon-detail-meta { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+        .addon-detail-title { font-size:1.65rem; line-height:1.22; font-weight:850; letter-spacing:-.035em; color:#f8fafc; }
+        .addon-detail-summary { padding:14px 16px; border:1px solid rgba(129,140,248,.22); background:rgba(99,102,241,.08); border-radius:13px; }
+        .addon-detail-summary h3, .addon-detail-section h3 { display:flex; align-items:center; gap:8px; margin:0 0 8px; color:#c7d2fe; font-size:.84rem; font-weight:800; letter-spacing:.045em; text-transform:uppercase; }
+        .addon-detail-summary p { margin:0; color:#e2e8f0; font-size:.94rem; line-height:1.65; }
+        .addon-detail-section { min-width:0; padding-top:2px; }
+        .addon-detail-description { color:#cbd5e1; font-size:.94rem; line-height:1.75; overflow-wrap:anywhere; }
+        .addon-detail-actions { display:flex; flex-wrap:wrap; gap:10px; padding-top:14px; border-top:1px solid var(--border); margin-top:4px; }
+        @media (max-width:560px) {
+            .modal { padding:10px; }
+            .modal-card { max-height:94vh; border-radius:16px; }
+            .modal-content { padding:17px 16px 20px; }
+            .addon-detail-title { font-size:1.35rem; }
+            .addon-detail-actions > * { flex:1 1 100%; justify-content:center; }
+        }
         .modal-close {
             position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border-radius: 50%;
             background: rgba(6, 10, 19, 0.78); border: 1px solid rgba(255,255,255,0.2); color: #fff; cursor: pointer;
@@ -527,7 +545,12 @@
         body.lang-en .lang-id { display: none !important; }
         body.lang-id .lang-en { display: none !important; }
 
+    
+        .addon-detail-description { margin: .8rem 0 1rem; }
+        .addon-detail-description:empty { display:none; }
+
     </style>
+    <link rel="stylesheet" href="rich-text.css">
 </head>
 <body>
         <div class="promo-bar" id="promoBar" style="display:none;">
@@ -825,7 +848,7 @@
     </aside>
 
     <!-- Detail Modal -->
-    <div class="modal" id="detailModal">
+    <div class="modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
         <div class="modal-card" id="detailModalCard"></div>
     </div>
 
@@ -833,6 +856,7 @@
 
     <script src="config.js"></script>
     <script src="store-utils.js"></script>
+    <script src="rich-text.js"></script>
     <script>
         let allAddons = [];
         let ownedIds = new Set();
@@ -852,6 +876,18 @@
             const localizedKey = `${field}_${lang}`;
             if (Object.prototype.hasOwnProperty.call(addon, localizedKey)) return String(addon[localizedKey] ?? "");
             return String(addon[field] ?? "");
+        }
+        function addonPlainText(addon, field) {
+            const value = addonText(addon, field);
+            return window.HeraRichText ? HeraRichText.toPlainText(value) : value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+        }
+        function addonSummaryText(addon) {
+            return addonPlainText(addon, "subtitle");
+        }
+        function addonDescriptionHtml(addon) {
+            const value = addonText(addon, "description");
+            if (!value.trim()) return "";
+            return window.HeraRichText ? HeraRichText.sanitizeHtml(HeraRichText.textToHtml(value)) : HeraStore.escapeHtml(value).replace(/\n/g, "<br>");
         }
         function addonCategoryText(category) {
             const value = String(category || "Addon");
@@ -934,15 +970,110 @@
         }
 
         function updateNavAccount() {
-            const prof = HeraStore.getMemberProfile();
-            const tok = HeraStore.getMemberToken();
-            if (tok && prof && prof.gamertag) {
-                $("navAccountLabel").textContent = prof.gamertag;
-                if (Array.isArray(prof.ownedAddonIds)) {
-                    prof.ownedAddonIds.forEach(id => ownedIds.add(String(id)));
+            const session = HeraStore.getAuthSession();
+            const button = $("navAccountBtn");
+            const label = $("navAccountLabel");
+            const icon = button ? button.querySelector("i") : null;
+            const validToken = (value) => /^[a-f0-9]{64}$/.test(String(value || ""));
+            const isAdmin = !!(session && session.role === "admin" && validToken(session.adminToken));
+            const isMember = !!(session && session.role === "user" && validToken(session.memberToken));
+
+            if (!isAdmin && !isMember) {
+                if (label) label.textContent = indexT("Account", "Akun");
+                if (icon) icon.className = "fa-solid fa-user";
+                if (button) {
+                    button.dataset.authRole = "guest";
+                    button.title = indexT("Open account portal", "Buka portal akun");
+                    button.setAttribute("aria-label", indexT("Account", "Akun"));
                 }
+                return null;
+            }
+
+            if (isAdmin) {
+                if (label) label.textContent = indexT("Admin", "Admin");
+                if (icon) icon.className = "fa-solid fa-shield-halved";
+                if (button) {
+                    button.dataset.authRole = "admin";
+                    button.title = indexT("Open Admin Dashboard", "Buka Dashboard Admin");
+                    button.setAttribute("aria-label", indexT("Admin Dashboard", "Dashboard Admin"));
+                }
+                return session;
+            }
+
+            const prof = HeraStore.getMemberProfile() || session;
+            const accountName = String(prof.displayName || session.displayName || prof.gamertag || session.gamertag || "").trim();
+            if (label) label.textContent = accountName || indexT("My Account", "Akun Saya");
+            if (icon) icon.className = "fa-solid fa-user-check";
+            if (button) {
+                button.dataset.authRole = "user";
+                button.title = indexT("Open your account dashboard", "Buka dashboard akun");
+                button.setAttribute("aria-label", indexT("Account: ", "Akun: ") + (accountName || "Member"));
+            }
+            if (Array.isArray(prof.ownedAddonIds)) {
+                prof.ownedAddonIds.forEach(id => ownedIds.add(String(id)));
+            }
+            return session;
+        }
+
+        // Re-check the saved login against Supabase. Cached identity may be shown
+        // immediately, but a revoked/deleted account is removed after an explicit
+        // negative response from the database. Network failures never erase login.
+        async function validateIndexAccount(session) {
+            if (!session) return;
+            const isAdmin = session.role === "admin";
+            const token = isAdmin ? session.adminToken : session.memberToken;
+            if (!/^[a-f0-9]{64}$/.test(String(token || ""))) return;
+            try {
+                const result = await HeraStore.apiPost(isAdmin
+                    ? { action: "admin_session_status", adminToken: token }
+                    : { action: "member_session_status", memberToken: token });
+                if (result && result.status === "success") return;
+
+                const current = HeraStore.getAuthSession();
+                const currentToken = current && (isAdmin ? current.adminToken : current.memberToken);
+                if (current && current.role === session.role && currentToken === token) {
+                    localStorage.removeItem("heraclaus_auth");
+                    HeraStore.clearMemberSession();
+                    ownedIds.clear();
+                    updateNavAccount();
+                    renderCarousel();
+                    renderCatalog();
+                }
+            } catch (error) {
+                // Keep the stored login during a temporary network/API outage.
+                console.warn("Could not refresh account status from Supabase:", error);
             }
         }
+
+        // Keep an already-open storefront synchronized when login/logout happens
+        // in the Client Portal tab on the same domain.
+        window.addEventListener("storage", function (event) {
+            if (["heraclaus_auth", "heraclaus_session", "hera_member_token", "hera_member_profile"].includes(event.key)) {
+                const session = updateNavAccount();
+                validateIndexAccount(session);
+                if (session && session.role === "user") {
+                    const token = session.memberToken;
+                    if (token) {
+                        HeraStore.apiPost({ action: "get_my_library", memberToken: token }).then(result => {
+                            if (result && result.status === "success") {
+                                ownedIds = new Set((result.ownedAddonIds || []).map(String));
+                                pendingIds = new Set((result.pendingAddonIds || []).map(String));
+                                const profile = HeraStore.getMemberProfile() || session;
+                                profile.ownedAddonIds = Array.from(ownedIds);
+                                HeraStore.saveMemberSession(token, profile);
+                                renderCarousel();
+                                renderCatalog();
+                            }
+                        }).catch(() => {});
+                    }
+                } else if (!session) {
+                    ownedIds.clear();
+                    pendingIds.clear();
+                    renderCarousel();
+                    renderCatalog();
+                }
+            }
+        });
 
         function renderCarousel() {
             featuredSlides = allAddons.filter(a => a.is_featured);
@@ -966,7 +1097,7 @@
                                 <span class="pill" style="background:rgba(15,23,42,0.7); border-color:rgba(255,255,255,0.2); color:#e2e8f0;">MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                             </div>
                             <h1>${HeraStore.escapeHtml(addonText(a, "title"))}</h1>
-                            <p>${HeraStore.escapeHtml(addonText(a, "subtitle") || addonText(a, "description"))}</p>
+                            <p>${HeraStore.escapeHtml(addonPlainText(a, "subtitle") || addonPlainText(a, "description"))}</p>
                             <div class="slide-cta">
                                 ${isOwned
                                     ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-circle-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
@@ -1058,8 +1189,8 @@
                 }
 
                 return `
-                    <article class="addon-card">
-                        <div class="card-thumb" onclick="openDetail('${HeraStore.escapeHtml(a.id)}')">
+                    <article class="addon-card" data-addon-id="${HeraStore.escapeHtml(a.id)}" tabindex="0" role="group" aria-label="${HeraStore.escapeHtml(addonText(a, "title"))} — ${indexT("View addon details", "Lihat detail addon")}" title="${indexT("Click to view addon details", "Klik untuk melihat detail addon")}">
+                        <div class="card-thumb">
                             <img src="${HeraStore.escapeHtml(img)}" alt="${HeraStore.escapeHtml(addonText(a, "title"))}" loading="lazy">
                             <div class="thumb-badges">
                                 <span class="badge badge-cat">${HeraStore.escapeHtml(addonCategoryText(a.category))}</span>
@@ -1071,10 +1202,10 @@
                         </div>
                         <div class="card-body">
                             <div class="card-title-row">
-                                <h3 class="card-title" onclick="openDetail('${HeraStore.escapeHtml(a.id)}')">${HeraStore.escapeHtml(addonText(a, "title"))}</h3>
+                                <h3 class="card-title">${HeraStore.escapeHtml(addonText(a, "title"))}</h3>
                                 <span class="card-ver">${HeraStore.escapeHtml(a.version || "v1.0")}</span>
                             </div>
-                            <p class="card-desc">${HeraStore.escapeHtml(addonText(a, "subtitle") || addonText(a, "description"))}</p>
+                            <p class="card-desc">${HeraStore.escapeHtml(addonPlainText(a, "subtitle") || addonPlainText(a, "description"))}</p>
                             <div class="card-meta">
                                 <span><i class="fa-solid fa-cube"></i>MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                                 <span><i class="fa-solid fa-download"></i>${Number(a.downloads_count || 0).toLocaleString("id-ID")}</span>
@@ -1186,26 +1317,39 @@
             }
         }
 
-        function openDetail(id) {
-            const a = allAddons.find(x => x.id === id);
+        let lastDetailTrigger = null;
+        function openDetail(id, triggerElement) {
+            const a = allAddons.find(x => String(x.id) === String(id));
             if (!a) return;
             const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
             const isOwned = ownedIds.has(String(a.id));
             const cover = a.banner_url || a.image_url || "";
             const tags = Array.isArray(a.tags) ? a.tags : [];
+            const summary = addonSummaryText(a);
+            const description = addonDescriptionHtml(a);
+            lastDetailTrigger = triggerElement || document.activeElement;
             $("detailModalCard").innerHTML = `
                 <button class="modal-close" onclick="closeOverlays()" aria-label="${indexT("Close", "Tutup")}"><i class="fa-solid fa-xmark"></i></button>
                 ${cover ? `<img class="modal-cover" src="${HeraStore.escapeHtml(cover)}" alt="${HeraStore.escapeHtml(addonText(a, "title"))}">` : ""}
                 <div class="modal-content">
-                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <div class="addon-detail-meta">
                         <span class="pill">${HeraStore.escapeHtml(addonCategoryText(a.category))}</span>
                         <span class="pill ${isFree ? "free" : "paid"}">${isFree ? indexT("FREE", "GRATIS") : HeraStore.formatIdr(a.price_idr)}</span>
                         <span class="tag">${HeraStore.escapeHtml(a.version || "v1.0")} · MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                     </div>
-                    <h2 style="font-size:1.5rem; font-weight:800;">${HeraStore.escapeHtml(addonText(a, "title"))}</h2>
-                    <p style="color:#cbd5e1; font-size:0.95rem;">${HeraStore.escapeHtml(addonText(a, "description") || addonText(a, "subtitle"))}</p>
+                    <h2 id="detailModalTitle" class="addon-detail-title">${HeraStore.escapeHtml(addonText(a, "title"))}</h2>
+                    ${summary ? `
+                        <section class="addon-detail-summary" aria-labelledby="detailSummaryTitle">
+                            <h3 id="detailSummaryTitle"><i class="fa-solid fa-align-left" aria-hidden="true"></i> ${indexT("Summary", "Ringkasan")}</h3>
+                            <p>${HeraStore.escapeHtml(summary)}</p>
+                        </section>` : ""}
+                    ${description ? `
+                        <section class="addon-detail-section" aria-labelledby="detailDescriptionTitle">
+                            <h3 id="detailDescriptionTitle"><i class="fa-solid fa-book-open" aria-hidden="true"></i> ${indexT("Description", "Deskripsi")}</h3>
+                            <div class="rich-content addon-detail-description">${description}</div>
+                        </section>` : ""}
                     <div class="tags-row">${tags.map(t => `<span class="tag">#${HeraStore.escapeHtml(t)}</span>`).join("")}</div>
-                    <div style="display:flex; flex-wrap:wrap; gap:10px; padding-top:12px; border-top:1px solid var(--border); margin-top:6px;">
+                    <div class="addon-detail-actions">
                         ${isOwned
                             ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
                             : isFree
@@ -1216,8 +1360,10 @@
                     </div>
                 </div>
             `;
+            $("detailModal").setAttribute("aria-label", `${addonText(a, "title")} ${indexT("details", "detail")}`);
             $("backdrop").classList.add("open");
             $("detailModal").classList.add("open");
+            $("detailModalCard").querySelector(".modal-close")?.focus();
         }
 
         function openCart() {
@@ -1227,9 +1373,12 @@
         }
 
         function closeOverlays() {
+            const detailWasOpen = $("detailModal").classList.contains("open");
             $("backdrop").classList.remove("open");
             $("cartDrawer").classList.remove("open");
             $("detailModal").classList.remove("open");
+            if (detailWasOpen && lastDetailTrigger && lastDetailTrigger.isConnected) lastDetailTrigger.focus();
+            if (detailWasOpen) lastDetailTrigger = null;
         }
 
         const CURSEFORGE_BASE_DOWNLOADS = 140000;
@@ -1347,11 +1496,12 @@
         });
 
         async function init() {
-            updateNavAccount();
+            const savedAccount = updateNavAccount();
             allAddons = [...HeraStore.DEFAULT_ADDONS];
             renderCarousel();
             renderCatalog();
             renderCart();
+            validateIndexAccount(savedAccount);
             await loadActivePromoVouchers();
 
             // Fetch live catalog
@@ -1415,6 +1565,28 @@
                 });
             }
         }
+
+        const addonGridElement = $("addonGrid");
+        if (addonGridElement) {
+            addonGridElement.addEventListener("click", (event) => {
+                const card = event.target.closest(".addon-card[data-addon-id]");
+                if (!card || !addonGridElement.contains(card)) return;
+                if (event.target.closest("button, a, input, select, textarea, label")) return;
+                openDetail(card.dataset.addonId, card);
+            });
+            addonGridElement.addEventListener("keydown", (event) => {
+                const card = event.target.closest(".addon-card[data-addon-id]");
+                if (!card || event.target !== card) return;
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openDetail(card.dataset.addonId, card);
+                }
+            });
+        }
+
+        window.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && $("detailModal").classList.contains("open")) closeOverlays();
+        });
 
         window.addEventListener("hera:cart-updated", () => { renderCart(); renderCatalog(); });
 
@@ -1557,8 +1729,9 @@
             if (fLinks[4]) fLinks[4].textContent = isEn ? "Privacy" : "Privasi";
             if (fLinks[5]) fLinks[5].textContent = isEn ? "Terms" : "Ketentuan";
 
-            const navAcc = document.getElementById("navAccountLabel");
-            if (navAcc && !HeraStore.getMemberToken()) navAcc.textContent = isEn ? "Account" : "Akun";
+            // Reapply the authenticated label after language changes; admin
+            // sessions do not have a memberToken and must not fall back to Account.
+            updateNavAccount();
         }
         function toggleIndexLang() {
             if (!window.HeraStore) return;

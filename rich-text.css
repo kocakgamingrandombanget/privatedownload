@@ -1,0 +1,47 @@
+/* Shared rich content rendering and CurseForge-style editor UI. */
+.rich-content { color: inherit; line-height: 1.75; overflow-wrap: anywhere; }
+.rich-content > :first-child { margin-top: 0; }
+.rich-content > :last-child { margin-bottom: 0; }
+.rich-content p { margin: .65em 0; }
+.rich-content h1, .rich-content h2, .rich-content h3, .rich-content h4 { color: inherit; line-height: 1.3; font-weight: 800; margin: 1.15em 0 .55em; }
+.rich-content h1 { font-size: 1.55em; }
+.rich-content h2 { font-size: 1.35em; }
+.rich-content h3 { font-size: 1.18em; }
+.rich-content h4 { font-size: 1.05em; }
+.rich-content ul, .rich-content ol { padding-left: 1.55em; margin: .65em 0; }
+.rich-content li { margin: .28em 0; }
+.rich-content blockquote { margin: .85em 0; padding: .65em 1em; border-left: 3px solid #8b5cf6; border-radius: 0 9px 9px 0; background: rgba(139,92,246,.09); color: inherit; }
+.rich-content pre { overflow-x: auto; padding: .85em 1em; border: 1px solid rgba(148,163,184,.2); border-radius: 10px; background: rgba(2,6,23,.65); color: #dbeafe; }
+.rich-content code { padding: .12em .35em; border-radius: 5px; background: rgba(148,163,184,.16); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
+.rich-content pre code { padding: 0; background: transparent; }
+.rich-content a { color: #a5b4fc; text-decoration: underline; text-underline-offset: 3px; }
+.rich-content img { display: block; max-width: 100%; height: auto; margin: .85em auto; border-radius: 10px; }
+.rich-content table { width: 100%; border-collapse: collapse; margin: .8em 0; overflow: hidden; font-size: .92em; }
+.rich-content th, .rich-content td { border: 1px solid rgba(148,163,184,.25); padding: .55em .7em; text-align: left; vertical-align: top; }
+.rich-content th { background: rgba(148,163,184,.12); font-weight: 700; }
+.rich-content hr { border: 0; border-top: 1px solid rgba(148,163,184,.28); margin: 1.2em 0; }
+.rich-editor-shell { width: 100%; min-width: 0; border: 1px solid rgba(148,163,184,.23); border-radius: 12px; overflow: hidden; background: rgba(2,6,23,.38); box-shadow: inset 0 1px 0 rgba(255,255,255,.025); }
+.rich-editor-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px; border-bottom: 1px solid rgba(148,163,184,.18); background: rgba(15,23,42,.82); }
+.rich-editor-tool-group { display: inline-flex; gap: 4px; align-items: center; }
+.rich-editor-separator { width: 1px; height: 24px; background: rgba(148,163,184,.22); margin: 0 2px; }
+.rich-editor-tool { min-width: 31px; height: 31px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #cbd5e1; font: 700 .76rem Inter, sans-serif; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.rich-editor-tool:hover, .rich-editor-tool:focus-visible { outline: none; color: #fff; background: rgba(139,92,246,.18); border-color: rgba(167,139,250,.35); }
+.rich-editor-canvas { min-height: 190px; max-height: 520px; overflow: auto; padding: 14px 16px; color: #e2e8f0; line-height: 1.7; outline: none; overflow-wrap: anywhere; }
+.rich-editor-canvas:focus { box-shadow: inset 0 0 0 1px rgba(139,92,246,.18); }
+.rich-editor-canvas:empty::before { content: attr(data-placeholder); color: #64748b; pointer-events: none; }
+.rich-editor-canvas img { max-width: 100%; height: auto; border-radius: 8px; }
+.rich-editor-canvas table { width: 100%; border-collapse: collapse; }
+.rich-editor-canvas th, .rich-editor-canvas td { border: 1px solid rgba(148,163,184,.3); padding: 6px 9px; min-width: 70px; }
+.rich-editor-source { display: none !important; width: 100%; min-height: 230px; margin: 0; padding: 14px 16px; resize: vertical; border: 0; border-radius: 0; background: #020617; color: #c4b5fd; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: none; }
+.rich-editor-shell.source-mode .rich-editor-canvas, .rich-editor-shell.source-mode .rich-editor-preview { display: none; }
+.rich-editor-shell.source-mode .rich-editor-source { display: block !important; }
+.rich-editor-preview { min-height: 190px; max-height: 520px; overflow: auto; padding: 14px 16px; color: #e2e8f0; }
+.rich-editor-shell.preview-mode .rich-editor-canvas, .rich-editor-shell.preview-mode .rich-editor-source { display: none !important; }
+.rich-editor-shell.preview-mode .rich-editor-preview { display: block; }
+.rich-editor-help { display: block; margin-top: 7px; color: #94a3b8; font-size: .72rem; line-height: 1.5; }
+@media (max-width: 700px) {
+  .rich-editor-toolbar { gap: 4px; padding: 7px; }
+  .rich-editor-tool { min-width: 29px; height: 29px; padding: 0 6px; }
+  .rich-editor-separator { display: none; }
+  .rich-editor-canvas, .rich-editor-preview { min-height: 160px; padding: 12px; }
+}
