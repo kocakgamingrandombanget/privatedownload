@@ -669,6 +669,22 @@
             color: var(--accent-primary);
         }
 
+        .dashboard-home-link {
+            background: linear-gradient(110deg, rgba(139, 92, 246, 0.13), rgba(59, 130, 246, 0.07));
+            border-color: rgba(139, 92, 246, 0.18);
+            color: #e9ddff;
+            margin-bottom: 0.45rem;
+        }
+        .dashboard-home-link > i:first-child { color: #c4b5fd; }
+        .dashboard-home-link:hover {
+            background: linear-gradient(110deg, rgba(139, 92, 246, 0.22), rgba(59, 130, 246, 0.13));
+            border-color: rgba(167, 139, 250, 0.38);
+            color: #fff;
+        }
+        .dashboard-home-link .home-link-arrow {
+            width: auto; margin-left: auto; font-size: 0.68rem; opacity: 0.55;
+        }
+
         .nav-item.admin-active {
             background: rgba(245, 158, 11, 0.1);
             color: var(--text-primary);
@@ -1621,6 +1637,11 @@
                         class="fa-solid fa-xmark"></i></button>
             </div>
             <nav class="sidebar-nav">
+                <a class="nav-item dashboard-home-link" href="index.html" aria-label="Return to website home">
+                    <i class="fa-solid fa-house"></i>
+                    <span class="lang-en">Home</span><span class="lang-id">Beranda</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square home-link-arrow" aria-hidden="true"></i>
+                </a>
                 <p
                     style="font-size: 0.65rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin: 0.5rem 0 0.2rem 0.5rem; letter-spacing: 0.05em;">
                     <span class="lang-en">Main Menu</span><span class="lang-id">Menu Utama</span>
@@ -2133,6 +2154,11 @@
                         class="fa-solid fa-xmark"></i></button>
             </div>
             <nav class="sidebar-nav">
+                <a class="nav-item dashboard-home-link" href="index.html" aria-label="Return to website home">
+                    <i class="fa-solid fa-house"></i>
+                    <span class="lang-en">Home</span><span class="lang-id">Beranda</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square home-link-arrow" aria-hidden="true"></i>
+                </a>
                 <div class="studio-group-label first accent"><i class="fa-solid fa-store"></i> <span class="lang-en">Addon Studio (New)</span><span class="lang-id">Addon Studio (Baru)</span></div>
                 <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog(); loadAdminVouchers();"><i class="fa-solid fa-boxes-stacked"></i> <span class="lang-en">Addon Catalog</span><span class="lang-id">Katalog Addon</span></a>
                 <a class="nav-item" id="nav-admin-addon-releases" onclick="switchTab('admin', 'addonreleases', this); loadAdminAddonReleases();"><i class="fa-solid fa-code-branch"></i> <span class="lang-en">Addon Releases</span><span class="lang-id">Rilis Addon</span></a>

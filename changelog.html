@@ -494,9 +494,38 @@
             }
         }
 
-        .animate-fade {
-            animation: fadeInUp 0.3s ease forwards;
-        }
+        .animate-fade { animation: fadeInUp 0.3s ease forwards; }
+
+        /* Clean, responsive changelog search and filter surface */
+        .changelog-toolbar { max-width: 100%; margin: 0 auto 1.35rem; }
+        .changelog-search { position: relative; max-width: 100%; margin-bottom: .9rem; }
+        .changelog-search .search-icon { left: 1.05rem; color: #a5b4fc; }
+        .changelog-search .search-input { min-height: 52px; padding: .9rem 3.1rem .9rem 2.8rem; border-radius: 14px; background: rgba(15, 18, 31, .82); border-color: rgba(148,163,184,.16); box-shadow: 0 12px 30px rgba(0,0,0,.14); }
+        .changelog-search .search-input:focus { border-color: rgba(139,92,246,.72); box-shadow: 0 0 0 4px rgba(139,92,246,.13), 0 16px 35px rgba(0,0,0,.18); }
+        .search-clear-btn { position:absolute; right:.7rem; top:50%; transform:translateY(-50%); width:30px; height:30px; display:none; place-items:center; border:0; border-radius:9px; color:#a1a1aa; background:rgba(255,255,255,.07); cursor:pointer; }
+        .search-clear-btn.visible { display:grid; }
+        .search-clear-btn:hover { color:#fff; background:rgba(255,255,255,.13); }
+        .changelog-filter-panel { padding: 1rem 1.05rem 1.05rem; border-radius: 15px; border:1px solid rgba(148,163,184,.14); background:linear-gradient(145deg, rgba(17,20,34,.92), rgba(9,11,19,.92)); box-shadow:0 14px 34px rgba(0,0,0,.14); }
+        .filter-panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:.85rem; }
+        .filter-panel-title { display:flex; align-items:center; gap:.55rem; color:#e5e7eb; font:700 .9rem Outfit,sans-serif; }
+        .filter-panel-title i { color:#a78bfa; }
+        .filter-panel-hint { color:var(--text-muted); font-size:.7rem; }
+        .changelog-filter-grid { display:grid; grid-template-columns:1.35fr 1fr 1.05fr 1fr 1fr .9fr; gap:9px; align-items:end; }
+        .filter-field { min-width:0; display:flex; flex-direction:column; gap:5px; }
+        .filter-field label { color:#8f96a8; font-size:.67rem; font-weight:700; letter-spacing:.045em; text-transform:uppercase; }
+        .filter-control { width:100%; min-width:0; height:40px; padding:0 .72rem; border-radius:9px; border:1px solid rgba(148,163,184,.16); outline:none; background:rgba(3,6,14,.62); color:#e5e7eb; font:500 .76rem Inter,sans-serif; color-scheme:dark; }
+        .filter-control:focus { border-color:rgba(139,92,246,.7); box-shadow:0 0 0 3px rgba(139,92,246,.11); }
+        .filter-control option { background:#101321; color:#f8fafc; }
+        .filter-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:.8rem; padding-top:.75rem; border-top:1px solid rgba(148,163,184,.11); }
+        .filter-count { color:#9ca3af; font-size:.73rem; font-weight:600; }
+        .filter-count strong { color:#e5e7eb; font-weight:800; }
+        .filter-reset { display:inline-flex; align-items:center; gap:6px; border:0; border-radius:8px; padding:7px 10px; background:rgba(139,92,246,.1); color:#c4b5fd; font:650 .73rem Inter,sans-serif; cursor:pointer; transition:all .18s; }
+        .filter-reset:hover { background:rgba(139,92,246,.2); color:#fff; }
+        .results-divider { display:flex; align-items:center; gap:12px; margin:1rem 0 .8rem; color:var(--text-muted); font-size:.72rem; }
+        .results-divider::after { content:""; flex:1; height:1px; background:var(--border-light); }
+        @media (max-width: 900px) { .changelog-filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+        @media (max-width: 600px) { .main-content { padding-top:4.8rem; } .changelog-search .search-input { min-height:48px; } .changelog-filter-panel { padding:.85rem; } .changelog-filter-grid { grid-template-columns:1fr 1fr; gap:8px; } .filter-panel-head { align-items:flex-start; flex-direction:column; gap:4px; } .filter-actions { align-items:flex-start; } }
+        @media (max-width: 380px) { .changelog-filter-grid { grid-template-columns:1fr; } }
     </style>
     <script src="config.js"></script>
 </head>
@@ -528,11 +557,33 @@
 
     <main class="container main-content">
         <div id="changelog-scope" style="font-size:.78rem;color:var(--text-muted);margin:0 0 .65rem;display:none;"></div>
-        <div class="search-wrapper">
-            <i class="fa-solid fa-magnifying-glass search-icon"></i>
-            <input type="text" id="search-input" oninput="render()" class="search-input"
-                placeholder="Search versions, features, or fixes...">
-        </div>
+        <section class="changelog-toolbar" aria-label="Changelog search and filters">
+            <div class="search-wrapper changelog-search">
+                <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+                <input type="search" id="search-input" class="search-input" autocomplete="off"
+                    placeholder="Search versions, features, or fixes..." aria-label="Search changelog">
+                <button type="button" class="search-clear-btn" id="changelog-search-clear" aria-label="Clear search" title="Clear search"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="changelog-filter-panel">
+                <div class="filter-panel-head">
+                    <div class="filter-panel-title"><i class="fa-solid fa-sliders"></i><span class="lang-en">Filter updates</span><span class="lang-id">Filter pembaruan</span></div>
+                    <span class="filter-panel-hint"><span class="lang-en">Narrow releases by product, category, version, or date</span><span class="lang-id">Saring rilis berdasarkan produk, kategori, versi, atau tanggal</span></span>
+                </div>
+                <div class="changelog-filter-grid">
+                    <div class="filter-field"><label for="filter-product"><span class="lang-en">Product</span><span class="lang-id">Produk</span></label><select class="filter-control" id="filter-product"><option value="">All products</option></select></div>
+                    <div class="filter-field"><label for="filter-category"><span class="lang-en">Category</span><span class="lang-id">Kategori</span></label><select class="filter-control" id="filter-category"><option value="">All categories</option></select></div>
+                    <div class="filter-field"><label for="filter-mc-version"><span class="lang-en">Minecraft version</span><span class="lang-id">Versi Minecraft</span></label><select class="filter-control" id="filter-mc-version"><option value="">All versions</option></select></div>
+                    <div class="filter-field"><label for="filter-date-from"><span class="lang-en">From date</span><span class="lang-id">Dari tanggal</span></label><input class="filter-control" type="date" id="filter-date-from"></div>
+                    <div class="filter-field"><label for="filter-date-to"><span class="lang-en">To date</span><span class="lang-id">Sampai tanggal</span></label><input class="filter-control" type="date" id="filter-date-to"></div>
+                    <div class="filter-field"><label for="filter-sort"><span class="lang-en">Sort by date</span><span class="lang-id">Urutkan tanggal</span></label><select class="filter-control" id="filter-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div>
+                </div>
+                <div class="filter-actions">
+                    <div class="filter-count" id="changelog-result-count" aria-live="polite">0 updates</div>
+                    <button type="button" class="filter-reset" id="changelog-filter-reset"><i class="fa-solid fa-rotate-left"></i><span class="lang-en">Reset filters</span><span class="lang-id">Reset filter</span></button>
+                </div>
+            </div>
+        </section>
+        <div class="results-divider"><span class="lang-en">Release history</span><span class="lang-id">Riwayat rilis</span></div>
 
         <div id="loading-state" class="state-container">
             <span class="loader"></span>
@@ -594,14 +645,33 @@
         function updateDynamicTexts() {
             document.title = t("Heraclaus | Addon & Admin Suite Changelog", "Heraclaus | Riwayat Addon & Admin Suite");
             const searchInput = document.getElementById('search-input');
-            if (searchInput) searchInput.placeholder = t("Search versions, features, or fixes...", "Cari versi, fitur, atau perbaikan...");
+            if (searchInput) { searchInput.placeholder = t("Search products, versions, features, or fixes...", "Cari produk, versi, fitur, atau perbaikan..."); searchInput.setAttribute('aria-label', t('Search changelog', 'Cari changelog')); }
             const loadingText = document.getElementById('loading-text');
-            if (loadingText && loadingText.innerText !== t('Failed to load database.', 'Gagal memuat database.')) { loadingText.innerText = t("Connecting to database...", "Menghubungkan ke database..."); }
+            if (loadingText && loadingText.innerText !== t('Failed to load database.', 'Gagal memuat database.')) loadingText.innerText = t("Connecting to database...", "Menghubungkan ke database...");
             const emptyTitle = document.getElementById('empty-title');
             if (emptyTitle) emptyTitle.innerText = t("No history found", "Riwayat tidak ditemukan");
-            if (allLogs.length > 0) render();
+            if (allLogs.length > 0) { populateFilters(); render(); }
+            const sortOptions = document.querySelectorAll('#filter-sort option');
+            if (sortOptions[0]) sortOptions[0].textContent = t('Newest first', 'Terbaru dahulu');
+            if (sortOptions[1]) sortOptions[1].textContent = t('Oldest first', 'Terlama dahulu');
+            const emptyOptions = [
+                ['filter-product', 'All products', 'Semua produk'],
+                ['filter-category', 'All categories', 'Semua kategori'],
+                ['filter-mc-version', 'All versions', 'Semua versi']
+            ];
+            emptyOptions.forEach(([id, en, idText]) => {
+                const select = document.getElementById(id);
+                if (select && select.options.length === 1) select.options[0].textContent = t(en, idText);
+            });
+            const clearBtn = document.getElementById('changelog-search-clear');
+            if (clearBtn && searchInput) clearBtn.classList.toggle('visible', Boolean(searchInput.value.trim()));
+            if (clearBtn) { clearBtn.title = t('Clear search', 'Hapus pencarian'); clearBtn.setAttribute('aria-label', t('Clear search', 'Hapus pencarian')); }
             const scope = document.getElementById('changelog-scope');
-            if (scope && addonFilter) scope.textContent = t('Showing updates for the selected addon.', 'Menampilkan pembaruan untuk addon yang dipilih.');
+            if (scope) {
+                const selected = document.getElementById('filter-product')?.value || '';
+                scope.style.display = selected ? 'block' : 'none';
+                if (selected) scope.textContent = t('Showing updates for the selected product.', 'Menampilkan pembaruan untuk produk yang dipilih.');
+            }
         }
 
         function toggleLang() {
@@ -613,32 +683,113 @@
             updateDynamicTexts();
         }
 
+        let filtersReady = false;
+        function selectedFilters() {
+            return {
+                product: document.getElementById('filter-product')?.value || '',
+                category: document.getElementById('filter-category')?.value || '',
+                mcVersion: document.getElementById('filter-mc-version')?.value || '',
+                from: document.getElementById('filter-date-from')?.value || '',
+                to: document.getElementById('filter-date-to')?.value || '',
+                sort: document.getElementById('filter-sort')?.value || 'newest'
+            };
+        }
+
+        function localizedAddonName(log) {
+            const isEn = document.body.classList.contains('lang-en');
+            return String(isEn ? (log.addonTitleEn ?? '') : (log.addonTitleId ?? '')).trim() || String(log.addonTitle || log.addonId || 'Addon');
+        }
+
+        function localizedCategory(category) {
+            const raw = String(category || 'Addon');
+            const translations = { 'cosmetic': ['Cosmetic', 'Kosmetik'], 'texture': ['Texture', 'Tekstur'], 'world': ['World', 'Dunia'], 'tool': ['Tool', 'Alat'], 'map': ['Map', 'Peta'], 'other': ['Other', 'Lainnya'], 'sound': ['Sound', 'Audio'], 'ui': ['UI', 'Antarmuka'] };
+            const pair = translations[raw.toLowerCase()];
+            return pair ? t(pair[0], pair[1]) : raw;
+        }
+
+        function populateFilters() {
+            const productSelect = document.getElementById('filter-product');
+            const categorySelect = document.getElementById('filter-category');
+            const mcSelect = document.getElementById('filter-mc-version');
+            if (!productSelect || !categorySelect || !mcSelect) return;
+            const current = filtersReady ? selectedFilters() : { product: addonFilter, category: '', mcVersion: '', from: '', to: '', sort: 'newest' };
+            const productMap = new Map();
+            allLogs.forEach(log => {
+                const id = String(log.addonId || log.addonSlug || log.addonTitle || 'unknown');
+                if (!productMap.has(id)) productMap.set(id, { id, slug: String(log.addonSlug || ''), label: localizedAddonName(log) });
+            });
+            const products = Array.from(productMap.values()).sort((a, b) => a.label.localeCompare(b.label));
+            productSelect.innerHTML = `<option value="">${t('All products', 'Semua produk')}</option>` + products.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`).join('');
+            const categories = Array.from(new Set(allLogs.map(log => String(log.category || 'Addon').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+            categorySelect.innerHTML = `<option value="">${t('All categories', 'Semua kategori')}</option>` + categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(localizedCategory(c))}</option>`).join('');
+            const versions = Array.from(new Set(allLogs.map(log => String(log.mcVersion || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            mcSelect.innerHTML = `<option value="">${t('All versions', 'Semua versi')}</option>` + versions.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+            const selectedProduct = products.find(p => p.id.toLowerCase() === String(current.product).toLowerCase() || p.slug.toLowerCase() === String(current.product).toLowerCase());
+            productSelect.value = selectedProduct ? selectedProduct.id : '';
+            categorySelect.value = current.category;
+            mcSelect.value = current.mcVersion;
+            document.getElementById('filter-date-from').value = current.from;
+            document.getElementById('filter-date-to').value = current.to;
+            filtersReady = true;
+        }
+
+        function attachFilterEvents() {
+            ['filter-product', 'filter-category', 'filter-mc-version', 'filter-date-from', 'filter-date-to', 'filter-sort'].forEach(id => {
+                document.getElementById(id)?.addEventListener('change', () => { updateFilterScope(); render(); });
+            });
+            document.getElementById('search-input')?.addEventListener('input', () => {
+                document.getElementById('changelog-search-clear')?.classList.toggle('visible', Boolean(document.getElementById('search-input').value.trim()));
+                render();
+            });
+            document.getElementById('changelog-search-clear')?.addEventListener('click', () => {
+                document.getElementById('search-input').value = '';
+                document.getElementById('changelog-search-clear').classList.remove('visible');
+                render(); document.getElementById('search-input').focus();
+            });
+            document.getElementById('changelog-filter-reset')?.addEventListener('click', () => {
+                document.getElementById('filter-product').value = '';
+                document.getElementById('filter-category').value = '';
+                document.getElementById('filter-mc-version').value = '';
+                document.getElementById('filter-date-from').value = '';
+                document.getElementById('filter-date-to').value = '';
+                document.getElementById('filter-sort').value = 'newest';
+                document.getElementById('search-input').value = '';
+                document.getElementById('changelog-search-clear').classList.remove('visible');
+                updateFilterScope(); render();
+            });
+        }
+
+        function updateFilterScope() {
+            const scope = document.getElementById('changelog-scope');
+            const product = document.getElementById('filter-product')?.value || '';
+            if (!scope) return;
+            scope.style.display = product ? 'block' : 'none';
+            if (product) {
+                const selected = allLogs.find(log => String(log.addonId || log.addonSlug || '').toLowerCase() === product.toLowerCase());
+                scope.textContent = selected ? t(`Product: ${localizedAddonName(selected)}`, `Produk: ${localizedAddonName(selected)}`) : t('Showing selected product updates.', 'Menampilkan pembaruan produk yang dipilih.');
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", () => {
             let savedLang = 'id';
             try { savedLang = localStorage.getItem('heraclaus_lang') || 'id'; } catch (e) { }
-            document.body.className = `lang-${savedLang}`;
+            document.body.className = `lang-${savedLang === 'en' ? 'en' : 'id'}`;
             updateDynamicTexts();
+            attachFilterEvents();
 
             fetch(GOOGLE_SCRIPT_URL + "?action=get_changelog").then(res => res.json())
                 .then(data => {
                     document.getElementById('loading-state').style.display = 'none';
                     if (data.status === "success") {
-                        allLogs = data.changelogs || [];
-                        const scope = document.getElementById('changelog-scope');
-                        if (scope && addonFilter) {
-                            const chosen = allLogs.find(log => String(log.addonSlug || '').toLowerCase() === addonFilter.toLowerCase() || String(log.addonId || '').toLowerCase() === addonFilter.toLowerCase());
-                            scope.style.display = 'block';
-                            const chosenTitle = chosen
-                            ? (document.body.classList.contains('lang-en') ? (chosen.addonTitleEn ?? "") : (chosen.addonTitleId ?? ""))
-                            : "";
-                        scope.textContent = chosen ? (chosenTitle ? t(`Product: ${chosenTitle}`, `Produk: ${chosenTitle}`) : t('Product changelog', 'Riwayat produk')) : t('Product-specific changelog', 'Riwayat khusus addon');
-                        }
+                        allLogs = Array.isArray(data.changelogs) ? data.changelogs : [];
+                        populateFilters();
+                        updateFilterScope();
                         render();
-                    }
+                    } else throw new Error(data.message || 'Unable to load changelog');
                 })
                 .catch(err => {
                     const ls = document.getElementById('loading-state');
-                    if (ls) ls.innerHTML = `<div class='state-icon' style='color: var(--accent-danger);'><i class='fa-solid fa-triangle-exclamation'></i></div><p style='color: var(--text-secondary); font-size: 0.85rem;' id='loading-text'>${t('Failed to load database.', 'Gagal memuat database.')}</p>`;
+                    if (ls) ls.innerHTML = `<div class='state-icon' style='color: var(--rose-500);'><i class='fa-solid fa-triangle-exclamation'></i></div><p style='color: var(--text-secondary); font-size: 0.85rem;' id='loading-text'>${t('Failed to load database.', 'Gagal memuat database.')}</p>`;
                 });
         });
 
@@ -654,17 +805,43 @@
         }
 
         function render() {
-            const container = document.getElementById('changelog-container'), search = document.getElementById('search-input').value.toLowerCase();
+            const container = document.getElementById('changelog-container');
+            const search = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            const filters = selectedFilters();
             let filtered = allLogs.filter(log => {
-                if (addonFilter && String(log.addonSlug || log.addonId || '').toLowerCase() !== addonFilter.toLowerCase() && String(log.addonId || '').toLowerCase() !== addonFilter.toLowerCase()) return false;
-                if (!search) return true;
-                const haystack = [log.addonTitleEn, log.addonTitleId, log.addonTitle, log.category, log.versionName, log.added, log.fixed, log.removed, log.maintenance, log.special].join(' ').toLowerCase();
-                return haystack.includes(search);
+                const productId = String(log.addonId || log.addonSlug || '').toLowerCase();
+                if (filters.product && productId !== filters.product.toLowerCase() && String(log.addonSlug || '').toLowerCase() !== filters.product.toLowerCase()) return false;
+                if (filters.category && String(log.category || '').toLowerCase() !== filters.category.toLowerCase()) return false;
+                if (filters.mcVersion && String(log.mcVersion || '') !== filters.mcVersion) return false;
+                const dateValue = String(log.date || '').slice(0, 10);
+                if (filters.from && (!dateValue || dateValue < filters.from)) return false;
+                if (filters.to && (!dateValue || dateValue > filters.to)) return false;
+                if (search) {
+                    const searchableNotes = [log.special, log.added, log.fixed, log.removed, log.maintenance].flatMap(value => String(value || '').split('|||'));
+                    const haystack = [log.addonTitleEn, log.addonTitleId, log.addonTitle, log.addonId, log.addonSlug, log.category, log.versionName, log.mcVersion, ...searchableNotes].join(' ').toLowerCase();
+                    if (!haystack.includes(search)) return false;
+                }
+                return true;
             });
+            filtered = filtered.map((log, order) => ({ log, order })).sort((a, b) => {
+                const dateA = String(a.log.date || '').slice(0, 10);
+                const dateB = String(b.log.date || '').slice(0, 10);
+                const direction = filters.sort === 'oldest' ? 1 : -1;
+                if (dateA && dateB && dateA !== dateB) return direction * dateA.localeCompare(dateB);
+                if (dateA && !dateB) return -1 * direction;
+                if (!dateA && dateB) return 1 * direction;
+                return a.order - b.order;
+            }).map(item => item.log);
+
+            const countLabel = document.getElementById('changelog-result-count');
+            if (countLabel) countLabel.innerHTML = `<strong>${filtered.length}</strong> ${t('of', 'dari')} ${allLogs.length} ${t('updates', 'pembaruan')}`;
+            const hasSearchOrFilters = Boolean(search || filters.product || filters.category || filters.mcVersion || filters.from || filters.to);
+            const clearBtn = document.getElementById('changelog-search-clear');
+            if (clearBtn) clearBtn.classList.toggle('visible', Boolean(search));
 
             if (filtered.length === 0) {
                 document.getElementById('empty-state').classList.remove('hidden');
-                document.getElementById('empty-msg').innerText = (!search && allLogs.length === 0) ? t("System database is currently empty.", "Database sistem saat ini kosong.") : t(`No results matching "${search}".`, `Tidak ada hasil pencarian untuk "${search}".`);
+                document.getElementById('empty-msg').innerText = (!hasSearchOrFilters && allLogs.length === 0) ? t("System database is currently empty.", "Database sistem saat ini kosong.") : t(`No releases match the current search and filters.`, `Tidak ada rilis yang cocok dengan pencarian dan filter saat ini.`);
                 container.innerHTML = ''; return;
             }
 
@@ -672,7 +849,7 @@
             container.innerHTML = '';
 
             filtered.forEach((log, index) => {
-                const isActive = index === 0 && !search ? 'active' : '';
+                const isActive = index === 0 ? 'active' : '';
                 const langCode = t('en-US', 'id-ID');
                 const releaseDate = log.date ? new Date(`${String(log.date).slice(0, 10)}T00:00:00`) : null;
                 const dateStr = releaseDate && !Number.isNaN(releaseDate.getTime())
@@ -698,7 +875,7 @@
                 const mcBadge = log.mcVersion ? `<span class="badge badge-blue" style="margin: 0 0.3rem; font-size: 0.6rem;"><i class="fa-solid fa-gamepad" style="margin-right:3px;"></i> MC ${escapeHtml(log.mcVersion)}</span>` : '';
                 const addonTitle = document.body.classList.contains('lang-en') ? (log.addonTitleEn ?? "") : (log.addonTitleId ?? "");
                 const addonBadge = `<span class="badge" style="margin:0 .3rem 0 0;font-size:.62rem;background:rgba(139,92,246,.12);border-color:rgba(139,92,246,.28);color:#c4b5fd;">${escapeHtml(addonTitle || t('Addon', 'Addon'))}</span>`;
-                const latestBadge = index === 0 && !search ? `<span class="badge badge-primary" style="margin: 0 0.3rem;"><i class="fa-solid fa-star" style="margin-right:3px;"></i> ${t('Latest', 'Terbaru')}</span>` : '';
+                const latestBadge = index === 0 && filters.sort === 'newest' ? `<span class="badge badge-primary" style="margin: 0 0.3rem;"><i class="fa-solid fa-star" style="margin-right:3px;"></i> ${t('Latest', 'Terbaru')}</span>` : '';
 
                 container.innerHTML += `
                     <div class="list-card animate-fade ${isActive}" id="card-${log.id}" style="animation-delay: ${animDelay}s;">
