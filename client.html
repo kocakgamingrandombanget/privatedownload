@@ -2122,6 +2122,7 @@
 <a class="nav-item" id="nav-admin-addon-releases" onclick="switchTab('admin', 'addonreleases', this); loadAdminAddonReleases();"><i class="fa-solid fa-code-branch"></i> <span class="lang-en">Addon Releases</span><span class="lang-id">Rilis Addon</span></a>
 <a class="nav-item" id="nav-admin-orders" onclick="switchTab('admin', 'orders', this); loadAdminOrders();"><i class="fa-solid fa-bag-shopping"></i> <span class="lang-en">Store Orders</span><span class="lang-id">Pesanan Store</span></a>
 <div class="studio-group-label amber"><i class="fa-solid fa-shield-halved"></i> <span class="lang-en">Admin Suite (Legacy)</span><span class="lang-id">Admin Suite (Lama)</span></div>
+<a class="nav-item" id="nav-admin-suite-product" onclick="switchTab('admin', 'suiteproduct', this); loadAdminSuiteProductDetails();"><i class="fa-solid fa-rectangle-list"></i> <span class="lang-en">Product Details</span><span class="lang-id">Detail Produk</span></a>
 <a class="nav-item admin-active" onclick="switchTab('admin', 'publish', this)"><i class="fa-solid fa-cloud-arrow-up"></i> <span class="lang-en">Publish Release</span><span class="lang-id">Rilis Update Baru</span></a>
 <a class="nav-item" onclick="switchTab('admin', 'announcement', this)"><i class="fa-solid fa-bullhorn"></i> <span class="lang-en">Announcement</span><span class="lang-id">Pengumuman</span></a>
 <a class="nav-item" onclick="switchTab('admin', 'freerelease', this)"><i class="fa-solid fa-gift"></i>
@@ -2410,6 +2411,41 @@
 <div id="adminOrdersList" style="display:flex; flex-direction:column; gap:12px;">
 <div style="color:#94a3b8;"><span class="lang-en">Loading orders...</span><span class="lang-id">Memuat pesanan...</span></div>
 </div>
+</div>
+</div>
+<div class="tab-content" id="tab-admin-suiteproduct">
+<div class="panel-card" style="max-width:920px;">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:8px;">
+<div>
+<h2 class="section-title font-outfit" style="margin:0 0 .45rem;"><i class="fa-solid fa-rectangle-list" style="color:#fbbf24;margin-right:.45rem;"></i><span class="lang-en">Admin Suite Product Details</span><span class="lang-id">Detail Produk Admin Suite</span></h2>
+<p class="studio-section-intro" style="margin:0;"><span class="lang-en">Edit the summary and full product description shown on the existing Admin Suite Library card and detail popup. This does not create a new product or publish a release.</span><span class="lang-id">Ubah ringkasan dan deskripsi lengkap yang tampil pada kartu Library serta popup detail Admin Suite. Form ini tidak membuat produk baru dan tidak menerbitkan rilis.</span></p>
+</div>
+<button class="studio-btn" type="button" onclick="loadAdminSuiteProductDetails()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Reload Product Data</span><span class="lang-id">Muat Ulang Data Produk</span></button>
+</div>
+<div class="admin-managed-note" style="margin:16px 0 18px;"><i class="fa-solid fa-link" style="color:#fbbf24;margin-top:2px;"></i><div><span class="lang-en"><b>Connected to the original Library product:</b> <code>heraclaus-suite</code>. Only its localized summary and description are changed; release history, pricing, ownership, and download links remain untouched.</span><span class="lang-id"><b>Terhubung ke produk Library yang asli:</b> <code>heraclaus-suite</code>. Hanya ringkasan dan deskripsi dua bahasa yang diubah; riwayat rilis, harga, kepemilikan, dan tautan unduhan tetap utuh.</span></div></div>
+<form id="admin-suite-product-form" class="studio-form-grid">
+<div class="studio-field full">
+<label><span class="lang-en">Short Summary</span><span class="lang-id">Ringkasan Singkat</span></label>
+<div class="bilingual-input-grid">
+<div><span class="language-input-label">English</span><textarea id="suite-product-summary-en" maxlength="500" rows="3" placeholder="A concise summary of Heraclaus Admin Suite Pro..."></textarea></div>
+<div><span class="language-input-label">Bahasa Indonesia</span><textarea id="suite-product-summary-id" maxlength="500" rows="3" placeholder="Ringkasan singkat Heraclaus Admin Suite Pro..."></textarea></div>
+</div>
+<small class="thumbnail-helper"><span class="lang-en">Displayed as the product summary in Library cards and the detail popup. Maximum 500 characters per language.</span><span class="lang-id">Ditampilkan sebagai ringkasan pada kartu Library dan popup detail. Maksimal 500 karakter untuk setiap bahasa.</span></small>
+</div>
+<div class="studio-field full">
+<label><span class="lang-en">Full Product Description</span><span class="lang-id">Deskripsi Lengkap Produk</span></label>
+<div class="bilingual-input-grid">
+<div><span class="language-input-label">English</span><textarea data-richtext="true" id="suite-product-description-en" placeholder="Describe Admin Suite features, modules, requirements, and highlights in English..."></textarea></div>
+<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="suite-product-description-id" placeholder="Jelaskan fitur, modul, persyaratan, dan keunggulan Admin Suite dalam Bahasa Indonesia..."></textarea></div>
+</div>
+<small class="rich-editor-help"><span class="lang-en">Supports headings, bold, italic, lists, links, images, tables, preview, and HTML source mode.</span><span class="lang-id">Mendukung heading, tebal, miring, daftar, tautan, gambar, tabel, pratinjau, dan mode sumber HTML.</span></small>
+</div>
+<div class="studio-field full" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+<button class="studio-btn primary" id="btn-save-suite-product" type="submit"><i class="fa-solid fa-floppy-disk"></i><span class="lang-en">Save Product Details</span><span class="lang-id">Simpan Detail Produk</span></button>
+<span id="suite-product-save-status" class="studio-section-intro" aria-live="polite"></span>
+</div>
+<div class="studio-field full"><div class="msg-box" id="suite-product-msg" aria-live="polite"></div></div>
+</form>
 </div>
 </div>
 <div class="tab-content active" id="tab-admin-publish">
@@ -4883,6 +4919,83 @@
                 window.loadAdminVouchers();
             } else {
                 alert(res.message || t("Could not save voucher.", "Gagal menyimpan voucher."));
+            }
+        });
+    }
+
+    function setAdminSuiteProductForm(addon) {
+        if (!addon || String(addon.id) !== "heraclaus-suite") return;
+        document.getElementById("suite-product-summary-en").value = String(addon.subtitle_en ?? "");
+        document.getElementById("suite-product-summary-id").value = String(addon.subtitle_id ?? addon.subtitle ?? "");
+        if (window.HeraRichText) {
+            window.HeraRichText.setValue("suite-product-description-en", String(addon.description_en ?? ""));
+            window.HeraRichText.setValue("suite-product-description-id", String(addon.description_id ?? addon.description ?? ""));
+        } else {
+            document.getElementById("suite-product-description-en").value = String(addon.description_en ?? "");
+            document.getElementById("suite-product-description-id").value = String(addon.description_id ?? addon.description ?? "");
+        }
+        const status = document.getElementById("suite-product-save-status");
+        if (status) status.textContent = t("Loaded from the existing Library product.", "Data dimuat dari produk Library yang sudah ada.");
+    }
+
+    window.loadAdminSuiteProductDetails = async function () {
+        const sess = getLegacySess();
+        const form = document.getElementById("admin-suite-product-form");
+        if (!sess || sess.role !== "admin" || !form) return;
+        const message = document.getElementById("suite-product-msg");
+        const status = document.getElementById("suite-product-save-status");
+        if (message) { message.textContent = ""; message.style.display = "none"; }
+        if (status) status.textContent = t("Loading product details...", "Memuat detail produk...");
+        try {
+            const result = await HeraStore.apiPost({ action: "admin_get_addons", adminToken: sess.adminToken });
+            if (result.status !== "success") throw new Error(result.message || t("Could not load Admin Suite product.", "Gagal memuat produk Admin Suite."));
+            adminCatalogCache = result.addons || [];
+            const suiteProduct = adminCatalogCache.find(item => String(item.id) === "heraclaus-suite");
+            if (!suiteProduct) throw new Error(t("The existing Admin Suite Library product was not found.", "Produk Admin Suite yang sudah ada di Library tidak ditemukan."));
+            setAdminSuiteProductForm(suiteProduct);
+        } catch (error) {
+            if (status) status.textContent = "";
+            if (message) { message.className = "msg-box msg-error"; message.textContent = error.message || String(error); message.style.display = "block"; }
+        }
+    };
+
+    const adminSuiteProductForm = document.getElementById("admin-suite-product-form");
+    if (adminSuiteProductForm) {
+        adminSuiteProductForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const sess = getLegacySess();
+            if (!sess || sess.role !== "admin") return;
+            const button = document.getElementById("btn-save-suite-product");
+            const message = document.getElementById("suite-product-msg");
+            const status = document.getElementById("suite-product-save-status");
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Saving...", "Menyimpan...");
+            if (message) { message.textContent = ""; message.style.display = "none"; }
+            if (status) status.textContent = t("Saving to the existing Library product...", "Menyimpan ke produk Library yang sudah ada...");
+            try {
+                const result = await HeraStore.apiPost({
+                    action: "admin_update_suite_product",
+                    adminToken: sess.adminToken,
+                    subtitle_en: document.getElementById("suite-product-summary-en").value.trim(),
+                    subtitle_id: document.getElementById("suite-product-summary-id").value.trim(),
+                    description_en: window.HeraRichText ? HeraRichText.getValue("suite-product-description-en") : document.getElementById("suite-product-description-en").value,
+                    description_id: window.HeraRichText ? HeraRichText.getValue("suite-product-description-id") : document.getElementById("suite-product-description-id").value
+                });
+                if (result.status !== "success" || !result.addon) throw new Error(result.message || t("Could not save Admin Suite product details.", "Gagal menyimpan detail produk Admin Suite."));
+                const cacheIndex = adminCatalogCache.findIndex(item => String(item.id) === "heraclaus-suite");
+                if (cacheIndex >= 0) adminCatalogCache[cacheIndex] = result.addon;
+                else adminCatalogCache.push(result.addon);
+                // Keep the editor populated with the exact content that the backend saved.
+                setAdminSuiteProductForm(result.addon);
+                if (message) { message.className = "msg-box msg-success"; message.textContent = t("Admin Suite product details saved successfully.", "Detail produk Admin Suite berhasil disimpan."); message.style.display = "block"; }
+                if (status) status.textContent = t("Saved and connected to the existing Library entry.", "Tersimpan dan tetap terhubung ke entri Library yang sama.");
+                if (typeof showToast === "function") showToast(t("Admin Suite product details updated.", "Detail produk Admin Suite diperbarui."));
+            } catch (error) {
+                if (status) status.textContent = "";
+                if (message) { message.className = "msg-box msg-error"; message.textContent = error.message || String(error); message.style.display = "block"; }
+            } finally {
+                button.disabled = false;
+                button.innerHTML = '<i class="fa-solid fa-floppy-disk"></i><span class="lang-en">Save Product Details</span><span class="lang-id">Simpan Detail Produk</span>';
             }
         });
     }

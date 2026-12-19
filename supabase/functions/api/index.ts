@@ -2370,6 +2370,42 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", addons: addons ?? [] }, origin);
     }
 
+    if (action === "admin_update_suite_product") {
+      await requireAdminLogin(data);
+      const { data: existingSuite, error: suiteLookupError } = await supabase
+        .from("addons")
+        .select("id")
+        .eq("id", "heraclaus-suite")
+        .maybeSingle();
+      if (suiteLookupError) throw new Error(suiteLookupError.message);
+      if (!existingSuite) throw new Error("The existing Admin Suite Library product could not be found.");
+
+      const summaryEn = String(data.subtitle_en ?? "").trim().slice(0, 500);
+      const summaryId = String(data.subtitle_id ?? "").trim().slice(0, 500);
+      const descriptionEn = sanitizeRichHtml(data.description_en ?? "");
+      const descriptionId = sanitizeRichHtml(data.description_id ?? "");
+      const { data: savedSuite, error: saveSuiteError } = await supabase
+        .from("addons")
+        .update({
+          subtitle: summaryId,
+          subtitle_en: summaryEn,
+          subtitle_id: summaryId,
+          description: descriptionId,
+          description_en: descriptionEn,
+          description_id: descriptionId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", "heraclaus-suite")
+        .select("*")
+        .single();
+      if (saveSuiteError) throw new Error(saveSuiteError.message);
+      return jsonResponse({
+        status: "success",
+        message: "Admin Suite product details updated successfully.",
+        addon: savedSuite,
+      }, origin);
+    }
+
     if (action === "admin_save_addon") {
       await requireAdminLogin(data);
       const raw = (data.addon ?? {}) as Record<string, unknown>;

@@ -49,3 +49,11 @@ Replace the website files with the contents of this archive and deploy the site 
 - Release date defaults return to the user's local current date; thumbnail file inputs and previews are cleared; rich-text editor canvases are reset together with their source textareas.
 - The edit-release modal is cleared after a successful update. Failed submissions retain the entered data so the admin can correct it.
 - No database schema changes or SQL migration are required.
+
+## Admin Suite Product Details (2026-12-19)
+- Added a dedicated **Product Details / Detail Produk** tab under the Admin Suite section.
+- Added separate English and Indonesian Summary fields.
+- Added separate English and Indonesian Full Description rich-text editors.
+- The form loads and updates the existing `heraclaus-suite` product row; it does not create a duplicate product.
+- Release publishing/editing remains in the separate **Publish Release** form.
+- No SQL migration is required; deploy the updated `api` Edge Function and website.
