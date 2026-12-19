@@ -360,11 +360,9 @@
                 showMsg(payT("One or more selected addons do not have a price in this currency.", "Satu atau beberapa addon tidak memiliki harga dalam mata uang ini."), "error");
                 return;
             }
-            if (appliedVoucher && appliedVoucher.currency !== selectedCurrency) {
-                appliedVoucher = null;
-                $("voucherMsg").textContent = payT("Currency changed. Please apply the voucher again.", "Mata uang berubah. Silakan gunakan voucher kembali.");
-            }
+            if (appliedVoucher) appliedVoucher = null;
             renderSummary();
+            if ($("voucherInput").value.trim()) applyVoucher();
         });
 
         $("receiptInput").addEventListener("change", (e) => {
@@ -436,7 +434,7 @@
             currentSubtotalUsd = Number(subtotalUsd.toFixed(2));
 
             let discount = 0;
-            if (appliedVoucher && appliedVoucher.valid && appliedVoucher.currency === selectedCurrency) {
+            if (appliedVoucher && appliedVoucher.valid) {
                 discount = selectedCurrency === "USD"
                     ? Number(appliedVoucher.discount_usd || 0)
                     : Number(appliedVoucher.discount_idr || 0);

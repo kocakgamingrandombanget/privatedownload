@@ -121,10 +121,15 @@ Setelah SQL berhasil dijalankan, deploy ulang Edge Function `api` dan upload/pub
 - **Bahasa:** seluruh konten teks buatan admin di form produk, catatan rilis, Admin Suite, voucher, dan pengumuman memiliki input English serta Bahasa Indonesia yang terpisah.
 
 
-## Voucher currency and live promotion bar (19 December 2026)
+## Voucher IDR + USD (single code)
 
-Run `supabase/migrations/20261219_voucher_currency_and_live_promos.sql` in Supabase SQL Editor before deploying the updated website and `supabase/functions/api` Edge Function. This migration preserves existing vouchers as IDR, backfills their old minimum-purchase thresholds, adds USD support and USD order discount tracking, and is safe to re-run.
+The earlier migration `20261219_voucher_currency_and_live_promos.sql` adds the first currency-aware voucher fields and live promo bar. Keep it in the project history; do not delete it. For this updated form, run only the new migration `supabase/migrations/20261219_dual_currency_vouchers.sql` if the earlier voucher migration has already been applied.
 
-- Admin can choose IDR or USD for each voucher. Fixed discount and minimum purchase use that currency; percentage vouchers are also scoped to the selected checkout currency.
-- The index promo bar fetches the current active voucher list from Supabase and hides vouchers that are disabled, expired, or out of uses. It shows the voucher currency and any minimum purchase requirement.
-- Checkout can use IDR or USD product prices. The chosen currency must be supported by every selected addon; no approximate currency conversion is performed. The payment channel must support the currency chosen by the buyer.
+- Each voucher has **one code and one database record**.
+- The admin form has separate IDR and USD sections, each with its own discount value and minimum purchase. Discount type, description, usage limit, expiry date, and active status belong to the shared voucher code.
+- Enter `0` as a discount value to disable that currency for the voucher. No exchange rate is guessed or calculated.
+- Existing percentage vouchers are copied to both currencies because the percentage is currency-neutral. Existing fixed-amount vouchers are retained only in their original currency; set the other currency value manually if you want the same code to work there.
+- The public index shows both configured currency discounts under the same voucher code, and checkout validates the correct currency-specific settings.
+- Checkout still requires every selected addon to have a price in the selected currency. The payment channel must support that currency.
+
+The migration is safe to rerun and retains legacy columns for compatibility. Deploy the updated website and Supabase Edge Function `api` after applying it.

@@ -588,22 +588,30 @@ async function evaluateVoucher(
     return { valid: false, message: isEn ? "This voucher has reached its usage limit." : "Kuota penggunaan voucher sudah habis." };
   }
 
-  const voucherCurrency = String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
-  if (voucherCurrency !== currency) {
+  // Legacy vouchers are read using their old currency/value until the dual-currency migration is applied.
+  const legacyCurrency = String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+  const idrValue = Number(v.discount_value_idr ?? (legacyCurrency === "IDR" ? v.discount_value : 0) ?? 0);
+  const usdValue = Number(v.discount_value_usd ?? (legacyCurrency === "USD" ? v.discount_value : 0) ?? 0);
+  const minIdr = Number(v.min_purchase_idr ?? (legacyCurrency === "IDR" ? v.min_purchase_value : 0) ?? 0);
+  const minUsd = Number(v.min_purchase_usd ?? (legacyCurrency === "USD" ? v.min_purchase_value : 0) ?? 0);
+  const subtotalIdrSafe = Math.max(0, Number(subtotalIdr || 0));
+  const subtotalUsdSafe = Math.max(0, Number(subtotalUsd || 0));
+  const selectedValue = currency === "USD" ? usdValue : idrValue;
+  const selectedMin = currency === "USD" ? minUsd : minIdr;
+  const selectedSubtotal = currency === "USD" ? subtotalUsdSafe : subtotalIdrSafe;
+
+  if (!Number.isFinite(selectedValue) || selectedValue <= 0) {
     return {
       valid: false,
       message: isEn
-        ? (voucherCurrency === "USD" ? "This voucher can only be used with USD checkout." : "This voucher can only be used with IDR checkout.")
-        : (voucherCurrency === "USD" ? "Voucher ini hanya berlaku untuk checkout USD." : "Voucher ini hanya berlaku untuk checkout IDR."),
+        ? `This voucher is not configured for ${currency} checkout.`
+        : `Voucher ini belum diatur untuk checkout ${currency}.`,
     };
   }
-
-  const subtotal = currency === "USD" ? Math.max(0, Number(subtotalUsd || 0)) : Math.max(0, Number(subtotalIdr || 0));
-  const minPurchase = Number(v.min_purchase_value ?? (currency === "IDR" ? v.min_purchase_idr : 0) ?? 0);
-  if (subtotal < minPurchase) {
+  if (selectedSubtotal < selectedMin) {
     const minLabel = currency === "USD"
-      ? `$${minPurchase.toFixed(2)}`
-      : `Rp ${Math.round(minPurchase).toLocaleString("id-ID")}`;
+      ? `$${selectedMin.toFixed(2)}`
+      : `Rp ${Math.round(selectedMin).toLocaleString("id-ID")}`;
     return {
       valid: false,
       message: isEn
@@ -612,14 +620,16 @@ async function evaluateVoucher(
     };
   }
 
-  const value = Number(v.discount_value || 0);
-  let discount = v.discount_type === "PERCENT"
-    ? (subtotal * value) / 100
-    : value;
-  discount = currency === "USD" ? Number(Math.min(subtotal, Math.max(0, discount)).toFixed(2))
-    : Math.min(subtotal, Math.max(0, Math.round(discount)));
-  const discountIdr = currency === "IDR" ? discount : 0;
-  const discountUsd = currency === "USD" ? discount : 0;
+  const discountFor = (subtotal: number, rawValue: number, curr: "IDR" | "USD") => {
+    if (!Number.isFinite(rawValue) || rawValue <= 0) return 0;
+    const computed = v.discount_type === "PERCENT" ? (subtotal * rawValue) / 100 : rawValue;
+    return curr === "USD"
+      ? Number(Math.min(subtotal, Math.max(0, computed)).toFixed(2))
+      : Math.min(subtotal, Math.max(0, Math.round(computed)));
+  };
+  const discountIdr = discountFor(subtotalIdrSafe, idrValue, "IDR");
+  const discountUsd = discountFor(subtotalUsdSafe, usdValue, "USD");
+  const selectedDiscount = currency === "USD" ? discountUsd : discountIdr;
 
   return {
     valid: true,
@@ -628,12 +638,16 @@ async function evaluateVoucher(
     description_en: v.description_en || "",
     description_id: v.description_id || "",
     discount_type: v.discount_type,
-    discount_value: value,
+    discount_value: selectedValue,
+    discount_value_idr: idrValue,
+    discount_value_usd: usdValue,
     currency,
+    applied_currency: currency,
     discount_idr: discountIdr,
     discount_usd: discountUsd,
-    final_total_idr: currency === "IDR" ? Math.max(0, subtotal - discount) : Math.max(0, Number(subtotalIdr || 0)),
-    final_total_usd: currency === "USD" ? Number(Math.max(0, subtotal - discount).toFixed(2)) : Number(subtotalUsd || 0),
+    final_total_idr: Math.max(0, subtotalIdrSafe - discountIdr),
+    final_total_usd: Number(Math.max(0, subtotalUsdSafe - discountUsd).toFixed(2)),
+    selected_discount: selectedDiscount,
   };
 }
 
@@ -641,7 +655,7 @@ async function getActiveVouchers() {
   const now = Date.now();
   const { data, error } = await supabase
     .from("vouchers")
-    .select("code, description_en, description_id, discount_type, discount_value, currency, min_purchase_value, max_uses, used_count, expires_at, created_at")
+    .select("code, description_en, description_id, discount_type, discount_value, currency, discount_value_idr, discount_value_usd, min_purchase_idr, min_purchase_usd, max_uses, used_count, expires_at, created_at")
     .eq("is_active", true)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -2400,36 +2414,44 @@ serve(async (req: Request) => {
       const code = String(raw.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
       if (code.length < 3) throw new Error("Kode voucher minimal 3 karakter (huruf/angka).");
       const discountType = String(raw.discount_type ?? "PERCENT").toUpperCase() === "FIXED" ? "FIXED" : "PERCENT";
-      const currency = String(raw.currency ?? "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
-      const parsedValue = Number(raw.discount_value ?? 10);
-      if (!Number.isFinite(parsedValue) || parsedValue <= 0) throw new Error("Nilai diskon harus lebih besar dari 0.");
-      const rawValue = Math.max(0, parsedValue);
-      const parsedMinPurchase = Number(raw.min_purchase_value ?? raw.min_purchase_idr ?? 0);
-      if (!Number.isFinite(parsedMinPurchase) || parsedMinPurchase < 0) throw new Error("Minimal belanja voucher tidak valid.");
-      const parsedMaxUses = Number(raw.max_uses ?? 0);
-      if (!Number.isFinite(parsedMaxUses) || parsedMaxUses < 0) throw new Error("Batas penggunaan voucher tidak valid.");
-      const discountValue = discountType === "PERCENT"
-        ? Math.min(95, Math.max(1, rawValue))
-        : (currency === "USD" ? Number(rawValue.toFixed(2)) : Math.round(rawValue));
-      const minPurchaseValue = currency === "USD"
-        ? Number(parsedMinPurchase.toFixed(2))
-        : Math.round(parsedMinPurchase);
-      const expiryDate = raw.expires_at ? new Date(String(raw.expires_at)) : null;
-      if (expiryDate && !Number.isFinite(expiryDate.getTime())) {
-        throw new Error("Tanggal kedaluwarsa voucher tidak valid.");
+      const idrRaw = Number(raw.discount_value_idr ?? 0);
+      const usdRaw = Number(raw.discount_value_usd ?? 0);
+      const minIdrRaw = Number(raw.min_purchase_idr ?? 0);
+      const minUsdRaw = Number(raw.min_purchase_usd ?? 0);
+      if (![idrRaw, usdRaw, minIdrRaw, minUsdRaw].every(Number.isFinite) || idrRaw < 0 || usdRaw < 0 || minIdrRaw < 0 || minUsdRaw < 0) {
+        throw new Error("Nilai diskon dan minimal belanja harus berupa angka nol atau lebih.");
       }
+      if (idrRaw <= 0 && usdRaw <= 0) throw new Error("Isi nilai diskon IDR atau USD minimal salah satu.");
+      if (discountType === "PERCENT" && (idrRaw > 95 || usdRaw > 95)) {
+        throw new Error("Diskon persentase maksimal 95% untuk setiap mata uang.");
+      }
+      const maxUsesRaw = Number(raw.max_uses ?? 0);
+      if (!Number.isFinite(maxUsesRaw) || maxUsesRaw < 0) throw new Error("Batas penggunaan voucher tidak valid.");
+      const idrValue = discountType === "PERCENT" ? idrRaw : Math.round(idrRaw);
+      const usdValue = discountType === "PERCENT" ? usdRaw : Number(usdRaw.toFixed(2));
+      const minIdr = Math.round(minIdrRaw);
+      const minUsd = Number(minUsdRaw.toFixed(2));
+      const expiryDate = raw.expires_at ? new Date(String(raw.expires_at)) : null;
+      if (expiryDate && !Number.isFinite(expiryDate.getTime())) throw new Error("Tanggal kedaluwarsa voucher tidak valid.");
       const expiresAt = expiryDate ? expiryDate.toISOString() : null;
+      // Retain legacy columns for older clients; the dual-currency columns are authoritative.
+      const legacyCurrency = idrValue > 0 ? "IDR" : "USD";
+      const legacyValue = legacyCurrency === "IDR" ? idrValue : usdValue;
+      const legacyMin = legacyCurrency === "IDR" ? minIdr : minUsd;
       const payload = {
         code,
-        description: String(raw.description_id ?? raw.description ?? raw.description_en ?? "").trim(),
+        description: String(raw.description_id ?? raw.description_en ?? "").trim(),
         description_en: String(raw.description_en ?? "").trim(),
-        description_id: String(raw.description_id ?? raw.description ?? "").trim(),
+        description_id: String(raw.description_id ?? "").trim(),
         discount_type: discountType,
-        discount_value: discountValue,
-        currency,
-        min_purchase_value: minPurchaseValue,
-        min_purchase_idr: currency === "IDR" ? minPurchaseValue : 0,
-        max_uses: Math.max(0, Math.round(parsedMaxUses)),
+        discount_value: legacyValue,
+        currency: legacyCurrency,
+        discount_value_idr: idrValue,
+        discount_value_usd: usdValue,
+        min_purchase_value: legacyMin,
+        min_purchase_idr: minIdr,
+        min_purchase_usd: minUsd,
+        max_uses: Math.max(0, Math.round(maxUsesRaw)),
         expires_at: expiresAt,
         is_active: raw.is_active !== false,
       };

@@ -831,12 +831,11 @@
             showToast(indexT(`Voucher code "${code}" copied! Use it at checkout.`, `Kode voucher "${code}" disalin! Gunakan saat checkout.`));
         }
 
-        function formatPromoDiscount(voucher) {
-            const value = Number(voucher.discount_value || 0);
+        function formatPromoDiscount(voucher, currency) {
+            const value = Number(currency === "USD" ? voucher.discount_value_usd || 0 : voucher.discount_value_idr || 0);
+            if (value <= 0) return "";
             if (voucher.discount_type === "PERCENT") return `-${value}%`;
-            return String(voucher.currency || "IDR").toUpperCase() === "USD"
-                ? `-${HeraStore.formatUsd(value)}`
-                : `-${HeraStore.formatIdr(value)}`;
+            return currency === "USD" ? `-${HeraStore.formatUsd(value)}` : `-${HeraStore.formatIdr(value)}`;
         }
 
         function renderActivePromoBar() {
@@ -859,17 +858,19 @@
                 const code = String(v.code || "").replace(/[^A-Z0-9_-]/gi, "").toUpperCase();
                 if (!code) return "";
                 const desc = isEn ? String(v.description_en || "") : String(v.description_id || "");
-                const discount = formatPromoDiscount(v);
-                const minValue = Number(v.min_purchase_value || 0);
-                const minLabel = minValue > 0
-                    ? `${isEn ? "Min." : "Min."} ${String(v.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(minValue) : HeraStore.formatIdr(minValue)}`
-                    : "";
+                const idrDiscount = formatPromoDiscount(v, "IDR");
+                const usdDiscount = formatPromoDiscount(v, "USD");
+                const minIdr = Number(v.min_purchase_idr || 0);
+                const minUsd = Number(v.min_purchase_usd || 0);
+                const terms = [];
+                if (minIdr > 0) terms.push(`IDR min. ${HeraStore.formatIdr(minIdr)}`);
+                if (minUsd > 0) terms.push(`USD min. ${HeraStore.formatUsd(minUsd)}`);
                 const title = desc || (isEn ? `Active voucher ${code}` : `Voucher aktif ${code}`);
                 return `<div class="promo-voucher-chip" title="${HeraStore.escapeHtml(title)}">
                     <button type="button" class="promo-code" onclick="copyPromoCode('${code}')" title="${isEn ? "Copy voucher code" : "Salin kode voucher"}">${HeraStore.escapeHtml(code)} <i class="fa-regular fa-copy"></i></button>
-                    <span class="promo-voucher-discount">${HeraStore.escapeHtml(discount)}</span>
-                    <span class="promo-voucher-currency">${String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR"}</span>
-                    ${minLabel ? `<span class="promo-voucher-min">${HeraStore.escapeHtml(minLabel)}</span>` : ""}
+                    ${idrDiscount ? `<span class="promo-voucher-discount">${HeraStore.escapeHtml(idrDiscount)} IDR</span>` : ""}
+                    ${usdDiscount ? `<span class="promo-voucher-discount">${HeraStore.escapeHtml(usdDiscount)} USD</span>` : ""}
+                    ${terms.length ? `<span class="promo-voucher-min">${HeraStore.escapeHtml(terms.join(" · "))}</span>` : ""}
                     ${desc ? `<span class="promo-voucher-description">${HeraStore.escapeHtml(desc)}</span>` : ""}
                 </div>`;
             }).join("");

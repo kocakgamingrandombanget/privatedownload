@@ -2324,27 +2324,38 @@
                                 <input type="text" id="v-code" required placeholder="Contoh: HERA20" style="text-transform:uppercase;">
                             </div>
                             <div class="studio-field">
-                                <label><span class="lang-en">Voucher Currency *</span><span class="lang-id">Mata Uang Voucher *</span></label>
-                                <select id="v-currency">
-                                    <option value="IDR">IDR — Indonesian Rupiah (Rp)</option>
-                                    <option value="USD">USD — US Dollar ($)</option>
-                                </select>
-                            </div>
-                            <div class="studio-field">
                                 <label><span class="lang-en">Discount Type</span><span class="lang-id">Jenis Potongan</span></label>
                                 <select id="v-type">
                                     <option value="PERCENT" data-en="Percent (%)" data-id="Persen (%)">Percent (%)</option>
                                     <option value="FIXED" data-en="Fixed Amount" data-id="Nominal Tetap">Fixed Amount</option>
                                 </select>
+                                <small style="color:#94a3b8;"><span class="lang-en">One voucher code, with separate IDR and USD settings.</span><span class="lang-id">Satu kode voucher, dengan pengaturan IDR dan USD yang terpisah.</span></small>
                             </div>
-                            <div class="studio-field">
-                                <label><span class="lang-en">Discount Value *</span><span class="lang-id">Nilai Diskon *</span></label>
-                                <input type="number" id="v-value" min="1" step="0.01" value="10" required>
-                                <small id="v-value-hint" style="color:#94a3b8;"><span class="lang-en">Percentage or amount in the selected currency.</span><span class="lang-id">Persentase atau nominal sesuai mata uang yang dipilih.</span></small>
-                            </div>
-                            <div class="studio-field">
-                                <label id="v-min-label"><span class="lang-en">Minimum Spend (IDR)</span><span class="lang-id">Minimal Belanja (IDR)</span></label>
-                                <input type="number" id="v-min" min="0" step="0.01" value="0">
+                            <div class="studio-field full" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
+                                <section style="padding:14px;border:1px solid rgba(148,163,184,.22);border-radius:12px;background:rgba(15,23,42,.42);">
+                                    <h4 style="margin:0 0 12px;color:#fcd34d;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-money-bill-wave"></i> IDR — Rupiah</h4>
+                                    <div class="studio-field">
+                                        <label><span class="lang-en">IDR Discount Value *</span><span class="lang-id">Nilai Diskon IDR *</span></label>
+                                        <input type="number" id="v-value-idr" min="0" step="1" value="10" required>
+                                        <small id="v-idr-value-hint" style="color:#94a3b8;"><span class="lang-en">Enter a percentage or IDR amount. Use 0 to disable IDR.</span><span class="lang-id">Masukkan persentase atau nominal Rupiah. Isi 0 untuk menonaktifkan IDR.</span></small>
+                                    </div>
+                                    <div class="studio-field">
+                                        <label><span class="lang-en">IDR Minimum Spend</span><span class="lang-id">Minimal Belanja IDR</span></label>
+                                        <input type="number" id="v-min-idr" min="0" step="1" value="0">
+                                    </div>
+                                </section>
+                                <section style="padding:14px;border:1px solid rgba(148,163,184,.22);border-radius:12px;background:rgba(15,23,42,.42);">
+                                    <h4 style="margin:0 0 12px;color:#86efac;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-dollar-sign"></i> USD — US Dollar</h4>
+                                    <div class="studio-field">
+                                        <label><span class="lang-en">USD Discount Value *</span><span class="lang-id">Nilai Diskon USD *</span></label>
+                                        <input type="number" id="v-value-usd" min="0" step="0.01" value="10" required>
+                                        <small id="v-usd-value-hint" style="color:#94a3b8;"><span class="lang-en">Enter a percentage or USD amount. Use 0 to disable USD.</span><span class="lang-id">Masukkan persentase atau nominal Dolar AS. Isi 0 untuk menonaktifkan USD.</span></small>
+                                    </div>
+                                    <div class="studio-field">
+                                        <label><span class="lang-en">USD Minimum Spend</span><span class="lang-id">Minimal Belanja USD</span></label>
+                                        <input type="number" id="v-min-usd" min="0" step="0.01" value="0">
+                                    </div>
+                                </section>
                             </div>
                             <div class="studio-field">
                                 <label><span class="lang-en">Usage Limit (0 = Unlimited)</span><span class="lang-id">Batas Penggunaan (0 = Tanpa Batas)</span></label>
@@ -4628,11 +4639,14 @@
                 ? HeraStore.formatUsd(value)
                 : HeraStore.formatIdr(value);
             box.innerHTML = list.length ? list.map(v => {
-                const currency = String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
-                const discount = v.discount_type === "PERCENT" ? `${Number(v.discount_value)}%` : money(v.discount_value, currency);
-                const offLabel = langEn ? "OFF" : "POTONGAN";
-                const minSpend = Number(v.min_purchase_value ?? v.min_purchase_idr ?? 0);
-                const minSpendLabel = minSpend > 0 ? money(minSpend, currency) : (langEn ? "No minimum" : "Tanpa minimum");
+                const type = v.discount_type || "PERCENT";
+                const idrValue = Number(v.discount_value_idr ?? (v.currency === "IDR" ? v.discount_value : 0) ?? 0);
+                const usdValue = Number(v.discount_value_usd ?? (v.currency === "USD" ? v.discount_value : 0) ?? 0);
+                const formatDiscount = (value, currency) => type === "PERCENT" ? `${value}%` : money(value, currency);
+                const idrLabel = idrValue > 0 ? formatDiscount(idrValue, "IDR") : (langEn ? "Not configured" : "Belum diatur");
+                const usdLabel = usdValue > 0 ? formatDiscount(usdValue, "USD") : (langEn ? "Not configured" : "Belum diatur");
+                const minIdr = Number(v.min_purchase_idr ?? 0);
+                const minUsd = Number(v.min_purchase_usd ?? 0);
                 const expiry = v.expires_at ? new Date(v.expires_at).toLocaleString(langEn ? "en-US" : "id-ID") : (langEn ? "No expiry" : "Tanpa kedaluwarsa");
                 const usage = Number(v.max_uses || 0) > 0 ? `${v.used_count || 0}/${v.max_uses}` : `${v.used_count || 0}/${langEn ? "Unlimited" : "Tanpa batas"}`;
                 const description = langEn ? (v.description_en || "") : (v.description_id || "");
@@ -4642,10 +4656,10 @@
                             <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
                                 <strong style="font-family:'JetBrains Mono',monospace;color:#fda4af;">${HeraStore.escapeHtml(v.code)}</strong>
                                 <span class="studio-badge ${v.is_active ? "owned" : "rejected"}">${v.is_active ? (langEn ? "ACTIVE" : "AKTIF") : (langEn ? "INACTIVE" : "NONAKTIF")}</span>
-                                <span class="studio-badge">${HeraStore.escapeHtml(discount)} ${offLabel}</span>
-                                <span class="studio-badge">${currency}</span>
+                                <span class="studio-badge">IDR: ${HeraStore.escapeHtml(idrLabel)}</span>
+                                <span class="studio-badge">USD: ${HeraStore.escapeHtml(usdLabel)}</span>
                             </div>
-                            <div style="font-size:0.78rem;color:#94a3b8;margin-top:5px;">${HeraStore.escapeHtml(description)} ${description ? "·" : ""} ${langEn ? "Min." : "Min."} ${HeraStore.escapeHtml(minSpendLabel)} · ${langEn ? "Used" : "Terpakai"}: ${usage}</div>
+                            <div style="font-size:0.78rem;color:#94a3b8;margin-top:5px;">${HeraStore.escapeHtml(description)} ${description ? "·" : ""} Min IDR: ${HeraStore.escapeHtml(minIdr > 0 ? money(minIdr, "IDR") : "-")} · Min USD: ${HeraStore.escapeHtml(minUsd > 0 ? money(minUsd, "USD") : "-")} · ${langEn ? "Used" : "Terpakai"}: ${usage}</div>
                             <div style="font-size:0.74rem;color:#64748b;margin-top:2px;">${langEn ? "Expires" : "Kedaluwarsa"}: ${HeraStore.escapeHtml(expiry)}</div>
                         </div>
                         <button type="button" class="studio-btn danger" onclick="deleteAdminVoucher('${HeraStore.escapeHtml(v.code)}')" title="${langEn ? "Delete voucher" : "Hapus voucher"}"><i class="fa-solid fa-trash"></i></button>
@@ -4665,41 +4679,46 @@
     };
 
     const admVoucherForm = document.getElementById("admin-voucher-form");
-    const voucherCurrencyInput = document.getElementById("v-currency");
-    const voucherMinLabel = document.getElementById("v-min-label");
-    const voucherValueInput = document.getElementById("v-value");
+    const voucherTypeInput = document.getElementById("v-type");
     function updateVoucherCurrencyLabels() {
-        if (!voucherCurrencyInput || !voucherMinLabel || !voucherValueInput) return;
-        const currency = voucherCurrencyInput.value === "USD" ? "USD" : "IDR";
-        const isEn = document.body.classList.contains("lang-en");
-        voucherMinLabel.innerHTML = isEn
-            ? `Minimum Spend (${currency})`
-            : `Minimal Belanja (${currency})`;
-        voucherValueInput.step = currency === "USD" ? "0.01" : "1";
-        const minInput = document.getElementById("v-min");
-        if (minInput) minInput.step = currency === "USD" ? "0.01" : "1";
-        voucherValueInput.placeholder = currency === "USD" ? "0.00" : "0";
+        if (!voucherTypeInput) return;
+        const isFixed = voucherTypeInput.value === "FIXED";
+        const idrValue = document.getElementById("v-value-idr");
+        const usdValue = document.getElementById("v-value-usd");
+        if (idrValue) { idrValue.step = isFixed ? "1" : "1"; idrValue.placeholder = isFixed ? "15000" : "10"; }
+        if (usdValue) { usdValue.step = isFixed ? "0.01" : "1"; usdValue.placeholder = isFixed ? "1.00" : "10"; }
+        const minIdr = document.getElementById("v-min-idr");
+        const minUsd = document.getElementById("v-min-usd");
+        if (minIdr) minIdr.step = "1";
+        if (minUsd) minUsd.step = "0.01";
+        const idrHint = document.getElementById("v-idr-value-hint");
+        const usdHint = document.getElementById("v-usd-value-hint");
+        if (idrHint) idrHint.textContent = isFixed
+            ? t("Fixed discount in Rupiah. Use 0 to disable IDR.", "Nominal potongan dalam Rupiah. Isi 0 untuk menonaktifkan IDR.")
+            : t("Percentage discount for IDR checkout. Use 0 to disable IDR.", "Persentase diskon untuk checkout IDR. Isi 0 untuk menonaktifkan IDR.");
+        if (usdHint) usdHint.textContent = isFixed
+            ? t("Fixed discount in US Dollars. Use 0 to disable USD.", "Nominal potongan dalam Dolar AS. Isi 0 untuk menonaktifkan USD.")
+            : t("Percentage discount for USD checkout. Use 0 to disable USD.", "Persentase diskon untuk checkout USD. Isi 0 untuk menonaktifkan USD.");
     }
-    if (voucherCurrencyInput) voucherCurrencyInput.addEventListener("change", updateVoucherCurrencyLabels);
+    if (voucherTypeInput) voucherTypeInput.addEventListener("change", updateVoucherCurrencyLabels);
     if (admVoucherForm) {
         updateVoucherCurrencyLabels();
         admVoucherForm.addEventListener("submit", async function (e) {
             e.preventDefault();
             const sess = getLegacySess();
-            const currency = voucherCurrencyInput.value === "USD" ? "USD" : "IDR";
             const expiryRaw = document.getElementById("v-expires").value;
             const res = await HeraStore.apiPost({
                 action: "admin_save_voucher",
                 adminToken: sess.adminToken,
                 voucher: {
                     code: document.getElementById("v-code").value.trim().toUpperCase(),
-                    discount_type: document.getElementById("v-type").value,
-                    discount_value: Number(document.getElementById("v-value").value || 10),
-                    currency,
-                    min_purchase_value: Number(document.getElementById("v-min").value || 0),
+                    discount_type: voucherTypeInput.value,
+                    discount_value_idr: Number(document.getElementById("v-value-idr").value || 0),
+                    discount_value_usd: Number(document.getElementById("v-value-usd").value || 0),
+                    min_purchase_idr: Number(document.getElementById("v-min-idr").value || 0),
+                    min_purchase_usd: Number(document.getElementById("v-min-usd").value || 0),
                     max_uses: Number(document.getElementById("v-max-uses").value || 0),
                     expires_at: expiryRaw ? new Date(expiryRaw).toISOString() : null,
-                    description: document.getElementById("v-desc-id").value.trim() || document.getElementById("v-desc-en").value.trim(),
                     description_en: document.getElementById("v-desc-en").value.trim(),
                     description_id: document.getElementById("v-desc-id").value.trim(),
                     is_active: document.getElementById("v-active").checked
