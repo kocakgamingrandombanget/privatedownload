@@ -473,23 +473,138 @@ async function getGlobalChat() {
   }));
 }
 
-async function getMemberServers() {
-  const { data } = await supabase
-    .from("member_servers")
-    .select("*")
-    .order("created_at", { ascending: false });
-  return (data ?? []).map((s) => ({
+function isPublicServerHost(rawHost: string): boolean {
+  const host = String(rawHost || "").trim().toLowerCase();
+  if (!host || host.length > 253 || /[\s/:?#@]/.test(host) || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false;
+  const octets = host.split(".");
+  if (octets.length === 4 && octets.every((x) => /^\d{1,3}$/.test(x) && Number(x) <= 255)) {
+    const [a, b] = octets.map(Number);
+    if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return false;
+    return true;
+  }
+  return /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host);
+}
+
+async function refreshBedrockServerStatus(server: Record<string, unknown>) {
+  const id = String(server.id ?? "");
+  const lastChecked = server.status_checked_at ? new Date(String(server.status_checked_at)).getTime() : 0;
+  const age = Date.now() - lastChecked;
+  if (lastChecked && age >= 0 && age < 5 * 60 * 1000) return server;
+
+  const host = String(server.ip ?? "").trim().toLowerCase();
+  const rawPort = String(server.port ?? "").trim();
+  const port = rawPort ? Number(rawPort) : 19132;
+  let statusCode = "ERROR";
+  let playersOnline: number | null = null;
+  let playersMax: number | null = null;
+  let version = "";
+  let motd = "";
+  let statusError = "";
+
+  if (!isPublicServerHost(host) || !Number.isInteger(port) || port < 1 || port > 65535) {
+    statusError = "Invalid public Bedrock address or port";
+  } else {
+    try {
+      const address = `${host}:${port}`;
+      const endpoint = `https://api.mcsrvstat.us/bedrock/3/${encodeURIComponent(address)}`;
+      const response = await fetch(endpoint, {
+        headers: {
+          "Accept": "application/json",
+          "User-Agent": "HeraclausStudio/1.0 (+https://heradigital.my.id; Bedrock server directory)",
+        },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!response.ok) {
+        statusError = `Status provider returned HTTP ${response.status}`;
+      } else {
+        const result = await response.json();
+        if (typeof result?.online === "boolean") {
+          statusCode = result.online ? "ONLINE" : "OFFLINE";
+          playersOnline = Number.isFinite(Number(result.players?.online)) ? Number(result.players.online) : null;
+          playersMax = Number.isFinite(Number(result.players?.max)) ? Number(result.players.max) : null;
+          version = String(result.version ?? result.software ?? "").slice(0, 80);
+          const lines = Array.isArray(result.motd?.clean) ? result.motd.clean : [];
+          motd = lines.map((line: unknown) => String(line)).join(" ").replace(/<[^>]*>/g, " ").slice(0, 240);
+        } else {
+          statusError = "Status provider returned an incomplete response";
+        }
+      }
+    } catch (error) {
+      statusError = error instanceof Error ? error.message.slice(0, 180) : "Status request failed";
+    }
+  }
+
+  const checkedAt = new Date().toISOString();
+  const update = {
+    status_code: statusCode,
+    status_players_online: playersOnline,
+    status_players_max: playersMax,
+    status_version: version,
+    status_motd: motd,
+    status_checked_at: checkedAt,
+    status_error: statusError,
+  };
+  const { error: updateError } = await supabase.from("member_servers").update(update).eq("id", id);
+  if (updateError) console.warn("Could not cache server status:", updateError.message);
+  return { ...server, ...update };
+}
+
+async function getMemberServers(ownerEmail?: string) {
+  let serverQuery = supabase.from("member_servers").select("*");
+  if (ownerEmail) serverQuery = serverQuery.eq("owner_email", ownerEmail.toLowerCase());
+  const { data, error } = await serverQuery
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(`Could not load member servers: ${error.message}`);
+  const rows = data ?? [];
+  const refreshed: Record<string, unknown>[] = [];
+  for (let i = 0; i < rows.length; i += 10) {
+    const batch = rows.slice(i, i + 10);
+    refreshed.push(...await Promise.all(batch.map((row) => refreshBedrockServerStatus(row as Record<string, unknown>))));
+  }
+  return refreshed.map((s) => ({
     id: s.id,
     ownerEmail: s.owner_email,
     ownerGamertag: s.owner_gamertag,
     name: s.name,
     desc: s.description ?? "",
     ip: s.ip ?? "",
-    port: s.port ?? "",
+    port: String(s.port ?? "").trim() || "19132",
     isPortPublic: !!s.is_port_public,
     linkType: s.link_type ?? "",
     link: s.link ?? "",
     date: s.created_at,
+    status: String(s.status_code || "PENDING"),
+    playersOnline: s.status_players_online ?? null,
+    playersMax: s.status_players_max ?? null,
+    version: s.status_version ?? "",
+    motd: s.status_motd ?? "",
+    statusCheckedAt: s.status_checked_at ?? null,
+    statusError: s.status_error ?? "",
+  }));
+}
+
+async function getPublicMemberServers() {
+  const servers = await getMemberServers();
+  return servers.map((s) => ({
+    id: s.id,
+    ownerGamertag: s.ownerGamertag,
+    name: s.name,
+    desc: s.desc,
+    ip: s.ip,
+    port: s.isPortPublic ? (s.port || "19132") : "",
+    isPortPublic: s.isPortPublic,
+    linkType: s.linkType,
+    link: s.link,
+    date: s.date,
+    status: s.status,
+    playersOnline: s.playersOnline,
+    playersMax: s.playersMax,
+    version: s.version,
+    motd: s.motd,
+    statusCheckedAt: s.statusCheckedAt,
+    statusError: s.statusError,
   }));
 }
 
@@ -597,16 +712,35 @@ function formatDiscordNotes(rawNotes: string): string {
   return lines.join("\n").slice(0, 1000);
 }
 
+function normalizeCountryCode(raw: unknown): string {
+  const code = String(raw ?? "").trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) && !["XX", "A1", "A2", "T1", "ZZ"].includes(code) ? code : "";
+}
+
+function safeSecretEquals(left: string, right: string): boolean {
+  if (!left || !right || left.length !== right.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < left.length; i++) mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return mismatch === 0;
+}
+
 function detectCountryCode(req: Request): string {
+  const trustedSecret = Deno.env.get("VISITOR_GEO_PROXY_SECRET") ?? "";
+  const presentedSecret = req.headers.get("x-heraclaus-geo-secret") ?? "";
+  const workerCountry = normalizeCountryCode(req.headers.get("x-heraclaus-geo-country"));
+  if (trustedSecret && safeSecretEquals(trustedSecret, presentedSecret) && workerCountry) return workerCountry;
+
   const requestWithCf = req as Request & { cf?: { country?: string } };
-  const raw = requestWithCf.cf?.country ||
+  const headerCountry = normalizeCountryCode(
+    requestWithCf.cf?.country ||
     req.headers.get("cf-ipcountry") ||
     req.headers.get("x-vercel-ip-country") ||
-    req.headers.get("x-country-code") ||
     req.headers.get("fly-client-country") ||
-    "ZZ";
-  const cleaned = String(raw).trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(cleaned) && !["XX", "A1", "A2", "T1", "ZZ"].includes(cleaned) ? cleaned : "ZZ";
+    req.headers.get("x-country-code")
+  );
+  if (headerCountry) return headerCountry;
+  // Browser locale/timezone is not reliable geolocation. Only trusted edge metadata is accepted.
+  return "ZZ";
 }
 
 
@@ -616,6 +750,7 @@ async function evaluateVoucher(
   subtotalUsd = 0,
   checkoutCurrency = "IDR",
   language = "id",
+  cartItems: Array<{ addonId: string; priceIdr: number; priceUsd: number }> = [],
 ) {
   const code = String(rawCode || "").trim().toUpperCase();
   const currency = String(checkoutCurrency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
@@ -644,8 +779,23 @@ async function evaluateVoucher(
   const usdValue = Number(v.discount_value_usd ?? (legacyCurrency === "USD" ? v.discount_value : 0) ?? 0);
   const minIdr = Number(v.min_purchase_idr ?? (legacyCurrency === "IDR" ? v.min_purchase_value : 0) ?? 0);
   const minUsd = Number(v.min_purchase_usd ?? (legacyCurrency === "USD" ? v.min_purchase_value : 0) ?? 0);
-  const subtotalIdrSafe = Math.max(0, Number(subtotalIdr || 0));
-  const subtotalUsdSafe = Math.max(0, Number(subtotalUsd || 0));
+  const totalIdrSafe = Math.max(0, Number(subtotalIdr || 0));
+  const totalUsdSafe = Math.max(0, Number(subtotalUsd || 0));
+  const scopeType = String(v.scope_type || "ALL").toUpperCase() === "SPECIFIC" ? "SPECIFIC" : "ALL";
+  const allowedAddonIds = Array.isArray(v.addon_ids) ? v.addon_ids.map((id: unknown) => String(id)) : [];
+  let eligibleItems = cartItems;
+  if (scopeType === "SPECIFIC") {
+    eligibleItems = cartItems.filter((item) => allowedAddonIds.includes(String(item.addonId)));
+    if (!allowedAddonIds.length || !eligibleItems.length) {
+      return { valid: false, message: isEn ? "This voucher is not valid for the selected addon(s)." : "Voucher ini tidak berlaku untuk addon yang dipilih." };
+    }
+  }
+  // When product rows are supplied, calculate the voucher from server-side addon prices.
+  // Specific-product vouchers discount only their eligible items, never the whole cart.
+  const baseIdr = cartItems.length ? (scopeType === "SPECIFIC" ? eligibleItems : cartItems).reduce((sum, item) => sum + Math.max(0, Number(item.priceIdr || 0)), 0) : totalIdrSafe;
+  const baseUsd = cartItems.length ? (scopeType === "SPECIFIC" ? eligibleItems : cartItems).reduce((sum, item) => sum + Math.max(0, Number(item.priceUsd || 0)), 0) : totalUsdSafe;
+  const subtotalIdrSafe = Math.max(0, baseIdr);
+  const subtotalUsdSafe = Math.max(0, baseUsd);
   const selectedValue = currency === "USD" ? usdValue : idrValue;
   const selectedMin = currency === "USD" ? minUsd : minIdr;
   const selectedSubtotal = currency === "USD" ? subtotalUsdSafe : subtotalIdrSafe;
@@ -698,6 +848,8 @@ async function evaluateVoucher(
     final_total_idr: Math.max(0, subtotalIdrSafe - discountIdr),
     final_total_usd: Number(Math.max(0, subtotalUsdSafe - discountUsd).toFixed(2)),
     selected_discount: selectedDiscount,
+    scope_type: scopeType,
+    addon_ids: scopeType === "SPECIFIC" ? allowedAddonIds : [],
   };
 }
 
@@ -705,16 +857,29 @@ async function getActiveVouchers() {
   const now = Date.now();
   const { data, error } = await supabase
     .from("vouchers")
-    .select("code, description_en, description_id, discount_type, discount_value, currency, discount_value_idr, discount_value_usd, min_purchase_idr, min_purchase_usd, max_uses, used_count, expires_at, created_at")
+    .select("code, description_en, description_id, discount_type, discount_value, currency, discount_value_idr, discount_value_usd, min_purchase_idr, min_purchase_usd, max_uses, used_count, expires_at, created_at, scope_type, addon_ids")
     .eq("is_active", true)
     .order("created_at", { ascending: false })
     .limit(30);
   if (error) throw new Error(error.message);
-  return (data ?? []).filter((v) => {
+  const active = (data ?? []).filter((v) => {
     const notExpired = !v.expires_at || new Date(v.expires_at).getTime() > now;
     const hasQuota = Number(v.max_uses || 0) <= 0 || Number(v.used_count || 0) < Number(v.max_uses);
     return notExpired && hasQuota;
   });
+  const scopedIds = Array.from(new Set(active.filter((v) => String(v.scope_type || "ALL").toUpperCase() === "SPECIFIC")
+    .flatMap((v) => Array.isArray(v.addon_ids) ? v.addon_ids.map((id: unknown) => String(id)) : [])));
+  let addonMap = new Map<string, Record<string, unknown>>();
+  if (scopedIds.length) {
+    const { data: addons } = await supabase.from("addons").select("id, title, title_en, title_id").in("id", scopedIds);
+    addonMap = new Map((addons ?? []).map((addon) => [String(addon.id), addon as Record<string, unknown>]));
+  }
+  return active.map((voucher) => ({
+    ...voucher,
+    scope_addons: String(voucher.scope_type || "ALL").toUpperCase() === "SPECIFIC"
+      ? (Array.isArray(voucher.addon_ids) ? voucher.addon_ids.map((id: unknown) => addonMap.get(String(id))).filter(Boolean) : [])
+      : [],
+  }));
 }
 
 async function getActiveAddons() {
@@ -743,14 +908,28 @@ async function getVisitorStats() {
 
   const { data: addons, error: addonCountError } = await supabase
     .from("addons")
-    .select("downloads_count")
+    .select("id, downloads_count")
     .or("is_active.eq.true,id.eq.heraclaus-suite");
   if (addonCountError) throw new Error(`Addon statistics unavailable: ${addonCountError.message}`);
 
-  const totalDownloads = (addons ?? []).reduce(
-    (sum, a) => sum + Number(a.downloads_count ?? 0),
+  // Reuse Admin Suite's existing per-release counter; do not create another Suite counter.
+  const { data: suiteReleases, error: suiteReleaseError } = await supabase
+    .from("releases")
+    .select("downloads")
+    .eq("addon_id", "heraclaus-suite");
+  if (suiteReleaseError) throw new Error(`Admin Suite download statistics unavailable: ${suiteReleaseError.message}`);
+
+  // Reuse existing addon claim/purchase counters for every product, including Admin Suite.
+  // Admin Suite release re-downloads remain in releases.downloads and are added separately.
+  const addonClaimDownloads = (addons ?? []).reduce(
+    (sum, addon) => sum + Number(addon.downloads_count ?? 0),
     0,
   );
+  const adminSuiteReleaseDownloads = (suiteReleases ?? []).reduce(
+    (sum, release) => sum + Number(release.downloads ?? 0),
+    0,
+  );
+  const totalDownloads = 140000 + addonClaimDownloads + adminSuiteReleaseDownloads;
   const stats = (aggregate && typeof aggregate === "object") ? aggregate as Record<string, unknown> : {};
 
   return {
@@ -761,7 +940,8 @@ async function getVisitorStats() {
     totalDownloads,
     totalAddons: (addons ?? []).length,
     countries: Array.isArray(stats.countries) ? stats.countries : [],
-    countryCoverage: String(stats.countryCoverage ?? "partial"),
+    dailyVisits: Array.isArray(stats.dailyVisits) ? stats.dailyVisits : [],
+    countryCoverage: String(stats.countryCoverage ?? "edge-geolocation"),
   };
 }
 
@@ -952,8 +1132,8 @@ serve(async (req: Request) => {
       if (action === "get_portfolio") {
         return jsonResponse({ status: "success", portfolio: await getPortfolio() }, origin);
       }
-      if (action === "get_servers") {
-        return jsonResponse({ status: "success", servers: await getMemberServers() }, origin);
+      if (action === "get_servers" || action === "get_public_servers") {
+        return jsonResponse({ status: "success", servers: await getPublicMemberServers() }, origin);
       }
       if (action === "get_changelog") {
         const addonId = String(url.searchParams.get("addon_id") ?? "").trim();
@@ -1657,25 +1837,48 @@ serve(async (req: Request) => {
 
     // ---- Member Servers ----
     if (action === "get_servers") {
-      return jsonResponse({ status: "success", servers: await getMemberServers() }, origin);
+      const role = String(data.role ?? "");
+      if (role === "admin") {
+        await requireAdminLogin(data);
+        return jsonResponse({ status: "success", servers: await getMemberServers() }, origin);
+      }
+      if (role === "user") {
+        const member = await requireMemberLogin(data);
+        const ownServers = await getMemberServers(String(member.email));
+        return jsonResponse({ status: "success", servers: ownServers }, origin);
+      }
+      throw new Error("Please sign in to manage your servers.");
     }
 
     if (action === "add_server") {
       const m = data.role === "user" ? await getValidMemberLogin(data) : null;
       if (!m) return jsonResponse({ status: "error", message: "Unauthorized" }, origin);
-      await supabase.from("member_servers").insert({
-        id: Date.now().toString(),
+      const name = String(data.name ?? "").trim().slice(0, 70);
+      const description = String(data.desc ?? "").trim().slice(0, 700);
+      const ip = String(data.ip ?? "").trim().toLowerCase();
+      const port = String(data.port ?? "19132").trim();
+      const link = String(data.link ?? "").trim();
+      const linkType = String(data.linkType ?? "").trim().slice(0, 30);
+      if (name.length < 3) throw new Error("Nama server minimal 3 karakter.");
+      if (!isPublicServerHost(ip)) throw new Error("Masukkan domain atau IP publik server Minecraft Bedrock yang valid.");
+      if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error("Port server harus berupa angka 1–65535.");
+      if (link && !/^https?:\/\//i.test(link)) throw new Error("Community link harus menggunakan http:// atau https://.");
+      const { error: insertError } = await supabase.from("member_servers").insert({
+        id: `${Date.now()}-${randomHex(3)}`,
         owner_email: m.email,
         owner_gamertag: m.gamertag,
-        name: String(data.name ?? ""),
-        description: String(data.desc ?? ""),
-        ip: String(data.ip ?? ""),
-        port: String(data.port ?? ""),
+        name,
+        description,
+        ip,
+        port,
         is_port_public: !!data.isPortPublic,
-        link_type: String(data.linkType ?? ""),
-        link: String(data.link ?? ""),
+        link_type: linkType,
+        link,
+        status_code: "PENDING",
+        status_checked_at: null,
       });
-      return jsonResponse({ status: "success", servers: await getMemberServers() }, origin);
+      if (insertError) throw new Error(insertError.message);
+      return jsonResponse({ status: "success" }, origin);
     }
 
     if (action === "delete_server") {
@@ -1693,11 +1896,12 @@ serve(async (req: Request) => {
       }
       if (!authorized) return jsonResponse({ status: "error", message: "Unauthorized or not found" }, origin);
       await supabase.from("member_servers").delete().eq("id", srv.id);
-      return jsonResponse({ status: "success", servers: await getMemberServers() }, origin);
+      return jsonResponse({ status: "success" }, origin);
     }
 
     // ---- Admin Member Management ----
     if (action === "admin_get_members") {
+      await requireAdminLogin(data);
       const { data: rows } = await supabase
         .from("members")
         .select("*")
@@ -1734,6 +1938,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_review_payment") {
+      await requireAdminLogin(data);
       const targetId = Number(data.targetRow);
       const decision = String(data.decision ?? "");
       if (!Number.isInteger(targetId) || (decision !== "APPROVED" && decision !== "REJECTED")) {
@@ -1828,6 +2033,7 @@ serve(async (req: Request) => {
     }
 
     if (action === "admin_toggle_member") {
+      await requireAdminLogin(data);
       const targetId = Number(data.targetRow);
       const newStatus = String(data.newStatus ?? "");
       if (newStatus !== "SUSPENDED" && newStatus !== "APPROVED") {
@@ -1838,11 +2044,17 @@ serve(async (req: Request) => {
       if (member.status === "PENDING") {
         throw new Error("Pending payments must be reviewed using Approve/Reject.");
       }
-      await supabase.from("members").update({ status: newStatus }).eq("id", targetId);
+      if (newStatus === "SUSPENDED") {
+        const { error: sessionError } = await supabase.from("app_sessions").delete().eq("member_id", targetId).eq("session_type", "member");
+        if (sessionError) throw new Error(`Could not revoke member sessions: ${sessionError.message}`);
+      }
+      const { error: statusError } = await supabase.from("members").update({ status: newStatus }).eq("id", targetId);
+      if (statusError) throw new Error(statusError.message);
       return jsonResponse({ status: "success" }, origin);
     }
 
     if (action === "admin_delete_member") {
+      await requireAdminLogin(data);
       const targetId = Number(data.targetRow);
       const { data: member } = await supabase.from("members").select("email, receipt_path").eq("id", targetId).maybeSingle();
       if (member) {
@@ -1859,19 +2071,21 @@ serve(async (req: Request) => {
     if (action === "record_download") {
       const member = await requireMemberLogin(data);
       const versionName = String(data.versionName ?? "");
-      const { data: rel } = await supabase
-        .from("releases")
-        .select("id, downloads")
-        .eq("version_name", versionName)
-        .maybeSingle();
+      const addonId = String(data.addonId ?? "heraclaus-suite");
+      const releaseId = Number(data.releaseId ?? 0);
+      let releaseQuery = supabase.from("releases").select("id, downloads").eq("addon_id", addonId);
+      if (Number.isSafeInteger(releaseId) && releaseId > 0) releaseQuery = releaseQuery.eq("id", releaseId);
+      else releaseQuery = releaseQuery.eq("version_name", versionName);
+      const { data: rel } = await releaseQuery.maybeSingle();
       if (rel) {
-        await supabase
-          .from("releases")
+        await supabase.from("releases")
           .update({ downloads: (rel.downloads ?? 0) + 1 })
-          .eq("id", rel.id);
+          .eq("id", rel.id)
+          .eq("addon_id", addonId);
       }
       const dlHist = { ...(member.download_history ?? {}) } as Record<string, number>;
-      dlHist[versionName] = (dlHist[versionName] ?? 0) + 1;
+      const historyKey = addonId === "heraclaus-suite" ? versionName : `${addonId}:${versionName}`;
+      dlHist[historyKey] = (dlHist[historyKey] ?? 0) + 1;
       await supabase.from("members").update({ download_history: dlHist }).eq("id", member.id);
       return jsonResponse({ status: "success" }, origin);
     }
@@ -2185,11 +2399,14 @@ serve(async (req: Request) => {
       let discountAmountIdr = 0;
       let discountAmountUsd = 0;
       if (String(data.voucherCode ?? "").trim()) {
-        const vCheck = await evaluateVoucher(String(data.voucherCode), subtotalIdr, subtotalUsd, currency, String(data.language ?? "id"));
+        const vCheck = await evaluateVoucher(
+          String(data.voucherCode), subtotalIdr, subtotalUsd, currency, String(data.language ?? "id"),
+          items.map((item) => ({ addonId: String(item.addon_id), priceIdr: Number(item.price_idr || 0), priceUsd: Number(item.price_usd || 0) })),
+        );
         if (!vCheck.valid) throw new Error(String(vCheck.message || "Voucher tidak valid."));
         voucherCode = String(vCheck.code);
-        discountAmountIdr = Number(vCheck.discount_idr ?? 0);
-        discountAmountUsd = Number(vCheck.discount_usd ?? 0);
+        discountAmountIdr = currency === "IDR" ? Number(vCheck.discount_idr ?? 0) : 0;
+        discountAmountUsd = currency === "USD" ? Number(vCheck.discount_usd ?? 0) : 0;
         const currentVoucher = (await supabase.from("vouchers").select("used_count").eq("code", voucherCode).maybeSingle()).data;
         await supabase.from("vouchers").update({ used_count: Number(currentVoucher?.used_count ?? 0) + 1 }).eq("code", voucherCode);
       }
@@ -2616,7 +2833,23 @@ serve(async (req: Request) => {
       const subtotalIdr = Math.max(0, Number(data.subtotalIdr ?? 0));
       const subtotalUsd = Math.max(0, Number(data.subtotalUsd ?? 0));
       const currency = String(data.currency ?? "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
-      const res = await evaluateVoucher(code, subtotalIdr, subtotalUsd, currency, String(data.language ?? "id"));
+      const addonIds = Array.isArray(data.addonIds) ? Array.from(new Set(data.addonIds.map((id: unknown) => String(id).trim()).filter(Boolean))) : [];
+      if (!addonIds.length) throw new Error("Pilih addon sebelum menggunakan voucher.");
+      const { data: addonRows, error: addonError } = await supabase.from("addons")
+        .select("id, price_idr, discount_price_idr, price_usd, addon_type, is_active")
+        .in("id", addonIds).eq("is_active", true);
+      if (addonError) throw new Error(addonError.message);
+      const cartItems = (addonRows ?? []).map((addon) => {
+        const baseIdr = Number(addon.price_idr ?? 0);
+        const discountedIdr = Number(addon.discount_price_idr ?? 0);
+        return {
+          addonId: String(addon.id),
+          priceIdr: String(addon.addon_type || "").toUpperCase() === "FREE" ? 0 : (discountedIdr > 0 && discountedIdr < baseIdr ? discountedIdr : baseIdr),
+          priceUsd: String(addon.addon_type || "").toUpperCase() === "FREE" ? 0 : Number(addon.price_usd ?? 0),
+        };
+      });
+      if (cartItems.length !== addonIds.length) throw new Error("Salah satu addon di keranjang sudah tidak tersedia.");
+      const res = await evaluateVoucher(code, subtotalIdr, subtotalUsd, currency, String(data.language ?? "id"), cartItems);
       return jsonResponse({ status: res.valid ? "success" : "error", ...res }, origin, res.valid ? 200 : 400);
     }
 
@@ -2656,6 +2889,14 @@ serve(async (req: Request) => {
       const expiryDate = raw.expires_at ? new Date(String(raw.expires_at)) : null;
       if (expiryDate && !Number.isFinite(expiryDate.getTime())) throw new Error("Tanggal kedaluwarsa voucher tidak valid.");
       const expiresAt = expiryDate ? expiryDate.toISOString() : null;
+      const scopeType = String(raw.scope_type ?? "ALL").toUpperCase() === "SPECIFIC" ? "SPECIFIC" : "ALL";
+      const addonIds = Array.isArray(raw.addon_ids) ? Array.from(new Set(raw.addon_ids.map((id: unknown) => String(id).trim()).filter(Boolean))) : [];
+      if (scopeType === "SPECIFIC") {
+        if (!addonIds.length) throw new Error("Pilih minimal satu addon untuk voucher khusus.");
+        const { data: scopedAddons, error: scopedError } = await supabase.from("addons").select("id").in("id", addonIds).eq("is_active", true);
+        if (scopedError) throw new Error(scopedError.message);
+        if ((scopedAddons ?? []).length !== addonIds.length) throw new Error("Satu atau beberapa addon pilihan tidak aktif atau tidak ditemukan.");
+      }
       // Retain legacy columns for older clients; the dual-currency columns are authoritative.
       const legacyCurrency = idrValue > 0 ? "IDR" : "USD";
       const legacyValue = legacyCurrency === "IDR" ? idrValue : usdValue;
@@ -2675,6 +2916,8 @@ serve(async (req: Request) => {
         min_purchase_usd: minUsd,
         max_uses: Math.max(0, Math.round(maxUsesRaw)),
         expires_at: expiresAt,
+        scope_type: scopeType,
+        addon_ids: scopeType === "SPECIFIC" ? addonIds : [],
         is_active: raw.is_active !== false,
       };
       const { data: saved, error } = await supabase

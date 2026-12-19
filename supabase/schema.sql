@@ -111,10 +111,27 @@ create table if not exists public.member_servers (
     is_port_public  boolean not null default true,
     link_type       text default '',
     link            text default '',
+    status_code     text not null default 'PENDING' check (status_code in ('PENDING','ONLINE','OFFLINE','ERROR')),
+    status_players_online integer,
+    status_players_max integer,
+    status_version  text default '',
+    status_motd     text default '',
+    status_checked_at timestamptz,
+    status_error    text default '',
     created_at      timestamptz not null default now()
 );
 
 create index if not exists idx_member_servers_created_at on public.member_servers (created_at desc);
+
+alter table public.member_servers
+    add column if not exists status_code text not null default 'PENDING',
+    add column if not exists status_players_online integer,
+    add column if not exists status_players_max integer,
+    add column if not exists status_version text default '',
+    add column if not exists status_motd text default '',
+    add column if not exists status_checked_at timestamptz,
+    add column if not exists status_error text default '';
+create index if not exists idx_member_servers_status_checked_at on public.member_servers (status_checked_at desc);
 
 -- 8. Portfolio Items (pengganti PORTFOLIO_DATA property)
 create table if not exists public.portfolio_items (
@@ -391,6 +408,8 @@ create table if not exists public.vouchers (
     max_uses          integer not null default 0,        -- 0 = unlimited
     used_count        integer not null default 0,
     expires_at        timestamptz,
+    scope_type        text not null default 'ALL' check (scope_type in ('ALL','SPECIFIC')),
+    addon_ids         jsonb not null default '[]'::jsonb,
     is_active         boolean not null default true,
     created_at        timestamptz not null default now()
 );
@@ -402,6 +421,23 @@ alter table public.vouchers
     add column if not exists min_purchase_value numeric(12,2) not null default 0,
     add column if not exists min_purchase_usd numeric(12,2);
 alter table public.vouchers alter column discount_value type numeric(12,2) using discount_value::numeric(12,2);
+
+alter table public.vouchers
+    add column if not exists scope_type text not null default 'ALL',
+    add column if not exists addon_ids jsonb not null default '[]'::jsonb;
+update public.vouchers set scope_type = 'ALL' where scope_type is null or scope_type not in ('ALL','SPECIFIC');
+update public.vouchers set addon_ids = '[]'::jsonb where addon_ids is null or jsonb_typeof(addon_ids) <> 'array';
+alter table public.vouchers alter column scope_type set not null;
+alter table public.vouchers alter column addon_ids set not null;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'vouchers_scope_type_check') THEN
+        ALTER TABLE public.vouchers ADD CONSTRAINT vouchers_scope_type_check CHECK (scope_type IN ('ALL','SPECIFIC'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'vouchers_addon_ids_array_check') THEN
+        ALTER TABLE public.vouchers ADD CONSTRAINT vouchers_addon_ids_array_check CHECK (jsonb_typeof(addon_ids) = 'array');
+    END IF;
+END $$;
 
 alter table public.vouchers enable row level security;
 

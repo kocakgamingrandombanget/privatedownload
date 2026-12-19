@@ -347,6 +347,8 @@
         .country-top { display: flex; justify-content: space-between; font-size: 0.88rem; }
         .country-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
         .country-flag-emoji { display:inline-flex; align-items:center; justify-content:center; width:1.45rem; min-width:1.45rem; font-size:1.05rem; line-height:1; }
+        .country-flag-img { width:24px; height:17px; object-fit:cover; border-radius:3px; box-shadow:0 2px 6px rgba(0,0,0,.28); flex:0 0 auto; }
+        .country-list-heading { color:var(--text); font-size:.82rem; font-weight:750; margin:0 0 10px; letter-spacing:.02em; }
         .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
         .bar-fill {
             height: 100%; border-radius: 999px;
@@ -564,10 +566,11 @@
 
 
         .stats-visual-grid {
-            display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center;
+            display: grid; grid-template-columns: minmax(250px, 1.25fr) minmax(190px, .85fr); gap: 20px; align-items: stretch;
         }
         .country-chart-wrap {
-            position: relative; width: 150px; height: 150px; margin: 0 auto;
+            position: relative; width: 100%; min-width: 0; height: 238px; margin: 0 auto; padding: 12px;
+            border:1px solid var(--border); border-radius:14px; background:rgba(255,255,255,.018);
         }
         .flag-img {
             width: 22px; height: 16px; object-fit: cover; border-radius: 3px;
@@ -605,6 +608,7 @@
 <a href="#statistik">Statistik</a>
 <a href="tools.html">Mini Tools</a>
 <a href="portfolio.html">Portofolio</a>
+<a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server Komunitas</span></a>
 <a href="changelog.html">Changelog</a>
 <a href="docs.html">Docs</a>
 </nav>
@@ -628,6 +632,7 @@
 <a href="#statistik">Statistik Kunjungan</a>
 <a href="tools.html">Mini Tools</a>
 <a href="portfolio.html">Portofolio</a>
+<a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server Komunitas</span></a>
 <a href="changelog.html">Changelog</a>
 <a href="docs.html">Docs</a>
 </div>
@@ -654,7 +659,7 @@
 <div class="metric-card">
 <div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i class="fa-solid fa-download"></i></div>
 <div>
-<div class="metric-val" id="statDownloads">0</div>
+<div class="metric-val" id="statDownloads">140K+</div>
 <div class="metric-lbl"><span class="lang-en">Total Claims &amp; Downloads</span><span class="lang-id">Total Klaim &amp; Unduhan</span></div>
 </div>
 </div>
@@ -747,10 +752,13 @@
 </div>
 <div class="stats-visual-grid">
 <div class="country-chart-wrap">
-<canvas id="countryChart"></canvas>
+<canvas id="visitorTrendChart" aria-label="Visitor trend over the last 30 days"></canvas>
 </div>
+<div>
+<div class="country-list-heading"><span class="lang-en">Visitors by Country</span><span class="lang-id">Pengunjung Berdasarkan Negara</span></div>
 <div class="country-list" id="countryList">
-<div style="color:var(--muted); font-size:0.86rem;">${indexT("No country visit data has been recorded yet.", "Belum ada data kunjungan negara yang tercatat.")}</div>
+<div style="color:var(--muted); font-size:0.86rem;"><span class="lang-en">No country visit data has been recorded yet.</span><span class="lang-id">Belum ada data kunjungan negara yang tercatat.</span></div>
+</div>
 </div>
 </div>
 </div>
@@ -956,13 +964,18 @@
                 const terms = [];
                 if (minIdr > 0) terms.push(`IDR min. ${HeraStore.formatIdr(minIdr)}`);
                 if (minUsd > 0) terms.push(`USD min. ${HeraStore.formatUsd(minUsd)}`);
-                const title = desc || (isEn ? `Active voucher ${code}` : `Voucher aktif ${code}`);
+                const scopeNames = Array.isArray(v.scope_addons) ? v.scope_addons.map(addon => isEn ? (addon.title_en || addon.title || addon.id) : (addon.title_id || addon.title || addon.id)).filter(Boolean) : [];
+                const scopeText = String(v.scope_type || "ALL").toUpperCase() === "SPECIFIC"
+                    ? (isEn ? `Valid for: ${scopeNames.join(", ") || "selected addons"}` : `Berlaku untuk: ${scopeNames.join(", ") || "addon terpilih"}`)
+                    : (isEn ? "Valid for all addons" : "Berlaku untuk semua addon");
+                const title = [desc, scopeText].filter(Boolean).join(" · ") || (isEn ? `Active voucher ${code}` : `Voucher aktif ${code}`);
                 return `<div class="promo-voucher-chip" title="${HeraStore.escapeHtml(title)}">
                     <button type="button" class="promo-code" onclick="copyPromoCode('${code}')" title="${isEn ? "Copy voucher code" : "Salin kode voucher"}">${HeraStore.escapeHtml(code)} <i class="fa-regular fa-copy"></i></button>
                     ${idrDiscount ? `<span class="promo-voucher-discount">${HeraStore.escapeHtml(idrDiscount)} IDR</span>` : ""}
                     ${usdDiscount ? `<span class="promo-voucher-discount">${HeraStore.escapeHtml(usdDiscount)} USD</span>` : ""}
                     ${terms.length ? `<span class="promo-voucher-min">${HeraStore.escapeHtml(terms.join(" · "))}</span>` : ""}
                     ${desc ? `<span class="promo-voucher-description">${HeraStore.escapeHtml(desc)}</span>` : ""}
+                    <span class="promo-voucher-description" style="opacity:.82;">${HeraStore.escapeHtml(scopeText)}</span>
                 </div>`;
             }).join("");
         }
@@ -1420,6 +1433,8 @@
             if (detailWasOpen) lastDetailTrigger = null;
         }
 
+        const CURSEFORGE_BASE_DOWNLOADS = 140000;
+
         function formatDownloads(n) {
             const total = Number(n || 0);
             if (total >= 1000000) return `${(total / 1000000).toFixed(1)}M+`;
@@ -1427,81 +1442,126 @@
             return total.toLocaleString(indexT("en-US", "id-ID"));
         }
 
+        function isRealCountryCode(code) {
+            const normalized = String(code || "").trim().toUpperCase();
+            return /^[A-Z]{2}$/.test(normalized) && !["ZZ", "XX", "A1", "A2", "T1"].includes(normalized);
+        }
+
         let lastRenderedStats = null;
         function renderStats(stats) {
             if (!stats) return;
             lastRenderedStats = stats;
             $("statAddons").textContent = stats.totalAddons ?? allAddons.length;
-            const dl = Math.max(0, Number(stats.totalDownloads || 0));
-            $("statDownloads").textContent = formatDownloads(dl);
+            const trackedDownloads = Math.max(0, Number(stats.totalDownloads || 0));
+            $("statDownloads").textContent = formatDownloads(Math.max(CURSEFORGE_BASE_DOWNLOADS, trackedDownloads));
             $("statMembers").textContent = Number(stats.totalMembers || 0).toLocaleString(indexT("en-US", "id-ID"));
-            $("visitTotal").textContent = Number(stats.totalVisits || 0).toLocaleString("id-ID");
-            $("visitUnique").textContent = Number(stats.uniqueVisitors || 0).toLocaleString("id-ID");
-            $("visitToday").textContent = Number(stats.todayVisits || 0).toLocaleString("id-ID");
+            $("visitTotal").textContent = Number(stats.totalVisits || 0).toLocaleString(indexT("en-US", "id-ID"));
+            $("visitUnique").textContent = Number(stats.uniqueVisitors || 0).toLocaleString(indexT("en-US", "id-ID"));
+            $("visitToday").textContent = Number(stats.todayVisits || 0).toLocaleString(indexT("en-US", "id-ID"));
 
-            const countries = Array.isArray(stats.countries) ? stats.countries : [];
-            const box = $("countryList");
-            if (!countries.length) {
-                if (window._heraCountryChart) { window._heraCountryChart.destroy(); window._heraCountryChart = null; }
-                box.innerHTML = `<div style="color:var(--muted); font-size:0.86rem;">${indexT("No visit history has been recorded yet. Country data will appear automatically as visitors browse the site.", "Belum ada riwayat kunjungan yang tercatat. Data negara akan terisi otomatis saat pengunjung membuka halaman.")}</div>`;
-                return;
-            }
-            const palette = ["#6366f1", "#38bdf8", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6", "#f43f5e"];
-            const maxCount = Math.max(...countries.map(c => c.count), 1);
-            const totalC = countries.reduce((s, c) => s + Number(c.count || 0), 0) || 1;
-            box.innerHTML = countries.map((c, idx) => {
-                const pct = Math.round((c.count / totalC) * 100);
-                const w = Math.max(8, Math.round((c.count / maxCount) * 100));
-                const color = palette[idx % palette.length];
-                return `
-                    <div class="country-row">
-                        <div class="country-top">
-                            <span class="country-name">
-                                <span class="country-flag-emoji" aria-hidden="true">${HeraStore.countryFlag(c.code)}</span>
-                                ${HeraStore.escapeHtml(HeraStore.countryName(c.code))}
-                            </span>
-                            <span style="color:#e2e8f0; font-family:'JetBrains Mono',monospace; font-size:0.78rem;">${c.count.toLocaleString("id-ID")} (${pct}%)</span>
-                        </div>
-                        <div class="bar-track"><div class="bar-fill" style="width:${w}%; background:${color};"></div></div>
-                    </div>
-                `;
-            }).join("");
-
-            // Render Chart.js doughnut chart
-            const canvas = document.getElementById("countryChart");
+            const daily = Array.isArray(stats.dailyVisits) ? stats.dailyVisits : [];
+            const canvas = document.getElementById("visitorTrendChart");
             if (canvas && typeof Chart !== "undefined") {
-                if (window._heraCountryChart) window._heraCountryChart.destroy();
-                window._heraCountryChart = new Chart(canvas, {
-                    type: "doughnut",
+                if (window._heraVisitorTrendChart) window._heraVisitorTrendChart.destroy();
+                const locale = indexT("en-US", "id-ID");
+                const labels = daily.map(item => {
+                    const date = new Date(`${item.date}T00:00:00`);
+                    return Number.isNaN(date.getTime()) ? String(item.date || "") : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+                });
+                window._heraVisitorTrendChart = new Chart(canvas, {
+                    type: "line",
                     data: {
-                        labels: countries.map(c => HeraStore.countryName(c.code)),
+                        labels,
                         datasets: [{
-                            data: countries.map(c => c.count),
-                            backgroundColor: countries.map((_, i) => palette[i % palette.length]),
-                            borderColor: "#0d1424",
-                            borderWidth: 2,
-                            hoverOffset: 5
+                            label: indexT("Visits", "Kunjungan"),
+                            data: daily.map(item => Math.max(0, Number(item.count || 0))),
+                            borderColor: "#818cf8",
+                            backgroundColor: "rgba(129,140,248,.14)",
+                            borderWidth: 2.5,
+                            pointRadius: 2.5,
+                            pointHoverRadius: 5,
+                            pointBackgroundColor: "#a5b4fc",
+                            pointBorderColor: "#0d1424",
+                            pointBorderWidth: 1.5,
+                            tension: .35,
+                            fill: true
                         }]
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        cutout: "66%",
+                        interaction: { intersect: false, mode: "index" },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
-                                backgroundColor: "#0b1120",
-                                titleColor: "#fff",
-                                bodyColor: "#cbd5e1",
-                                borderColor: "rgba(99,102,241,0.45)",
-                                borderWidth: 1
+                                backgroundColor: "#0b1120", titleColor: "#fff", bodyColor: "#cbd5e1",
+                                borderColor: "rgba(129,140,248,.45)", borderWidth: 1,
+                                callbacks: { label: context => `${context.dataset.label}: ${Number(context.parsed.y || 0).toLocaleString(locale)}` }
                             }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: "#94a3b8", maxTicksLimit: 7, maxRotation: 0 } },
+                            y: { beginAtZero: true, ticks: { color: "#94a3b8", precision: 0 }, grid: { color: "rgba(148,163,184,.12)" } }
                         }
                     }
                 });
             }
+
+            const countries = (Array.isArray(stats.countries) ? stats.countries : [])
+                .filter(country => isRealCountryCode(country.code) && Number(country.count || 0) > 0)
+                .sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+            const box = $("countryList");
+            if (!countries.length) {
+                box.innerHTML = `<div style="color:var(--muted);font-size:.86rem;">${indexT("Country flags will appear as reliable location data arrives.", "Bendera negara akan muncul saat data lokasi yang terverifikasi tersedia.")}</div>`;
+                return;
+            }
+            const palette = ["#818cf8", "#38bdf8", "#34d399", "#fbbf24", "#f472b6", "#a78bfa", "#2dd4bf", "#fb7185"];
+            const maxCount = Math.max(...countries.map(c => Number(c.count || 0)), 1);
+            const totalC = countries.reduce((sum, c) => sum + Number(c.count || 0), 0) || 1;
+            box.innerHTML = countries.map((c, idx) => {
+                const code = String(c.code).toLowerCase();
+                const count = Number(c.count || 0);
+                const pct = Math.round((count / totalC) * 100);
+                const width = Math.max(5, Math.round((count / maxCount) * 100));
+                const color = palette[idx % palette.length];
+                const name = HeraStore.countryName(c.code);
+                const flag = HeraStore.countryFlag(c.code);
+                return `
+                    <div class="country-row">
+                        <div class="country-top">
+                            <span class="country-name">
+                                <img class="country-flag-img" src="https://flagcdn.com/w40/${code}.png" alt="${HeraStore.escapeHtml(name)}" width="24" height="17" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'country-flag-emoji',textContent:'${flag}'}))">
+                                ${HeraStore.escapeHtml(name)}
+                            </span>
+                            <span style="color:#e2e8f0;font-family:'JetBrains Mono',monospace;font-size:.78rem;">${count.toLocaleString(indexT("en-US", "id-ID"))} (${pct}%)</span>
+                        </div>
+                        <div class="bar-track"><div class="bar-fill" style="width:${width}%;background:${color};"></div></div>
+                    </div>`;
+            }).join("");
         }
 
+        async function postVisitorTrack(payload) {
+            // Preferred path: workers.dev endpoint gets the visitor country from Cloudflare edge.
+            // An optional same-origin route is also supported for Cloudflare-proxied domains.
+            const configuredGeoUrl = String(window.HERA_CONFIG?.VISITOR_GEO_URL || "").trim();
+            const endpoints = [configuredGeoUrl, `${window.location.origin}/api/visitor-track`].filter(Boolean);
+            for (const endpoint of [...new Set(endpoints)]) {
+                try {
+                    const response = await fetch(endpoint, {
+                        method: "POST", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload), cache: "no-store", credentials: "omit"
+                    });
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result && result.status === "success") return result;
+                    }
+                } catch (_) { /* Try the next configured tracking route. */ }
+            }
+            // Direct Supabase fallback tracks visits but deliberately does not guess a country.
+            const safePayload = { ...payload };
+            delete safePayload.countryHint;
+            return await HeraStore.apiPost(safePayload);
+        }
         // Catalog search and filters
         $("searchInput").addEventListener("input", renderCatalog);
         $("sortSelect").addEventListener("change", renderCatalog);
@@ -1597,7 +1657,7 @@
                         localStorage.setItem("hera_visitor_id", visitorId);
                     }
                 } catch { /* The server can still hash the available network metadata. */ }
-                const v = await HeraStore.apiPost({ action: "track_visit", pagePath: "/", visitorId });
+                const v = await postVisitorTrack({ action: "track_visit", pagePath: "/", visitorId });
                 if (v && v.status === "success" && v.stats) {
                     renderStats(v.stats);
                 } else {
@@ -1605,7 +1665,9 @@
                     if (gs && gs.status === "success") renderStats(gs.stats);
                 }
             } catch (error) {
-                ["statAddons", "statDownloads", "statMembers", "visitTotal", "visitUnique", "visitToday"].forEach(id => { const el = $(id); if (el) el.textContent = "—"; });
+                ["statAddons", "statMembers", "visitTotal", "visitUnique", "visitToday"].forEach(id => { const el = $(id); if (el) el.textContent = "—"; });
+                const downloadMetric = $("statDownloads");
+                if (downloadMetric) downloadMetric.textContent = formatDownloads(CURSEFORGE_BASE_DOWNLOADS);
                 const countryList = $("countryList");
                 if (countryList) countryList.innerHTML = `<div style="color:var(--muted);font-size:.86rem;">${indexT("Visitor analytics are temporarily unavailable.", "Statistik pengunjung sementara tidak tersedia.")}</div>`;
                 console.warn("Visitor analytics unavailable:", error);
@@ -1655,13 +1717,13 @@
             // Nav links & mobile menu
             const navs = document.querySelectorAll(".nav-links a");
             const navText = isEn
-                ? ["Addon Catalog", "Stats", "Mini Tools", "Portfolio", "Changelog", "Docs"]
-                : ["Katalog Addon", "Statistik", "Mini Tools", "Portofolio", "Changelog", "Docs"];
+                ? ["Addon Catalog", "Stats", "Mini Tools", "Portfolio", "Community Servers", "Changelog", "Docs"]
+                : ["Katalog Addon", "Statistik", "Mini Tools", "Portofolio", "Server Komunitas", "Changelog", "Docs"];
             navs.forEach((a, i) => { if (navText[i]) a.textContent = navText[i]; });
             const mNavs = document.querySelectorAll("#mobileMenu a");
             const mNavText = isEn
-                ? ["Addon Catalog", "Visitor Stats", "Mini Tools", "Portfolio", "Changelog", "Docs"]
-                : ["Katalog Addon", "Statistik Kunjungan", "Mini Tools", "Portofolio", "Changelog", "Docs"];
+                ? ["Addon Catalog", "Visitor Stats", "Mini Tools", "Portfolio", "Community Servers", "Changelog", "Docs"]
+                : ["Katalog Addon", "Statistik Kunjungan", "Mini Tools", "Portofolio", "Server Komunitas", "Changelog", "Docs"];
             mNavs.forEach((a, i) => { if (mNavText[i]) a.textContent = mNavText[i]; });
 
             // Promo banner always reflects vouchers currently active in the database.

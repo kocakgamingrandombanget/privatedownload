@@ -162,3 +162,47 @@ HTML is sanitized on the Supabase Edge Function before it is stored and sanitize
 Run `supabase/migrations/20261219_account_management_global_visitor_stats.sql` one time after the earlier migrations. It changes the default tier for new accounts to `FREE`, changes unknown country default to `ZZ`, creates a server-only all-record visitor aggregation function, and hides only known original seeded demo addon records. It preserves member records, purchased items, releases, and the existing `heraclaus-suite` product.
 
 After running it, deploy the updated `supabase/functions/api` Edge Function and upload the website files. No saved SQL Editor queries need to be retained once the migration files are safely stored in the project; do not delete rows from Supabase migration history.
+
+## Admin Suite Downloads, Portfolio Restoration & Visitor Flags
+
+For this correction, apply only `supabase/migrations/20261219_restore_portfolio_downloads_geo_trend.sql` once after the account/visitor migration. It restores the two portfolio showcase records from the earlier site version and expands the existing `get_visitor_stats()` result with a 30-day daily series. It does not add a new download counter or reset existing counters.
+
+The public download headline uses the 140,000 CurseForge baseline, adds the current existing `addons.downloads_count` counters (including Admin Suite claim/purchase counts), and adds Admin Suite's existing per-release `releases.downloads` values. The release history still increments the corresponding existing release row by `addon_id` and release ID.
+
+The visitor chart is a line chart and the country list uses flag images. For accurate international country attribution, deploy the Cloudflare Worker in `cloudflare/visitor-geo/`:
+
+```bash
+cd cloudflare/visitor-geo
+npx wrangler login
+npx wrangler deploy
+npx wrangler secret put VISITOR_GEO_PROXY_SECRET
+```
+
+Set the same secret for Supabase and redeploy the API:
+
+```bash
+supabase secrets set VISITOR_GEO_PROXY_SECRET='THE_SAME_RANDOM_SECRET'
+supabase functions deploy api
+```
+
+Copy the `workers.dev` URL printed by Wrangler, add `/api/visitor-track`, and place the full URL in `config.js` as `VISITOR_GEO_URL`. Example:
+
+```js
+VISITOR_GEO_URL: "https://heraclaus-visitor-geo.<YOUR_ACCOUNT_SUBDOMAIN>.workers.dev/api/visitor-track",
+```
+
+This works without moving the static website's DNS zone to Cloudflare. Cloudflare Worker reads the visitor's country from its edge request metadata; it does not infer the country from browser language/timezone. The UI never renders an `Unknown` country row. Previous visits with no verified country remain in total visits and the line chart, but cannot be assigned to a country retroactively because the previous tracker did not keep IP addresses.
+
+Deploy the updated static website and Edge Function after configuring the Worker. The migration itself does not change account/login/payment tables.
+
+## 2026-12-19 — Suspended accounts, voucher scopes & member server directory
+
+Apply only if this migration has not already been run:
+
+`supabase/migrations/20261219_suspended_vouchers_member_server_directory.sql`
+
+This migration adds:
+- `vouchers.scope_type` (`ALL` / `SPECIFIC`) and `vouchers.addon_ids`; existing vouchers default to `ALL`.
+- Server status cache fields on `member_servers` for Bedrock online/offline, player counts, version, MOTD and check timestamps.
+
+Then deploy the updated Supabase Edge Function `api` and upload the website, including the new `servers.html` page. No additional secrets are required. Server status checks use the external mcsrvstat.us Bedrock status endpoint and cache results for five minutes.

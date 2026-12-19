@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Community Servers | Heraclaus Studio</title>
+<meta name="description" content="Discover community Minecraft Bedrock servers submitted by Heraclaus Studio members." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+<link href="site-ui.css?v=20261219-server-directory" rel="stylesheet">
+<style>
+:root{--sd-bg:#070b14;--sd-panel:#0e1627;--sd-panel2:#121e33;--sd-border:rgba(148,163,184,.16);--sd-text:#f8fafc;--sd-muted:#94a3b8;--sd-primary:#818cf8;--sd-cyan:#38bdf8;--sd-green:#34d399;--sd-red:#fb7185;--sd-amber:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% -10%,rgba(99,102,241,.18),transparent 36%),radial-gradient(ellipse at 90% 0,rgba(56,189,248,.10),transparent 28%),var(--sd-bg);color:var(--sd-text);font-family:Inter,system-ui,sans-serif;min-height:100vh}.lang-en .lang-id{display:none!important}.lang-id .lang-en{display:none!important}
+a{color:inherit;text-decoration:none}.sd-shell{max-width:1180px;margin:0 auto;padding:0 22px}.sd-nav{height:72px;border-bottom:1px solid var(--sd-border);background:rgba(7,11,20,.76);backdrop-filter:blur(20px);position:sticky;top:0;z-index:20}.sd-nav-in{height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}.sd-brand{display:flex;align-items:center;gap:11px;font-family:Outfit,sans-serif;font-weight:800;letter-spacing:.01em}.sd-brand-mark{height:38px;width:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,#6366f1,#38bdf8);box-shadow:0 8px 24px rgba(99,102,241,.25)}.sd-nav-links{display:flex;align-items:center;gap:22px;color:#aab6ca;font-size:.88rem}.sd-nav-links a:hover{color:white}.sd-nav-actions{display:flex;align-items:center;gap:9px}.sd-btn{border:1px solid var(--sd-border);background:rgba(15,23,42,.78);color:var(--sd-text);border-radius:11px;padding:9px 13px;font-weight:650;font-size:.82rem;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:.18s ease}.sd-btn:hover{border-color:rgba(129,140,248,.55);transform:translateY(-1px)}.sd-btn-primary{background:linear-gradient(135deg,#6366f1,#7c3aed);border-color:transparent}.sd-hero{padding:54px 0 26px}.sd-eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid rgba(129,140,248,.28);background:rgba(99,102,241,.10);border-radius:999px;color:#c7d2fe;font-size:.73rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.sd-hero h1{font:800 clamp(2rem,5vw,3.25rem)/1.08 Outfit,Inter,sans-serif;letter-spacing:-.045em;margin:17px 0 12px}.sd-hero p{max-width:730px;color:#a7b4c9;line-height:1.75;margin:0}.sd-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:28px 0 0}.sd-stat{border:1px solid var(--sd-border);background:linear-gradient(145deg,rgba(18,30,51,.88),rgba(12,20,35,.88));border-radius:16px;padding:15px 17px}.sd-stat span{display:block;color:var(--sd-muted);font-size:.76rem}.sd-stat strong{display:block;font:750 1.6rem Outfit,sans-serif;margin-top:5px}.sd-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) 210px auto;gap:10px;align-items:center;margin:22px 0 16px}.sd-input,.sd-select{width:100%;min-height:44px;border:1px solid var(--sd-border);border-radius:12px;background:#101a2d;color:#f8fafc;padding:0 13px;font:500 .86rem Inter,sans-serif;outline:none}.sd-input:focus,.sd-select:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(129,140,248,.13)}.sd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-bottom:60px}.sd-card{position:relative;overflow:hidden;border:1px solid var(--sd-border);border-radius:18px;background:linear-gradient(150deg,rgba(17,27,46,.98),rgba(11,18,31,.98));padding:19px;transition:.2s ease}.sd-card:hover{transform:translateY(-2px);border-color:rgba(129,140,248,.4);box-shadow:0 18px 48px rgba(0,0,0,.22)}.sd-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.sd-card-title{display:flex;align-items:center;gap:12px;min-width:0}.sd-server-icon{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,rgba(99,102,241,.25),rgba(56,189,248,.16));color:#c7d2fe;border:1px solid rgba(129,140,248,.24)}.sd-card h2{font:700 1.08rem Outfit,sans-serif;margin:0;overflow-wrap:anywhere}.sd-owner{font-size:.72rem;color:#94a3b8;margin-top:4px}.sd-status{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 9px;font-size:.68rem;font-weight:800;letter-spacing:.03em;border:1px solid}.sd-status:before{content:'';height:6px;width:6px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}.sd-online{color:#6ee7b7;background:rgba(16,185,129,.10);border-color:rgba(16,185,129,.26)}.sd-offline{color:#fda4af;background:rgba(244,63,94,.10);border-color:rgba(244,63,94,.24)}.sd-pending,.sd-error{color:#fcd34d;background:rgba(245,158,11,.10);border-color:rgba(245,158,11,.24)}.sd-address{margin:17px 0 10px;display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid rgba(148,163,184,.12);background:rgba(2,6,23,.36);border-radius:11px;padding:10px 12px}.sd-address code{font:600 .84rem ui-monospace,SFMono-Regular,Consolas,monospace;color:#bfdbfe;overflow-wrap:anywhere}.sd-copy{background:transparent;border:0;color:#94a3b8;cursor:pointer;padding:3px 5px}.sd-desc{font-size:.82rem;color:#b2bfd1;line-height:1.65;margin:0 0 14px;overflow-wrap:anywhere}.sd-motd{border-left:2px solid #6366f1;padding:7px 10px;background:rgba(99,102,241,.07);border-radius:0 8px 8px 0;color:#aab9d0;font-size:.75rem;line-height:1.5;margin:0 0 13px}.sd-meta{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;color:#8291a8;font-size:.73rem}.sd-meta span{display:inline-flex;align-items:center;gap:6px}.sd-card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:17px;padding-top:13px;border-top:1px solid rgba(148,163,184,.12)}.sd-link{display:inline-flex;align-items:center;gap:7px;color:#a5b4fc;font-size:.78rem;font-weight:700}.sd-checked{color:#64748b;font-size:.68rem;text-align:right}.sd-state{grid-column:1/-1;border:1px dashed rgba(148,163,184,.23);border-radius:16px;text-align:center;padding:42px 20px;color:#94a3b8;background:rgba(15,23,42,.35)}.sd-state i{display:block;font-size:1.5rem;margin-bottom:12px;color:#a5b4fc}.sd-footer{border-top:1px solid var(--sd-border);padding:24px 0 32px;color:#66758c;font-size:.74rem}.sd-menu{display:none}
+@media(max-width:820px){.sd-nav-links{display:none}.sd-menu{display:inline-flex}.sd-toolbar{grid-template-columns:1fr 180px}.sd-toolbar .sd-btn{grid-column:1/-1}.sd-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.sd-shell{padding:0 15px}.sd-nav{height:64px}.sd-brand{font-size:.9rem}.sd-brand-mark{width:34px;height:34px}.sd-hero{padding:38px 0 20px}.sd-stats{gap:8px}.sd-stat{padding:12px}.sd-stat strong{font-size:1.35rem}.sd-stat span{font-size:.66rem}.sd-toolbar{grid-template-columns:1fr}.sd-card{padding:15px}.sd-status{font-size:.61rem;padding:5px 7px}}
+</style>
+</head>
+<body class="lang-id">
+<header class="sd-nav"><div class="sd-shell sd-nav-in">
+<a class="sd-brand" href="index.html"><span class="sd-brand-mark"><i class="fa-solid fa-cube"></i></span><span>HERACLAUS <span style="color:#a5b4fc">STUDIO</span></span></a>
+<nav class="sd-nav-links"><a href="index.html#katalog"><span class="lang-en">Addon Catalog</span><span class="lang-id">Katalog Addon</span></a><a href="portfolio.html"><span class="lang-en">Portfolio</span><span class="lang-id">Portofolio</span></a><a href="changelog.html">Changelog</a></nav>
+<div class="sd-nav-actions"><button class="sd-btn" type="button" onclick="HeraLanguage.toggle()">ID / EN</button><a class="sd-btn sd-btn-primary" href="client.html"><i class="fa-solid fa-user"></i><span class="lang-en">Account</span><span class="lang-id">Akun</span></a></div>
+</div></header>
+<main class="sd-shell">
+<section class="sd-hero">
+<span class="sd-eyebrow"><i class="fa-solid fa-earth-americas"></i> BEDROCK COMMUNITY</span>
+<h1><span class="lang-en">Discover Community Servers</span><span class="lang-id">Temukan Server Komunitas</span></h1>
+<p><span class="lang-en">Explore Minecraft Bedrock servers shared by Heraclaus Studio members. Check live availability, player counts, supported versions, and community links before joining.</span><span class="lang-id">Jelajahi server Minecraft Bedrock yang dibagikan oleh member Heraclaus Studio. Periksa status server, jumlah pemain, versi yang didukung, dan tautan komunitas sebelum bergabung.</span></p>
+<div class="sd-stats"><div class="sd-stat"><span><span class="lang-en">Listed servers</span><span class="lang-id">Server terdaftar</span></span><strong id="server-total">—</strong></div><div class="sd-stat"><span><span class="lang-en">Online now</span><span class="lang-id">Sedang aktif</span></span><strong id="server-online" style="color:#6ee7b7">—</strong></div><div class="sd-stat"><span><span class="lang-en">Offline</span><span class="lang-id">Tidak aktif</span></span><strong id="server-offline" style="color:#fda4af">—</strong></div></div>
+</section>
+<section aria-label="Server filters">
+<div class="sd-toolbar"><input class="sd-input" id="server-search" type="search" placeholder="Search server name, owner, or address…" aria-label="Search servers"><select class="sd-select" id="server-status-filter" aria-label="Filter server status"><option value="ALL" data-en="All statuses" data-id="Semua status">Semua status</option><option value="ONLINE" data-en="Online" data-id="Aktif">Online</option><option value="OFFLINE" data-en="Offline" data-id="Tidak aktif">Offline</option><option value="PENDING" data-en="Checking / Error" data-id="Memeriksa / Error">Memeriksa / Error</option></select><button class="sd-btn" id="refresh-servers" type="button"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh status</span><span class="lang-id">Perbarui status</span></button></div>
+<div class="sd-grid" id="server-grid"><div class="sd-state"><i class="fa-solid fa-circle-notch fa-spin"></i><span class="lang-en">Loading community servers…</span><span class="lang-id">Memuat server komunitas…</span></div></div>
+</section>
+</main>
+<footer class="sd-footer"><div class="sd-shell" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span>© <span id="year"></span> Heraclaus Studio</span><span><span class="lang-en">Server listings are submitted by members. Availability is checked periodically.</span><span class="lang-id">Daftar server dikirim oleh member. Status diperiksa secara berkala.</span></span></div></footer>
+<script src="config.js"></script>
+<script src="store-utils.js"></script>
+<script src="site-language.js?v=20261219-lang-ui-2"></script>
+<script>
+(function(){
+  "use strict";
+  const grid=document.getElementById('server-grid');
+  const search=document.getElementById('server-search');
+  const statusFilter=document.getElementById('server-status-filter');
+  const refreshButton=document.getElementById('refresh-servers');
+  let allServers=[];
+  const lang=()=>HeraStore.getLang();
+  const tr=(en,id)=>lang()==='en'?en:id;
+  const esc=(v)=>HeraStore.escapeHtml(v??'');
+  const fmtDate=(v)=>v?new Date(v).toLocaleString(lang()==='en'?'en-US':'id-ID'):'—';
+  function badge(status){
+    const s=String(status||'PENDING').toUpperCase();
+    if(s==='ONLINE')return `<span class="sd-status sd-online">${tr('ONLINE','AKTIF')}</span>`;
+    if(s==='OFFLINE')return `<span class="sd-status sd-offline">OFFLINE</span>`;
+    if(s==='ERROR')return `<span class="sd-status sd-error">${tr('CHECK UNAVAILABLE','CEK GAGAL')}</span>`;
+    return `<span class="sd-status sd-pending">${tr('CHECKING','MEMERIKSA')}</span>`;
+  }
+  function address(s){const port=s.isPortPublic&&s.port?`:${s.port}`:'';return `${s.ip||''}${port}`;}
+  function applyDirectoryLanguage(){
+    const isEn=lang()==='en';
+    document.title=isEn?'Community Servers | Heraclaus Studio':'Server Komunitas | Heraclaus Studio';
+    search.placeholder=isEn?'Search server name, owner, or address…':'Cari nama server, pemilik, atau alamat…';
+  }
+  function linkLabel(type){
+    const value=String(type||'').toLowerCase();
+    if(value==='discord')return 'Discord';
+    if(value==='whatsapp')return 'WhatsApp';
+    if(value==='website')return tr('Website / Other','Website / Lainnya');
+    return tr('Community link','Tautan komunitas');
+  }
+  function render(){
+    const q=search.value.trim().toLowerCase();
+    const f=statusFilter.value;
+    const rows=allServers.filter(s=>{
+      const state=String(s.status||'PENDING').toUpperCase();
+      const inStatus=f==='ALL'||(f==='PENDING'&&(state==='PENDING'||state==='ERROR'))||state===f;
+      const hay=[s.name,s.ownerGamertag,s.ip,s.desc,s.version].join(' ').toLowerCase();
+      return inStatus&&(!q||hay.includes(q));
+    });
+    if(!rows.length){grid.innerHTML=`<div class="sd-state"><i class="fa-solid fa-server"></i><strong>${tr('No servers found','Server tidak ditemukan')}</strong><div style="margin-top:6px">${tr('Try another search or status filter.','Coba kata pencarian atau filter status lain.')}</div></div>`;return;}
+    grid.innerHTML=rows.map(s=>{
+      const addr=address(s);
+      const link=s.link&&/^https?:\/\//i.test(s.link)?s.link:'';
+      const players=s.playersOnline!==null&&s.playersOnline!==undefined?`${Number(s.playersOnline)} / ${Number(s.playersMax||0)}`:tr('Unavailable','Tidak tersedia');
+      const checked=fmtDate(s.statusCheckedAt);
+      const motd=s.motd?`<p class="sd-motd">${esc(s.motd)}</p>`:'';
+      const desc=s.desc?`<p class="sd-desc">${esc(s.desc)}</p>`:'';
+      const portHidden=!s.isPortPublic;
+      return `<article class="sd-card">
+        <div class="sd-card-head"><div class="sd-card-title"><div class="sd-server-icon"><i class="fa-solid fa-cubes-stacked"></i></div><div><h2>${esc(s.name)}</h2><div class="sd-owner">${tr('Hosted by','Dikelola oleh')} ${esc(s.ownerGamertag||tr('Member','Member'))}</div></div></div>${badge(s.status)}</div>
+        <div class="sd-address"><code>${esc(addr||tr('Address unavailable','Alamat tidak tersedia'))}</code><button class="sd-copy" type="button" data-copy="${esc(addr)}" title="${tr('Copy address','Salin alamat')}"><i class="fa-regular fa-copy"></i></button></div>
+        ${desc}${motd}
+        <div class="sd-meta"><span><i class="fa-solid fa-users"></i>${tr('Players','Pemain')}: ${esc(players)}</span>${s.version?`<span><i class="fa-solid fa-code-branch"></i>${tr('Version','Versi')}: ${esc(s.version)}</span>`:''}${portHidden?`<span><i class="fa-solid fa-eye-slash"></i>${tr('Port hidden','Port disembunyikan')}</span>`:''}</div>
+        <div class="sd-card-foot">${link?`<a class="sd-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i>${esc(linkLabel(s.linkType))}</a>`:'<span class="sd-link" style="color:#64748b">'+tr('No community link','Tidak ada tautan komunitas')+'</span>'}<span class="sd-checked">${tr('Checked','Dicek')}: ${esc(checked)}</span></div>
+      </article>`;
+    }).join('');
+  }
+  async function load(force){
+    refreshButton.disabled=true;refreshButton.innerHTML='<i class="fa-solid fa-circle-notch fa-spin"></i><span>'+tr('Checking…','Memeriksa…')+'</span>';
+    if(!allServers.length)grid.innerHTML=`<div class="sd-state"><i class="fa-solid fa-circle-notch fa-spin"></i>${tr('Loading community servers…','Memuat server komunitas…')}</div>`;
+    try{
+      // The API caches successful or failed status checks for five minutes.
+      const result=await HeraStore.apiGet('get_public_servers',{_ : force?String(Date.now()):'1'});
+      if(result.status!=='success'||!Array.isArray(result.servers))throw new Error(result.message||tr('Could not load server list.','Tidak dapat memuat daftar server.'));
+      allServers=result.servers;
+      const online=allServers.filter(s=>String(s.status).toUpperCase()==='ONLINE').length;
+      const offline=allServers.filter(s=>String(s.status).toUpperCase()==='OFFLINE').length;
+      document.getElementById('server-total').textContent=allServers.length;
+      document.getElementById('server-online').textContent=online;
+      document.getElementById('server-offline').textContent=offline;
+      render();
+    }catch(error){grid.innerHTML=`<div class="sd-state"><i class="fa-solid fa-triangle-exclamation"></i><strong>${tr('Server directory could not be loaded','Direktori server tidak dapat dimuat')}</strong><div style="margin-top:7px">${esc(error.message||String(error))}</div></div>`;}
+    finally{refreshButton.disabled=false;refreshButton.innerHTML='<i class="fa-solid fa-rotate"></i><span>'+tr('Refresh status','Perbarui status')+'</span>';}
+  }
+  grid.addEventListener('click',async e=>{const btn=e.target.closest('[data-copy]');if(!btn)return;const value=btn.dataset.copy||'';try{await navigator.clipboard.writeText(value);btn.innerHTML='<i class="fa-solid fa-check"></i>';setTimeout(()=>btn.innerHTML='<i class="fa-regular fa-copy"></i>',1200);}catch{window.prompt(tr('Copy server address','Salin alamat server'),value);}});
+  search.addEventListener('input',render);statusFilter.addEventListener('change',render);refreshButton.addEventListener('click',()=>load(true));
+  window.addEventListener('hera:lang-changed',()=>{applyDirectoryLanguage();render();});
+  document.getElementById('year').textContent=new Date().getFullYear();
+  applyDirectoryLanguage();
+  load(false);
+  setInterval(()=>{if(!document.hidden)load(false);},5*60*1000);
+})();
+</script>
+</body>
+</html>

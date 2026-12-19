@@ -1912,9 +1912,8 @@
 </h2>
 <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
 <span class="lang-en">Register your Minecraft Bedrock server to be displayed publicly on the
-                            Heraclaus homepage!</span>
-<span class="lang-id">Daftarkan server Minecraft Bedrock Anda agar tampil di halaman publik
-                            Heraclaus!</span>
+                            Community Server Directory!</span>
+<span class="lang-id">Daftarkan server Minecraft Bedrock Anda ke direktori komunitas publik!</span>
 </p>
 <div class="profile-field" style="max-width: 48rem; margin-bottom: 2rem;">
 <form id="add-server-form">
@@ -1970,9 +1969,10 @@
 </button>
 </form>
 </div>
-<h3 class="font-outfit" style="color: #fff; margin-bottom: 1rem; font-size: 1.2rem;">
-<span class="lang-en">My Servers</span><span class="lang-id">Server Saya</span>
-</h3>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:1rem;">
+<h3 class="font-outfit" style="color: #fff; margin:0; font-size: 1.2rem;"><span class="lang-en">My Servers</span><span class="lang-id">Server Saya</span></h3>
+<a class="btn btn-ghost btn-sm" href="servers.html" target="_blank" rel="noopener"><i class="fa-solid fa-earth-americas"></i><span class="lang-en">View public directory</span><span class="lang-id">Lihat direktori publik</span></a>
+</div>
 <div class="list-box" id="user-server-list">
 <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;"><i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading your server data...</span><span class="lang-id">Memuat data server Anda...</span></div>
 </div>
@@ -2317,6 +2317,19 @@
 </select>
 <small style="color:#94a3b8;"><span class="lang-en">One voucher code, with separate IDR and USD settings.</span><span class="lang-id">Satu kode voucher, dengan pengaturan IDR dan USD yang terpisah.</span></small>
 </div>
+<div class="studio-field full">
+<label for="v-scope-type"><span class="lang-en">Voucher Applies To</span><span class="lang-id">Voucher Berlaku Untuk</span></label>
+<select class="hera-select" id="v-scope-type">
+<option value="ALL" data-en="All addons" data-id="Semua addon">All addons</option>
+<option value="SPECIFIC" data-en="Selected addons only" data-id="Addon tertentu saja">Selected addons only</option>
+</select>
+<div id="v-specific-addon-wrap" style="display:none;margin-top:10px;padding:13px;border:1px solid rgba(148,163,184,.2);border-radius:12px;background:rgba(15,23,42,.35);">
+<label for="v-addon-ids"><span class="lang-en">Choose eligible addons</span><span class="lang-id">Pilih addon yang berlaku</span></label>
+<select class="hera-select" id="v-addon-ids" multiple size="6" style="min-height:148px;padding:9px;">
+</select>
+<small style="display:block;color:#94a3b8;margin-top:7px;"><span class="lang-en">Hold Ctrl (Windows) or Command (Mac) to select multiple addons. The discount applies only to selected products.</span><span class="lang-id">Tahan Ctrl (Windows) atau Command (Mac) untuk memilih beberapa addon. Diskon hanya berlaku untuk produk yang dipilih.</span></small>
+</div>
+</div>
 <div class="studio-field full" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
 <section style="padding:14px;border:1px solid rgba(148,163,184,.22);border-radius:12px;background:rgba(15,23,42,.42);">
 <h4 style="margin:0 0 12px;color:#fcd34d;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-money-bill-wave"></i> IDR — Rupiah</h4>
@@ -2657,15 +2670,17 @@
 <span class="lang-en">Account Management</span><span class="lang-id">Manajemen Akun</span>
 </h2>
 <div class="account-management-toolbar">
-  <div class="account-tier-stats">
+  <div class="account-tier-stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));">
     <div class="account-tier-stat"><span><span class="lang-en">Total Accounts</span><span class="lang-id">Total Akun</span></span><strong id="admin-account-total">0</strong></div>
     <div class="account-tier-stat"><span><span class="lang-en">Free Accounts</span><span class="lang-id">Akun Gratis</span></span><strong id="admin-account-free">0</strong></div>
     <div class="account-tier-stat"><span><span class="lang-en">Licensed Accounts</span><span class="lang-id">Akun Berlisensi</span></span><strong id="admin-account-licensed">0</strong></div>
+    <div class="account-tier-stat" style="border-color:rgba(244,63,94,.28);"><span><span class="lang-en">Suspended Accounts</span><span class="lang-id">Akun Disuspend</span></span><strong id="admin-account-suspended" style="color:#fda4af;">0</strong></div>
   </div>
   <select id="admin-account-filter" class="hera-select" onchange="filterAdminMembers()" aria-label="Filter account type">
-    <option value="ALL">All accounts / Semua akun</option>
-    <option value="FREE">Free Account / Akun Gratis</option>
-    <option value="LICENSED">Licensed Account / Akun Berlisensi</option>
+    <option value="ALL" data-en="All accounts" data-id="Semua akun">All accounts</option>
+    <option value="FREE" data-en="Free Account" data-id="Akun Gratis">Free Account</option>
+    <option value="LICENSED" data-en="Licensed Account" data-id="Akun Berlisensi">Licensed Account</option>
+    <option value="SUSPENDED" data-en="Suspended Accounts" data-id="Akun Disuspend">Suspended Accounts</option>
   </select>
 </div>
 <div class="list-box">
@@ -2687,10 +2702,25 @@
 </div>
 </div>
 <div class="tab-content" id="tab-admin-servers">
-<h2 class="section-title font-outfit">
-<span class="lang-en">Manage Community Servers</span><span class="lang-id">Moderasi Server
-                            Komunitas</span>
-</h2>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+<h2 class="section-title font-outfit" style="margin:0;"><span class="lang-en">Manage Community Servers</span><span class="lang-id">Moderasi Server Komunitas</span></h2>
+<a class="studio-btn" href="servers.html" target="_blank" rel="noopener" style="text-decoration:none;"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="lang-en">Open public directory</span><span class="lang-id">Buka direktori publik</span></a>
+</div>
+<div class="account-tier-stats" id="admin-server-status-stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:14px 0;">
+  <div class="account-tier-stat"><span><span class="lang-en">Total servers</span><span class="lang-id">Total server</span></span><strong id="admin-server-total">0</strong></div>
+  <div class="account-tier-stat"><span><span class="lang-en">Online</span><span class="lang-id">Aktif</span></span><strong id="admin-server-online" style="color:#34d399;">0</strong></div>
+  <div class="account-tier-stat"><span><span class="lang-en">Offline</span><span class="lang-id">Tidak aktif</span></span><strong id="admin-server-offline" style="color:#fda4af;">0</strong></div>
+  <div class="account-tier-stat"><span><span class="lang-en">Needs checking</span><span class="lang-id">Belum terverifikasi</span></span><strong id="admin-server-pending" style="color:#fcd34d;">0</strong></div>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+  <select class="hera-select" id="admin-server-filter" style="max-width:220px;" aria-label="Filter server status" onchange="filterAdminServers()">
+    <option value="ALL" data-en="All statuses" data-id="Semua status">All statuses</option>
+    <option value="ONLINE" data-en="Online only" data-id="Hanya aktif">Online only</option>
+    <option value="OFFLINE" data-en="Offline only" data-id="Hanya tidak aktif">Offline only</option>
+    <option value="PENDING" data-en="Pending / Error" data-id="Menunggu / Error">Pending / Error</option>
+  </select>
+  <button class="studio-btn" type="button" onclick="fetchMemberServers()"><i class="fa-solid fa-rotate"></i> <span class="lang-en">Refresh statuses</span><span class="lang-id">Perbarui status</span></button>
+</div>
 <div class="list-box" id="admin-server-list">
 <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;"><i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading server data...</span><span class="lang-id">Memuat data server...</span></div>
 </div>
@@ -3819,8 +3849,8 @@
                     <td style="font-size: 0.8rem;">${specialBadge}${maintBadge}<span style="opacity:0.8">${noteStr}</span></td>
                     <td style="text-align:right;">
                         <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center; height: 100%;">
-                            <button onclick="triggerDownload('${linkData.realms}', '${h.versionName}')" class="btn btn-sm btn-outline" title="${t('Download Realms', 'Unduh Realms')}" style="padding: 0 0.5rem;"><i class="fa-solid fa-cube"></i></button>
-                            <button onclick="triggerDownload('${linkData.bds}', '${h.versionName}')" class="btn btn-sm btn-outline" style="color: var(--accent-success); border-color: rgba(16, 185, 129, 0.3);" title="${t('Download BDS', 'Unduh Server BDS')}" style="padding: 0 0.5rem;"><i class="fa-solid fa-server"></i></button>
+                            <button onclick="triggerDownload('${linkData.realms}', '${h.versionName}', '${h.addonId || "heraclaus-suite"}', ${Number(h.id) || 0})" class="btn btn-sm btn-outline" title="${t('Download Realms', 'Unduh Realms')}" style="padding: 0 0.5rem;"><i class="fa-solid fa-cube"></i></button>
+                            <button onclick="triggerDownload('${linkData.bds}', '${h.versionName}', '${h.addonId || "heraclaus-suite"}', ${Number(h.id) || 0})" class="btn btn-sm btn-outline" style="color: var(--accent-success); border-color: rgba(16, 185, 129, 0.3);" title="${t('Download BDS', 'Unduh Server BDS')}" style="padding: 0 0.5rem;"><i class="fa-solid fa-server"></i></button>
                         </div>
                     </td>
                 </tr>`;
@@ -3936,53 +3966,107 @@
             viewInvoice(index);
         }
 
+        function serverStatusBadge(server) {
+            const state = String(server.status || "PENDING").toUpperCase();
+            if (state === "ONLINE") return `<span class="badge success"><i class="fa-solid fa-circle" style="font-size:.45rem;"></i> ${t("ONLINE", "AKTIF")}</span>`;
+            if (state === "OFFLINE") return `<span class="badge" style="background:rgba(244,63,94,.14);color:#fda4af;border-color:rgba(244,63,94,.25);"><i class="fa-solid fa-circle" style="font-size:.45rem;"></i> ${t("OFFLINE", "OFFLINE")}</span>`;
+            if (state === "ERROR") return `<span class="badge" style="background:rgba(245,158,11,.13);color:#fcd34d;border-color:rgba(245,158,11,.25);">${t("Status check failed", "Pengecekan status gagal")}</span>`;
+            return `<span class="badge">${t("Checking", "Memeriksa")}</span>`;
+        }
+
+        function serverStatusDetails(server) {
+            const players = Number.isFinite(Number(server.playersOnline)) && server.playersOnline !== null
+                ? `${Number(server.playersOnline)} / ${Number(server.playersMax || 0)}` : t("Player data unavailable", "Data pemain tidak tersedia");
+            const version = server.version ? ` · ${t("Version", "Versi")}: ${escapeUserContent(server.version)}` : "";
+            const checked = server.statusCheckedAt ? new Date(server.statusCheckedAt).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'id-ID') : t("Not checked yet", "Belum diperiksa");
+            return `<div style="display:flex;gap:.55rem;flex-wrap:wrap;font-size:.76rem;color:var(--text-muted);"><span><i class="fa-solid fa-users"></i> ${t("Players", "Pemain")}: ${players}</span><span>${version}</span><span><i class="fa-regular fa-clock"></i> ${t("Checked", "Dicek")}: ${escapeUserContent(checked)}</span></div>`;
+        }
+
         function fetchMemberServers() {
-            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "get_servers" }) })
-                .then(res => res.json()).then(data => {
-                    if (data.status === "success") {
-                        const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-                        if (session.role === 'user') renderUserServers(data.servers, session.email);
-                        if (session.role === 'admin') renderAdminServers(data.servers);
-                    }
-                });
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+            if (!session || !session.role) return Promise.resolve(null);
+            const payload = { action: "get_servers", role: session.role };
+            if (session.role === 'user') payload.memberToken = session.memberToken;
+            if (session.role === 'admin') payload.adminToken = session.adminToken;
+            return HeraStore.apiPost(payload).then(data => {
+                if (data.status !== "success") throw new Error(data.message || "Could not load servers");
+                if (session.role === 'user') renderUserServers(data.servers || [], session.email);
+                if (session.role === 'admin') { renderAdminServers(data.servers || []); filterAdminServers(); }
+                return data.servers || [];
+            }).catch(error => { showToast(error.message || String(error), true); return null; });
         }
 
         function renderUserServers(servers, email) {
             const list = document.getElementById("user-server-list");
+            if (!list) return;
             list.innerHTML = "";
-            const myServers = servers.filter(s => s.ownerEmail === email);
+            const myServers = (servers || []).filter(server => !email || String(server.ownerEmail || "").toLowerCase() === String(email).toLowerCase());
             if (myServers.length === 0) {
-                list.innerHTML = `<div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;">${t("You haven't registered any servers yet.", "Anda belum pernah mendaftarkan server apapun.")}</div>`;
+                list.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:.85rem;">${t("You haven't registered any servers yet.", "Anda belum pernah mendaftarkan server apapun.")}</div>`;
                 return;
             }
-            myServers.forEach(s => {
+            myServers.forEach(server => {
+                const address = `${server.ip}:${server.port || '19132'}`;
                 list.innerHTML += `
-                <div class="list-item" style="flex-direction: column; align-items: stretch; gap: 0.5rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <h4 style="color:#fff; font-size:1.05rem; font-family: 'Outfit'; margin:0;">${escapeUserContent(s.name)}</h4>
-                        <button onclick="deleteMemberServer('${s.id}')" class="btn-icon danger" style="width: 2rem; height: 2rem;" title="Hapus Data"><i class="fa-solid fa-trash-can" style="font-size: 0.8rem;"></i></button>
+                <div class="list-item" style="flex-direction:column;align-items:stretch;gap:.55rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;">
+                        <h4 style="color:#fff;font-size:1.05rem;font-family:'Outfit';margin:0;">${escapeUserContent(server.name)}</h4>
+                        <div style="display:flex;align-items:center;gap:.5rem;">${serverStatusBadge(server)}
+                        <button onclick="deleteMemberServer('${escapeUserContent(server.id)}')" class="btn-icon danger" style="width:2rem;height:2rem;" title="${t('Delete server', 'Hapus server')}"><i class="fa-solid fa-trash-can" style="font-size:.8rem;"></i></button></div>
                     </div>
-                    <p style="color:var(--text-secondary); font-size:0.85rem; margin:0;">${escapeUserContent(s.ip)}:${escapeUserContent(s.port)}</p>
-                    <p style="color:var(--text-muted); font-size:0.8rem; margin:0; font-style:italic; display:inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeUserContent(s.desc)}</p>
+                    <p style="color:var(--text-secondary);font-size:.85rem;margin:0;overflow-wrap:anywhere;"><i class="fa-solid fa-signal"></i> ${escapeUserContent(address)} ${!server.isPortPublic ? `<span style="color:var(--text-muted);">(${t('port hidden from public listing', 'port disembunyikan dari direktori publik')})</span>` : ''}</p>
+                    <p style="color:var(--text-muted);font-size:.8rem;margin:0;">${escapeUserContent(server.desc)}</p>
+                    ${serverStatusDetails(server)}
                 </div>`;
             });
         }
 
-        function renderAdminServers(servers) {
+        window.adminServersData = [];
+        window.filterAdminServers = function () {
+            const selector = document.getElementById("admin-server-filter");
+            const filter = selector ? selector.value : "ALL";
+            const rows = window.adminServersData || [];
+            const filtered = rows.filter(server => {
+                const status = String(server.status || "PENDING").toUpperCase();
+                if (filter === "PENDING") return status === "PENDING" || status === "ERROR";
+                return filter === "ALL" || status === filter;
+            });
+            renderAdminServers(filtered, true);
+        };
+
+        function renderAdminServers(servers, alreadyFiltered = false) {
             const list = document.getElementById("admin-server-list");
+            if (!list) return;
+            if (!alreadyFiltered) {
+                window.adminServersData = servers || [];
+                const all = window.adminServersData;
+                const count = (key) => all.filter(server => String(server.status || "PENDING").toUpperCase() === key).length;
+                const totalEl = document.getElementById("admin-server-total");
+                const onlineEl = document.getElementById("admin-server-online");
+                const offlineEl = document.getElementById("admin-server-offline");
+                const pendingEl = document.getElementById("admin-server-pending");
+                if (totalEl) totalEl.textContent = all.length;
+                if (onlineEl) onlineEl.textContent = count("ONLINE");
+                if (offlineEl) offlineEl.textContent = count("OFFLINE");
+                if (pendingEl) pendingEl.textContent = count("PENDING") + count("ERROR");
+            }
             list.innerHTML = "";
-            if (servers.length === 0) {
-                list.innerHTML = `<div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;">${t("No community servers registered yet.", "Belum ada server komunitas yang terdaftar.")}</div>`;
+            if (!servers || servers.length === 0) {
+                list.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:.85rem;">${t("No community servers registered yet.", "Belum ada server komunitas yang terdaftar.")}</div>`;
                 return;
             }
-            servers.forEach(s => {
+            servers.forEach(server => {
                 list.innerHTML += `
-                <div class="list-item" style="flex-direction: column; align-items: stretch; gap: 0.5rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <h4 style="color:#fff; font-size:1.05rem; font-family: 'Outfit'; margin:0;">${escapeUserContent(s.name)} <span style="font-size: 0.7rem; color: var(--accent-primary); background: rgba(139, 92, 246, 0.1); padding: 0.2rem 0.4rem; border-radius: 4px; font-family: 'Inter'; margin-left: 0.5rem;">By ${escapeUserContent(s.ownerGamertag)}</span></h4>
-                        <button onclick="deleteMemberServer('${s.id}')" class="btn-icon danger" style="width: 2rem; height: 2rem;"><i class="fa-solid fa-trash-can" style="font-size: 0.8rem;"></i></button>
+                <div class="list-item" style="flex-direction:column;align-items:stretch;gap:.55rem;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;">
+                        <h4 style="color:#fff;font-size:1.05rem;font-family:'Outfit';margin:0;">${escapeUserContent(server.name)} <span style="font-size:.7rem;color:var(--accent-primary);background:rgba(139,92,246,.1);padding:.2rem .4rem;border-radius:4px;font-family:'Inter';margin-left:.5rem;">${t('By', 'Oleh')} ${escapeUserContent(server.ownerGamertag)}</span></h4>
+                        <div style="display:flex;align-items:center;gap:.5rem;">${serverStatusBadge(server)}
+                        <button onclick="deleteMemberServer('${escapeUserContent(server.id)}')" class="btn-icon danger" style="width:2rem;height:2rem;" title="${t('Delete server', 'Hapus server')}"><i class="fa-solid fa-trash-can" style="font-size:.8rem;"></i></button></div>
                     </div>
-                    <p style="color:var(--text-secondary); font-size:0.85rem; margin:0;">${escapeUserContent(s.ip)}:${escapeUserContent(s.port)}</p>
+                    <p style="color:var(--text-secondary);font-size:.85rem;margin:0;overflow-wrap:anywhere;">${escapeUserContent(server.ip)}:${escapeUserContent(server.port || '19132')}</p>
+                    <p style="color:var(--text-muted);font-size:.8rem;margin:0;">${escapeUserContent(server.desc)}</p>
+                    ${serverStatusDetails(server)}
+                    ${server.statusError ? `<small style="color:#fbbf24;">${escapeUserContent(server.statusError)}</small>` : ''}
                 </div>`;
             });
         }
@@ -3998,8 +4082,7 @@
                 .then(res => res.json()).then(data => {
                     if (data.status === "success") {
                         showToast(t("Server deleted successfully.", "Server berhasil dihapus dari sistem."));
-                        if (session.role === 'user') renderUserServers(data.servers, session.email);
-                        if (session.role === 'admin') renderAdminServers(data.servers);
+                        fetchMemberServers();
                     } else { handleMemberAccessError(data.message); }
                 });
         }
@@ -4243,17 +4326,20 @@
             const totalEl = document.getElementById('admin-account-total');
             const freeEl = document.getElementById('admin-account-free');
             const licensedEl = document.getElementById('admin-account-licensed');
+            const suspendedEl = document.getElementById('admin-account-suspended');
             if (totalEl) totalEl.textContent = allRows.length;
-            if (freeEl) freeEl.textContent = allRows.filter(m => !m.isLicensed).length;
-            if (licensedEl) licensedEl.textContent = allRows.filter(m => !!m.isLicensed).length;
+            if (freeEl) freeEl.textContent = allRows.filter(m => m.status === 'APPROVED' && !m.isLicensed).length;
+            if (licensedEl) licensedEl.textContent = allRows.filter(m => m.status === 'APPROVED' && !!m.isLicensed).length;
+            if (suspendedEl) suspendedEl.textContent = allRows.filter(m => m.status === 'SUSPENDED').length;
             const tbody = document.querySelector("#admin-members-table tbody"); tbody.innerHTML = "";
             if (!members || members.length === 0) return tbody.innerHTML = `<tr><td colspan='4' style='text-align:center; padding: 2rem;'><span style='color: var(--text-muted); font-size: 0.85rem;'>${t("No members found in database.", "Tidak ada anggota klien di dalam basis data.")}</span></td></tr>`;
 
             members.forEach((m) => {
                 const index = allRows.indexOf(m);
                 let statusBadge = '';
-                if (m.status === 'APPROVED') statusBadge = `<span class="badge success">ACTIVE</span>`;
-                else if (m.status === 'PENDING') statusBadge = `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.25);">PENDING</span>`;
+                if (m.status === 'APPROVED') statusBadge = `<span class="badge success">${t('ACTIVE', 'AKTIF')}</span>`;
+                else if (m.status === 'PENDING') statusBadge = `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.25);">${t('PENDING', 'MENUNGGU')}</span>`;
+                else if (m.status === 'SUSPENDED') statusBadge = `<span class="badge" style="background:rgba(244,63,94,.15);color:#fda4af;border-color:rgba(244,63,94,.3);">${t('SUSPENDED', 'DISUSPEND')}</span>`;
                 else statusBadge = `<span class="badge" style="background: rgba(244, 63, 94, 0.15); color: #fda4af; border-color: rgba(244, 63, 94, 0.25);">${escapeUserContent(m.status)}</span>`;
 
                 let lastActiveStr = t("Never logged in", "Belum pernah login");
@@ -4303,7 +4389,7 @@
                             ${m.status === 'PENDING' ? `
                                 <button onclick="adminReviewPayment(${index}, 'APPROVED')" class="btn-icon" title="Approve payment" style="color:#10b981;border-color:rgba(16,185,129,.4);width:2rem;height:2rem;"><i class="fa-solid fa-check"></i></button>
                                 <button onclick="adminReviewPayment(${index}, 'REJECTED')" class="btn-icon danger" title="Reject payment" style="width:2rem;height:2rem;"><i class="fa-solid fa-xmark"></i></button>
-                            ` : `<button onclick="adminToggleMemberStatus(${m.row}, '${m.status}')" class="btn-icon" title="Activate/Suspend member" style="width:2rem;height:2rem;"><i class="fa-solid fa-power-off" style="font-size:.8rem;"></i></button>`}
+                            ` : `<button onclick="adminToggleMemberStatus(${m.row}, '${m.status}')" class="btn-icon" title="${m.status === 'SUSPENDED' ? t('Reactivate account', 'Aktifkan kembali akun') : t('Suspend account', 'Suspend akun')}" style="width:2rem;height:2rem;color:${m.status === 'SUSPENDED' ? '#34d399' : '#fda4af'};"><i class="fa-solid ${m.status === 'SUSPENDED' ? 'fa-user-check' : 'fa-user-slash'}" style="font-size:.8rem;"></i></button>`}
                             <button onclick="adminDeleteMember(${m.row})" class="btn-icon danger" title="Delete Member" style="width: 2rem; height: 2rem;"><i class="fa-solid fa-trash-can" style="font-size: 0.8rem;"></i></button>
                         </div>
                     </td>
@@ -4459,7 +4545,10 @@
         window.filterAdminMembers = function () {
             const filter = document.getElementById('admin-account-filter')?.value || 'ALL';
             const rows = window.adminMembersData || [];
-            const filtered = filter === 'ALL' ? rows : rows.filter(m => filter === 'LICENSED' ? !!m.isLicensed : !m.isLicensed);
+            const filtered = filter === 'ALL' ? rows
+                : filter === 'SUSPENDED' ? rows.filter(m => m.status === 'SUSPENDED')
+                : filter === 'LICENSED' ? rows.filter(m => m.status === 'APPROVED' && !!m.isLicensed)
+                : rows.filter(m => m.status === 'APPROVED' && !m.isLicensed);
             renderAdminMembers(filtered, true);
         };
 
@@ -4483,7 +4572,19 @@
             } catch (error) { showToast(error.message, true); }
         };
 
-        window.adminToggleMemberStatus = function (row, currentStatus) { const newStatus = currentStatus === 'APPROVED' ? 'SUSPENDED' : 'APPROVED'; if (!confirm(`Change member status to ${newStatus}?`)) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_toggle_member", adminToken: session.adminToken, targetRow: row, newStatus: newStatus }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast(`Member updated to ${newStatus}`); fetchAdminMembers(); } }); }
+        window.adminToggleMemberStatus = async function (row, currentStatus) {
+            const newStatus = currentStatus === 'SUSPENDED' ? 'APPROVED' : 'SUSPENDED';
+            const prompt = newStatus === 'SUSPENDED' ? t('Suspend this account?', 'Suspend akun ini?') : t('Reactivate this account?', 'Aktifkan kembali akun ini?');
+            if (!confirm(prompt)) return;
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+            if (!session || session.role !== 'admin') return;
+            try {
+                const data = await fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_toggle_member", adminToken: session.adminToken, targetRow: row, newStatus }) }).then(res => res.json());
+                if (data.status !== "success") throw new Error(data.message || t('Account status could not be updated.', 'Status akun gagal diperbarui.'));
+                showToast(newStatus === 'SUSPENDED' ? t('Account suspended.', 'Akun berhasil disuspend.') : t('Account reactivated.', 'Akun berhasil diaktifkan kembali.'));
+                await fetchAdminMembers();
+            } catch (error) { showToast(error.message || String(error), true); }
+        };
         window.adminDeleteMember = function (row) { if (!confirm("Warning: This will permanently delete this member's account and license! Proceed?")) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_member", adminToken: session.adminToken, targetRow: row }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast('Member deleted.'); fetchAdminMembers(); } }); }
 
         function switchTab(role, tabId, element) {
@@ -4512,12 +4613,12 @@
             if (role === 'admin' && tabId === 'database') { fetchAdminDatabase(); pollingInterval = setInterval(fetchAdminDatabase, 10000); }
         }
 
-        function triggerDownload(url, versionName) {
+        function triggerDownload(url, versionName, addonId = "heraclaus-suite", releaseId = 0) {
             const overlay = document.getElementById('download-overlay');
             const statusText = document.getElementById('dl-status-text');
             overlay.classList.add('show'); statusText.innerText = t("Connecting to secure server...", "Menghubungkan ke server rahasia...");
 
-            if (versionName) recordDownloadStat(versionName);
+            if (versionName) recordDownloadStat(versionName, addonId, releaseId);
 
             setTimeout(() => { statusText.innerText = t("Authenticating license key...", "Mengesahkan kunci lisensi game..."); }, 1500);
             setTimeout(() => { statusText.innerText = t("Requesting file from database...", "Meminta file paket dari database pusat..."); }, 3000);
@@ -4528,10 +4629,10 @@
             }, 4500);
         }
 
-        function recordDownloadStat(versionName) {
+        function recordDownloadStat(versionName, addonId = "heraclaus-suite", releaseId = 0) {
             const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
             if (!session || !versionName) return;
-            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "record_download", memberToken: session.memberToken, versionName: versionName }) });
+            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "record_download", memberToken: session.memberToken, versionName, addonId, releaseId }) });
         }
 
         function convertDriveLink(url) { const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/); return (match && match[1]) ? `https://drive.google.com/uc?export=download&confirm=t&id=${match[1]}` : url; }
@@ -4855,6 +4956,14 @@
                 const expiry = v.expires_at ? new Date(v.expires_at).toLocaleString(langEn ? "en-US" : "id-ID") : (langEn ? "No expiry" : "Tanpa kedaluwarsa");
                 const usage = Number(v.max_uses || 0) > 0 ? `${v.used_count || 0}/${v.max_uses}` : `${v.used_count || 0}/${langEn ? "Unlimited" : "Tanpa batas"}`;
                 const description = langEn ? (v.description_en || "") : (v.description_id || "");
+                const scopeIds = Array.isArray(v.addon_ids) ? v.addon_ids.map(String) : [];
+                const scopeNames = scopeIds.map(id => {
+                    const addon = adminCatalogCache.find(item => String(item.id) === id);
+                    return addon ? studioAddonText(addon, "title") : id;
+                });
+                const scopeLabel = String(v.scope_type || "ALL").toUpperCase() === "SPECIFIC"
+                    ? `${langEn ? "Selected addons" : "Addon tertentu"}: ${scopeNames.join(", ") || scopeIds.join(", ")}`
+                    : (langEn ? "All addons" : "Semua addon");
                 return `
                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.18);border-radius:10px;padding:12px 14px;">
                         <div style="min-width:0;flex:1;">
@@ -4865,6 +4974,7 @@
                                 <span class="studio-badge">USD: ${HeraStore.escapeHtml(usdLabel)}</span>
                             </div>
                             <div style="font-size:0.78rem;color:#94a3b8;margin-top:5px;">${HeraStore.escapeHtml(description)} ${description ? "·" : ""} Min IDR: ${HeraStore.escapeHtml(minIdr > 0 ? money(minIdr, "IDR") : "-")} · Min USD: ${HeraStore.escapeHtml(minUsd > 0 ? money(minUsd, "USD") : "-")} · ${langEn ? "Used" : "Terpakai"}: ${usage}</div>
+                            <div style="font-size:0.74rem;color:#a5b4fc;margin-top:3px;">${HeraStore.escapeHtml(scopeLabel)}</div>
                             <div style="font-size:0.74rem;color:#64748b;margin-top:2px;">${langEn ? "Expires" : "Kedaluwarsa"}: ${HeraStore.escapeHtml(expiry)}</div>
                         </div>
                         <button type="button" class="studio-btn danger" onclick="deleteAdminVoucher('${HeraStore.escapeHtml(v.code)}')" title="${langEn ? "Delete voucher" : "Hapus voucher"}"><i class="fa-solid fa-trash"></i></button>
@@ -4906,6 +5016,26 @@
             : t("Percentage discount for USD checkout. Use 0 to disable USD.", "Persentase diskon untuk checkout USD. Isi 0 untuk menonaktifkan USD.");
     }
     if (voucherTypeInput) voucherTypeInput.addEventListener("change", updateVoucherCurrencyLabels);
+    const voucherScopeInput = document.getElementById("v-scope-type");
+    const voucherAddonSelect = document.getElementById("v-addon-ids");
+    function refreshVoucherAddonOptions() {
+        if (!voucherAddonSelect) return;
+        const selected = new Set(Array.from(voucherAddonSelect.selectedOptions || []).map(option => option.value));
+        const currentLang = document.body.classList.contains("lang-en") ? "en" : "id";
+        voucherAddonSelect.innerHTML = (adminCatalogCache || []).filter(addon => addon && addon.id && addon.is_active !== false).map(addon => {
+            const title = studioAddonText(addon, "title") || addon.id;
+            return `<option value="${HeraStore.escapeHtml(addon.id)}" ${selected.has(String(addon.id)) ? "selected" : ""}>${HeraStore.escapeHtml(title)} · ${HeraStore.escapeHtml(addon.id)}</option>`;
+        }).join("");
+        if (!voucherAddonSelect.options.length) voucherAddonSelect.innerHTML = `<option disabled>${currentLang === "en" ? "No addons loaded" : "Belum ada addon dimuat"}</option>`;
+    }
+    function updateVoucherScopeUi() {
+        const wrap = document.getElementById("v-specific-addon-wrap");
+        const specific = voucherScopeInput && voucherScopeInput.value === "SPECIFIC";
+        if (wrap) wrap.style.display = specific ? "block" : "none";
+        if (voucherAddonSelect) voucherAddonSelect.required = !!specific;
+    }
+    window.updateVoucherScopeUi = updateVoucherScopeUi;
+    if (voucherScopeInput) voucherScopeInput.addEventListener("change", updateVoucherScopeUi);
     if (admVoucherForm) {
         updateVoucherCurrencyLabels();
         admVoucherForm.addEventListener("submit", async function (e) {
@@ -4917,6 +5047,8 @@
                 adminToken: sess.adminToken,
                 voucher: {
                     code: document.getElementById("v-code").value.trim().toUpperCase(),
+                    scope_type: voucherScopeInput?.value || "ALL",
+                    addon_ids: voucherScopeInput?.value === "SPECIFIC" ? Array.from(voucherAddonSelect?.selectedOptions || []).map(option => option.value) : [],
                     discount_type: voucherTypeInput.value,
                     discount_value_idr: Number(document.getElementById("v-value-idr").value || 0),
                     discount_value_usd: Number(document.getElementById("v-value-usd").value || 0),
@@ -4933,6 +5065,9 @@
                 if (typeof showToast === "function") showToast(t("Voucher saved successfully!", "Voucher berhasil disimpan!"));
                 resetAdminContentForm(admVoucherForm);
                 document.getElementById("v-active").checked = true;
+                if (voucherScopeInput) voucherScopeInput.value = "ALL";
+                if (voucherAddonSelect) Array.from(voucherAddonSelect.options).forEach(option => option.selected = false);
+                updateVoucherScopeUi();
                 updateVoucherCurrencyLabels();
                 window.loadAdminVouchers();
             } else {
@@ -5027,6 +5162,8 @@
             const res = await HeraStore.apiPost({ action: "admin_get_addons", adminToken: sess.adminToken });
             if (res.status !== "success") return;
             adminCatalogCache = res.addons || [];
+            refreshVoucherAddonOptions();
+            updateVoucherScopeUi();
             const regularAddons = adminCatalogCache.filter(a => String(a.id) !== "heraclaus-suite");
             box.innerHTML = regularAddons.length
                 ? regularAddons.map(a => `

@@ -417,6 +417,10 @@
             'custom': () => t('Enterprise / Custom', 'Enterprise / Kustom')
         };
 
+        function escapeHtml(value) {
+            return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+        }
+
         function showToast(message, isError = false) {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -478,9 +482,11 @@
                 const catText = categoryLabels[item.category] ? categoryLabels[item.category]() : item.category;
 
                 let tagsHtml = '';
-                if(item.tags) {
-                    const tagArray = item.tags.split(',').map(tag => tag.trim());
-                    tagsHtml = tagArray.map(tag => `<span class="tag">${tag}</span>`).join('');
+                if (item.tags) {
+                    const tagArray = Array.isArray(item.tags)
+                        ? item.tags.map(tag => String(tag).trim()).filter(Boolean)
+                        : String(item.tags).split(',').map(tag => tag.trim()).filter(Boolean);
+                    tagsHtml = tagArray.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('');
                 }
 
                 grid.innerHTML += `
@@ -634,7 +640,7 @@
                     titleId: document.getElementById('p-title-id').value.trim(),
                     descEn: document.getElementById('p-desc-en').value.trim(),
                     descId: document.getElementById('p-desc-id').value.trim(),
-                    tags: document.getElementById('p-tags').value.trim()
+                    tags: document.getElementById('p-tags').value.split(',').map(tag => tag.trim()).filter(Boolean)
                 }
             };
 
@@ -684,7 +690,7 @@
             document.getElementById('ep-title-id').value = project.titleId || "";
             document.getElementById('ep-desc-en').value = project.descEn || "";
             document.getElementById('ep-desc-id').value = project.descId || "";
-            document.getElementById('ep-tags').value = project.tags || "";
+            document.getElementById('ep-tags').value = Array.isArray(project.tags) ? project.tags.join(', ') : String(project.tags || "");
 
             openModal('edit-project-modal');
         }
@@ -710,7 +716,7 @@
                     titleId: document.getElementById('ep-title-id').value.trim(),
                     descEn: document.getElementById('ep-desc-en').value.trim(),
                     descId: document.getElementById('ep-desc-id').value.trim(),
-                    tags: document.getElementById('ep-tags').value.trim()
+                    tags: document.getElementById('ep-tags').value.split(',').map(tag => tag.trim()).filter(Boolean)
                 }
             };
 
