@@ -155,3 +155,10 @@ The public catalog opens a detail popup when any non-action area of an addon car
 HTML is sanitized on the Supabase Edge Function before it is stored and sanitized again before it is rendered in the browser. Scripts, event-handler attributes, embedded frames, and unsafe URL schemes are not allowed. Existing plain-text descriptions and changelog notes remain supported and display as formatted paragraphs/lists.
 
 **No new SQL migration is required** for this update because the existing bilingual summary, description, and release-note columns can store HTML. Publish the updated static website and deploy the updated `supabase/functions/api` Edge Function so server-side sanitization is active.
+
+
+## Free/Licensed Accounts, Global Visitor Statistics & Removal of Demo Records
+
+Run `supabase/migrations/20261219_account_management_global_visitor_stats.sql` one time after the earlier migrations. It changes the default tier for new accounts to `FREE`, changes unknown country default to `ZZ`, creates a server-only all-record visitor aggregation function, and hides only known original seeded demo addon records. It preserves member records, purchased items, releases, and the existing `heraclaus-suite` product.
+
+After running it, deploy the updated `supabase/functions/api` Edge Function and upload the website files. No saved SQL Editor queries need to be retained once the migration files are safely stored in the project; do not delete rows from Supabase migration history.

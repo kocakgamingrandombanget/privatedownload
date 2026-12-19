@@ -6,136 +6,8 @@
     const MEMBER_TOKEN_KEY = "hera_member_token";
     const MEMBER_PROFILE_KEY = "hera_member_profile";
 
-    const DEFAULT_ADDONS = [
-        {
-            id: "heraclaus-suite",
-            slug: "heraclaus-suite",
-            title: "Heraclaus Admin Suite Pro",
-            subtitle: "Sistem administrasi, moderasi, dan keamanan server Bedrock all-in-one.",
-            description: "Addon flagship dengan proteksi anti-cheat ringan, manajemen pemain, log aktivitas, sistem whitelist, serta pembaruan versi berkelanjutan. Pemilik akun Suite lama otomatis memiliki addon ini di Library.",
-            category: "Suite",
-            addon_type: "PAID",
-            price_idr: 75000,
-            discount_price_idr: 59000,
-            price_usd: 5.0,
-            version: "v4.0",
-            mc_version: "1.21+",
-            image_url: "https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80",
-            banner_url: "https://images.unsplash.com/photo-1614850523459-c254e0100a24?auto=format&fit=crop&w=1600&q=80",
-            download_url: "client.html",
-            tags: ["Flagship", "Anti-Cheat", "Auto Update", "Lifetime Update"],
-            is_featured: true,
-            is_suite_legacy: true,
-            is_active: true,
-            downloads_count: 1240
-        },
-        {
-            id: "hera-essential-hud",
-            slug: "hera-essential-hud",
-            title: "Hera Minimalist HUD",
-            subtitle: "Tampilan koordinat, FPS, arah mata angin, dan status armor super ringan.",
-            description: "Add-on UI bersih tanpa mengganggu layar permainan. Mendukung mode survival dan multiplayer realms dengan konsumsi performa sangat rendah.",
-            category: "UI",
-            addon_type: "FREE",
-            price_idr: 0,
-            price_usd: 0,
-            version: "v1.3",
-            mc_version: "1.21+",
-            image_url: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=900&q=80",
-            banner_url: "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1600&q=80",
-            download_url: "changelog.html",
-            tags: ["Gratis", "UI Clean", "Ringan", "Multiplayer"],
-            is_featured: true,
-            is_suite_legacy: false,
-            is_active: true,
-            downloads_count: 890
-        },
-        {
-            id: "hera-world-backup",
-            slug: "hera-world-backup",
-            title: "Hera Region Guard",
-            subtitle: "Proteksi lahan dan klaim wilayah untuk server komunitas Bedrock.",
-            description: "Beri pemain kebebasan melindungi base mereka dari griefing. Dilengkapi sistem batas blok, trusted member, dan notifikasi batas wilayah otomatis.",
-            category: "Gameplay",
-            addon_type: "PAID",
-            price_idr: 35000,
-            discount_price_idr: 25000,
-            price_usd: 2.5,
-            version: "v2.1",
-            mc_version: "1.21+",
-            image_url: "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&w=900&q=80",
-            banner_url: "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1600&q=80",
-            download_url: "client.html",
-            tags: ["Proteksi", "SMP", "Claim Land"],
-            is_featured: true,
-            is_suite_legacy: false,
-            is_active: true,
-            downloads_count: 430
-        },
-        {
-            id: "hera-dynamic-torch",
-            slug: "hera-dynamic-torch",
-            title: "Hera Soft Glow Pack",
-            subtitle: "Pencahayaan halus dan partikel atmosferik untuk eksplorasi gua.",
-            description: "Addon visual ringan yang membuat obor, lentera, dan lava terlihat lebih hangat tanpa menurunkan FPS di perangkat mobile.",
-            category: "Visual",
-            addon_type: "FREE",
-            price_idr: 0,
-            price_usd: 0,
-            version: "v1.0",
-            mc_version: "1.20.80+",
-            image_url: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80",
-            banner_url: "",
-            download_url: "changelog.html",
-            tags: ["Gratis", "Visual", "Mobile Friendly"],
-            is_featured: false,
-            is_suite_legacy: false,
-            is_active: true,
-            downloads_count: 615
-        },
-        {
-            id: "hera-economy-core",
-            slug: "hera-economy-core",
-            title: "Hera Economy & Shop Core",
-            subtitle: "Sistem mata uang, toko UI, lelang, dan transfer antar pemain.",
-            description: "Solusi lengkap ekonomi untuk server SMP dan Realm. Sudah terintegrasi dengan form UI rapi dan proteksi duplikasi item.",
-            category: "Utility",
-            addon_type: "PAID",
-            price_idr: 50000,
-            price_usd: 3.5,
-            version: "v1.5",
-            mc_version: "1.21+",
-            image_url: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=900&q=80",
-            banner_url: "",
-            download_url: "client.html",
-            tags: ["Economy", "Shop UI", "SMP Ready"],
-            is_featured: false,
-            is_suite_legacy: false,
-            is_active: true,
-            downloads_count: 275
-        },
-        {
-            id: "hera-quick-waypoints",
-            slug: "hera-quick-waypoints",
-            title: "Hera Quick Waypoints",
-            subtitle: "Simpan koordinat penting dan navigasi cepat dalam game.",
-            description: "Tambah waypoint rumah, portal, atau dungeon tanpa perlu mencatat manual di luar game. Gratis untuk semua akun Heraclaus.",
-            category: "Utility",
-            addon_type: "FREE",
-            price_idr: 0,
-            price_usd: 0,
-            version: "v1.2",
-            mc_version: "1.21+",
-            image_url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=900&q=80",
-            banner_url: "",
-            download_url: "changelog.html",
-            tags: ["Gratis", "Navigasi", "Survival"],
-            is_featured: false,
-            is_suite_legacy: false,
-            is_active: true,
-            downloads_count: 512
-        }
-    ];
+    // Catalog data must come from Supabase. No demo or fallback products are rendered.
+    const DEFAULT_ADDONS = [];
 
     const COUNTRY_NAMES = {
         ID: "Indonesia",
@@ -201,14 +73,21 @@
     }
 
     function countryFlag(code) {
-        const cc = String(code || "ID").toUpperCase();
-        if (!/^[A-Z]{2}$/.test(cc)) return "🌐";
+        const cc = String(code || "ZZ").toUpperCase();
+        if (cc === "ZZ" || cc === "XX" || !/^[A-Z]{2}$/.test(cc)) return "🌐";
         return String.fromCodePoint(...cc.split("").map((c) => 127397 + c.charCodeAt(0)));
     }
 
     function countryName(code) {
-        const cc = String(code || "ID").toUpperCase();
-        return COUNTRY_NAMES[cc] || cc;
+        const cc = String(code || "ZZ").toUpperCase();
+        if (cc === "ZZ" || cc === "XX") return tr("Tidak diketahui", "Unknown");
+        if (COUNTRY_NAMES[cc]) return COUNTRY_NAMES[cc];
+        try {
+            const displayNames = new Intl.DisplayNames([getLang() === "en" ? "en" : "id"], { type: "region" });
+            const localized = displayNames.of(cc);
+            if (localized && localized !== cc) return localized;
+        } catch {}
+        return cc;
     }
 
     function getEffectivePrice(addon) {
@@ -219,6 +98,28 @@
             return { final: disc, original: orig, hasDiscount: true, percent: pct };
         }
         return { final: orig, original: orig, hasDiscount: false, percent: 0 };
+    }
+
+    function getDisplayCurrency() { return getLang() === "en" ? "USD" : "IDR"; }
+
+    function isFreeAddon(addon) {
+        return String(addon && addon.addon_type || "").toUpperCase() === "FREE";
+    }
+
+    function getAddonPriceAmount(addon, currency = getDisplayCurrency()) {
+        if (!addon || isFreeAddon(addon)) return 0;
+        if (String(currency).toUpperCase() === "USD") return Math.max(0, Number(addon.price_usd || 0));
+        return getEffectivePrice(addon).final;
+    }
+
+    function formatAddonPrice(addon, currency = getDisplayCurrency()) {
+        if (isFreeAddon(addon)) return tr("Gratis", "Free");
+        if (String(currency).toUpperCase() === "USD") {
+            const amount = Math.max(0, Number(addon && addon.price_usd || 0));
+            return amount > 0 ? formatUsd(amount) : tr("Harga USD belum tersedia", "USD price unavailable");
+        }
+        const price = getEffectivePrice(addon || {});
+        return price.final > 0 ? formatIdr(price.final) : tr("Harga belum tersedia", "Price unavailable");
     }
 
     function escapeHtml(value) {
@@ -299,7 +200,7 @@
                 return {
                     gamertag: legacy.gamertag,
                     email: legacy.email,
-                    accountTier: legacy.accountTier || "SUITE",
+                    accountTier: legacy.accountTier || "FREE",
                     ownedAddonIds: legacy.ownedAddonIds || []
                 };
             }
@@ -359,6 +260,10 @@
         formatIdr,
         formatUsd,
         getEffectivePrice,
+        getDisplayCurrency,
+        isFreeAddon,
+        getAddonPriceAmount,
+        formatAddonPrice,
         countryFlag,
         countryName,
         escapeHtml,

@@ -116,6 +116,13 @@
             position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
             filter: brightness(0.74) saturate(1.12) contrast(1.04);
         }
+        .slide-bg-empty, .card-thumb-empty {
+            display:block; width:100%; height:100%;
+            background: radial-gradient(ellipse at 25% 20%, rgba(99,102,241,.36), transparent 48%),
+                        linear-gradient(135deg, #111827 0%, #0b1220 55%, #172554 100%);
+        }
+        .carousel-empty { min-height:390px; display:grid; place-items:center; padding:2rem; color:var(--muted); text-align:center; }
+        .card-thumb-empty { min-height:100%; }
         .slide-overlay {
             position: absolute; inset: 0;
             /* Keep the artwork visible; concentrate the text contrast on the left and bottom. */
@@ -339,6 +346,7 @@
         .country-row { display: flex; flex-direction: column; gap: 6px; }
         .country-top { display: flex; justify-content: space-between; font-size: 0.88rem; }
         .country-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+        .country-flag-emoji { display:inline-flex; align-items:center; justify-content:center; width:1.45rem; min-width:1.45rem; font-size:1.05rem; line-height:1; }
         .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
         .bar-fill {
             height: 100%; border-radius: 999px;
@@ -639,31 +647,25 @@
 <div class="metric-card">
 <div class="metric-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;"><i class="fa-solid fa-box-open"></i></div>
 <div>
-<div class="metric-val" id="statAddons">6</div>
-<div class="metric-lbl">Addon Aktif</div>
+<div class="metric-val" id="statAddons">0</div>
+<div class="metric-lbl"><span class="lang-en">Active Addons</span><span class="lang-id">Addon Aktif</span></div>
 </div>
 </div>
 <div class="metric-card">
 <div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i class="fa-solid fa-download"></i></div>
 <div>
-<div class="metric-val" id="statDownloads">140K+</div>
-<div class="metric-lbl">Total Klaim &amp; Unduhan</div>
+<div class="metric-val" id="statDownloads">0</div>
+<div class="metric-lbl"><span class="lang-en">Total Claims &amp; Downloads</span><span class="lang-id">Total Klaim &amp; Unduhan</span></div>
 </div>
 </div>
 <div class="metric-card">
 <div class="metric-icon" style="background:rgba(56,189,248,0.16); color:#7dd3fc;"><i class="fa-solid fa-users"></i></div>
 <div>
-<div class="metric-val" id="statMembers">0</div>
-<div class="metric-lbl">Member Terdaftar</div>
+<div class="metric-val" id="statMembers">—</div>
+<div class="metric-lbl"><span class="lang-en">Registered Members</span><span class="lang-id">Member Terdaftar</span></div>
 </div>
 </div>
-<div class="metric-card">
-<div class="metric-icon" style="background:rgba(245,158,11,0.16); color:#fcd34d;"><i class="fa-solid fa-shield-halved"></i></div>
-<div>
-<div class="metric-val">100%</div>
-<div class="metric-lbl">Aman &amp; Update Berkala</div>
-</div>
-</div>
+
 </section>
 <!-- Katalog Addon -->
 <section class="section" id="katalog" style="padding-top:10px;">
@@ -727,20 +729,20 @@
 <section class="section" id="statistik">
 <div class="split-grid">
 <div class="panel">
-<h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i> Statistik Kunjungan &amp; Asal Negara</h3>
-<p class="panel-sub">Ringkasan trafik kunjungan dan sebaran komunitas Heraclaus Studio secara langsung.</p>
+<h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i><span class="lang-en">Visitor Traffic &amp; Countries</span><span class="lang-id">Statistik Kunjungan &amp; Asal Negara</span></h3>
+<p class="panel-sub"><span class="lang-en">Live overview of total visits and the geographic distribution of Heraclaus Studio visitors.</span><span class="lang-id">Ringkasan trafik kunjungan dan sebaran geografis pengunjung Heraclaus Studio.</span></p>
 <div class="visit-kpis">
 <div class="mini-kpi">
 <strong id="visitTotal">0</strong>
-<span>Total Kunjungan</span>
+<span class="lang-en">Total Visits</span><span class="lang-id">Total Kunjungan</span>
 </div>
 <div class="mini-kpi">
 <strong id="visitUnique">0</strong>
-<span>Pengunjung Unik</span>
+<span class="lang-en">Unique Visitors</span><span class="lang-id">Pengunjung Unik</span>
 </div>
 <div class="mini-kpi">
 <strong id="visitToday">0</strong>
-<span>Hari Ini</span>
+<span class="lang-en">Today</span><span class="lang-id">Hari Ini</span>
 </div>
 </div>
 <div class="stats-visual-grid">
@@ -1089,24 +1091,32 @@
         });
 
         function renderCarousel() {
-            featuredSlides = allAddons.filter(a => a.is_featured);
-            if (!featuredSlides.length) featuredSlides = allAddons.slice(0, 3);
+            const suite = allAddons.find(a => String(a.id) === "heraclaus-suite");
+            const featured = allAddons.filter(a => a.is_featured && String(a.id) !== "heraclaus-suite");
+            featuredSlides = suite ? [suite, ...featured] : featured;
             const slidesEl = $("carouselSlides");
             const dotsEl = $("carouselDots");
+            if (!featuredSlides.length) {
+                slidesEl.innerHTML = `<div class="carousel-empty">${indexT("No featured addons are available yet.", "Belum ada addon unggulan yang tersedia.")}</div>`;
+                dotsEl.innerHTML = "";
+                if (slideTimer) clearInterval(slideTimer);
+                return;
+            }
 
             slidesEl.innerHTML = featuredSlides.map((a, idx) => {
-                const bg = a.banner_url || a.image_url || "https://images.unsplash.com/photo-1614850523459-c254e0100a24?auto=format&fit=crop&w=1600&q=80";
-                const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
-                const pr = HeraStore.getEffectivePrice(a);
+                // Use the same product thumbnail as the Library card first.
+                const bg = a.image_url || "";
+                const isFree = HeraStore.isFreeAddon(a);
+                const priceLabel = HeraStore.formatAddonPrice(a);
                 const isOwned = ownedIds.has(String(a.id));
                 return `
                     <div class="slide ${idx === 0 ? "active" : ""}">
-                        <img class="slide-bg" src="${HeraStore.escapeHtml(bg)}" alt="${HeraStore.escapeHtml(addonText(a, "title"))}">
+                        ${bg ? `<img class="slide-bg" src="${HeraStore.escapeHtml(bg)}" alt="${HeraStore.escapeHtml(addonText(a, "title"))}">` : `<div class="slide-bg slide-bg-empty" aria-hidden="true"></div>`}
                         <div class="slide-overlay"></div>
                         <div class="slide-content">
                             <div class="slide-badges">
                                 <span class="pill"><i class="fa-solid fa-star"></i> ${indexT("Featured", "Unggulan")}</span>
-                                <span class="pill ${isFree ? "free" : "paid"}">${isFree ? indexT("FREE", "GRATIS") : HeraStore.formatIdr(a.price_idr)}</span>
+                                <span class="pill ${isFree ? "free" : "paid"}">${priceLabel}</span>
                                 <span class="pill" style="background:rgba(15,23,42,0.7); border-color:rgba(255,255,255,0.2); color:#e2e8f0;">MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                             </div>
                             <h1>${HeraStore.escapeHtml(addonText(a, "title"))}</h1>
@@ -1148,8 +1158,8 @@
             const q = $("searchInput").value.trim().toLowerCase();
             const sort = $("sortSelect").value;
             let list = allAddons.filter(a => {
-                if (filterType === "FREE" && a.addon_type !== "FREE" && Number(a.price_idr) > 0) return false;
-                if (filterType === "PAID" && (a.addon_type === "FREE" || Number(a.price_idr) <= 0)) return false;
+                if (filterType === "FREE" && !HeraStore.isFreeAddon(a)) return false;
+                if (filterType === "PAID" && HeraStore.isFreeAddon(a)) return false;
                 if (filterCat !== "ALL" && String(a.category).toLowerCase() !== filterCat.toLowerCase()) return false;
                 if (q) {
                     const hay = [a.title, a.title_en, a.title_id, a.subtitle, a.subtitle_en, a.subtitle_id,
@@ -1166,8 +1176,8 @@
             if (clearSearchBtn) clearSearchBtn.classList.toggle("visible", Boolean(q));
 
             if (sort === "popular") list.sort((a, b) => Number(b.downloads_count || 0) - Number(a.downloads_count || 0));
-            else if (sort === "price_asc") list.sort((a, b) => Number(a.price_idr || 0) - Number(b.price_idr || 0));
-            else if (sort === "price_desc") list.sort((a, b) => Number(b.price_idr || 0) - Number(a.price_idr || 0));
+            else if (sort === "price_asc") list.sort((a, b) => HeraStore.getAddonPriceAmount(a) - HeraStore.getAddonPriceAmount(b));
+            else if (sort === "price_desc") list.sort((a, b) => HeraStore.getAddonPriceAmount(b) - HeraStore.getAddonPriceAmount(a));
             else list.sort((a, b) => (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0));
 
             const grid = $("addonGrid");
@@ -1178,12 +1188,13 @@
 
             const cart = HeraStore.getCart();
             grid.innerHTML = list.map(a => {
-                const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
+                const isFree = HeraStore.isFreeAddon(a);
+                const priceLabel = HeraStore.formatAddonPrice(a);
                 const pr = HeraStore.getEffectivePrice(a);
                 const isOwned = ownedIds.has(String(a.id));
                 const isPending = pendingIds.has(String(a.id));
                 const inCart = cart.includes(a.id);
-                const img = a.image_url || "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=900&q=80";
+                const img = a.image_url || "";
 
                 let actionBtns = "";
                 if (isOwned) {
@@ -1204,7 +1215,7 @@
                 return `
                     <article class="addon-card" data-addon-id="${HeraStore.escapeHtml(a.id)}" tabindex="0" role="group" aria-label="${HeraStore.escapeHtml(addonText(a, "title"))} — ${indexT("View addon details", "Lihat detail addon")}" title="${indexT("Click to view addon details", "Klik untuk melihat detail addon")}">
                         <div class="card-thumb">
-                            <img src="${HeraStore.escapeHtml(img)}" alt="${HeraStore.escapeHtml(addonText(a, "title"))}" loading="lazy">
+                            ${img ? `<img src="${HeraStore.escapeHtml(img)}" alt="${HeraStore.escapeHtml(addonText(a, "title"))}" loading="lazy">` : `<div class="card-thumb-empty" aria-hidden="true"></div>`}
                             <div class="thumb-badges">
                                 <span class="badge badge-cat">${HeraStore.escapeHtml(addonCategoryText(a.category))}</span>
                                 ${isOwned
@@ -1224,7 +1235,7 @@
                                 <span><i class="fa-solid fa-download"></i>${Number(a.downloads_count || 0).toLocaleString("id-ID")}</span>
                             </div>
                             <div class="card-foot">
-                                <div class="price ${isFree ? "free" : ""}">${isFree ? indexT("Free", "Gratis") : (pr.hasDiscount ? `<span class="price-old">${HeraStore.formatIdr(pr.original)}</span>${HeraStore.formatIdr(pr.final)}` : HeraStore.formatIdr(pr.final))}</div>
+                                <div class="price ${isFree ? "free" : ""}">${priceLabel}</div>
                                 <div class="card-btns">${actionBtns}</div>
                             </div>
                         </div>
@@ -1243,19 +1254,21 @@
             const items = cart.map(id => allAddons.find(a => a.id === id)).filter(Boolean);
             if (!items.length) {
                 body.innerHTML = `<div class="empty-state" style="padding:36px 16px;"><i class="fa-solid fa-bag-shopping fa-2x" style="margin-bottom:8px; display:block;"></i>${indexT("Your cart is empty.", "Keranjang masih kosong.")}<br><small>${indexT("Choose premium addons to check out together.", "Pilih addon premium untuk checkout sekaligus.")}</small></div>`;
-                $("cartTotal").textContent = "Rp 0";
+                $("cartTotal").textContent = HeraStore.getDisplayCurrency() === "USD" ? "$0.00" : "Rp 0";
                 return;
             }
 
+            const currency = HeraStore.getDisplayCurrency();
             let total = 0;
             body.innerHTML = items.map(a => {
-                const pr = HeraStore.getEffectivePrice(a); total += pr.final;
+                const pr = HeraStore.getEffectivePrice(a);
+                const amount = HeraStore.getAddonPriceAmount(a, currency); total += amount;
                 return `
                     <div class="cart-item">
                         <img src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
                         <div class="cart-item-info">
                             <h4>${HeraStore.escapeHtml(addonText(a, "title"))}</h4>
-                            <span>${pr.hasDiscount ? `<s style="opacity:0.6;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : ""}${HeraStore.formatIdr(pr.final)}</span>
+                            <span>${currency === "USD" ? HeraStore.formatAddonPrice(a, "USD") : (pr.hasDiscount ? `<s style="opacity:0.6;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : "") + HeraStore.formatIdr(amount)}</span>
                         </div>
                         <button class="btn-icon" style="width:32px;height:32px;" onclick="toggleCartItem('${HeraStore.escapeHtml(a.id)}')" aria-label="${indexT("Remove", "Hapus")}">
                             <i class="fa-solid fa-trash-can" style="color:#fda4af; font-size:0.8rem;"></i>
@@ -1263,7 +1276,8 @@
                     </div>
                 `;
             }).join("");
-            $("cartTotal").textContent = HeraStore.formatIdr(total);
+            const missingDisplayPrice = currency === "USD" && items.some(a => !HeraStore.isFreeAddon(a) && Number(a.price_usd || 0) <= 0);
+            $("cartTotal").textContent = missingDisplayPrice ? indexT("USD price unavailable", "Harga USD belum tersedia") : (currency === "USD" ? HeraStore.formatUsd(total) : HeraStore.formatIdr(total));
         }
 
         function toggleCartItem(id) {
@@ -1334,9 +1348,10 @@
         function openDetail(id, triggerElement) {
             const a = allAddons.find(x => String(x.id) === String(id));
             if (!a) return;
-            const isFree = a.addon_type === "FREE" || Number(a.price_idr) <= 0;
+            const isFree = HeraStore.isFreeAddon(a);
+            const priceLabel = HeraStore.formatAddonPrice(a);
             const isOwned = ownedIds.has(String(a.id));
-            const cover = a.banner_url || a.image_url || "";
+            const cover = a.image_url || a.banner_url || "";
             const tags = Array.isArray(a.tags) ? a.tags : [];
             const summary = addonSummaryText(a);
             const description = addonDescriptionHtml(a);
@@ -1351,7 +1366,7 @@
                     <div class="modal-content">
                     <div class="addon-detail-meta">
                         <span class="pill">${HeraStore.escapeHtml(addonCategoryText(a.category))}</span>
-                        <span class="pill ${isFree ? "free" : "paid"}">${isFree ? indexT("FREE", "GRATIS") : HeraStore.formatIdr(a.price_idr)}</span>
+                        <span class="pill ${isFree ? "free" : "paid"}">${priceLabel}</span>
                         <span class="tag">${HeraStore.escapeHtml(a.version || "v1.0")} · MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                     </div>
                     <h2 id="detailModalTitle" class="addon-detail-title">${HeraStore.escapeHtml(addonText(a, "title"))}</h2>
@@ -1405,8 +1420,6 @@
             if (detailWasOpen) lastDetailTrigger = null;
         }
 
-        const CURSEFORGE_BASE_DOWNLOADS = 140000;
-
         function formatDownloads(n) {
             const total = Number(n || 0);
             if (total >= 1000000) return `${(total / 1000000).toFixed(1)}M+`;
@@ -1414,14 +1427,14 @@
             return total.toLocaleString(indexT("en-US", "id-ID"));
         }
 
+        let lastRenderedStats = null;
         function renderStats(stats) {
             if (!stats) return;
+            lastRenderedStats = stats;
             $("statAddons").textContent = stats.totalAddons ?? allAddons.length;
-            const dl = Math.max(CURSEFORGE_BASE_DOWNLOADS, Number(stats.totalDownloads || 0));
+            const dl = Math.max(0, Number(stats.totalDownloads || 0));
             $("statDownloads").textContent = formatDownloads(dl);
-            if (Number(stats.totalMembers || 0) > 0) {
-                $("statMembers").textContent = Number(stats.totalMembers).toLocaleString("id-ID");
-            }
+            $("statMembers").textContent = Number(stats.totalMembers || 0).toLocaleString(indexT("en-US", "id-ID"));
             $("visitTotal").textContent = Number(stats.totalVisits || 0).toLocaleString("id-ID");
             $("visitUnique").textContent = Number(stats.uniqueVisitors || 0).toLocaleString("id-ID");
             $("visitToday").textContent = Number(stats.todayVisits || 0).toLocaleString("id-ID");
@@ -1429,6 +1442,7 @@
             const countries = Array.isArray(stats.countries) ? stats.countries : [];
             const box = $("countryList");
             if (!countries.length) {
+                if (window._heraCountryChart) { window._heraCountryChart.destroy(); window._heraCountryChart = null; }
                 box.innerHTML = `<div style="color:var(--muted); font-size:0.86rem;">${indexT("No visit history has been recorded yet. Country data will appear automatically as visitors browse the site.", "Belum ada riwayat kunjungan yang tercatat. Data negara akan terisi otomatis saat pengunjung membuka halaman.")}</div>`;
                 return;
             }
@@ -1436,7 +1450,6 @@
             const maxCount = Math.max(...countries.map(c => c.count), 1);
             const totalC = countries.reduce((s, c) => s + Number(c.count || 0), 0) || 1;
             box.innerHTML = countries.map((c, idx) => {
-                const cc = String(c.code || "ID").toLowerCase();
                 const pct = Math.round((c.count / totalC) * 100);
                 const w = Math.max(8, Math.round((c.count / maxCount) * 100));
                 const color = palette[idx % palette.length];
@@ -1444,7 +1457,7 @@
                     <div class="country-row">
                         <div class="country-top">
                             <span class="country-name">
-                                <img class="flag-img" src="https://flagcdn.com/48x36/${cc}.png" alt="${HeraStore.escapeHtml(c.code)}" onerror="this.style.display='none'">
+                                <span class="country-flag-emoji" aria-hidden="true">${HeraStore.countryFlag(c.code)}</span>
                                 ${HeraStore.escapeHtml(HeraStore.countryName(c.code))}
                             </span>
                             <span style="color:#e2e8f0; font-family:'JetBrains Mono',monospace; font-size:0.78rem;">${c.count.toLocaleString("id-ID")} (${pct}%)</span>
@@ -1521,7 +1534,7 @@
 
         async function init() {
             const savedAccount = updateNavAccount();
-            allAddons = [...HeraStore.DEFAULT_ADDONS];
+            allAddons = [];
             renderCarousel();
             renderCatalog();
             renderCart();
@@ -1531,14 +1544,19 @@
             // Fetch live catalog
             try {
                 const res = await HeraStore.apiGet("get_addons");
-                if (res && res.status === "success" && Array.isArray(res.addons) && res.addons.length) {
+                if (res && res.status === "success" && Array.isArray(res.addons)) {
                     allAddons = res.addons;
                     renderCarousel();
                     renderCatalog();
                     renderCart();
+                } else {
+                    allAddons = [];
+                    renderCarousel(); renderCatalog(); renderCart();
                 }
             } catch (e) {
-                console.warn("Using fallback catalog:", e);
+                allAddons = [];
+                renderCarousel(); renderCatalog(); renderCart();
+                console.warn("Live catalog unavailable; demo data is disabled.", e);
             }
 
             // Refresh logged-in member library to mark Owned / Pending
@@ -1565,30 +1583,39 @@
                     $("statMembers").textContent = st.activeUsers.toLocaleString("id-ID");
                 }
             } catch (e) {
-                console.warn("get_stats fallback:", e);
+                $("statMembers").textContent = "—";
+                console.warn("Member stats unavailable:", e);
             }
 
-            // Track visit & render real visitor stats (no third party)
+            // Track all visitors with a non-identifying browser-generated visitor ID.
             try {
-                const v = await HeraStore.apiPost({ action: "track_visit", pagePath: "/" });
+                let visitorId = "";
+                try {
+                    visitorId = localStorage.getItem("hera_visitor_id") || "";
+                    if (!visitorId || !/^[a-f0-9-]{32,64}$/i.test(visitorId)) {
+                        visitorId = crypto.randomUUID();
+                        localStorage.setItem("hera_visitor_id", visitorId);
+                    }
+                } catch { /* The server can still hash the available network metadata. */ }
+                const v = await HeraStore.apiPost({ action: "track_visit", pagePath: "/", visitorId });
                 if (v && v.status === "success" && v.stats) {
                     renderStats(v.stats);
                 } else {
                     const gs = await HeraStore.apiGet("get_visitor_stats");
                     if (gs && gs.status === "success") renderStats(gs.stats);
                 }
-            } catch {
-                renderStats({
-                    totalAddons: allAddons.length,
-                    totalDownloads: allAddons.reduce((s, a) => s + Number(a.downloads_count || 0), 0),
-                    totalMembers: 0,
-                    totalVisits: 0,
-                    uniqueVisitors: 0,
-                    todayVisits: 0,
-                    countries: []
-                });
+            } catch (error) {
+                ["statAddons", "statDownloads", "statMembers", "visitTotal", "visitUnique", "visitToday"].forEach(id => { const el = $(id); if (el) el.textContent = "—"; });
+                const countryList = $("countryList");
+                if (countryList) countryList.innerHTML = `<div style="color:var(--muted);font-size:.86rem;">${indexT("Visitor analytics are temporarily unavailable.", "Statistik pengunjung sementara tidak tersedia.")}</div>`;
+                console.warn("Visitor analytics unavailable:", error);
             }
         }
+
+        window.addEventListener("hera:lang-changed", () => {
+            renderCarousel(); renderCatalog(); renderCart(); renderActivePromoBar();
+            if (lastRenderedStats) renderStats(lastRenderedStats);
+        });
 
         const addonGridElement = $("addonGrid");
         if (addonGridElement) {

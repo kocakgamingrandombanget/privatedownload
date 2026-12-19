@@ -494,7 +494,7 @@ async function getMemberServers() {
 }
 
 async function getFreeVersion() {
-  return await getSetting("free_version", { version: "v1.0", link: "#", special: "" });
+  return await getSetting("free_version", { version: "", link: "", special: "" });
 }
 
 // =============================================================================
@@ -598,14 +598,15 @@ function formatDiscordNotes(rawNotes: string): string {
 }
 
 function detectCountryCode(req: Request): string {
-  const raw =
+  const requestWithCf = req as Request & { cf?: { country?: string } };
+  const raw = requestWithCf.cf?.country ||
     req.headers.get("cf-ipcountry") ||
     req.headers.get("x-vercel-ip-country") ||
     req.headers.get("x-country-code") ||
     req.headers.get("fly-client-country") ||
-    "ID";
+    "ZZ";
   const cleaned = String(raw).trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(cleaned) && cleaned !== "XX" ? cleaned : "ID";
+  return /^[A-Z]{2}$/.test(cleaned) && !["XX", "A1", "A2", "T1", "ZZ"].includes(cleaned) ? cleaned : "ZZ";
 }
 
 
@@ -720,91 +721,79 @@ async function getActiveAddons() {
   const { data, error } = await supabase
     .from("addons")
     .select("*")
-    .eq("is_active", true)
+    .or("is_active.eq.true,id.eq.heraclaus-suite")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
   if (error) {
     console.error("getActiveAddons error:", error);
-    return [];
+    throw new Error(`Could not load addon catalog: ${error.message}`);
   }
   return data ?? [];
 }
 
 async function getVisitorStats() {
-  const { count: totalVisits } = await supabase
-    .from("visitor_logs")
-    .select("*", { count: "exact", head: true });
+  const { data: aggregate, error: aggregateError } = await supabase.rpc("get_visitor_stats");
+  if (aggregateError) throw new Error(`Visitor analytics unavailable: ${aggregateError.message}`);
 
-  const { data: rows } = await supabase
-    .from("visitor_logs")
-    .select("visitor_hash, country_code, visit_date")
-    .order("visit_date", { ascending: false })
-    .limit(5000);
-
-  const uniqueSet = new Set<string>();
-  const countryMap = new Map<string, number>();
-  const todayStr = new Date().toISOString().slice(0, 10);
-  let todayVisits = 0;
-
-  for (const r of rows ?? []) {
-    uniqueSet.add(String(r.visitor_hash));
-    const cc = String(r.country_code || "ID").toUpperCase();
-    countryMap.set(cc, (countryMap.get(cc) ?? 0) + 1);
-    if (String(r.visit_date) === todayStr) todayVisits += 1;
-  }
-
-  const countries = Array.from(countryMap.entries())
-    .map(([code, count]) => ({ code, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 8);
-
-  const { count: totalMembers } = await supabase
+  const { count: totalMembers, error: memberCountError } = await supabase
     .from("members")
     .select("*", { count: "exact", head: true })
     .eq("status", "APPROVED");
+  if (memberCountError) throw new Error(`Member statistics unavailable: ${memberCountError.message}`);
 
-  const { data: addons } = await supabase
+  const { data: addons, error: addonCountError } = await supabase
     .from("addons")
     .select("downloads_count")
-    .eq("is_active", true);
+    .or("is_active.eq.true,id.eq.heraclaus-suite");
+  if (addonCountError) throw new Error(`Addon statistics unavailable: ${addonCountError.message}`);
 
-  const CURSEFORGE_BASE_DOWNLOADS = 140000;
-  const totalDownloads = CURSEFORGE_BASE_DOWNLOADS + (addons ?? []).reduce(
+  const totalDownloads = (addons ?? []).reduce(
     (sum, a) => sum + Number(a.downloads_count ?? 0),
     0,
   );
+  const stats = (aggregate && typeof aggregate === "object") ? aggregate as Record<string, unknown> : {};
 
   return {
-    totalVisits: totalVisits ?? (rows?.length ?? 0),
-    uniqueVisitors: uniqueSet.size,
-    todayVisits,
+    totalVisits: Number(stats.totalVisits ?? 0),
+    uniqueVisitors: Number(stats.uniqueVisitors ?? 0),
+    todayVisits: Number(stats.todayVisits ?? 0),
     totalMembers: totalMembers ?? 0,
     totalDownloads,
     totalAddons: (addons ?? []).length,
-    countries,
+    countries: Array.isArray(stats.countries) ? stats.countries : [],
+    countryCoverage: String(stats.countryCoverage ?? "partial"),
   };
 }
 
 async function syncMemberLibrary(member: Record<string, unknown>) {
   const memberId = Number(member.id);
-  const tier = String(member.account_tier || "SUITE").toUpperCase();
+  const tier = String(member.account_tier || "FREE").toUpperCase();
   const isApproved = String(member.status || "") === "APPROVED";
   const hasLicense = String(member.addon_license ?? "").trim().length > 0;
   const isLegacySuite = isApproved && (tier === "SUITE" || hasLicense);
 
-  // Auto-grant Heraclaus Suite to legacy approved SUITE members (idempotent)
+  // Licensed users get real catalog rows in Library; never fabricate a response-only product.
   if (isLegacySuite) {
-    const { data: suiteAddons } = await supabase
+    const { data: suiteProduct, error: suiteProductError } = await supabase
+      .from("addons")
+      .select("id")
+      .eq("id", "heraclaus-suite")
+      .maybeSingle();
+    if (suiteProductError) throw new Error(suiteProductError.message);
+    const { data: suiteAddons, error: legacyAddonsError } = await supabase
       .from("addons")
       .select("id")
       .eq("is_suite_legacy", true);
-    for (const sa of suiteAddons ?? []) {
+    if (legacyAddonsError) throw new Error(legacyAddonsError.message);
+    const idsToGrant = new Set((suiteAddons ?? []).map((item) => String(item.id)));
+    if (suiteProduct) idsToGrant.add("heraclaus-suite");
+    for (const suiteAddonId of idsToGrant) {
       await supabase
         .from("member_library")
         .upsert(
           {
             member_id: memberId,
-            addon_id: sa.id,
+            addon_id: suiteAddonId,
             source: "LEGACY_SUITE",
           },
           { onConflict: "member_id,addon_id", ignoreDuplicates: true },
@@ -825,40 +814,6 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
     order_id: r.order_id,
     addon: r.addons ?? null,
   }));
-
-  // Guarantee Heraclaus Admin Suite Pro card is ALWAYS present for Suite members
-  // even if the DB row hasn't been seeded yet.
-  if (isLegacySuite && !library.some((x) => String(x.addon_id) === "heraclaus-suite")) {
-    const { data: suiteRow } = await supabase
-      .from("addons")
-      .select("*")
-      .eq("id", "heraclaus-suite")
-      .maybeSingle();
-    const history = await getAddonHistory("heraclaus-suite");
-    const latestLink = history.length ? history[0].link : "changelog.html";
-    const latestVer = history.length ? history[0].versionName : "v4.0";
-    library.unshift({
-      addon_id: "heraclaus-suite",
-      source: "LEGACY_SUITE",
-      claimed_at: member.created_at ?? new Date().toISOString(),
-      order_id: null,
-      addon: suiteRow ?? {
-        id: "heraclaus-suite",
-        slug: "heraclaus-suite",
-        title: "Heraclaus Admin Suite Pro",
-        title_en: "Heraclaus Admin Suite Pro",
-        title_id: "Heraclaus Admin Suite Pro",
-        subtitle: "Sistem administrasi, moderasi, dan keamanan server Bedrock all-in-one.",
-        category: "Script",
-        addon_type: "PAID",
-        version: latestVer,
-        mc_version: "1.21+",
-        image_url: "https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80",
-        download_url: latestLink,
-        is_suite_legacy: true,
-      },
-    });
-  }
 
   const ownedIds = library.map((x) => String(x.addon_id));
   return { library, ownedIds };
@@ -925,7 +880,7 @@ async function resolveAddonThumbnail(
 
 async function memberLoginResult(member: Record<string, unknown>) {
   const history = await getAddonHistory("heraclaus-suite");
-  const accountTier = String(member.account_tier || "SUITE").toUpperCase();
+  const accountTier = String(member.account_tier || "FREE").toUpperCase();
   const isSuiteMember = accountTier === "SUITE";
   let addonLicense = String(member.addon_license ?? "");
   if (isSuiteMember && !addonLicense.startsWith("HERA2.")) {
@@ -1055,7 +1010,7 @@ serve(async (req: Request) => {
       return jsonResponse({ status: m ? "success" : "error", profile: m ? {
         gamertag: m.gamertag,
         email: m.email,
-        accountTier: String(m.account_tier || "SUITE").toUpperCase(),
+        accountTier: String(m.account_tier || "FREE").toUpperCase(),
         ...getMemberProfileFields(m),
       } : null }, origin);
     }
@@ -1755,6 +1710,8 @@ serve(async (req: Request) => {
         receipt: r.receipt_path ?? "",
         status: r.status,
         license: r.addon_license ?? "",
+        accountTier: String(r.account_tier || "FREE").toUpperCase(),
+        isLicensed: String(r.account_tier || "FREE").toUpperCase() === "SUITE" || String(r.addon_license || "").trim().length > 0,
         lastActive: r.last_active ?? "Never",
         downloadHistory: JSON.stringify(r.download_history ?? {}),
       }));
@@ -1794,6 +1751,7 @@ serve(async (req: Request) => {
       const updates: Record<string, unknown> = { status: decision };
       let generatedTempKey = "";
       if (decision === "APPROVED") {
+        updates.account_tier = "SUITE";
         if (!String(member.addon_license ?? "").startsWith("HERA2.")) {
           const signedKey = await generateAddonLicense(member.gamertag);
           await archiveLegacyKey(member.gamertag, String(member.addon_license ?? ""));
@@ -1808,11 +1766,65 @@ serve(async (req: Request) => {
         }
       }
       await supabase.from("members").update(updates).eq("id", targetId);
+      if (decision === "APPROVED") {
+        await syncMemberLibrary({ ...member, ...updates });
+      }
       let emailSent = false;
       if (decision === "APPROVED") {
         emailSent = await sendApprovalEmail(member.email, member.gamertag, generatedTempKey);
       }
       return jsonResponse({ status: "success", decision, emailSent }, origin);
+    }
+
+    if (action === "admin_set_member_tier") {
+      await requireAdminLogin(data);
+      const targetId = Number(data.targetRow);
+      const nextTier = String(data.tier ?? "").toUpperCase();
+      if (!Number.isSafeInteger(targetId) || targetId <= 0) throw new Error("Invalid member ID.");
+      if (nextTier !== "FREE" && nextTier !== "SUITE") throw new Error("Invalid account tier.");
+
+      const { data: member, error: memberError } = await supabase
+        .from("members")
+        .select("id, gamertag, email, account_tier, addon_license, status")
+        .eq("id", targetId)
+        .maybeSingle();
+      if (memberError || !member) throw new Error("Member account not found.");
+
+      if (nextTier === "SUITE") {
+        let license = String(member.addon_license || "");
+        if (!license.startsWith("HERA2.")) {
+          license = await generateAddonLicense(String(member.gamertag || "Player"));
+          await archiveLegacyKey(String(member.gamertag || "Player"), String(member.addon_license || ""));
+        }
+        const { error: updateError } = await supabase
+          .from("members")
+          .update({ account_tier: "SUITE", addon_license: license })
+          .eq("id", targetId);
+        if (updateError) throw new Error(updateError.message);
+        if (String(member.status) === "APPROVED") await syncMemberLibrary({ ...member, account_tier: "SUITE", addon_license: license });
+        return jsonResponse({ status: "success", accountTier: "SUITE", isLicensed: true }, origin);
+      }
+
+      await archiveLegacyKey(String(member.gamertag || "Player"), String(member.addon_license || ""));
+      const { error: updateError } = await supabase
+        .from("members")
+        .update({ account_tier: "FREE", addon_license: "" })
+        .eq("id", targetId);
+      if (updateError) throw new Error(updateError.message);
+      // Revoke the Admin Suite entitlement from Library; order history remains available to admins.
+      const { error: revokeError } = await supabase
+        .from("member_library")
+        .delete()
+        .eq("member_id", targetId)
+        .eq("addon_id", "heraclaus-suite");
+      if (revokeError) throw new Error(revokeError.message);
+      const { error: legacyRevokeError } = await supabase
+        .from("member_library")
+        .delete()
+        .eq("member_id", targetId)
+        .eq("source", "LEGACY_SUITE");
+      if (legacyRevokeError) throw new Error(legacyRevokeError.message);
+      return jsonResponse({ status: "success", accountTier: "FREE", isLicensed: false }, origin);
     }
 
     if (action === "admin_toggle_member") {
@@ -1925,13 +1937,19 @@ serve(async (req: Request) => {
     if (action === "track_visit") {
       const countryCode = detectCountryCode(req);
       const pagePath = String(data.pagePath ?? "/").slice(0, 120) || "/";
-      const ip =
-        req.headers.get("cf-connecting-ip") ||
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        "anon";
+      const browserVisitorId = String(data.visitorId ?? "").trim();
+      const ip = req.headers.get("cf-connecting-ip") ||
+        req.headers.get("x-real-ip") ||
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
       const ua = req.headers.get("user-agent") || "unknown";
       const dayKey = new Date().toISOString().slice(0, 10);
-      const visitorHash = (await sha256Hex(`${ip}|${ua}|${dayKey}`)).slice(0, 32);
+      const hasStableBrowserId = /^[a-f0-9-]{32,64}$/i.test(browserVisitorId);
+      const visitorIdentity = hasStableBrowserId
+        ? `browser:${browserVisitorId}`
+        : (ip ? `ip:${ip}|ua:${ua}` : `ua:${ua}`);
+      // A browser ID remains stable across days so one returning visitor is not counted as
+      // a new unique visitor every midnight. The fallback IP identity stays day-scoped.
+      const visitorHash = (await sha256Hex(hasStableBrowserId ? visitorIdentity : `${visitorIdentity}|${dayKey}`)).slice(0, 32);
 
       await supabase
         .from("visitor_logs")
@@ -2009,9 +2027,9 @@ serve(async (req: Request) => {
       return jsonResponse(
         {
           status: "success",
-          accountTier: String(member.account_tier || "SUITE").toUpperCase(),
+          accountTier: String(member.account_tier || "FREE").toUpperCase(),
           hasSuiteAccess:
-            String(member.account_tier || "SUITE").toUpperCase() === "SUITE" ||
+            String(member.account_tier || "FREE").toUpperCase() === "SUITE" ||
             String(member.addon_license ?? "").startsWith("HERA2."),
           library,
           ownedAddonIds: ownedIds,
@@ -2103,7 +2121,7 @@ serve(async (req: Request) => {
         buyerGamertag = String(member.gamertag).trim();
         buyerDiscord = String(member.discord ?? "-").trim() || "-";
         buyerMeta.existingMember = true;
-        buyerMeta.accountTier = String(member.account_tier || "SUITE");
+        buyerMeta.accountTier = String(member.account_tier || "FREE");
       } else {
         buyerGamertag = String(data.gamertag ?? "").trim().slice(0, 50);
         buyerEmail = String(data.email ?? "").trim().toLowerCase();
@@ -2147,7 +2165,7 @@ serve(async (req: Request) => {
             price_idr: finalIdr,
             original_price_idr: origIdr,
             price_usd: Number(a.price_usd ?? 0),
-            is_suite_legacy: !!a.is_suite_legacy,
+            is_suite_legacy: !!a.is_suite_legacy || String(a.id) === "heraclaus-suite",
           };
         });
 
@@ -2483,8 +2501,6 @@ serve(async (req: Request) => {
             memberId = Number(found.id);
           } else {
             const meta = (order.buyer_meta ?? {}) as Record<string, unknown>;
-            const hasSuiteItem = Array.isArray(order.items) &&
-              (order.items as Array<Record<string, unknown>>).some((i) => i.is_suite_legacy);
             const fallbackKey = String(meta.passwordHash || await hashPassword(`HRC-${randomHex(4)}`));
             const { data: created, error: cErr } = await supabase
               .from("members")
@@ -2494,7 +2510,9 @@ serve(async (req: Request) => {
                 discord: order.buyer_discord || "-",
                 portal_key: fallbackKey,
                 status: "APPROVED",
-                account_tier: hasSuiteItem ? "SUITE" : "FREE",
+                // Every new account starts FREE. It is promoted only after a signed
+                // Admin Suite license has been generated successfully below.
+                account_tier: "FREE",
                 receipt_path: order.receipt_path || "",
               })
               .select("id")
@@ -2505,12 +2523,33 @@ serve(async (req: Request) => {
         }
 
         const items = Array.isArray(order.items) ? (order.items as Array<Record<string, unknown>>) : [];
-        let grantsSuite = false;
+        const grantsSuite = items.some((item) => Boolean(item.is_suite_legacy));
+
+        // Generate/verify the Suite license before granting purchased library rows.
+        // Never mark an account Licensed when license signing is unavailable.
+        if (grantsSuite) {
+          const { data: mRow, error: memberReadError } = await supabase
+            .from("members")
+            .select("gamertag, addon_license")
+            .eq("id", memberId)
+            .maybeSingle();
+          if (memberReadError || !mRow) throw new Error("Member account for this Suite order was not found.");
+          let lic = String(mRow.addon_license ?? "");
+          if (!lic.startsWith("HERA2.")) {
+            lic = await generateAddonLicense(String(mRow.gamertag ?? order.buyer_gamertag));
+          }
+          if (!lic.startsWith("HERA2.")) throw new Error("Could not create a valid Admin Suite license. Check HERA_LICENSE_RSA_PRIVATE_PKCS8_B64.");
+          const { error: tierError } = await supabase
+            .from("members")
+            .update({ account_tier: "SUITE", status: "APPROVED", addon_license: lic })
+            .eq("id", memberId);
+          if (tierError) throw new Error(tierError.message);
+        }
+
         for (const it of items) {
           const aid = String(it.addon_id ?? "");
           if (!aid) continue;
-          if (it.is_suite_legacy) grantsSuite = true;
-          await supabase.from("member_library").upsert(
+          const { error: libraryError } = await supabase.from("member_library").upsert(
             {
               member_id: memberId,
               addon_id: aid,
@@ -2519,6 +2558,7 @@ serve(async (req: Request) => {
             },
             { onConflict: "member_id,addon_id", ignoreDuplicates: true },
           );
+          if (libraryError) throw new Error(`Failed to add purchased addon to Library: ${libraryError.message}`);
           const { data: aRow } = await supabase
             .from("addons")
             .select("downloads_count")
@@ -2530,26 +2570,6 @@ serve(async (req: Request) => {
               .update({ downloads_count: Number(aRow.downloads_count ?? 0) + 1 })
               .eq("id", aid);
           }
-        }
-
-        if (grantsSuite) {
-          const { data: mRow } = await supabase
-            .from("members")
-            .select("gamertag, addon_license")
-            .eq("id", memberId)
-            .maybeSingle();
-          let lic = String(mRow?.addon_license ?? "");
-          if (!lic.startsWith("HERA2.")) {
-            try {
-              lic = await generateAddonLicense(String(mRow?.gamertag ?? order.buyer_gamertag));
-            } catch {
-              lic = "";
-            }
-          }
-          await supabase
-            .from("members")
-            .update({ account_tier: "SUITE", status: "APPROVED", addon_license: lic })
-            .eq("id", memberId);
         }
 
         await supabase

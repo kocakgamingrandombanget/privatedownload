@@ -290,7 +290,7 @@
         let appliedVoucher = null;
         let currentSubtotalIdr = 0;
         let currentSubtotalUsd = 0;
-        let selectedCurrency = "IDR";
+        let selectedCurrency = HeraStore.getDisplayCurrency();
         let isLoggedIn = false;
 
         const $ = (id) => document.getElementById(id);
@@ -333,13 +333,6 @@
             if (idrOption) idrOption.disabled = items.length > 0 && !supportsIdr;
             if (usdOption) usdOption.disabled = items.length > 0 && !supportsUsd;
             if (items.length && !supportsIdr && !supportsUsd) return false;
-            if ($("checkoutCurrency").value === "IDR" && !supportsIdr && supportsUsd) {
-                $("checkoutCurrency").value = "USD";
-                selectedCurrency = "USD";
-            } else if ($("checkoutCurrency").value === "USD" && !supportsUsd && supportsIdr) {
-                $("checkoutCurrency").value = "IDR";
-                selectedCurrency = "IDR";
-            }
             return selectedCurrency === "USD" ? supportsUsd : supportsIdr;
         }
 
@@ -561,21 +554,19 @@
                 $("buyerMetaText").textContent = `${prof.email || ""} · Tier: ${prof.accountTier || "MEMBER"}`;
             }
 
-            allAddons = [...HeraStore.DEFAULT_ADDONS];
+            allAddons = [];
             try {
                 const res = await HeraStore.apiGet("get_addons");
-                if (res && res.status === "success" && Array.isArray(res.addons) && res.addons.length) {
-                    allAddons = res.addons;
-                }
-            } catch {}
+                if (res && res.status === "success" && Array.isArray(res.addons)) allAddons = res.addons;
+            } catch { allAddons = []; }
 
             // Filter only PAID addons that actually exist
             selectedIds = selectedIds.filter(id => {
                 const a = allAddons.find(x => x.id === id);
                 return a && a.addon_type !== "FREE" && (Number(a.price_idr) > 0 || Number(a.price_usd) > 0);
             });
-            updateCheckoutCurrencyAvailability();
             $("checkoutCurrency").value = selectedCurrency;
+            updateCheckoutCurrencyAvailability();
 
             renderSummary();
         }

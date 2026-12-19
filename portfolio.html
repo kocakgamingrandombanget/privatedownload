@@ -408,25 +408,7 @@
             return document.body.classList.contains('lang-en') ? en : id;
         }
 
-        const fallbackData = [
-            {
-                id: "dummy-1", category: 'webapp',
-                image: 'https://images.unsplash.com/photo-1555421689-d68471e189f2?q=80&w=2070&auto=format&fit=crop',
-                titleEn: 'Nexus Store Dashboard', titleId: 'Dashboard Toko Nexus',
-                descEn: 'Dynamic e-commerce dashboard with user authentication, analytics, and real-time database.',
-                descId: 'Dashboard toko dinamis dengan sistem login, analitik, dan database real-time.',
-                tags: 'Web App, Auth, Google DB', link: '#'
-            },
-            {
-                id: "dummy-2", category: 'landingpage',
-                image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=2070&auto=format&fit=crop',
-                titleEn: 'Aetheria SMP Website', titleId: 'Website Aetheria SMP',
-                descEn: 'A dark-themed scrollable landing page with interactive animations for a Minecraft server.',
-                descId: 'Landing page tema gelap dengan animasi gulir interaktif untuk server Minecraft.',
-                tags: 'HTML/CSS, JS Animations, Responsive', link: '#'
-            }
-        ];
-
+        // Portfolio is database-backed; never display demo projects when the API is empty or unavailable.
         let portfolioData = [];
 
         const categoryLabels = {
@@ -458,14 +440,14 @@
                 if(data.status === "success" && data.portfolio && data.portfolio.length > 0) {
                     portfolioData = data.portfolio;
                 } else {
-                    portfolioData = fallbackData;
+                    portfolioData = [];
                 }
                 renderPortfolio('all');
                 renderAdminTable();
             })
             .catch(err => {
-                console.log("Sistem: Database belum siap atau berjalan secara lokal. Menampilkan data cadangan (fallback)...");
-                portfolioData = fallbackData;
+                console.warn("Portfolio API unavailable; demo projects are disabled.", err);
+                portfolioData = [];
                 renderPortfolio('all');
                 renderAdminTable();
             });

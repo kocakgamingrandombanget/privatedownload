@@ -163,7 +163,6 @@ create table if not exists public.app_settings (
 
 insert into public.app_settings (key, value)
 values
-    ('free_version', '{"version":"v1.0","link":"#","special":""}'::jsonb),
     ('admin_session_epoch', '"bootstrap"'::jsonb)
 on conflict (key) do nothing;
 
@@ -217,7 +216,7 @@ on conflict (id) do nothing;
 
 -- 12. Tier Akun pada Members (lama = 'SUITE', pendaftaran gratis baru = 'FREE')
 alter table public.members
-    add column if not exists account_tier text not null default 'SUITE';
+    add column if not exists account_tier text not null default 'FREE';
 
 do $$
 begin
@@ -324,7 +323,7 @@ create table if not exists public.visitor_logs (
     id               bigserial primary key,
     visit_date       date not null default current_date,
     visitor_hash     text not null,
-    country_code     text not null default 'ID',
+    country_code     text not null default 'ZZ',
     page_path        text not null default '/',
     created_at       timestamptz not null default now(),
     unique (visit_date, visitor_hash, page_path)
@@ -333,153 +332,37 @@ create table if not exists public.visitor_logs (
 create index if not exists idx_visitor_logs_country on public.visitor_logs (country_code);
 create index if not exists idx_visitor_logs_date on public.visitor_logs (visit_date desc);
 
+create or replace function public.get_visitor_stats()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'totalVisits', (select count(*) from public.visitor_logs),
+    'uniqueVisitors', (select count(distinct visitor_hash) from public.visitor_logs),
+    'todayVisits', (select count(*) from public.visitor_logs where visit_date = current_date),
+    'countries', coalesce((
+      select jsonb_agg(jsonb_build_object('code', country_code, 'count', visit_count) order by visit_count desc)
+      from (
+        select upper(coalesce(nullif(btrim(country_code), ''), 'ZZ')) as country_code, count(*)::bigint as visit_count
+        from public.visitor_logs group by upper(coalesce(nullif(btrim(country_code), ''), 'ZZ'))
+      ) country_totals
+    ), '[]'::jsonb),
+    'countryCoverage', 'all-records'
+  );
+$$;
+revoke all on function public.get_visitor_stats() from public, anon, authenticated;
+grant execute on function public.get_visitor_stats() to service_role;
+
 -- RLS untuk tabel baru
 alter table public.addons enable row level security;
 alter table public.member_library enable row level security;
 alter table public.addon_orders enable row level security;
 alter table public.visitor_logs enable row level security;
 
--- =============================================================================
--- Seed Dummy Katalog Addon Awal (Aman dijalankan ulang / idempotent)
--- =============================================================================
-insert into public.addons (
-    id, slug, title, subtitle, description, category, addon_type,
-    price_idr, price_usd, version, mc_version, image_url, banner_url,
-    download_url, tags, is_featured, is_suite_legacy, is_active, downloads_count, sort_order
-) values
-(
-    'heraclaus-suite',
-    'heraclaus-suite',
-    'Heraclaus Admin Suite Pro',
-    'Sistem administrasi, moderasi, dan keamanan server Bedrock all-in-one.',
-    'Addon flagship dengan proteksi anti-cheat ringan, manajemen pemain, log aktivitas, sistem whitelist, dan lisensi terenkripsi RSA-SHA256. Pemilik akun Suite lama otomatis memiliki addon ini di Library.',
-    'Script',
-    'PAID',
-    75000,
-    5.00,
-    'v4.0',
-    '1.21+',
-    'https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1614850523459-c254e0100a24?auto=format&fit=crop&w=1600&q=80',
-    'https://heradigital.my.id/client.html',
-    '["Flagship","Anti-Cheat","RSA License","Lifetime Update"]'::jsonb,
-    true,
-    true,
-    true,
-    1240,
-    1
-),
-(
-    'hera-essential-hud',
-    'hera-essential-hud',
-    'Hera Minimalist HUD',
-    'Tampilan koordinat, FPS, arah mata angin, dan status armor super ringan.',
-    'Add-on UI bersih tanpa mengganggu layar permainan. Mendukung mode survival dan multiplayer realms dengan konsumsi performa sangat rendah.',
-    'UI',
-    'FREE',
-    0,
-    0.00,
-    'v1.3',
-    '1.21+',
-    'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1600&q=80',
-    'https://heradigital.my.id/changelog.html',
-    '["Gratis","UI Clean","Ringan","Multiplayer"]'::jsonb,
-    true,
-    false,
-    true,
-    890,
-    2
-),
-(
-    'hera-world-backup',
-    'hera-world-backup',
-    'Hera Region Guard',
-    'Proteksi lahan dan klaim wilayah untuk server komunitas Bedrock.',
-    'Beri pemain kebebasan melindungi base mereka dari griefing. Dilengkapi sistem batas blok, trusted member, dan notifikasi batas wilayah otomatis.',
-    'Gameplay',
-    'PAID',
-    35000,
-    2.50,
-    'v2.1',
-    '1.21+',
-    'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&w=900&q=80',
-    'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1600&q=80',
-    'https://heradigital.my.id/client.html',
-    '["Proteksi","SMP","Claim Land"]'::jsonb,
-    true,
-    false,
-    true,
-    430,
-    3
-),
-(
-    'hera-dynamic-torch',
-    'hera-dynamic-torch',
-    'Hera Soft Glow Pack',
-    'Pencahayaan halus dan partikel atmosferik untuk eksplorasi gua.',
-    'Addon visual ringan yang membuat obor, lentera, dan lava terlihat lebih hangat tanpa menurunkan FPS di perangkat mobile.',
-    'Visual',
-    'FREE',
-    0,
-    0.00,
-    'v1.0',
-    '1.20.80+',
-    'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80',
-    '',
-    'https://heradigital.my.id/changelog.html',
-    '["Gratis","Visual","Mobile Friendly"]'::jsonb,
-    false,
-    false,
-    true,
-    615,
-    4
-),
-(
-    'hera-economy-core',
-    'hera-economy-core',
-    'Hera Economy & Shop Core',
-    'Sistem mata uang, toko UI, lelang, dan transfer antar pemain.',
-    'Solusi lengkap ekonomi untuk server SMP dan Realm. Sudah terintegrasi dengan form UI rapi dan proteksi duplikasi item.',
-    'Utility',
-    'PAID',
-    50000,
-    3.50,
-    'v1.5',
-    '1.21+',
-    'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=900&q=80',
-    '',
-    'https://heradigital.my.id/client.html',
-    '["Economy","Shop UI","SMP Ready"]'::jsonb,
-    false,
-    false,
-    true,
-    275,
-    5
-),
-(
-    'hera-quick-waypoints',
-    'hera-quick-waypoints',
-    'Hera Quick Waypoints',
-    'Simpan koordinat penting dan navigasi cepat dalam game.',
-    'Tambah waypoint rumah, portal, atau dungeon tanpa perlu mencatat manual di luar game. Gratis untuk semua akun Heraclaus.',
-    'Utility',
-    'FREE',
-    0,
-    0.00,
-    'v1.2',
-    '1.21+',
-    'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=900&q=80',
-    '',
-    'https://heradigital.my.id/changelog.html',
-    '["Gratis","Navigasi","Survival"]'::jsonb,
-    false,
-    false,
-    true,
-    512,
-    6
-)
-on conflict (id) do nothing;
+-- Catalog records are managed from the admin dashboard. No demo products are seeded.
 
 -- =============================================================================
 -- Diskon Addon & Kode Voucher Promosi
@@ -522,11 +405,7 @@ alter table public.vouchers alter column discount_value type numeric(12,2) using
 
 alter table public.vouchers enable row level security;
 
-insert into public.vouchers (code, description, discount_type, discount_value, currency, discount_value_idr, discount_value_usd, min_purchase_value, min_purchase_idr, min_purchase_usd, max_uses, is_active)
-values
-    ('HERA10', 'Diskon 10% untuk semua addon premium', 'PERCENT', 10, 'IDR', 10, 10, 0, 0, 0, 0, true),
-    ('WELCOME15K', 'Potongan Rp 15.000 (min. belanja Rp 30.000)', 'FIXED', 15000, 'IDR', 15000, 0, 30000, 30000, 0, 0, true)
-on conflict (code) do nothing;
+-- No demo vouchers are seeded. Admins create real vouchers from the dashboard.
 
 update public.vouchers
 set description_en = coalesce(nullif(description_en, ''), description),

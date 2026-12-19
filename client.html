@@ -1238,6 +1238,15 @@
 
         .top-avatar-photo{width:100%;height:100%;object-fit:cover;border-radius:50%;}
         @media(max-width:640px){.profile-photo-editor{grid-template-columns:1fr;text-align:center;justify-items:center}.profile-form-grid{grid-template-columns:1fr}.profile-form-grid .full{grid-column:auto}.suite-thumb-field{grid-template-columns:1fr}.suite-thumb-preview{width:100%;max-width:260px}}
+
+        .account-management-toolbar { display:flex; align-items:stretch; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin:0 0 1rem; }
+        .account-tier-stats { display:grid; grid-template-columns:repeat(3,minmax(120px,1fr)); gap:.7rem; flex:1; }
+        .account-tier-stat { padding:.85rem 1rem; border:1px solid var(--border-light); border-radius:12px; background:rgba(255,255,255,.025); display:flex; flex-direction:column; gap:.2rem; }
+        .account-tier-stat span { color:var(--text-secondary); font-size:.72rem; }
+        .account-tier-stat strong { color:#fff; font:800 1.35rem 'Outfit',sans-serif; }
+        #admin-account-filter { min-width:220px; align-self:stretch; }
+        .studio-lib-cover-empty { background:linear-gradient(135deg,#111827,#172554); }
+        @media(max-width:640px){ .account-tier-stats{grid-template-columns:1fr 1fr;} #admin-account-filter{width:100%;min-width:0;} }
 </style>
 <script src="config.js"></script>
 <script src="store-utils.js"></script>
@@ -2130,7 +2139,7 @@
 <a class="nav-item" onclick="switchTab('admin', 'database', this)"><i class="fa-solid fa-database"></i>
 <span class="lang-en">Release Database</span><span class="lang-id">Database Update</span></a>
 <a class="nav-item" onclick="switchTab('admin', 'members', this)"><i class="fa-solid fa-users"></i>
-<span class="lang-en">Manage Members</span><span class="lang-id">Manajemen Klien</span></a>
+<span class="lang-en">Account Management</span><span class="lang-id">Manajemen Akun</span></a>
 <a class="nav-item" onclick="switchTab('admin', 'servers', this)"><i class="fa-solid fa-network-wired"></i> <span class="lang-en">Manage Servers</span><span class="lang-id">Manajemen Server</span></a>
 <a class="nav-item" onclick="switchTab('admin', 'social', this)"><i class="fa-solid fa-comments"></i>
 <span class="lang-en">Global Chat Mod</span><span class="lang-id">Moderasi Obrolan</span></a>
@@ -2645,8 +2654,20 @@
 </div>
 <div class="tab-content" id="tab-admin-members">
 <h2 class="section-title font-outfit">
-<span class="lang-en">Member Management</span><span class="lang-id">Manajemen Anggota</span>
+<span class="lang-en">Account Management</span><span class="lang-id">Manajemen Akun</span>
 </h2>
+<div class="account-management-toolbar">
+  <div class="account-tier-stats">
+    <div class="account-tier-stat"><span><span class="lang-en">Total Accounts</span><span class="lang-id">Total Akun</span></span><strong id="admin-account-total">0</strong></div>
+    <div class="account-tier-stat"><span><span class="lang-en">Free Accounts</span><span class="lang-id">Akun Gratis</span></span><strong id="admin-account-free">0</strong></div>
+    <div class="account-tier-stat"><span><span class="lang-en">Licensed Accounts</span><span class="lang-id">Akun Berlisensi</span></span><strong id="admin-account-licensed">0</strong></div>
+  </div>
+  <select id="admin-account-filter" class="hera-select" onchange="filterAdminMembers()" aria-label="Filter account type">
+    <option value="ALL">All accounts / Semua akun</option>
+    <option value="FREE">Free Account / Akun Gratis</option>
+    <option value="LICENSED">Licensed Account / Akun Berlisensi</option>
+  </select>
+</div>
 <div class="list-box">
 <div style="overflow-x: auto;">
 <table class="history-table" id="admin-members-table">
@@ -3171,16 +3192,8 @@
         }
 
         function toggleLang() {
-            const body = document.body;
-            if (body.classList.contains('lang-id')) {
-                body.classList.remove('lang-id');
-                body.classList.add('lang-en');
-                localStorage.setItem('heraclaus_lang', 'en');
-            } else {
-                body.classList.remove('lang-en');
-                body.classList.add('lang-id');
-                localStorage.setItem('heraclaus_lang', 'id');
-            }
+            const nextLang = HeraStore.getLang() === 'id' ? 'en' : 'id';
+            HeraStore.setLang(nextLang);
             updateDynamicTexts();
             if (typeof updateVoucherCurrencyLabels === "function") updateVoucherCurrencyLabels();
             if (typeof window.loadMemberStudioLibrary === "function") window.loadMemberStudioLibrary();
@@ -4219,17 +4232,25 @@
             return fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_get_members", adminToken: session.adminToken }) })
                 .then(res => res.json()).then(data => {
                     if (data.status !== "success") throw new Error(data.message || 'Could not load members');
-                    window.adminMembersData = data.members;
-                    renderAdminMembers(data.members);
-                    return data.members;
+                    window.adminMembersData = Array.isArray(data.members) ? data.members : [];
+                    filterAdminMembers();
+                    return window.adminMembersData;
                 }).catch(error => { showToast(error.message, true); return null; });
         }
 
-        function renderAdminMembers(members) {
+        function renderAdminMembers(members, isFiltered = false) {
+            const allRows = window.adminMembersData || members || [];
+            const totalEl = document.getElementById('admin-account-total');
+            const freeEl = document.getElementById('admin-account-free');
+            const licensedEl = document.getElementById('admin-account-licensed');
+            if (totalEl) totalEl.textContent = allRows.length;
+            if (freeEl) freeEl.textContent = allRows.filter(m => !m.isLicensed).length;
+            if (licensedEl) licensedEl.textContent = allRows.filter(m => !!m.isLicensed).length;
             const tbody = document.querySelector("#admin-members-table tbody"); tbody.innerHTML = "";
             if (!members || members.length === 0) return tbody.innerHTML = `<tr><td colspan='4' style='text-align:center; padding: 2rem;'><span style='color: var(--text-muted); font-size: 0.85rem;'>${t("No members found in database.", "Tidak ada anggota klien di dalam basis data.")}</span></td></tr>`;
 
-            members.forEach((m, index) => {
+            members.forEach((m) => {
+                const index = allRows.indexOf(m);
                 let statusBadge = '';
                 if (m.status === 'APPROVED') statusBadge = `<span class="badge success">ACTIVE</span>`;
                 else if (m.status === 'PENDING') statusBadge = `<span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.25);">PENDING</span>`;
@@ -4266,6 +4287,7 @@
                     </td>
                     <td>
                         ${statusBadge}
+                        <div style="margin-top:.4rem;"><span class="badge ${m.isLicensed ? 'success' : ''}" style="${m.isLicensed ? '' : 'background:rgba(148,163,184,.12);color:#cbd5e1;border-color:rgba(148,163,184,.22);'}">${m.isLicensed ? t('LICENSED ACCOUNT', 'AKUN BERLISENSI') : t('FREE ACCOUNT', 'AKUN GRATIS')}</span></div>
                         <div style="font-family: monospace; color: var(--accent-primary); font-size: 0.75rem; margin-top: 0.4rem; display:flex; align-items:center; gap:0.4rem;">
                             <span id="lc-${index}" data-full="${escapeUserContent(m.license || '-')}" data-hidden="${escapeUserContent(maskedLicense)}">${escapeUserContent(maskedLicense)}</span> ${licEye}
                         </div>
@@ -4277,6 +4299,7 @@
                     <td style="text-align:right;">
                         <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center; height: 100%;">
                             <button onclick="viewInvoice(${index})" class="btn-icon" title="View Invoice" style="width: 2rem; height: 2rem; color: var(--accent-primary); border-color: rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.05);"><i class="fa-solid fa-file-invoice-dollar" style="font-size: 0.8rem;"></i></button>
+                            <button onclick="adminSetMemberTier(${m.row}, ${m.isLicensed ? 'false' : 'true'})" class="btn-icon" title="${m.isLicensed ? t('Revoke license and set Free Account', 'Cabut lisensi dan jadikan Free Account') : t('Grant Admin Suite license', 'Berikan lisensi Admin Suite')}" style="width:2rem;height:2rem;color:${m.isLicensed ? '#fbbf24' : '#34d399'};border-color:rgba(16,185,129,.28);"><i class="fa-solid ${m.isLicensed ? 'fa-unlock-keyhole' : 'fa-certificate'}" style="font-size:.8rem;"></i></button>
                             ${m.status === 'PENDING' ? `
                                 <button onclick="adminReviewPayment(${index}, 'APPROVED')" class="btn-icon" title="Approve payment" style="color:#10b981;border-color:rgba(16,185,129,.4);width:2rem;height:2rem;"><i class="fa-solid fa-check"></i></button>
                                 <button onclick="adminReviewPayment(${index}, 'REJECTED')" class="btn-icon danger" title="Reject payment" style="width:2rem;height:2rem;"><i class="fa-solid fa-xmark"></i></button>
@@ -4433,6 +4456,33 @@
                 fetchAdminMembers();
             } catch (error) { showToast(error.message, true); }
         };
+        window.filterAdminMembers = function () {
+            const filter = document.getElementById('admin-account-filter')?.value || 'ALL';
+            const rows = window.adminMembersData || [];
+            const filtered = filter === 'ALL' ? rows : rows.filter(m => filter === 'LICENSED' ? !!m.isLicensed : !m.isLicensed);
+            renderAdminMembers(filtered, true);
+        };
+
+        window.adminSetMemberTier = async function (row, grantLicense) {
+            const member = (window.adminMembersData || []).find(m => Number(m.row) === Number(row));
+            if (!member) return;
+            const message = grantLicense
+                ? t(`Grant an Admin Suite license to ${member.gamertag}?`, `Berikan lisensi Admin Suite kepada ${member.gamertag}?`)
+                : t(`Revoke the Admin Suite license from ${member.gamertag} and return the account to Free?`, `Cabut lisensi Admin Suite dari ${member.gamertag} dan kembalikan ke Free Account?`);
+            if (!confirm(message)) return;
+            const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
+            if (!session || session.role !== 'admin') return;
+            try {
+                const result = await fetch(HERA_API_URL, {
+                    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'admin_set_member_tier', adminToken: session.adminToken, targetRow: row, tier: grantLicense ? 'SUITE' : 'FREE' })
+                }).then(r => r.json());
+                if (result.status !== 'success') throw new Error(result.message || t('Account update failed.', 'Gagal memperbarui akun.'));
+                showToast(grantLicense ? t('License granted successfully.', 'Lisensi berhasil diberikan.') : t('License revoked. Account is now Free.', 'Lisensi dicabut. Akun kembali menjadi Free.'));
+                await fetchAdminMembers();
+            } catch (error) { showToast(error.message, true); }
+        };
+
         window.adminToggleMemberStatus = function (row, currentStatus) { const newStatus = currentStatus === 'APPROVED' ? 'SUSPENDED' : 'APPROVED'; if (!confirm(`Change member status to ${newStatus}?`)) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_toggle_member", adminToken: session.adminToken, targetRow: row, newStatus: newStatus }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast(`Member updated to ${newStatus}`); fetchAdminMembers(); } }); }
         window.adminDeleteMember = function (row) { if (!confirm("Warning: This will permanently delete this member's account and license! Proceed?")) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_member", adminToken: session.adminToken, targetRow: row }) }).then(res => res.json()).then(data => { if (data.status === "success") { showToast('Member deleted.'); fetchAdminMembers(); } }); }
 
@@ -4588,7 +4638,7 @@
                     country: data.country || "",
                     bio: data.bio || "",
                     profilePhotoUrl: data.profilePhotoUrl || "",
-                    accountTier: data.accountTier || "SUITE",
+                    accountTier: data.accountTier || "FREE",
                     ownedAddonIds: data.ownedAddonIds || []
                 });
             }
@@ -4652,26 +4702,7 @@
                 ...((catRes && catRes.addons) || []),
                 ...lib.map(entry => entry.addon).filter(Boolean)
             ];
-            const hasSuite = (tier === "SUITE") || !!libRes.hasSuiteAccess || !!sess.addonLicense;
-            if (hasSuite && !lib.some(e => String(e.addon_id) === "heraclaus-suite")) {
-                lib.unshift({
-                    addon_id: "heraclaus-suite",
-                    source: "LEGACY_SUITE",
-                    addon: {
-                        id: "heraclaus-suite",
-                        title: "Heraclaus Admin Suite Pro",
-                        title_en: "Heraclaus Admin Suite Pro",
-                        title_id: "Heraclaus Admin Suite Pro",
-                        category: "Script",
-                        version: (sess.addonHistory && sess.addonHistory[0] && sess.addonHistory[0].versionName) || "v4.0",
-                        mc_version: "1.21+",
-                        image_url: "https://images.unsplash.com/photo-1614850523296-d8c1af93d400?auto=format&fit=crop&w=900&q=80",
-                        download_url: sess.downloadLink || "changelog.html",
-                        is_suite_legacy: true
-                    }
-                });
-                ownedIds.add("heraclaus-suite");
-            }
+            // Render only library entries returned by Supabase; do not fabricate product cards on reload.
             if (!lib.length) {
                 grid.innerHTML = `<div style="grid-column:1/-1; padding:26px; text-align:center; background:rgba(15,23,42,0.55); border:1px dashed rgba(148,163,184,0.25); border-radius:14px; color:#94a3b8;">${t("Your Library is empty. Claim a free addon below or browse the catalog!", "Library kamu masih kosong. Klaim addon gratis di bawah atau jelajahi katalog!")}</div>`;
             } else {
@@ -4682,7 +4713,7 @@
                     const srcLabel = entry.source === "LEGACY_SUITE" ? t("Legacy Suite", "Suite Lama") : entry.source === "PURCHASE" ? t("Purchase", "Pembelian") : t("Free Claim", "Klaim Gratis");
                     return `
                         <div class="studio-lib-card">
-                            <img class="studio-lib-cover" src="${HeraStore.escapeHtml(a.image_url || "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=900&q=80")}" alt="">
+                            ${a.image_url ? `<img class="studio-lib-cover" src="${HeraStore.escapeHtml(a.image_url)}" alt="">` : `<div class="studio-lib-cover studio-lib-cover-empty" aria-hidden="true"></div>`}
                             <div class="studio-lib-body">
                                 <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
                                     <span class="studio-badge owned"><i class="fa-solid fa-check"></i> ${t("Owned", "Dimiliki")}</span>
@@ -4709,7 +4740,7 @@
             }
 
             if (freeGrid) {
-                const catalog = (catRes && catRes.addons) ? catRes.addons : HeraStore.DEFAULT_ADDONS;
+                const catalog = (catRes && catRes.status === "success" && Array.isArray(catRes.addons)) ? catRes.addons : [];
                 const freeAvail = catalog.filter(a => (a.addon_type === "FREE" || Number(a.price_idr) <= 0) && !ownedIds.has(String(a.id)));
                 freeGrid.innerHTML = freeAvail.length
                     ? freeAvail.map(a => `
@@ -5003,7 +5034,7 @@
                         <img class="studio-lib-cover" src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
                         <div class="studio-lib-body">
                             <div style="display:flex; justify-content:space-between; gap:6px;">
-                                <span class="studio-badge ${a.addon_type === "FREE" ? "free" : "paid"}">${a.addon_type === "FREE" ? "GRATIS" : HeraStore.formatIdr(a.price_idr)}</span>
+                                <span class="studio-badge ${a.addon_type === "FREE" ? "free" : "paid"}">${HeraStore.formatAddonPrice(a)}</span>
                                 ${a.is_featured ? '<span class="studio-badge owned">Carousel</span>' : ""}
                             </div>
                             <h4 class="studio-lib-title">${HeraStore.escapeHtml(studioAddonText(a, "title"))}</h4>
