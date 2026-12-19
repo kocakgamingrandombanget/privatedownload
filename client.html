@@ -2458,7 +2458,10 @@
 <span class="lang-en">Publish a new Admin Suite version to its existing Library product. Realms and BDS links are independent and optional.</span>
 <span class="lang-id">Terbitkan versi Admin Suite ke produk Library yang sudah ada. Link Realms dan BDS diisi terpisah dan keduanya opsional.</span>
 </p>
-<form id="admin-publish-form">
+<form id="admin-publish-form"><div class="form-group" style="padding:.75rem 1rem;border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.08);border-radius:10px;margin:.75rem 0 1rem;">
+<span class="lang-en">Release and announcement emails are temporarily disabled. Only payment approval and account activation emails are sent.</span>
+<span class="lang-id">Email untuk rilis dan pengumuman dinonaktifkan sementara. Email hanya dikirim untuk persetujuan pembayaran dan aktivasi akun.</span>
+</div>
 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
 <div><label><span class="lang-en">Version Name</span><span class="lang-id">Nama
                                             Versi</span></label><input id="p-version" placeholder="e.g. v6.2.0" required="" type="text"/></div>
@@ -2528,13 +2531,7 @@
 <div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="p-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
 </div>
 </div>
-<div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; margin-bottom: 1.5rem; background: rgba(139, 92, 246, 0.1); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(139, 92, 246, 0.2);">
-<input id="p-send-email" style="width: 1.2rem; height: 1.2rem; cursor: pointer;" type="checkbox"/>
-<label for="p-send-email" style="margin: 0; text-transform: none; letter-spacing: normal; font-size: 0.85rem; color: #fff; cursor: pointer;">
-<span class="lang-en">Send email notification to all Pro members</span>
-<span class="lang-id">Kirim notifikasi email ke semua klien</span>
-</label>
-</div>
+
 <button class="btn btn-master w-full" id="btn-publish-release" style="margin-top: 0.5rem;" type="submit">
 <i class="fa-solid fa-cloud-arrow-up"></i>
 <span class="lang-en">Publish &amp; Update All</span><span class="lang-id">Terbitkan &amp;
@@ -2550,14 +2547,15 @@
 </h2>
 <div class="profile-field" style="max-width: 48rem;">
 <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
-<span class="lang-en">Send an official announcement email to all Pro members and Subscribers
-                                without pushing an Add-on update.</span>
-<span class="lang-id">Kirim email pengumuman resmi ke seluruh anggota Pro dan Subscriber
-                                tanpa memperbarui rilis Add-on.</span>
+<span class="lang-en">Publish an announcement to the connected Discord channel without pushing an Add-on update. Email delivery is temporarily paused.</span>
+<span class="lang-id">Kirim pengumuman ke kanal Discord yang terhubung tanpa memperbarui rilis Add-on. Pengiriman email untuk pengumuman sedang dinonaktifkan sementara.</span>
 </p>
-<form id="admin-announcement-form">
+<form id="admin-announcement-form"><div class="form-group" style="padding:.75rem 1rem;border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.08);border-radius:10px;margin:.75rem 0 1rem;">
+<span class="lang-en">Release and announcement emails are temporarily disabled. Only payment approval and account activation emails are sent.</span>
+<span class="lang-id">Email untuk rilis dan pengumuman dinonaktifkan sementara. Email hanya dikirim untuk persetujuan pembayaran dan aktivasi akun.</span>
+</div>
 <div class="form-group">
-<label><span class="lang-en">Email Subject</span><span class="lang-id">Subjek Email</span></label>
+<label><span class="lang-en">Announcement Title</span><span class="lang-id">Judul Pengumuman</span></label>
 <div class="bilingual-input-grid"><div><span class="language-input-label">English</span><input id="announce-subject-en" placeholder="Important update notice" required="" type="text"/></div><div><span class="language-input-label">Bahasa Indonesia</span><input id="announce-subject-id" placeholder="Informasi penting terkait pembaruan" required="" type="text"/></div></div>
 </div>
 <div class="form-group">
@@ -2566,16 +2564,10 @@
 <input id="announce-image" placeholder="https://... (Direct image link / Opsional)" type="url"/>
 </div>
 <div class="form-group">
-<label><span class="lang-en">Message Body</span><span class="lang-id">Isi Pesan (Email Body)</span></label>
+<label><span class="lang-en">Announcement Message</span><span class="lang-id">Isi Pengumuman</span></label>
 <div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea id="announce-body-en" placeholder="Write your announcement..." required="" style="min-height:150px;"></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea id="announce-body-id" placeholder="Tulis pengumuman di sini..." required="" style="min-height:150px;"></textarea></div></div>
 </div>
-<div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; margin-bottom: 1.5rem; background: rgba(139, 92, 246, 0.1); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(139, 92, 246, 0.2);">
-<input checked="" id="announce-send-email" style="width: 1.2rem; height: 1.2rem; cursor: pointer;" type="checkbox"/>
-<label for="announce-send-email" style="margin: 0; text-transform: none; letter-spacing: normal; font-size: 0.85rem; color: #fff; cursor: pointer;">
-<span class="lang-en">Send email notification to all members</span>
-<span class="lang-id">Kirim notifikasi ke semua email klien</span>
-</label>
-</div>
+
 <button class="btn btn-master w-full" id="btn-send-announce" type="submit">
 <i class="fa-solid fa-paper-plane"></i>
 <span class="lang-en">Send Announcement</span><span class="lang-id">Kirim
@@ -2597,7 +2589,10 @@
 <span class="lang-id">Perbarui tautan unduhan dan versi untuk pengguna gratis di halaman
                                 utama.</span>
 </p>
-<form id="admin-free-form">
+<form id="admin-free-form"><div class="form-group" style="padding:.75rem 1rem;border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.08);border-radius:10px;margin:.75rem 0 1rem;">
+<span class="lang-en">Release and announcement emails are temporarily disabled. Only payment approval and account activation emails are sent.</span>
+<span class="lang-id">Email untuk rilis dan pengumuman dinonaktifkan sementara. Email hanya dikirim untuk persetujuan pembayaran dan aktivasi akun.</span>
+</div>
 <div class="form-group">
 <label><span class="lang-en">Version Name</span><span class="lang-id">Nama
                                         Versi</span></label>
@@ -2616,13 +2611,7 @@
 <div><span class="language-input-label">Bahasa Indonesia</span><textarea id="f-special-id" placeholder="Teks Indonesia..."></textarea></div>
 </div>
 </div>
-<div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; margin-bottom: 1.5rem; background: rgba(16, 185, 129, 0.1); padding: 0.75rem; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.2);">
-<input id="f-send-email" style="width: 1.2rem; height: 1.2rem; cursor: pointer;" type="checkbox"/>
-<label for="f-send-email" style="margin: 0; text-transform: none; font-size: 0.85rem; color: #fff; cursor: pointer; letter-spacing: normal;">
-<span class="lang-en">Notify all Subscribers &amp; Members via Email</span>
-<span class="lang-id">Kirim notifikasi ke semua pelanggan via Email</span>
-</label>
-</div>
+
 <button class="btn btn-master w-full" id="btn-update-free" type="submit">
 <i class="fa-solid fa-cloud-arrow-up"></i>
 <span class="lang-en">Update Free Version</span><span class="lang-id">Perbarui Versi
@@ -3512,7 +3501,7 @@
                         thumbnailDataUrl,
                         special: packedSpecial,
                         added: packedAdded, fixed: packedFixed,
-                        removed: packedRemoved, maintenance: packedMaintenance, sendEmail: document.getElementById("p-send-email").checked
+                        removed: packedRemoved, maintenance: packedMaintenance
                     })
                 })
                     .then(res => res.json()).then(data => {
@@ -3522,7 +3511,7 @@
                             localStorage.setItem("heraclaus_auth", JSON.stringify(session));
                             renderAdminDatabase(data.history);
 
-                            showToast(t('Published to all users!', 'Pembaruan berhasil dikirim ke semua Klien!'));
+                            showToast(t('Release published successfully!', 'Rilis berhasil diterbitkan!'));
                         } else throw new Error(data.message);
                     })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
@@ -3545,8 +3534,7 @@
                         bodyEn: document.getElementById("announce-body-en").value.trim(),
                         bodyId: document.getElementById("announce-body-id").value.trim(),
                         lang: document.body.classList.contains("lang-en") ? "en" : "id",
-                        imageUrl: document.getElementById("announce-image").value.trim(),
-                        sendEmail: document.getElementById("announce-send-email").checked
+                        imageUrl: document.getElementById("announce-image").value.trim()
                     })
                 })
                     .then(res => res.json()).then(data => {
@@ -3599,8 +3587,7 @@
                         action: "admin_update_free_version", adminToken: session.adminToken,
                         version: document.getElementById("f-version").value.trim(),
                         link: document.getElementById("f-link").value.trim(),
-                        special: packedSpecial,
-                        sendEmail: document.getElementById("f-send-email").checked
+                        special: packedSpecial
                     })
                 })
                     .then(res => res.json()).then(data => {

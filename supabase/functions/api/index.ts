@@ -500,9 +500,26 @@ async function getFreeVersion() {
 // =============================================================================
 // External Integrations: Resend Email & Discord Webhook
 // =============================================================================
-async function sendEmail(to: string | string[], subject: string, text: string, html?: string | null) {
+type TransactionalEmailPurpose = "account_activation" | "payment_approval";
+const ALLOWED_EMAIL_PURPOSES = new Set<TransactionalEmailPurpose>([
+  "account_activation",
+  "payment_approval",
+]);
+
+async function sendEmail(
+  to: string | string[],
+  subject: string,
+  text: string,
+  html: string | null,
+  purpose: TransactionalEmailPurpose,
+) {
+  // Deliberate allowlist: only account activation and payment approval may send email.
+  if (!ALLOWED_EMAIL_PURPOSES.has(purpose)) {
+    console.warn("Blocked non-transactional email attempt:", purpose);
+    return false;
+  }
   if (!RESEND_API_KEY) {
-    console.warn("RESEND_API_KEY not set; skipping email send.");
+    console.warn("RESEND_API_KEY not set; skipping transactional email send.");
     return false;
   }
   const recipients = Array.isArray(to) ? to : [to];
@@ -532,25 +549,6 @@ async function sendEmail(to: string | string[], subject: string, text: string, h
   }
 }
 
-async function sendEmailToAll(subject: string, text: string, html?: string | null) {
-  if (!RESEND_API_KEY) return;
-  const { data: members } = await supabase
-    .from("members")
-    .select("email")
-    .eq("status", "APPROVED");
-  const { data: subs } = await supabase.from("subscribers").select("email");
-  const unique = Array.from(
-    new Set([
-      ...(members ?? []).map((m) => String(m.email).trim().toLowerCase()),
-      ...(subs ?? []).map((s) => String(s.email).trim().toLowerCase()),
-    ].filter((e) => e.includes("@")))
-  );
-  // Resend supports max 50 recipients per request
-  for (let i = 0; i < unique.length; i += 45) {
-    await sendEmail(unique.slice(i, i + 45), subject, text, html);
-  }
-}
-
 async function sendApprovalEmail(emailTarget: string, gamertag: string, loginPassword: string) {
   const safeGt = escapeHtml(gamertag);
   const safeEmail = escapeHtml(emailTarget);
@@ -572,7 +570,7 @@ async function sendApprovalEmail(emailTarget: string, gamertag: string, loginPas
       </div>
       <p style="color:#a1a1aa;font-size:12px;text-align:center;">Heraclaus Digital Team</p>
     </div>`;
-  return await sendEmail(emailTarget, "Heraclaus Admin Suite Pro | Account Activated", plainBody, htmlBody);
+  return await sendEmail(emailTarget, "Heraclaus Admin Suite Pro | Account Activated", plainBody, htmlBody, "account_activation");
 }
 
 async function postDiscord(webhookUrl: string, payload: unknown) {
@@ -599,26 +597,6 @@ function formatDiscordNotes(rawNotes: string): string {
   return lines.join("\n").slice(0, 1000);
 }
 
-function formatEmailNotes(rawNotes: string, title: string, icon: string, color: string): string {
-  if (!rawNotes || !rawNotes.trim()) return "";
-  const parts = rawNotes.split("|||");
-  const enNotes = parts[0] ? richHtmlForEmail(parts[0]) : "";
-  const idNotes = parts[1] ? richHtmlForEmail(parts[1]) : "";
-  if (!enNotes && !idNotes) return "";
-  let html = `<h3 style="color:#3f3f46;border-bottom:2px solid #f4f4f5;padding-bottom:5px;margin-top:25px;font-size:16px;">${icon} ${title}</h3>`;
-  if (enNotes) {
-    html += `<div style="margin-bottom:12px;"><strong>🇬🇧 English</strong><div style="margin-top:6px;padding:10px 14px;background:#f4f4f5;border-left:4px solid ${color};color:#52525b;font-size:14px;">${enNotes}</div></div>`;
-  }
-  if (idNotes) {
-    html += `<div style="margin-bottom:12px;"><strong>🇮🇩 Indonesia</strong><div style="margin-top:6px;padding:10px 14px;background:#f4f4f5;border-left:4px solid ${color};color:#52525b;font-size:14px;">${idNotes}</div></div>`;
-  }
-  return html;
-}
-
-
-// =============================================================================
-// Studio Addon Helpers (Catalog, Library, Orders, Visitor Stats)
-// =============================================================================
 function detectCountryCode(req: Request): string {
   const raw =
     req.headers.get("cf-ipcountry") ||
@@ -1461,11 +1439,6 @@ serve(async (req: Request) => {
           timestamp: new Date().toISOString(),
         }],
       });
-      if (data.sendEmail) {
-        const subject = `🎉 New Free Release: Admin Suite ${freeData.version}`;
-        const body = `Hello!\n\nA new FREE version of Admin Suite (${freeData.version}) is now available!\n\nDownload: ${freeData.link}\n\nHeraclaus Team`;
-        await sendEmailToAll(subject, body, null);
-      }
       return jsonResponse({ status: "success", freeVersion: freeData }, origin);
     }
 
@@ -1475,16 +1448,6 @@ serve(async (req: Request) => {
       const subject = String((sendLang === "en" ? data.subjectEn : data.subjectId) ?? data.subject ?? "");
       const body = String((sendLang === "en" ? data.bodyEn : data.bodyId) ?? data.body ?? "");
       const imageUrl = String(data.imageUrl ?? "");
-      if (data.sendEmail) {
-        const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;">
-          <h2 style="color:#8b5cf6;text-align:center;">${escapeHtml(subject)}</h2>
-          <p style="color:#3f3f46;line-height:1.6;white-space:pre-wrap;">${escapeHtml(body)}</p>
-          ${imageUrl ? `<div style="text-align:center;margin-top:20px;"><img src="${escapeHtml(imageUrl)}" style="max-width:100%;border-radius:8px;" alt="Announcement"></div>` : ""}
-          <hr style="border:none;border-top:1px solid #e4e4e7;margin:20px 0;">
-          <p style="color:#a1a1aa;font-size:12px;text-align:center;"><b>Heraclaus Admin Suite</b></p>
-        </div>`;
-        await sendEmailToAll(subject, body, html);
-      }
       const embed: Record<string, unknown> = {
         title: `📣 ${subject}`,
         description: body,
@@ -1496,10 +1459,10 @@ serve(async (req: Request) => {
         content: "📢 @everyone **Global Announcement / Pengumuman**",
         embeds: [embed],
       });
-      const msg = data.sendEmail
-        ? "Announcement sent successfully to Email & Discord!"
-        : "Announcement sent successfully to Discord only!";
-      return jsonResponse({ status: "success", message: msg }, origin);
+      return jsonResponse({
+        status: "success",
+        message: "Announcement sent successfully to Discord only. Release and announcement emails are temporarily disabled.",
+      }, origin);
     }
 
     // ---- Portfolio ----
@@ -1628,24 +1591,6 @@ serve(async (req: Request) => {
         }],
       });
 
-      if (data.sendEmail) {
-        const subject = `🚀 Update Available: Admin Suite Pro ${data.versionName}`;
-        const plain = `A new update for Admin Suite Pro (${data.versionName}) is released.\nOpen Client Portal: ${CLIENT_PORTAL_URL}`;
-        const html = `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;">
-          <h2 style="color:#8b5cf6;text-align:center;margin-top:0;">🚀 Update Released!</h2>
-          <p style="text-align:center;color:#71717a;"><b>Admin Suite Pro ${escapeHtml(data.versionName)}</b></p>
-          ${data.mcVersion ? `<p><b>🎮 Supported Minecraft:</b> <code>${escapeHtml(data.mcVersion)}</code></p>` : ""}
-          ${formatEmailNotes(String(data.special ?? ""), "Special Note", "⭐", "#f59e0b")}
-          ${formatEmailNotes(String(data.added ?? ""), "New Features", "✨", "#10b981")}
-          ${formatEmailNotes(String(data.fixed ?? ""), "Bug Fixes", "🐛", "#3b82f6")}
-          ${formatEmailNotes(String(data.removed ?? ""), "Removed", "🗑️", "#f43f5e")}
-          ${formatEmailNotes(String(data.maintenance ?? ""), "Maintenance / Beta", "🚧", "#a855f7")}
-          <div style="text-align:center;margin:28px 0;">
-            <a href="${CLIENT_PORTAL_URL}" style="background:#8b5cf6;color:#fff;padding:12px 26px;border-radius:8px;text-decoration:none;font-weight:600;">Login to Client Portal</a>
-          </div>
-        </div>`;
-        await sendEmailToAll(subject, plain, html);
-      }
 
       return jsonResponse({
         status: "success",
@@ -2624,6 +2569,8 @@ serve(async (req: Request) => {
             String(order.buyer_email),
             `Order ${orderId} Disetujui — Heraclaus Digital`,
             `Halo ${order.buyer_gamertag},\n\nPembayaran untuk order ${orderId} telah disetujui!\nAddon berikut sudah otomatis masuk ke Library akun kamu:\n${itemList}\n\nLogin ke dashboard: ${CLIENT_PORTAL_URL}`,
+            null,
+            "payment_approval",
           );
         } catch (mailErr) {
           console.error("Order approval email skipped:", mailErr);

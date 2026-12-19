@@ -10,7 +10,7 @@ Seluruh frontend (`index.html`, `client.html`, `admin-docs.html`, `docs.html`, `
 | Script Properties (`GLOBAL_CHAT`, `DOCS_DATA`, `PORTFOLIO_DATA`, `SUBSCRIBERS`, dll.) | Tabel relasional PostgreSQL + `app_settings` |
 | Google Drive (`DriveApp`) untuk bukti bayar | **Supabase Storage** bucket privat `receipts` (maks. 3 MB) |
 | Login sementara per tab (berakhir setelah 6 jam) | Kredensial login persisten di PostgreSQL; diverifikasi ulang ke database saat halaman dibuka |
-| `MailApp` untuk email aktivasi & pengumuman | **Resend API** (gratis 3.000 email/bulan) |
+| Email transaksi untuk persetujuan pembayaran & aktivasi akun | **Resend API**; email rilis, pembaruan, dan pengumuman dinonaktifkan sementara |
 | RSA-SHA256 `HERA2.*` via `Utilities` | Web Crypto API bawaan Deno (`crypto.subtle`) |
 | URL `script.google.com` di-hardcode di 7 file | Terpusat di **`config.js`** |
 | `admin-docs.html` & `portfolio.html` masih kirim password mentah | Menggunakan kredensial login yang divalidasi melalui **Supabase API** |
@@ -60,7 +60,7 @@ Buka **Supabase Dashboard → Edge Functions → Secrets** (atau via CLI `supaba
 | `DISCORD_WEBHOOK` | URL webhook Discord untuk notifikasi checkout baru |
 | `DISCORD_WEBHOOK_UPDATE` | URL webhook Discord untuk rilis/pengumuman/versi gratis |
 | `DISCORD_WEBHOOK_CHAT` | URL webhook Discord untuk Global Chat |
-| `RESEND_API_KEY` | API Key gratis dari [resend.com](https://resend.com) |
+| `RESEND_API_KEY` | API Key dari [resend.com](https://resend.com), khusus email persetujuan pembayaran dan aktivasi akun |
 | `RESEND_FROM` | Alamat pengirim terverifikasi (contoh: `Heraclaus Digital <noreply@heradigital.my.id>`) |
 | `ALLOWED_ORIGINS` | Default: `https://heradigital.my.id,https://www.heradigital.my.id` |
 
