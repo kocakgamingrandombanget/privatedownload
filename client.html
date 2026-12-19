@@ -3685,15 +3685,10 @@
                 })
                     .then(res => res.json()).then(data => {
                         if (data.status === "success") {
-                            document.getElementById("admin-publish-form").reset();
-                            const pThumbPreview = document.getElementById("p-thumbnail-preview"); if (pThumbPreview) { pThumbPreview.removeAttribute("src"); pThumbPreview.style.display = "none"; }
-                            document.getElementById("p-thumbnail-file").value = "";
-                            { const now = new Date(); const pad = (v) => String(v).padStart(2, '0'); document.getElementById('p-date').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; }
+                            window.resetAdminContentForm("admin-publish-form", { dateIds: ["p-date"], previewIds: ["p-thumbnail-preview"] });
                             session.history = data.history;
                             localStorage.setItem("heraclaus_auth", JSON.stringify(session));
                             renderAdminDatabase(data.history);
-
-                            autoFillMaintenance(data.history);
 
                             showToast(t('Published to all users!', 'Pembaruan berhasil dikirim ke semua Klien!'));
                         } else throw new Error(data.message);
@@ -3724,7 +3719,7 @@
                 })
                     .then(res => res.json()).then(data => {
                         if (data.status === "success") {
-                            document.getElementById("admin-announcement-form").reset();
+                            window.resetAdminContentForm("admin-announcement-form");
                             showToast(t("Announcement sent successfully!", "Pengumuman berhasil dikirim!"));
                         } else throw new Error(data.message);
                     })
@@ -3820,7 +3815,7 @@
                         special: packedSpecial, added: packedAdded, fixed: packedFixed, removed: packedRemoved, maintenance: packedMaintenance
                     })
                 })
-                    .then(res => res.json()).then(data => { if (data.status === "success") { document.getElementById("e-thumbnail-file").value = ""; session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
+                    .then(res => res.json()).then(data => { if (data.status === "success") { window.resetAdminContentForm("edit-release-form", { previewIds: ["e-thumbnail-preview"] }); session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Changes', 'Simpan Perubahan'); });
             });
@@ -4335,6 +4330,28 @@
             ['p-thumbnail-url','p-thumbnail-file','p-thumbnail-preview'],
             ['e-thumbnail-url','e-thumbnail-file','e-thumbnail-preview'],
         ].forEach(([urlId, fileId, previewId]) => bindThumbnailInput(urlId, fileId, previewId));
+
+        // Native Reset buttons must also clear image previews and restore the expected date default.
+        [
+            { formId: 'admin-addon-release-form', dateIds: ['ar-date'], previewIds: ['ar-thumbnail-preview'] },
+            { formId: 'admin-publish-form', dateIds: ['p-date'], previewIds: ['p-thumbnail-preview'] },
+            { formId: 'admin-addon-form', previewIds: ['adm-addon-img-preview'] },
+            { formId: 'edit-release-form', previewIds: ['e-thumbnail-preview'] }
+        ].forEach(config => {
+            const form = document.getElementById(config.formId);
+            if (!form || form.dataset.defaultResetBound === 'true') return;
+            form.dataset.defaultResetBound = 'true';
+            form.addEventListener('reset', () => queueMicrotask(() => {
+                (config.dateIds || []).forEach(id => {
+                    const dateField = document.getElementById(id);
+                    if (dateField) dateField.value = localDateInputValue();
+                });
+                (config.previewIds || []).forEach(id => {
+                    const preview = document.getElementById(id);
+                    if (preview) { preview.removeAttribute('src'); preview.style.display = 'none'; }
+                });
+            }));
+        });
 
         window.openEditReleaseModal = function (id) {
             const session = JSON.parse(localStorage.getItem("heraclaus_auth")); const release = session.history.find(h => h.id === id); if (!release) return;
@@ -5066,7 +5083,7 @@
             });
             if (res.status === "success") {
                 if (typeof showToast === "function") showToast(t("Voucher saved successfully!", "Voucher berhasil disimpan!"));
-                admVoucherForm.reset();
+                resetAdminContentForm(admVoucherForm);
                 document.getElementById("v-active").checked = true;
                 updateVoucherCurrencyLabels();
                 window.loadAdminVouchers();
@@ -5143,11 +5160,33 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
+    function resetAdminContentForm(formOrId, options = {}) {
+        const form = typeof formOrId === "string" ? document.getElementById(formOrId) : formOrId;
+        if (!form) return;
+        form.reset();
+        if (window.HeraRichText) {
+            form.querySelectorAll("textarea[data-richtext='true']").forEach(field => {
+                window.HeraRichText.setValue(field.id, field.defaultValue || "");
+            });
+        }
+        (options.dateIds || []).forEach(id => {
+            const field = document.getElementById(id);
+            if (field) field.value = localDateInputValue();
+        });
+        (options.previewIds || []).forEach(id => {
+            const preview = document.getElementById(id);
+            if (preview) { preview.removeAttribute("src"); preview.style.display = "none"; }
+        });
+        (options.clearIds || []).forEach(id => {
+            const field = document.getElementById(id);
+            if (field) { field.textContent = ""; field.innerHTML = ""; field.style.display = "none"; }
+        });
+    }
+    window.resetAdminContentForm = resetAdminContentForm;
+
     window.resetAdminAddonForm = function () {
-        document.getElementById("admin-addon-form").reset();
+        resetAdminContentForm("admin-addon-form", { previewIds: ["adm-addon-img-preview"] });
         document.getElementById("adm-addon-id").value = "";
-        document.getElementById("adm-addon-img-file").value = "";
-        updateThumbnailPreview("adm-addon-img", "adm-addon-img-file", "adm-addon-img-preview");
         document.getElementById("adm-addon-active").checked = true;
     };
 
@@ -5300,12 +5339,9 @@
                     maintenance: packAddonReleaseNotes("maintenance")
                 });
                 if (result.status !== "success") throw new Error(result.message || "Could not publish this release.");
-                const keepAddon = document.getElementById("ar-addon-id").value;
-                addonReleaseForm.reset();
-                document.getElementById("ar-addon-id").value = keepAddon;
-                document.getElementById("ar-date").value = localDateInputValue();
-                document.getElementById("ar-thumbnail-preview").removeAttribute("src");
-                document.getElementById("ar-thumbnail-preview").style.display = "none";
+                resetAdminContentForm(addonReleaseForm, { dateIds: ["ar-date"], previewIds: ["ar-thumbnail-preview"] });
+                const releaseMessage = document.getElementById("addon-release-msg");
+                if (releaseMessage) { releaseMessage.textContent = ""; releaseMessage.style.display = "none"; }
                 if (typeof showToast === "function") showToast(t("Addon release published.", "Rilis addon berhasil diterbitkan."));
                 await window.loadAdminAddonReleases();
             } catch (err) {

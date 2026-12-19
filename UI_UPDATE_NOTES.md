@@ -39,3 +39,13 @@ Replace the website files with the contents of this archive and deploy the site 
 - Claim, Buy, Cart, and Library controls keep their own actions and do not trigger the popup.
 - Rich HTML is sanitized on the Edge Function before storage and again in the browser before rendering. Existing plain-text content remains compatible.
 - No SQL migration is required. Publish the updated website and deploy the updated Supabase Edge Function `api`.
+
+## Detail popup scrolling, brighter carousel, and clean admin forms (19 December 2026)
+
+- Rebuilt the addon detail popup with a persistent top bar (close control stays visible), a dedicated scrollable content area, and a persistent bottom action bar (Buy/Claim/Cart stays accessible while reading long descriptions).
+- The popup scroll position returns to the top whenever a different addon detail is opened. Background page scrolling is locked while the detail popup is open.
+- Brightened hero carousel images and reduced the opacity of the dark overlay so uploaded banner artwork remains more visible while keeping text contrast concentrated on the left and bottom.
+- After a successful save/publish response, addon product, addon release, Admin Suite release, voucher, and announcement creation forms reset to their default values. The regular addon release selector is cleared instead of retaining the last selected product.
+- Release date defaults return to the user's local current date; thumbnail file inputs and previews are cleared; rich-text editor canvases are reset together with their source textareas.
+- The edit-release modal is cleared after a successful update. Failed submissions retain the entered data so the admin can correct it.
+- No database schema changes or SQL migration are required.
