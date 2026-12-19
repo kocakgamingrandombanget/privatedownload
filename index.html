@@ -1,17 +1,22 @@
 <!DOCTYPE html>
 
 <html lang="id">
+
 <head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Heraclaus Studio | Katalog Addon Minecraft Bedrock</title>
-<meta content="Studio addon Minecraft Bedrock modern dengan katalog gratis &amp; premium, library akun otomatis, dan dukungan update berkelanjutan." name="description"/>
-<link href="https://fonts.googleapis.com" rel="preconnect"/>
-<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet"/>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<style>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>Heraclaus Studio | Katalog Addon Minecraft Bedrock</title>
+    <meta
+        content="Studio addon Minecraft Bedrock modern dengan katalog gratis &amp; premium, library akun otomatis, dan dukungan update berkelanjutan."
+        name="description" />
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap"
+        rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
         :root {
             --bg: #060a13;
             --surface: #0d1424;
@@ -29,8 +34,17 @@
             --rose: #f43f5e;
             --radius: 18px;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        html { scroll-behavior: smooth; }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             background: var(--bg);
@@ -38,849 +52,2103 @@
             line-height: 1.6;
             overflow-x: hidden;
         }
-        a { color: inherit; text-decoration: none; }
-        button, input, select { font-family: inherit; }
-        .container { max-width: 1220px; margin: 0 auto; padding: 0 20px; }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        button,
+        input,
+        select {
+            font-family: inherit;
+        }
+
+        .container {
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
 
         /* Buttons */
         .btn {
-            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-            padding: 10px 18px; border-radius: 11px; font-weight: 600; font-size: 0.88rem;
-            border: 1px solid transparent; cursor: pointer; transition: all 0.2s ease; white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 11px;
+            font-weight: 600;
+            font-size: 0.88rem;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
         }
-        .btn-sm { padding: 8px 13px; font-size: 0.82rem; border-radius: 9px; }
+
+        .btn-sm {
+            padding: 8px 13px;
+            font-size: 0.82rem;
+            border-radius: 9px;
+        }
+
         .btn-primary {
             background: linear-gradient(135deg, var(--primary), var(--primary-2));
-            color: #fff; box-shadow: 0 8px 24px rgba(99, 102, 241, 0.28);
+            color: #fff;
+            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.28);
         }
-        .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.07); }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.07);
+        }
+
         .btn-emerald {
-            background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35);
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.35);
         }
-        .btn-emerald:hover { background: rgba(16, 185, 129, 0.24); }
+
+        .btn-emerald:hover {
+            background: rgba(16, 185, 129, 0.24);
+        }
+
         .btn-owned {
-            background: rgba(16, 185, 129, 0.12); color: #86efac; border-color: rgba(16, 185, 129, 0.32);
+            background: rgba(16, 185, 129, 0.12);
+            color: #86efac;
+            border-color: rgba(16, 185, 129, 0.32);
             cursor: default;
         }
+
         .btn-ghost {
-            background: var(--surface-2); border-color: var(--border); color: var(--text);
+            background: var(--surface-2);
+            border-color: var(--border);
+            color: var(--text);
         }
-        .btn-ghost:hover { border-color: var(--border-strong); background: var(--surface-3); }
+
+        .btn-ghost:hover {
+            border-color: var(--border-strong);
+            background: var(--surface-3);
+        }
+
         .btn-icon {
-            width: 40px; height: 40px; padding: 0; border-radius: 11px;
-            background: var(--surface); border: 1px solid var(--border); color: var(--text);
-            position: relative; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border-radius: 11px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            position: relative;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
         }
-        .btn-icon:hover { border-color: var(--border-strong); background: var(--surface-2); }
+
+        .btn-icon:hover {
+            border-color: var(--border-strong);
+            background: var(--surface-2);
+        }
+
         .cart-badge {
-            position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px;
-            padding: 0 5px; border-radius: 999px; background: var(--rose); color: #fff;
-            font-size: 0.7rem; font-weight: 700; display: grid; place-items: center;
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: var(--rose);
+            color: #fff;
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: grid;
+            place-items: center;
         }
 
         /* Navbar */
         .navbar {
-            position: sticky; top: 0; z-index: 50;
+            position: sticky;
+            top: 0;
+            z-index: 50;
             background: rgba(6, 10, 19, 0.84);
             backdrop-filter: blur(18px);
             border-bottom: 1px solid var(--border);
         }
-        .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 70px; gap: 16px; }
-        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.06rem; letter-spacing: -0.02em; }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 70px;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 1.06rem;
+            letter-spacing: -0.02em;
+        }
+
         .brand-logo {
-            width: 36px; height: 36px; border-radius: 11px;
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
             background: linear-gradient(135deg, var(--primary), var(--primary-2));
-            display: grid; place-items: center; color: #fff;
+            display: grid;
+            place-items: center;
+            color: #fff;
             box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
         }
-        .nav-links { display: flex; align-items: center; gap: 24px; font-size: 0.9rem; color: var(--muted); }
-        .nav-links a:hover, .nav-links a.active { color: #fff; }
-        .nav-actions { display: flex; align-items: center; gap: 10px; }
-        .menu-toggle { display: none; }
-        .mobile-menu { display: none; }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: #fff;
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .menu-toggle {
+            display: none;
+        }
+
+        .mobile-menu {
+            display: none;
+        }
 
         /* Hero Banner Carousel */
-        .hero-wrap { padding: 24px 0 18px; }
+        .hero-wrap {
+            padding: 24px 0 18px;
+        }
+
         .carousel {
-            position: relative; border-radius: 22px; overflow: hidden;
-            border: 1px solid var(--border); background: var(--surface);
-            min-height: 390px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+            position: relative;
+            border-radius: 22px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            min-height: 390px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
         }
+
         .slide {
-            position: absolute; inset: 0; opacity: 0; pointer-events: none;
-            transition: opacity 0.55s ease, transform 0.65s ease; transform: scale(1.02);
-            display: flex; align-items: flex-end;
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.55s ease, transform 0.65s ease;
+            transform: scale(1.02);
+            display: flex;
+            align-items: flex-end;
         }
-        .slide.active { opacity: 1; pointer-events: auto; transform: scale(1); position: relative; min-height: 390px; }
+
+        .slide.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+            position: relative;
+            min-height: 390px;
+        }
+
         .slide-bg {
-            position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
             filter: brightness(0.74) saturate(1.12) contrast(1.04);
         }
-        .slide-bg-empty, .card-thumb-empty {
-            display:block; width:100%; height:100%;
-            background: radial-gradient(ellipse at 25% 20%, rgba(99,102,241,.36), transparent 48%),
-                        linear-gradient(135deg, #111827 0%, #0b1220 55%, #172554 100%);
+
+        .slide-bg-empty,
+        .card-thumb-empty {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at 25% 20%, rgba(99, 102, 241, .36), transparent 48%),
+                linear-gradient(135deg, #111827 0%, #0b1220 55%, #172554 100%);
         }
-        .carousel-empty { min-height:390px; display:grid; place-items:center; padding:2rem; color:var(--muted); text-align:center; }
-        .card-thumb-empty { min-height:100%; }
+
+        .carousel-empty {
+            min-height: 390px;
+            display: grid;
+            place-items: center;
+            padding: 2rem;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .card-thumb-empty {
+            min-height: 100%;
+        }
+
         .slide-overlay {
-            position: absolute; inset: 0;
+            position: absolute;
+            inset: 0;
             /* Keep the artwork visible; concentrate the text contrast on the left and bottom. */
             background: linear-gradient(95deg, rgba(6, 10, 19, 0.78) 0%, rgba(6, 10, 19, 0.42) 48%, rgba(6, 10, 19, 0.08) 100%),
-                        linear-gradient(180deg, rgba(6, 10, 19, 0.02) 0%, rgba(6, 10, 19, 0.68) 100%);
+                linear-gradient(180deg, rgba(6, 10, 19, 0.02) 0%, rgba(6, 10, 19, 0.68) 100%);
         }
+
         .slide-content {
-            position: relative; z-index: 2; padding: 44px 48px 52px; max-width: 680px;
+            position: relative;
+            z-index: 2;
+            padding: 44px 48px 52px;
+            max-width: 680px;
         }
-        .slide-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+
+        .slide-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
         .pill {
-            display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
-            border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em;
-            background: rgba(99, 102, 241, 0.22); border: 1px solid rgba(99, 102, 241, 0.45); color: #c7d2fe;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            background: rgba(99, 102, 241, 0.22);
+            border: 1px solid rgba(99, 102, 241, 0.45);
+            color: #c7d2fe;
         }
-        .pill.free { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
-        .pill.paid { background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+
+        .pill.free {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #6ee7b7;
+        }
+
+        .pill.paid {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: rgba(245, 158, 11, 0.45);
+            color: #fcd34d;
+        }
+
         .slide h1 {
-            font-size: clamp(1.65rem, 3.6vw, 2.75rem); font-weight: 800; line-height: 1.15;
-            letter-spacing: -0.03em; margin-bottom: 12px;
+            font-size: clamp(1.65rem, 3.6vw, 2.75rem);
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.03em;
+            margin-bottom: 12px;
         }
-        .slide p { color: #cbd5e1; font-size: 0.98rem; margin-bottom: 22px; max-width: 560px; }
-        .slide-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+        .slide p {
+            color: #cbd5e1;
+            font-size: 0.98rem;
+            margin-bottom: 22px;
+            max-width: 560px;
+        }
+
+        .slide-cta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
         .carousel-arrow {
-            position: absolute; top: 50%; transform: translateY(-50%); z-index: 5;
-            width: 40px; height: 40px; border-radius: 50%;
-            background: rgba(13, 20, 36, 0.75); border: 1px solid var(--border); color: #fff;
-            display: grid; place-items: center; cursor: pointer; transition: all 0.2s;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 5;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(13, 20, 36, 0.75);
+            border: 1px solid var(--border);
+            color: #fff;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
         }
-        .carousel-arrow:hover { background: var(--primary); border-color: var(--primary); }
-        .carousel-arrow.prev { left: 16px; }
-        .carousel-arrow.next { right: 16px; }
+
+        .carousel-arrow:hover {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .carousel-arrow.prev {
+            left: 16px;
+        }
+
+        .carousel-arrow.next {
+            right: 16px;
+        }
+
         .carousel-dots {
-            position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
-            z-index: 5; display: flex; gap: 8px;
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+            display: flex;
+            gap: 8px;
         }
+
         .dot {
-            width: 9px; height: 9px; border-radius: 999px; border: none;
-            background: rgba(255, 255, 255, 0.35); cursor: pointer; transition: all 0.25s;
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            border: none;
+            background: rgba(255, 255, 255, 0.35);
+            cursor: pointer;
+            transition: all 0.25s;
         }
-        .dot.active { width: 26px; background: #fff; }
+
+        .dot.active {
+            width: 26px;
+            background: #fff;
+        }
 
         /* Trust Metrics Strip */
         .metrics-strip {
-            display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
             margin: 18px 0 42px;
         }
+
         .metric-card {
-            background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
-            padding: 18px 20px; display: flex; align-items: center; gap: 14px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            padding: 18px 20px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
         }
+
         .metric-icon {
-            width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
-            display: grid; place-items: center; font-size: 1.15rem;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            font-size: 1.15rem;
         }
-        .metric-val { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-        .metric-lbl { font-size: 0.8rem; color: var(--muted); }
+
+        .metric-val {
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+        }
+
+        .metric-lbl {
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
 
         /* Section Header */
-        .section { padding: 38px 0; }
-        .section-head {
-            display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-            gap: 14px; margin-bottom: 22px;
+        .section {
+            padding: 38px 0;
         }
-        .section-head h2 { font-size: clamp(1.4rem, 2.6vw, 1.95rem); font-weight: 800; letter-spacing: -0.025em; }
-        .section-head p { color: var(--muted); font-size: 0.94rem; max-width: 560px; }
+
+        .section-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .section-head h2 {
+            font-size: clamp(1.4rem, 2.6vw, 1.95rem);
+            font-weight: 800;
+            letter-spacing: -0.025em;
+        }
+
+        .section-head p {
+            color: var(--muted);
+            font-size: 0.94rem;
+            max-width: 560px;
+        }
 
         /* Refined catalog search & filter panel */
         .catalog-controls {
-            position: relative; isolation: isolate;
+            position: relative;
+            isolation: isolate;
             background: linear-gradient(145deg, rgba(18, 27, 47, 0.96), rgba(10, 16, 29, 0.98));
-            border: 1px solid rgba(148, 163, 184, 0.17); border-radius: 18px;
-            padding: 17px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 15px;
-            box-shadow: 0 16px 36px rgba(0,0,0,.16);
+            border: 1px solid rgba(148, 163, 184, 0.17);
+            border-radius: 18px;
+            padding: 17px;
+            margin-bottom: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, .16);
         }
+
         .catalog-controls::before {
-            content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-            border-radius: inherit; background: radial-gradient(ellipse at 0% 0%, rgba(99,102,241,.12), transparent 44%);
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            border-radius: inherit;
+            background: radial-gradient(ellipse at 0% 0%, rgba(99, 102, 241, .12), transparent 44%);
         }
-        .controls-top { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(170px, 220px) minmax(155px, 190px); gap: 10px; align-items: center; }
-        .search-box { flex: 1; min-width: 0; position: relative; }
-        .search-box > i {
-            position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
-            color: #94a3b8; font-size: .9rem; pointer-events: none;
+
+        .controls-top {
+            display: grid;
+            grid-template-columns: minmax(230px, 1fr) minmax(170px, 220px) minmax(155px, 190px);
+            gap: 10px;
+            align-items: center;
         }
+
+        .search-box {
+            flex: 1;
+            min-width: 0;
+            position: relative;
+        }
+
+        .search-box>i {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: .9rem;
+            pointer-events: none;
+        }
+
         .search-box input {
-            width: 100%; min-height: 46px; padding: 11px 42px 11px 43px; border-radius: 12px;
-            background: rgba(4, 10, 22, .74); border: 1px solid rgba(148,163,184,.19);
-            color: var(--text); font-size: .9rem; outline: none; transition: border-color .2s, box-shadow .2s, background .2s;
+            width: 100%;
+            min-height: 46px;
+            padding: 11px 42px 11px 43px;
+            border-radius: 12px;
+            background: rgba(4, 10, 22, .74);
+            border: 1px solid rgba(148, 163, 184, .19);
+            color: var(--text);
+            font-size: .9rem;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s, background .2s;
         }
-        .search-box input::placeholder { color: #748198; }
-        .search-box input:focus { border-color: rgba(129,140,248,.75); background: rgba(5, 12, 27, .95); box-shadow: 0 0 0 3px rgba(99,102,241,.14); }
+
+        .search-box input::placeholder {
+            color: #748198;
+        }
+
+        .search-box input:focus {
+            border-color: rgba(129, 140, 248, .75);
+            background: rgba(5, 12, 27, .95);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, .14);
+        }
+
         .search-clear {
-            position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px;
-            display: none; place-items: center; border: 0; border-radius: 8px; cursor: pointer;
-            color: #9ca3af; background: rgba(148,163,184,.10);
+            position: absolute;
+            right: 9px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            display: none;
+            place-items: center;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #9ca3af;
+            background: rgba(148, 163, 184, .10);
         }
-        .search-clear.visible { display: grid; }
-        .search-clear:hover { color: #fff; background: rgba(148,163,184,.2); }
+
+        .search-clear.visible {
+            display: grid;
+        }
+
+        .search-clear:hover {
+            color: #fff;
+            background: rgba(148, 163, 184, .2);
+        }
+
         .select-ctrl {
-            width: 100%; min-height: 46px; padding: 10px 38px 10px 13px; border-radius: 12px;
-            background: rgba(4, 10, 22, .74); border: 1px solid rgba(148,163,184,.19);
-            color: var(--text); font-size: .85rem; outline: none; cursor: pointer;
+            width: 100%;
+            min-height: 46px;
+            padding: 10px 38px 10px 13px;
+            border-radius: 12px;
+            background: rgba(4, 10, 22, .74);
+            border: 1px solid rgba(148, 163, 184, .19);
+            color: var(--text);
+            font-size: .85rem;
+            outline: none;
+            cursor: pointer;
             transition: border-color .2s, box-shadow .2s;
         }
-        .select-ctrl:focus { border-color: rgba(129,140,248,.75); box-shadow: 0 0 0 3px rgba(99,102,241,.12); }
-        .select-ctrl option { background: #0d1729; color: #f8fafc; }
+
+        .select-ctrl:focus {
+            border-color: rgba(129, 140, 248, .75);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, .12);
+        }
+
+        .select-ctrl option {
+            background: #0d1729;
+            color: #f8fafc;
+        }
+
         .controls-bottom {
-            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-            padding-top: 13px; border-top: 1px solid rgba(148,163,184,.12);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-top: 13px;
+            border-top: 1px solid rgba(148, 163, 184, .12);
         }
-        .filter-type-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-        .filter-caption { display: inline-flex; align-items: center; gap: 7px; color: #94a3b8; font-size: .76rem; font-weight: 700; letter-spacing: .045em; text-transform: uppercase; }
-        .filter-caption i { color: #a5b4fc; }
-        .chips-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+        .filter-type-wrap {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .filter-caption {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: #94a3b8;
+            font-size: .76rem;
+            font-weight: 700;
+            letter-spacing: .045em;
+            text-transform: uppercase;
+        }
+
+        .filter-caption i {
+            color: #a5b4fc;
+        }
+
+        .chips-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
         .chip {
-            padding: 7px 14px; border-radius: 9px; font-size: .79rem; font-weight: 650;
-            background: rgba(148,163,184,.055); border: 1px solid rgba(148,163,184,.15); color: #aab5c7;
-            cursor: pointer; transition: background .18s, border-color .18s, color .18s, transform .18s;
+            padding: 7px 14px;
+            border-radius: 9px;
+            font-size: .79rem;
+            font-weight: 650;
+            background: rgba(148, 163, 184, .055);
+            border: 1px solid rgba(148, 163, 184, .15);
+            color: #aab5c7;
+            cursor: pointer;
+            transition: background .18s, border-color .18s, color .18s, transform .18s;
         }
-        .chip:hover { color: #fff; border-color: rgba(165,180,252,.4); transform: translateY(-1px); }
-        .chip.active { background: rgba(99,102,241,.19); border-color: rgba(129,140,248,.5); color: #e0e7ff; box-shadow: inset 0 0 0 1px rgba(129,140,248,.08); }
-        .catalog-meta { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-left: auto; }
-        .catalog-result-count { color: #94a3b8; font-size: .78rem; white-space: nowrap; font-weight: 600; }
-        .catalog-reset { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 7px 8px; border-radius: 8px; color: #a5b4fc; font: 600 .78rem Inter, sans-serif; cursor: pointer; }
-        .catalog-reset:hover { background: rgba(129,140,248,.1); color: #e0e7ff; }
-        @media (max-width: 760px) { .controls-top { grid-template-columns: minmax(0,1fr) minmax(135px,.65fr); } .search-box { grid-column: 1 / -1; } }
-        @media (max-width: 520px) { .catalog-controls { padding: 12px; border-radius: 14px; gap: 12px; } .controls-top { grid-template-columns: 1fr; } .search-box { grid-column: auto; } .controls-bottom { align-items: flex-start; } .filter-type-wrap { width: 100%; align-items: flex-start; flex-direction: column; gap: 8px; } .chips-row { width: 100%; } .catalog-meta { width: 100%; justify-content: space-between; } .chip { flex: 1; text-align: center; padding: 8px 10px; } }
+
+        .chip:hover {
+            color: #fff;
+            border-color: rgba(165, 180, 252, .4);
+            transform: translateY(-1px);
+        }
+
+        .chip.active {
+            background: rgba(99, 102, 241, .19);
+            border-color: rgba(129, 140, 248, .5);
+            color: #e0e7ff;
+            box-shadow: inset 0 0 0 1px rgba(129, 140, 248, .08);
+        }
+
+        .catalog-meta {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-left: auto;
+        }
+
+        .catalog-result-count {
+            color: #94a3b8;
+            font-size: .78rem;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        .catalog-reset {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: 0;
+            background: transparent;
+            padding: 7px 8px;
+            border-radius: 8px;
+            color: #a5b4fc;
+            font: 600 .78rem Inter, sans-serif;
+            cursor: pointer;
+        }
+
+        .catalog-reset:hover {
+            background: rgba(129, 140, 248, .1);
+            color: #e0e7ff;
+        }
+
+        @media (max-width: 760px) {
+            .controls-top {
+                grid-template-columns: minmax(0, 1fr) minmax(135px, .65fr);
+            }
+
+            .search-box {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .catalog-controls {
+                padding: 12px;
+                border-radius: 14px;
+                gap: 12px;
+            }
+
+            .controls-top {
+                grid-template-columns: 1fr;
+            }
+
+            .search-box {
+                grid-column: auto;
+            }
+
+            .controls-bottom {
+                align-items: flex-start;
+            }
+
+            .filter-type-wrap {
+                width: 100%;
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .chips-row {
+                width: 100%;
+            }
+
+            .catalog-meta {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .chip {
+                flex: 1;
+                text-align: center;
+                padding: 8px 10px;
+            }
+        }
 
         /* Addon Grid */
         .addon-grid {
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
             gap: 20px;
         }
+
         .addon-card {
             background: linear-gradient(180deg, rgba(19, 28, 49, 0.88), rgba(13, 20, 36, 0.96));
-            border: 1px solid var(--border); border-radius: var(--radius);
-            overflow: hidden; display: flex; flex-direction: column;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
             transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
         }
+
         .addon-card:hover {
-            transform: translateY(-4px); border-color: var(--border-strong);
+            transform: translateY(-4px);
+            border-color: var(--border-strong);
             box-shadow: 0 20px 42px rgba(0, 0, 0, 0.36);
         }
+
         .card-thumb {
-            position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #0a101d; cursor: pointer;
+            position: relative;
+            aspect-ratio: 16 / 9;
+            overflow: hidden;
+            background: #0a101d;
+            cursor: pointer;
         }
-        .card-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
-        .addon-card:hover .card-thumb img { transform: scale(1.04); }
+
+        .card-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.35s ease;
+        }
+
+        .addon-card:hover .card-thumb img {
+            transform: scale(1.04);
+        }
+
         .thumb-badges {
-            position: absolute; top: 12px; left: 12px; right: 12px;
-            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
         }
+
         .badge {
             font-family: 'JetBrains Mono', monospace;
-            font-size: 0.68rem; font-weight: 700; padding: 5px 11px; border-radius: 8px;
-            backdrop-filter: blur(12px); letter-spacing: 0.06em; text-transform: uppercase;
-            display: inline-flex; align-items: center; gap: 5px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 8px;
+            backdrop-filter: blur(12px);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
         }
+
         .badge-cat {
             background: rgba(9, 13, 24, 0.88);
             color: #38bdf8;
             border: 1px solid rgba(56, 189, 248, 0.52);
         }
+
         .badge-free {
             background: linear-gradient(135deg, #10b981, #059669);
             color: #ecfdf5;
             border: 1px solid rgba(110, 231, 183, 0.72);
             box-shadow: 0 0 18px rgba(16, 185, 129, 0.38), 0 6px 16px rgba(0, 0, 0, 0.45);
         }
+
         .badge-paid {
             background: linear-gradient(135deg, #f59e0b, #ea580c);
             color: #fffbeb;
             border: 1px solid rgba(253, 224, 71, 0.72);
             box-shadow: 0 0 18px rgba(245, 158, 11, 0.38), 0 6px 16px rgba(0, 0, 0, 0.45);
         }
+
         .badge-owned {
             background: linear-gradient(135deg, #06b6d4, #10b981);
             color: #022c22;
             border: 1px solid rgba(167, 243, 208, 0.85);
             box-shadow: 0 0 18px rgba(6, 182, 212, 0.38), 0 6px 16px rgba(0, 0, 0, 0.45);
         }
-        .card-body { padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1; gap: 10px; }
-        .card-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-        .card-title { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.015em; cursor: pointer; }
-        .card-title:hover { color: #a5b4fc; }
+
+        .card-body {
+            padding: 18px 20px 20px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 10px;
+        }
+
+        .card-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .card-title {
+            font-size: 1.08rem;
+            font-weight: 700;
+            letter-spacing: -0.015em;
+            cursor: pointer;
+        }
+
+        .card-title:hover {
+            color: #a5b4fc;
+        }
+
         .card-ver {
-            font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700; color: #a5b4fc;
-            background: rgba(99, 102, 241, 0.16); border: 1px solid rgba(99, 102, 241, 0.38);
-            padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #a5b4fc;
+            background: rgba(99, 102, 241, 0.16);
+            border: 1px solid rgba(99, 102, 241, 0.38);
+            padding: 3px 8px;
+            border-radius: 6px;
+            white-space: nowrap;
         }
-        .card-desc { font-size: 0.87rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+        .card-desc {
+            font-size: 0.87rem;
+            color: var(--muted);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
         .card-meta {
-            display: flex; align-items: center; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-top: 2px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-top: 2px;
         }
-        .card-meta i { color: #818cf8; margin-right: 4px; }
+
+        .card-meta i {
+            color: #818cf8;
+            margin-right: 4px;
+        }
+
         .card-foot {
-            margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border);
-            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            margin-top: auto;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
         }
-        .price { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.02em; }
-        .price.free { color: #6ee7b7; }
-        .card-btns { display: flex; gap: 6px; }
+
+        .price {
+            font-size: 1.08rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .price.free {
+            color: #6ee7b7;
+        }
+
+        .card-btns {
+            display: flex;
+            gap: 6px;
+        }
+
         .empty-state {
-            grid-column: 1 / -1; text-align: center; padding: 54px 20px;
-            background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius);
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 54px 20px;
+            background: var(--surface);
+            border: 1px dashed var(--border);
+            border-radius: var(--radius);
             color: var(--muted);
         }
 
         /* Trust & Stats Section */
         .split-grid {
-            display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: stretch;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 22px;
+            align-items: stretch;
         }
+
         .panel {
-            background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 26px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 26px;
         }
-        .panel h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
-        .panel-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 20px; }
-        .country-list { display: flex; flex-direction: column; gap: 12px; }
-        .country-row { display: flex; flex-direction: column; gap: 6px; }
-        .country-top { display: flex; justify-content: space-between; font-size: 0.88rem; }
-        .country-name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-        .country-flag-emoji { display:inline-flex; align-items:center; justify-content:center; width:1.45rem; min-width:1.45rem; font-size:1.05rem; line-height:1; }
-        .country-flag-img { width:24px; height:17px; object-fit:cover; border-radius:3px; box-shadow:0 2px 6px rgba(0,0,0,.28); flex:0 0 auto; }
-        .country-list-heading { color:var(--text); font-size:.82rem; font-weight:750; margin:0 0 10px; letter-spacing:.02em; }
-        .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+
+        .panel h3 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .panel-sub {
+            font-size: 0.88rem;
+            color: var(--muted);
+            margin-bottom: 20px;
+        }
+
+        .country-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .country-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .country-top {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+        }
+
+        .country-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+        }
+
+        .country-flag-emoji {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.45rem;
+            min-width: 1.45rem;
+            font-size: 1.05rem;
+            line-height: 1;
+        }
+
+        .country-flag-img {
+            width: 24px;
+            height: 17px;
+            object-fit: cover;
+            border-radius: 3px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .28);
+            flex: 0 0 auto;
+        }
+
+        .country-list-heading {
+            color: var(--text);
+            font-size: .82rem;
+            font-weight: 750;
+            margin: 0 0 10px;
+            letter-spacing: .02em;
+        }
+
+        .bar-track {
+            height: 8px;
+            border-radius: 999px;
+            background: var(--surface-2);
+            overflow: hidden;
+        }
+
         .bar-fill {
-            height: 100%; border-radius: 999px;
+            height: 100%;
+            border-radius: 999px;
             background: linear-gradient(90deg, var(--primary), var(--cyan));
             transition: width 0.6s ease;
         }
-        .visit-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
-        .mini-kpi {
-            background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
-        }
-        .mini-kpi strong { display: block; font-size: 1.3rem; font-weight: 800; }
-        .mini-kpi span { font-size: 0.75rem; color: var(--muted); }
 
-        .trust-list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-        .trust-item {
-            background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+        .visit-kpis {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
         }
-        .trust-item i { font-size: 1.15rem; color: #818cf8; margin-bottom: 8px; display: block; }
-        .trust-item h4 { font-size: 0.94rem; font-weight: 700; margin-bottom: 4px; }
-        .trust-item p { font-size: 0.82rem; color: var(--muted); }
+
+        .mini-kpi {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .mini-kpi strong {
+            display: block;
+            font-size: 1.3rem;
+            font-weight: 800;
+        }
+
+        .mini-kpi span {
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+
+        .trust-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .trust-item {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+        }
+
+        .trust-item i {
+            font-size: 1.15rem;
+            color: #818cf8;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .trust-item h4 {
+            font-size: 0.94rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .trust-item p {
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
 
         /* Steps */
-        .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .steps-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
         .step-card {
-            background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 22px;
         }
+
         .step-num {
-            width: 32px; height: 32px; border-radius: 9px;
-            background: rgba(99, 102, 241, 0.18); color: #a5b4fc; font-weight: 800;
-            display: grid; place-items: center; font-size: 0.9rem; margin-bottom: 12px;
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: rgba(99, 102, 241, 0.18);
+            color: #a5b4fc;
+            font-weight: 800;
+            display: grid;
+            place-items: center;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
         }
-        .step-card h4 { font-size: 1rem; margin-bottom: 6px; }
-        .step-card p { font-size: 0.86rem; color: var(--muted); }
+
+        .step-card h4 {
+            font-size: 1rem;
+            margin-bottom: 6px;
+        }
+
+        .step-card p {
+            font-size: 0.86rem;
+            color: var(--muted);
+        }
 
         /* FAQ */
-        .faq-list { display: flex; flex-direction: column; gap: 10px; }
+        .faq-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
         .faq-item {
-            background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
         }
+
         .faq-item summary {
-            padding: 16px 20px; font-weight: 600; font-size: 0.94rem; cursor: pointer;
-            list-style: none; display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 20px;
+            font-weight: 600;
+            font-size: 0.94rem;
+            cursor: pointer;
+            list-style: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
-        .faq-item p { padding: 0 20px 16px; font-size: 0.88rem; color: var(--muted); }
+
+        .faq-item p {
+            padding: 0 20px 16px;
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
 
         /* Drawer (Cart) */
         .backdrop {
-            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 80;
-            opacity: 0; pointer-events: none; transition: opacity 0.25s;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 80;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s;
         }
-        .backdrop.open { opacity: 1; pointer-events: auto; }
+
+        .backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
         .drawer {
-            position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw);
-            background: #0b1120; border-left: 1px solid var(--border); z-index: 90;
-            transform: translateX(100%); transition: transform 0.28s ease;
-            display: flex; flex-direction: column;
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: min(400px, 100vw);
+            background: #0b1120;
+            border-left: 1px solid var(--border);
+            z-index: 90;
+            transform: translateX(100%);
+            transition: transform 0.28s ease;
+            display: flex;
+            flex-direction: column;
         }
-        .drawer.open { transform: translateX(0); }
+
+        .drawer.open {
+            transform: translateX(0);
+        }
+
         .drawer-head {
-            padding: 18px 20px; border-bottom: 1px solid var(--border);
-            display: flex; justify-content: space-between; align-items: center;
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
-        .drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+
+        .drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
         .cart-item {
-            display: flex; gap: 12px; align-items: center; padding: 10px;
-            background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 10px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
         }
-        .cart-item img { width: 58px; height: 42px; object-fit: cover; border-radius: 8px; }
-        .cart-item-info { flex: 1; min-width: 0; }
-        .cart-item-info h4 { font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .cart-item-info span { font-size: 0.8rem; color: #fcd34d; font-weight: 600; }
-        .drawer-foot { padding: 18px 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
-        .total-row { display: flex; justify-content: space-between; font-size: 1rem; font-weight: 700; }
+
+        .cart-item img {
+            width: 58px;
+            height: 42px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .cart-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .cart-item-info h4 {
+            font-size: 0.88rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cart-item-info span {
+            font-size: 0.8rem;
+            color: #fcd34d;
+            font-weight: 600;
+        }
+
+        .drawer-foot {
+            padding: 18px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+            font-weight: 700;
+        }
 
         /* Modal Detail: fixed header + independently scrollable content */
         .modal {
-            position: fixed; inset: 0; z-index: 95; display: none; place-items: center; padding: 20px;
+            position: fixed;
+            inset: 0;
+            z-index: 95;
+            display: none;
+            place-items: center;
+            padding: 20px;
             overflow: hidden;
         }
-        .modal.open { display: grid; }
-        body.detail-modal-open { overflow: hidden; }
+
+        .modal.open {
+            display: grid;
+        }
+
+        body.detail-modal-open {
+            overflow: hidden;
+        }
+
         .modal-card {
-            width: min(760px, 100%); height: auto; max-height: min(92vh, 960px);
-            display: flex; flex-direction: column; overflow: hidden;
-            background: #0d1424; border: 1px solid var(--border); border-radius: 20px;
-            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6); position: relative; z-index: 96;
+            width: min(760px, 100%);
+            height: auto;
+            max-height: min(92vh, 960px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: #0d1424;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+            position: relative;
+            z-index: 96;
         }
+
         .modal-topbar {
-            flex: 0 0 54px; min-height: 54px; display: flex; align-items: center; justify-content: space-between;
-            gap: 12px; padding: 8px 14px; position: relative; z-index: 4;
-            background: #0d1424; border-bottom: 1px solid rgba(148,163,184,0.14);
+            flex: 0 0 54px;
+            min-height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 14px;
+            position: relative;
+            z-index: 4;
+            background: #0d1424;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
         }
-        .modal-topbar-label { color: #94a3b8; font-size: .76rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+
+        .modal-topbar-label {
+            color: #94a3b8;
+            font-size: .76rem;
+            font-weight: 800;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+        }
+
         .modal-scroll {
-            flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-            scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.48) rgba(15,23,42,.4);
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, .48) rgba(15, 23, 42, .4);
             -webkit-overflow-scrolling: touch;
         }
-        .modal-scroll::-webkit-scrollbar { width: 9px; }
-        .modal-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,.4); }
-        .modal-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,.42); border: 2px solid #0d1424; border-radius: 99px; }
-        .modal-cover { width: 100%; max-height: 380px; aspect-ratio: 16 / 8; object-fit: cover; display:block; background:#111b31; }
-        .modal-content { padding: 22px 26px 28px; display: flex; flex-direction: column; gap: 14px; }
-        .addon-card { cursor: pointer; }
-        .addon-card:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 3px; }
-        .addon-card .card-btns, .addon-card .card-btns * { cursor: pointer; }
-        .addon-detail-meta { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-        .addon-detail-title { font-size:1.65rem; line-height:1.22; font-weight:850; letter-spacing:-.035em; color:#f8fafc; }
-        .addon-detail-summary { padding:14px 16px; border:1px solid rgba(129,140,248,.22); background:rgba(99,102,241,.08); border-radius:13px; }
-        .addon-detail-summary h3, .addon-detail-section h3 { display:flex; align-items:center; gap:8px; margin:0 0 8px; color:#c7d2fe; font-size:.84rem; font-weight:800; letter-spacing:.045em; text-transform:uppercase; }
-        .addon-detail-summary p { margin:0; color:#e2e8f0; font-size:.94rem; line-height:1.65; }
-        .addon-detail-section { min-width:0; padding-top:2px; }
-        .addon-detail-description { color:#cbd5e1; font-size:.94rem; line-height:1.75; overflow-wrap:anywhere; }
+
+        .modal-scroll::-webkit-scrollbar {
+            width: 9px;
+        }
+
+        .modal-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, .4);
+        }
+
+        .modal-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, .42);
+            border: 2px solid #0d1424;
+            border-radius: 99px;
+        }
+
+        .modal-cover {
+            width: 100%;
+            max-height: 380px;
+            aspect-ratio: 16 / 8;
+            object-fit: cover;
+            display: block;
+            background: #111b31;
+        }
+
+        .modal-content {
+            padding: 22px 26px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .addon-card {
+            cursor: pointer;
+        }
+
+        .addon-card:focus-visible {
+            outline: 2px solid #a5b4fc;
+            outline-offset: 3px;
+        }
+
+        .addon-card .card-btns,
+        .addon-card .card-btns * {
+            cursor: pointer;
+        }
+
+        .addon-detail-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .addon-detail-title {
+            font-size: 1.65rem;
+            line-height: 1.22;
+            font-weight: 850;
+            letter-spacing: -.035em;
+            color: #f8fafc;
+        }
+
+        .addon-detail-summary {
+            padding: 14px 16px;
+            border: 1px solid rgba(129, 140, 248, .22);
+            background: rgba(99, 102, 241, .08);
+            border-radius: 13px;
+        }
+
+        .addon-detail-summary h3,
+        .addon-detail-section h3 {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 8px;
+            color: #c7d2fe;
+            font-size: .84rem;
+            font-weight: 800;
+            letter-spacing: .045em;
+            text-transform: uppercase;
+        }
+
+        .addon-detail-summary p {
+            margin: 0;
+            color: #e2e8f0;
+            font-size: .94rem;
+            line-height: 1.65;
+        }
+
+        .addon-detail-section {
+            min-width: 0;
+            padding-top: 2px;
+        }
+
+        .addon-detail-description {
+            color: #cbd5e1;
+            font-size: .94rem;
+            line-height: 1.75;
+            overflow-wrap: anywhere;
+        }
+
         .modal-actionbar {
-            flex: 0 0 auto; padding: 12px 20px 16px; background: #0d1424;
-            border-top: 1px solid rgba(148,163,184,0.16); box-shadow: 0 -8px 22px rgba(0,0,0,.16);
+            flex: 0 0 auto;
+            padding: 12px 20px 16px;
+            background: #0d1424;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 -8px 22px rgba(0, 0, 0, .16);
         }
-        .addon-detail-actions { display:flex; flex-wrap:wrap; gap:10px; margin:0; }
+
+        .addon-detail-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 0;
+        }
+
         @media (max-width:560px) {
-            .modal { padding:8px; }
-            .modal-card { max-height:94vh; max-height:96dvh; border-radius:16px; }
-            .modal-topbar { flex-basis:48px; min-height:48px; padding:6px 12px; }
-            .modal-content { padding:17px 16px 20px; }
-            .modal-actionbar { padding:10px 14px 13px; }
-            .modal-cover { max-height:230px; aspect-ratio:16 / 9; }
-            .addon-detail-title { font-size:1.35rem; }
-            .addon-detail-actions > * { flex:1 1 100%; justify-content:center; }
+            .modal {
+                padding: 8px;
+            }
+
+            .modal-card {
+                max-height: 94vh;
+                max-height: 96dvh;
+                border-radius: 16px;
+            }
+
+            .modal-topbar {
+                flex-basis: 48px;
+                min-height: 48px;
+                padding: 6px 12px;
+            }
+
+            .modal-content {
+                padding: 17px 16px 20px;
+            }
+
+            .modal-actionbar {
+                padding: 10px 14px 13px;
+            }
+
+            .modal-cover {
+                max-height: 230px;
+                aspect-ratio: 16 / 9;
+            }
+
+            .addon-detail-title {
+                font-size: 1.35rem;
+            }
+
+            .addon-detail-actions>* {
+                flex: 1 1 100%;
+                justify-content: center;
+            }
         }
+
         .modal-close {
-            width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%;
-            background: rgba(30, 41, 59, 0.92); border: 1px solid rgba(255,255,255,0.2); color: #fff; cursor: pointer;
-            display: grid; place-items: center; transition: background .18s ease, border-color .18s ease;
+            width: 36px;
+            height: 36px;
+            flex: 0 0 36px;
+            border-radius: 50%;
+            background: rgba(30, 41, 59, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            transition: background .18s ease, border-color .18s ease;
         }
-        .modal-close:hover { background: var(--primary); border-color: var(--primary); }
-        .tags-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        .modal-close:hover {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .tags-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
         .tag {
-            font-size: 0.74rem; padding: 3px 9px; border-radius: 6px;
-            background: rgba(148, 163, 184, 0.12); color: #cbd5e1;
+            font-size: 0.74rem;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: rgba(148, 163, 184, 0.12);
+            color: #cbd5e1;
         }
 
         /* Toast */
         .toast {
-            position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(90px);
-            background: #111b31; border: 1px solid var(--border-strong); color: #fff;
-            padding: 12px 20px; border-radius: 12px; font-size: 0.88rem; font-weight: 600;
-            z-index: 120; opacity: 0; transition: all 0.28s ease; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%) translateY(90px);
+            background: #111b31;
+            border: 1px solid var(--border-strong);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            z-index: 120;
+            opacity: 0;
+            transition: all 0.28s ease;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
         }
-        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
 
         /* Footer */
         footer {
-            margin-top: 48px; border-top: 1px solid var(--border); padding: 36px 0 28px;
-            color: var(--muted); font-size: 0.86rem;
+            margin-top: 48px;
+            border-top: 1px solid var(--border);
+            padding: 36px 0 28px;
+            color: var(--muted);
+            font-size: 0.86rem;
         }
+
         .foot-grid {
-            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
         }
-        .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
-        .foot-links a:hover { color: #fff; }
+
+        .foot-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+        }
+
+        .foot-links a:hover {
+            color: #fff;
+        }
 
         /* Responsive */
         @media (max-width: 960px) {
-            .metrics-strip { grid-template-columns: repeat(2, 1fr); }
-            .split-grid { grid-template-columns: 1fr; }
-            .steps-grid { grid-template-columns: 1fr; }
-        }
-        @media (max-width: 820px) {
-            .nav-links { display: none; }
-            .menu-toggle { display: inline-flex; }
-            .mobile-menu.open {
-                display: flex; flex-direction: column; gap: 6px; padding: 10px 20px 18px;
-                border-top: 1px solid var(--border); background: #0a101e;
+            .metrics-strip {
+                grid-template-columns: repeat(2, 1fr);
             }
-            .mobile-menu a { padding: 10px 12px; border-radius: 10px; color: var(--muted); font-size: 0.92rem; }
-            .mobile-menu a:hover, .mobile-menu a.active { background: var(--surface); color: #fff; }
-            .slide-content { padding: 28px 24px 48px; }
-            .carousel-arrow { display: none; }
+
+            .split-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .steps-grid {
+                grid-template-columns: 1fr;
+            }
         }
+
+        @media (max-width: 820px) {
+            .nav-links {
+                display: none;
+            }
+
+            .menu-toggle {
+                display: inline-flex;
+            }
+
+            .mobile-menu.open {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding: 10px 20px 18px;
+                border-top: 1px solid var(--border);
+                background: #0a101e;
+            }
+
+            .mobile-menu a {
+                padding: 10px 12px;
+                border-radius: 10px;
+                color: var(--muted);
+                font-size: 0.92rem;
+            }
+
+            .mobile-menu a:hover,
+            .mobile-menu a.active {
+                background: var(--surface);
+                color: #fff;
+            }
+
+            .slide-content {
+                padding: 28px 24px 48px;
+            }
+
+            .carousel-arrow {
+                display: none;
+            }
+        }
+
         @media (max-width: 560px) {
-            .metrics-strip { grid-template-columns: 1fr 1fr; gap: 10px; }
-            .metric-card { padding: 14px; gap: 10px; }
-            .trust-list { grid-template-columns: 1fr; }
-            .visit-kpis { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-            .btn-label-hide-xs { display: none; }
+            .metrics-strip {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+
+            .metric-card {
+                padding: 14px;
+                gap: 10px;
+            }
+
+            .trust-list {
+                grid-template-columns: 1fr;
+            }
+
+            .visit-kpis {
+                grid-template-columns: 1fr 1fr 1fr;
+                gap: 8px;
+            }
+
+            .btn-label-hide-xs {
+                display: none;
+            }
         }
 
         .promo-bar {
             background: linear-gradient(90deg, #4f46e5, #7c3aed, #db2777);
-            color: #fff; font-size: 0.82rem; font-weight: 600;
-            padding: 8px 14px; text-align: center;
-            display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+            color: #fff;
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 8px 14px;
+            text-align: center;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
         }
-        .promo-voucher-list { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:7px; }
-        .promo-voucher-chip { display:inline-flex; align-items:center; gap:6px; padding:2px 7px; border:1px solid rgba(255,255,255,0.24); border-radius:8px; background:rgba(6,10,19,0.22); }
+
+        .promo-voucher-list {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .promo-voucher-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 7px;
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 8px;
+            background: rgba(6, 10, 19, 0.22);
+        }
+
         .promo-code {
-            font-family: 'JetBrains Mono', monospace; font-weight: 800; color:#fff;
-            background: rgba(6, 10, 19, 0.35); border: 1px dashed rgba(255,255,255,0.65);
-            padding: 3px 8px; border-radius: 6px; cursor: pointer; letter-spacing: 0.05em;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            color: #fff;
+            background: rgba(6, 10, 19, 0.35);
+            border: 1px dashed rgba(255, 255, 255, 0.65);
+            padding: 3px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            letter-spacing: 0.05em;
         }
-        .promo-code:hover { background: rgba(6, 10, 19, 0.55); }
-        .promo-voucher-discount { font-size:0.76rem; white-space:nowrap; color:#fef08a; font-weight:800; }
-        .promo-voucher-description { font-size:0.75rem; opacity:0.9; font-weight:500; }
-        .promo-voucher-min { font-size:0.7rem; opacity:0.86; white-space:nowrap; }
-        .promo-voucher-currency { font-size:0.68rem; font-weight:800; color:#fff; border:1px solid rgba(255,255,255,0.38); border-radius:5px; padding:1px 4px; }
-        @media (max-width:560px) { .promo-bar { gap:7px; } .promo-voucher-list { width:100%; } .promo-voucher-chip { max-width:100%; } }
+
+        .promo-code:hover {
+            background: rgba(6, 10, 19, 0.55);
+        }
+
+        .promo-voucher-discount {
+            font-size: 0.76rem;
+            white-space: nowrap;
+            color: #fef08a;
+            font-weight: 800;
+        }
+
+        .promo-voucher-description {
+            font-size: 0.75rem;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+
+        .promo-voucher-min {
+            font-size: 0.7rem;
+            opacity: 0.86;
+            white-space: nowrap;
+        }
+
+        .promo-voucher-currency {
+            font-size: 0.68rem;
+            font-weight: 800;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.38);
+            border-radius: 5px;
+            padding: 1px 4px;
+        }
+
+        @media (max-width:560px) {
+            .promo-bar {
+                gap: 7px;
+            }
+
+            .promo-voucher-list {
+                width: 100%;
+            }
+
+            .promo-voucher-chip {
+                max-width: 100%;
+            }
+        }
+
         .badge-disc {
             background: linear-gradient(135deg, #f43f5e, #e11d48);
-            color: #fff; border: 1px solid rgba(254, 205, 211, 0.7);
+            color: #fff;
+            border: 1px solid rgba(254, 205, 211, 0.7);
             box-shadow: 0 0 16px rgba(244, 63, 94, 0.45);
         }
+
         .price-old {
-            font-size: 0.78rem; color: var(--muted); text-decoration: line-through;
-            font-weight: 500; margin-right: 6px;
+            font-size: 0.78rem;
+            color: var(--muted);
+            text-decoration: line-through;
+            font-weight: 500;
+            margin-right: 6px;
         }
 
 
         .stats-visual-grid {
-            display: grid; grid-template-columns: minmax(250px, 1.25fr) minmax(190px, .85fr); gap: 20px; align-items: stretch;
+            display: grid;
+            grid-template-columns: minmax(250px, 1.25fr) minmax(190px, .85fr);
+            gap: 20px;
+            align-items: stretch;
         }
+
         .country-chart-wrap {
-            position: relative; width: 100%; min-width: 0; height: 238px; margin: 0 auto; padding: 12px;
-            border:1px solid var(--border); border-radius:14px; background:rgba(255,255,255,.018);
+            position: relative;
+            width: 100%;
+            min-width: 0;
+            height: 238px;
+            margin: 0 auto;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, .018);
         }
+
         .flag-img {
-            width: 22px; height: 16px; object-fit: cover; border-radius: 3px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.4); flex-shrink: 0;
+            width: 22px;
+            height: 16px;
+            object-fit: cover;
+            border-radius: 3px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+            flex-shrink: 0;
         }
+
         @media (max-width: 520px) {
-            .stats-visual-grid { grid-template-columns: 1fr; }
+            .stats-visual-grid {
+                grid-template-columns: 1fr;
+            }
         }
 
 
-        body.lang-en .lang-id { display: none !important; }
-        body.lang-id .lang-en { display: none !important; }
+        body.lang-en .lang-id {
+            display: none !important;
+        }
 
-    
-        .addon-detail-description { margin: .8rem 0 1rem; }
-        .addon-detail-description:empty { display:none; }
+        body.lang-id .lang-en {
+            display: none !important;
+        }
 
+
+        .addon-detail-description {
+            margin: .8rem 0 1rem;
+        }
+
+        .addon-detail-description:empty {
+            display: none;
+        }
     </style>
-<link href="rich-text.css" rel="stylesheet"/>
-<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
-<body>
-<div class="promo-bar" id="promoBar" style="display:none;">
-<span id="promoText"><i class="fa-solid fa-fire"></i> PROMO AKTIF</span>
-<div class="promo-voucher-list" id="promoVoucherList"></div>
-<a href="#katalog" id="promoCta" style="text-decoration:underline; color:#fef08a;">Belanja Sekarang →</a>
-</div>
-<header class="navbar">
-<div class="container nav-inner">
-<a class="brand" href="index.html">
-<span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
-<span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
-</a>
-<nav class="nav-links">
-<a class="active" href="#katalog">Katalog Addon</a>
-<a href="#statistik">Statistik</a>
-<a href="tools.html">Mini Tools</a>
-<a href="portfolio.html">Portofolio</a>
-<a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server Komunitas</span></a>
-<a href="changelog.html">Changelog</a>
-<a href="docs.html">Docs</a>
-</nav>
-<div class="nav-actions">
-<button class="btn btn-ghost btn-sm" id="langToggleBtn" onclick="toggleIndexLang()" style="padding:8px 10px;font-size:0.76rem;">ID / EN</button>
-<button aria-label="Keranjang" class="btn-icon" onclick="openCart()">
-<i class="fa-solid fa-bag-shopping"></i>
-<span class="cart-badge" id="cartBadge" style="display:none;">0</span>
-</button>
-<a class="btn btn-primary btn-sm" href="client.html" id="navAccountBtn">
-<i class="fa-solid fa-user"></i>
-<span class="btn-label-hide-xs" id="navAccountLabel">Akun</span>
-</a>
-<button aria-label="Menu" class="btn-icon menu-toggle" onclick="document.getElementById('mobileMenu').classList.toggle('open')">
-<i class="fa-solid fa-bars"></i>
-</button>
-</div>
-</div>
-<div class="mobile-menu" id="mobileMenu">
-<a class="active" href="#katalog">Katalog Addon</a>
-<a href="#statistik">Statistik Kunjungan</a>
-<a href="tools.html">Mini Tools</a>
-<a href="portfolio.html">Portofolio</a>
-<a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server Komunitas</span></a>
-<a href="changelog.html">Changelog</a>
-<a href="docs.html">Docs</a>
-</div>
-</header>
-<main class="container">
-<!-- Hero Banner Carousel -->
-<section class="hero-wrap">
-<div class="carousel" id="heroCarousel">
-<button aria-label="Sebelumnya" class="carousel-arrow prev" onclick="moveSlide(-1)"><i class="fa-solid fa-chevron-left"></i></button>
-<div id="carouselSlides"></div>
-<button aria-label="Berikutnya" class="carousel-arrow next" onclick="moveSlide(1)"><i class="fa-solid fa-chevron-right"></i></button>
-<div class="carousel-dots" id="carouselDots"></div>
-</div>
-</section>
-<!-- Trust Metrics Strip -->
-<section class="metrics-strip">
-<div class="metric-card">
-<div class="metric-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;"><i class="fa-solid fa-box-open"></i></div>
-<div>
-<div class="metric-val" id="statAddons">0</div>
-<div class="metric-lbl"><span class="lang-en">Active Addons</span><span class="lang-id">Addon Aktif</span></div>
-</div>
-</div>
-<div class="metric-card">
-<div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i class="fa-solid fa-download"></i></div>
-<div>
-<div class="metric-val" id="statDownloads">140K+</div>
-<div class="metric-lbl"><span class="lang-en">Total Claims &amp; Downloads</span><span class="lang-id">Total Klaim &amp; Unduhan</span></div>
-</div>
-</div>
-<div class="metric-card">
-<div class="metric-icon" style="background:rgba(56,189,248,0.16); color:#7dd3fc;"><i class="fa-solid fa-users"></i></div>
-<div>
-<div class="metric-val" id="statMembers">—</div>
-<div class="metric-lbl"><span class="lang-en">Registered Members</span><span class="lang-id">Member Terdaftar</span></div>
-</div>
-</div>
+    <link href="rich-text.css" rel="stylesheet" />
+    <link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet" />
+</head>
 
-</section>
-<!-- Katalog Addon -->
-<section class="section" id="katalog" style="padding-top:10px;">
-<div class="section-head">
-<div>
-<h2>Katalog Addon Studio</h2>
-<p>Pilih addon gratis untuk langsung diklaim ke Library, atau masukkan addon premium ke keranjang untuk checkout sekaligus.</p>
-</div>
-<a class="btn btn-ghost btn-sm" href="client.html"><i class="fa-solid fa-layer-group"></i> Buka Library Saya</a>
-</div>
-<div aria-label="Addon catalog search and filters" class="catalog-controls">
-<div class="controls-top">
-<div class="search-box">
-<i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i>
-<input aria-label="Search addons" autocomplete="off" id="searchInput" placeholder="Cari addon, fitur, atau versi Minecraft..." type="search"/>
-<button aria-label="Clear search" class="search-clear" id="clearSearchBtn" title="Clear search" type="button"><i class="fa-solid fa-xmark"></i></button>
-</div>
-<select aria-label="Filter category" class="select-ctrl hera-select" id="categorySelect">
-<option data-en="All categories" data-id="Semua kategori" value="ALL">Semua kategori</option>
-<option value="Script" data-en="Script" data-id="Script">Script</option>
-<option value="Addon" data-en="Addon" data-id="Addon">Addon</option>
-<option data-en="Cosmetic" data-id="Kosmetik" value="Cosmetic">Kosmetik</option>
-<option data-en="Texture" data-id="Tekstur" value="Texture">Tekstur</option>
-<option data-en="World" data-id="Dunia" value="World">Dunia</option>
-<option value="Behavior Pack" data-en="Behavior Pack" data-id="Behavior Pack">Behavior Pack</option>
-<option value="Resource Pack" data-en="Resource Pack" data-id="Resource Pack">Resource Pack</option>
-<option data-en="UI" data-id="Antarmuka" value="UI">Antarmuka</option>
-<option data-en="Tool" data-id="Alat" value="Tool">Alat</option>
-<option data-en="Map" data-id="Peta" value="Map">Peta</option>
-<option value="Skin" data-en="Skin" data-id="Skin">Skin</option>
-<option value="Shader" data-en="Shader" data-id="Shader">Shader</option>
-<option data-en="Sound" data-id="Audio" value="Sound">Audio</option>
-<option value="Template" data-en="Template" data-id="Template">Template</option>
-<option data-en="Other" data-id="Lainnya" value="Other">Lainnya</option>
-</select>
-<select aria-label="Sort catalog" class="select-ctrl hera-select" id="sortSelect">
-<option value="featured">Urutkan: Unggulan</option>
-<option value="popular">Paling Populer</option>
-<option value="price_asc">Harga Termurah</option>
-<option value="price_desc">Harga Tertinggi</option>
-</select>
-</div>
-<div class="controls-bottom">
-<div class="filter-type-wrap">
-<span class="filter-caption"><i class="fa-solid fa-sliders"></i><span class="lang-en">Availability</span><span class="lang-id">Ketersediaan</span></span>
-<div aria-label="Filter availability" class="chips-row" role="group">
-<button class="chip active" data-type="ALL"><span class="lang-en">All</span><span class="lang-id">Semua</span></button>
-<button class="chip" data-type="FREE"><span class="lang-en">Free</span><span class="lang-id">Gratis</span></button>
-<button class="chip" data-type="PAID"><span class="lang-en">Premium</span><span class="lang-id">Premium</span></button>
-</div>
-</div>
-<div class="catalog-meta">
-<span aria-live="polite" class="catalog-result-count" id="catalogResultCount">0 hasil</span>
-<button class="catalog-reset" id="clearCatalogFilters" type="button"><i class="fa-solid fa-rotate-left"></i><span class="lang-en">Reset filters</span><span class="lang-id">Reset filter</span></button>
-</div>
-</div>
-</div>
-<div class="addon-grid" id="addonGrid"></div>
-</section>
-<!-- Statistik Kunjungan & Asal Negara + Trust -->
-<section class="section" id="statistik">
-<div class="split-grid">
-<div class="panel">
-<h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i><span class="lang-en">Visitor Traffic &amp; Countries</span><span class="lang-id">Statistik Kunjungan &amp; Asal Negara</span></h3>
-<p class="panel-sub"><span class="lang-en">Live overview of total visits and the geographic distribution of Heraclaus Studio visitors.</span><span class="lang-id">Ringkasan trafik kunjungan dan sebaran geografis pengunjung Heraclaus Studio.</span></p>
-<div class="visit-kpis">
-<div class="mini-kpi">
-<strong id="visitTotal">0</strong>
-<span class="lang-en">Total Visits</span><span class="lang-id">Total Kunjungan</span>
-</div>
-<div class="mini-kpi">
-<strong id="visitUnique">0</strong>
-<span class="lang-en">Unique Visitors</span><span class="lang-id">Pengunjung Unik</span>
-</div>
-<div class="mini-kpi">
-<strong id="visitToday">0</strong>
-<span class="lang-en">Today</span><span class="lang-id">Hari Ini</span>
-</div>
-</div>
-<div class="stats-visual-grid">
-<div class="country-chart-wrap">
-<canvas id="visitorTrendChart" aria-label="Visitor trend over the last 30 days"></canvas>
-</div>
-<div>
-<div class="country-list-heading"><span class="lang-en">Visitors by Country</span><span class="lang-id">Pengunjung Berdasarkan Negara</span></div>
-<div class="country-list" id="countryList">
-<div style="color:var(--muted); font-size:0.86rem;"><span class="lang-en">No country visit data has been recorded yet.</span><span class="lang-id">Belum ada data kunjungan negara yang tercatat.</span></div>
-</div>
-</div>
-</div>
-</div>
-<div class="panel">
-<h3><i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Memilih Heraclaus Studio?</h3>
-<p class="panel-sub">Dikembangkan oleh kreator &amp; developer Minecraft Bedrock berpengalaman — fokus pada performa, kerapian kode, dan kenyamanan pemain.</p>
-<div class="trust-list">
-<div class="trust-item">
-<i class="fa-solid fa-gauge-high"></i>
-<h4>Optimasi Kode &amp; Anti-Lag</h4>
-<p>Script API dirancang efisien dan hemat resource agar TPS server tetap stabil di Realms, SMP ramai, maupun perangkat mobile.</p>
-</div>
-<div class="trust-item">
-<i class="fa-solid fa-cubes"></i>
-<h4>Berpengalaman di Bedrock</h4>
-<p>Terbukti membangun sistem administrasi, proteksi lahan, ekonomi, dan UI kustom yang langsung siap pakai di server komunitas.</p>
-</div>
-<div class="trust-item">
-<i class="fa-solid fa-code-branch"></i>
-<h4>Siap Update Versi Terbaru</h4>
-<p>Struktur addon modular memudahkan pembaruan rutin saat Minecraft merilis patch baru tanpa merusak data world kamu.</p>
-</div>
-<div class="trust-item">
-<i class="fa-solid fa-headset"></i>
-<h4>Support &amp; Layanan Custom</h4>
-<p>Konsultasi langsung dengan developer jika butuh bantuan pemasangan, penyesuaian fitur, atau pembuatan addon khusus server.</p>
-</div>
-</div>
-</div>
-</div>
-</section>
-<!-- Cara Kerja -->
-<section class="section">
-<div class="section-head">
-<div>
-<h2>Alur Klaim &amp; Pembelian</h2>
-<p>Cukup 3 langkah sederhana untuk mulai menggunakan addon dari Heraclaus Studio.</p>
-</div>
-</div>
-<div class="steps-grid">
-<div class="step-card">
-<div class="step-num">1</div>
-<h4>Masuk atau Buat Free Account</h4>
-<p>Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.</p>
-</div>
-<div class="step-card">
-<div class="step-num">2</div>
-<h4>Klaim Gratis atau Checkout</h4>
-<p>Addon gratis langsung masuk Library. Addon premium bisa dibeli satuan atau banyak sekaligus via keranjang.</p>
-</div>
-<div class="step-card">
-<div class="step-num">3</div>
-<h4>Download dari Library Akun</h4>
-<p>Setelah admin mengonfirmasi pembayaran, seluruh addon otomatis aktif di Library dan siap diunduh kapan saja.</p>
-</div>
-</div>
-</section>
-<!-- FAQ -->
-<section class="section">
-<div class="section-head">
-<h2>Pertanyaan Umum</h2>
-</div>
-<div class="faq-list">
-<details class="faq-item" open="">
-<summary>Saya pengguna lama Heraclaus Suite, apakah harus daftar akun baru?</summary>
-<p>Tidak perlu. Gunakan email &amp; password / portal key lama (atau akun Google yang sudah terhubung). Sistem otomatis mendeteksi lisensi aktif kamu dan menandai Heraclaus Admin Suite Pro sebagai Owned di Library.</p>
-</details>
-<details class="faq-item">
-<summary>Bagaimana cara mendapatkan addon gratis?</summary>
-<p>Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim Gratis pada katalog. Addon langsung masuk ke Library akun kamu.</p>
-</details>
-<details class="faq-item">
-<summary>Apakah bisa membeli lebih dari 1 addon sekaligus?</summary>
-<p>Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu kali pembayaran dan upload bukti bayar.</p>
-</details>
-<details class="faq-item">
-<summary>Di mana Mini Tools seperti Glyph Studio dan Pixel Art?</summary>
-<p>Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa membukanya kapan saja melalui menu <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.</p>
-</details>
-</div>
-</section>
-</main>
-<footer>
-<div class="container foot-grid">
-<div>© 2026 Heraclaus Digital — Addon Studio &amp; Developer Platform.</div>
-<div class="foot-links">
-<a href="tools.html">Mini Tools</a>
-<a href="portfolio.html">Portofolio</a>
-<a href="changelog.html">Changelog</a>
-<a href="docs.html">Docs</a>
-<a href="privacy.html">Privasi</a>
-<a href="terms.html">Ketentuan</a>
-</div>
-</div>
-</footer>
-<!-- Cart Drawer -->
-<div class="backdrop" id="backdrop" onclick="closeOverlays()"></div>
-<aside class="drawer" id="cartDrawer">
-<div class="drawer-head">
-<h3><i class="fa-solid fa-bag-shopping" style="color:#a5b4fc; margin-right:6px;"></i> Keranjang Addon</h3>
-<button aria-label="Tutup" class="btn-icon" onclick="closeOverlays()"><i class="fa-solid fa-xmark"></i></button>
-</div>
-<div class="drawer-body" id="cartItems"></div>
-<div class="drawer-foot">
-<div class="total-row">
-<span>Total Estimasi</span>
-<span id="cartTotal">Rp 0</span>
-</div>
-<button class="btn btn-primary" onclick="goCheckout()" style="width:100%;">
-<i class="fa-solid fa-arrow-right"></i> Lanjut Checkout
+<body>
+    <div class="promo-bar" id="promoBar" style="display:none;">
+        <span id="promoText"><i class="fa-solid fa-fire"></i> PROMO AKTIF</span>
+        <div class="promo-voucher-list" id="promoVoucherList"></div>
+        <a href="#katalog" id="promoCta" style="text-decoration:underline; color:#fef08a;">Belanja Sekarang →</a>
+    </div>
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a class="brand" href="index.html">
+                <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
+                <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
+            </a>
+            <nav class="nav-links">
+                <a class="active" href="#katalog">Katalog Addon</a>
+                <a href="#statistik">Statistik</a>
+                <a href="tools.html">Mini Tools</a>
+                <a href="portfolio.html">Portofolio</a>
+                <a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server
+                        Komunitas</span></a>
+                <a href="changelog.html">Changelog</a>
+                <a href="docs.html">Docs</a>
+            </nav>
+            <div class="nav-actions">
+                <button class="btn btn-ghost btn-sm" id="langToggleBtn" onclick="toggleIndexLang()"
+                    style="padding:8px 10px;font-size:0.76rem;">ID / EN</button>
+                <button aria-label="Keranjang" class="btn-icon" onclick="openCart()">
+                    <i class="fa-solid fa-bag-shopping"></i>
+                    <span class="cart-badge" id="cartBadge" style="display:none;">0</span>
+                </button>
+                <a class="btn btn-primary btn-sm" href="client.html" id="navAccountBtn">
+                    <i class="fa-solid fa-user"></i>
+                    <span class="btn-label-hide-xs" id="navAccountLabel">Akun</span>
+                </a>
+                <button aria-label="Menu" class="btn-icon menu-toggle"
+                    onclick="document.getElementById('mobileMenu').classList.toggle('open')">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+            </div>
+        </div>
+        <div class="mobile-menu" id="mobileMenu">
+            <a class="active" href="#katalog">Katalog Addon</a>
+            <a href="#statistik">Statistik Kunjungan</a>
+            <a href="tools.html">Mini Tools</a>
+            <a href="portfolio.html">Portofolio</a>
+            <a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server
+                    Komunitas</span></a>
+            <a href="changelog.html">Changelog</a>
+            <a href="docs.html">Docs</a>
+        </div>
+    </header>
+    <main class="container">
+        <!-- Hero Banner Carousel -->
+        <section class="hero-wrap">
+            <div class="carousel" id="heroCarousel">
+                <button aria-label="Sebelumnya" class="carousel-arrow prev" onclick="moveSlide(-1)"><i
+                        class="fa-solid fa-chevron-left"></i></button>
+                <div id="carouselSlides"></div>
+                <button aria-label="Berikutnya" class="carousel-arrow next" onclick="moveSlide(1)"><i
+                        class="fa-solid fa-chevron-right"></i></button>
+                <div class="carousel-dots" id="carouselDots"></div>
+            </div>
+        </section>
+        <!-- Trust Metrics Strip -->
+        <section class="metrics-strip">
+            <div class="metric-card">
+                <div class="metric-icon" style="background:rgba(99,102,241,0.16); color:#a5b4fc;"><i
+                        class="fa-solid fa-box-open"></i></div>
+                <div>
+                    <div class="metric-val" id="statAddons">0</div>
+                    <div class="metric-lbl"><span class="lang-en">Active Addons</span><span class="lang-id">Addon
+                            Aktif</span></div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon" style="background:rgba(16,185,129,0.16); color:#6ee7b7;"><i
+                        class="fa-solid fa-download"></i></div>
+                <div>
+                    <div class="metric-val" id="statDownloads">140K+</div>
+                    <div class="metric-lbl"><span class="lang-en">Total Claims &amp; Downloads</span><span
+                            class="lang-id">Total Klaim &amp; Unduhan</span></div>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon" style="background:rgba(56,189,248,0.16); color:#7dd3fc;"><i
+                        class="fa-solid fa-users"></i></div>
+                <div>
+                    <div class="metric-val" id="statMembers">—</div>
+                    <div class="metric-lbl"><span class="lang-en">Registered Members</span><span class="lang-id">Member
+                            Terdaftar</span></div>
+                </div>
+            </div>
+
+        </section>
+        <!-- Katalog Addon -->
+        <section class="section" id="katalog" style="padding-top:10px;">
+            <div class="section-head">
+                <div>
+                    <h2>Katalog Addon Studio</h2>
+                    <p>Pilih addon gratis untuk langsung diklaim ke Library, atau masukkan addon premium ke keranjang
+                        untuk checkout sekaligus.</p>
+                </div>
+                <a class="btn btn-ghost btn-sm" href="client.html"><i class="fa-solid fa-layer-group"></i> Buka Library
+                    Saya</a>
+            </div>
+            <div aria-label="Addon catalog search and filters" class="catalog-controls">
+                <div class="controls-top">
+                    <div class="search-box">
+                        <i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i>
+                        <input aria-label="Search addons" autocomplete="off" id="searchInput"
+                            placeholder="Cari addon, fitur, atau versi Minecraft..." type="search" />
+                        <button aria-label="Clear search" class="search-clear" id="clearSearchBtn" title="Clear search"
+                            type="button"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <select aria-label="Filter category" class="select-ctrl hera-select" id="categorySelect">
+                        <option data-en="All categories" data-id="Semua kategori" value="ALL">Semua kategori</option>
+                        <option value="Script" data-en="Script" data-id="Script">Script</option>
+                        <option value="Addon" data-en="Addon" data-id="Addon">Addon</option>
+                        <option data-en="Cosmetic" data-id="Kosmetik" value="Cosmetic">Kosmetik</option>
+                        <option data-en="Texture" data-id="Tekstur" value="Texture">Tekstur</option>
+                        <option data-en="World" data-id="Dunia" value="World">Dunia</option>
+                        <option value="Behavior Pack" data-en="Behavior Pack" data-id="Behavior Pack">Behavior Pack
+                        </option>
+                        <option value="Resource Pack" data-en="Resource Pack" data-id="Resource Pack">Resource Pack
+                        </option>
+                        <option data-en="UI" data-id="Antarmuka" value="UI">Antarmuka</option>
+                        <option data-en="Tool" data-id="Alat" value="Tool">Alat</option>
+                        <option data-en="Map" data-id="Peta" value="Map">Peta</option>
+                        <option value="Skin" data-en="Skin" data-id="Skin">Skin</option>
+                        <option value="Shader" data-en="Shader" data-id="Shader">Shader</option>
+                        <option data-en="Sound" data-id="Audio" value="Sound">Audio</option>
+                        <option value="Template" data-en="Template" data-id="Template">Template</option>
+                        <option data-en="Other" data-id="Lainnya" value="Other">Lainnya</option>
+                    </select>
+                    <select aria-label="Sort catalog" class="select-ctrl hera-select" id="sortSelect">
+                        <option value="featured">Urutkan: Unggulan</option>
+                        <option value="popular">Paling Populer</option>
+                        <option value="price_asc">Harga Termurah</option>
+                        <option value="price_desc">Harga Tertinggi</option>
+                    </select>
+                </div>
+                <div class="controls-bottom">
+                    <div class="filter-type-wrap">
+                        <span class="filter-caption"><i class="fa-solid fa-sliders"></i><span
+                                class="lang-en">Availability</span><span class="lang-id">Ketersediaan</span></span>
+                        <div aria-label="Filter availability" class="chips-row" role="group">
+                            <button class="chip active" data-type="ALL"><span class="lang-en">All</span><span
+                                    class="lang-id">Semua</span></button>
+                            <button class="chip" data-type="FREE"><span class="lang-en">Free</span><span
+                                    class="lang-id">Gratis</span></button>
+                            <button class="chip" data-type="PAID"><span class="lang-en">Premium</span><span
+                                    class="lang-id">Premium</span></button>
+                        </div>
+                    </div>
+                    <div class="catalog-meta">
+                        <span aria-live="polite" class="catalog-result-count" id="catalogResultCount">0 hasil</span>
+                        <button class="catalog-reset" id="clearCatalogFilters" type="button"><i
+                                class="fa-solid fa-rotate-left"></i><span class="lang-en">Reset filters</span><span
+                                class="lang-id">Reset filter</span></button>
+                    </div>
+                </div>
+            </div>
+            <div class="addon-grid" id="addonGrid"></div>
+        </section>
+        <!-- Statistik Kunjungan & Asal Negara + Trust -->
+        <section class="section" id="statistik">
+            <div class="split-grid">
+                <div class="panel">
+                    <h3><i class="fa-solid fa-chart-line" style="color:#38bdf8; margin-right:6px;"></i><span
+                            class="lang-en">Visitor Traffic &amp; Countries</span><span class="lang-id">Statistik
+                            Kunjungan &amp; Asal Negara</span></h3>
+                    <p class="panel-sub"><span class="lang-en">Live overview of total visits and the geographic
+                            distribution of Heraclaus Studio visitors.</span><span class="lang-id">Ringkasan trafik
+                            kunjungan dan sebaran geografis pengunjung Heraclaus Studio.</span></p>
+                    <div class="visit-kpis">
+                        <div class="mini-kpi">
+                            <strong id="visitTotal">0</strong>
+                            <span class="lang-en">Total Visits</span><span class="lang-id">Total Kunjungan</span>
+                        </div>
+                        <div class="mini-kpi">
+                            <strong id="visitUnique">0</strong>
+                            <span class="lang-en">Unique Visitors</span><span class="lang-id">Pengunjung Unik</span>
+                        </div>
+                        <div class="mini-kpi">
+                            <strong id="visitToday">0</strong>
+                            <span class="lang-en">Today</span><span class="lang-id">Hari Ini</span>
+                        </div>
+                    </div>
+                    <div class="stats-visual-grid">
+                        <div class="country-chart-wrap">
+                            <canvas id="visitorTrendChart" aria-label="Visitor trend over the last 30 days"></canvas>
+                        </div>
+                        <div>
+                            <div class="country-list-heading"><span class="lang-en">Visitors by Country</span><span
+                                    class="lang-id">Pengunjung Berdasarkan Negara</span></div>
+                            <div class="country-list" id="countryList">
+                                <div style="color:var(--muted); font-size:0.86rem;"><span class="lang-en">No country
+                                        visit data has been recorded yet.</span><span class="lang-id">Belum ada data
+                                        kunjungan negara yang tercatat.</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3><i class="fa-solid fa-award" style="color:#a5b4fc; margin-right:6px;"></i> Kenapa Memilih
+                        Heraclaus Studio?</h3>
+                    <p class="panel-sub">Dikembangkan oleh kreator &amp; developer Minecraft Bedrock berpengalaman —
+                        fokus pada performa, kerapian kode, dan kenyamanan pemain.</p>
+                    <div class="trust-list">
+                        <div class="trust-item">
+                            <i class="fa-solid fa-gauge-high"></i>
+                            <h4>Optimasi Kode &amp; Anti-Lag</h4>
+                            <p>Script API dirancang efisien dan hemat resource agar TPS server tetap stabil di Realms,
+                                SMP ramai, maupun perangkat mobile.</p>
+                        </div>
+                        <div class="trust-item">
+                            <i class="fa-solid fa-cubes"></i>
+                            <h4>Berpengalaman di Bedrock</h4>
+                            <p>Terbukti membangun sistem administrasi, proteksi lahan, ekonomi, dan UI kustom yang
+                                langsung siap pakai di server komunitas.</p>
+                        </div>
+                        <div class="trust-item">
+                            <i class="fa-solid fa-code-branch"></i>
+                            <h4>Siap Update Versi Terbaru</h4>
+                            <p>Struktur addon modular memudahkan pembaruan rutin saat Minecraft merilis patch baru tanpa
+                                merusak data world kamu.</p>
+                        </div>
+                        <div class="trust-item">
+                            <i class="fa-solid fa-headset"></i>
+                            <h4>Support &amp; Layanan Custom</h4>
+                            <p>Konsultasi langsung dengan developer jika butuh bantuan pemasangan, penyesuaian fitur,
+                                atau pembuatan addon khusus server.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- Cara Kerja -->
+        <section class="section">
+            <div class="section-head">
+                <div>
+                    <h2>Alur Klaim &amp; Pembelian</h2>
+                    <p>Cukup 3 langkah sederhana untuk mulai menggunakan addon dari Heraclaus Studio.</p>
+                </div>
+            </div>
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-num">1</div>
+                    <h4>Masuk atau Buat Free Account</h4>
+                    <p>Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.
+                    </p>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">2</div>
+                    <h4>Klaim Gratis atau Checkout</h4>
+                    <p>Addon gratis langsung masuk Library. Addon premium bisa dibeli satuan atau banyak sekaligus via
+                        keranjang.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">3</div>
+                    <h4>Download dari Library Akun</h4>
+                    <p>Setelah admin mengonfirmasi pembayaran, seluruh addon otomatis aktif di Library dan siap diunduh
+                        kapan saja.</p>
+                </div>
+            </div>
+        </section>
+        <!-- FAQ -->
+        <section class="section">
+            <div class="section-head">
+                <h2>Pertanyaan Umum</h2>
+            </div>
+            <div class="faq-list">
+                <details class="faq-item" open="">
+                    <summary>Saya pengguna lama Heraclaus Suite, apakah harus daftar akun baru?</summary>
+                    <p>Tidak perlu. Gunakan email &amp; password / portal key lama (atau akun Google yang sudah
+                        terhubung). Sistem otomatis mendeteksi lisensi aktif kamu dan menandai Heraclaus Admin Suite Pro
+                        sebagai Owned di Library.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Bagaimana cara mendapatkan addon gratis?</summary>
+                    <p>Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim
+                        Gratis pada katalog. Addon langsung masuk ke Library akun kamu.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Apakah bisa membeli lebih dari 1 addon sekaligus?</summary>
+                    <p>Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu
+                        kali pembayaran dan upload bukti bayar.</p>
+                </details>
+                <details class="faq-item">
+                    <summary>Di mana Mini Tools seperti Glyph Studio dan Pixel Art?</summary>
+                    <p>Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa
+                        membukanya kapan saja melalui menu <a href="tools.html"
+                            style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.</p>
+                </details>
+            </div>
+        </section>
+    </main>
+    <footer>
+        <div class="container foot-grid">
+            <div>© 2026 Heraclaus Digital — Addon Studio &amp; Developer Platform.</div>
+            <div class="foot-links">
+                <a href="tools.html">Mini Tools</a>
+                <a href="portfolio.html">Portofolio</a>
+                <a href="changelog.html">Changelog</a>
+                <a href="docs.html">Docs</a>
+                <a href="privacy.html">Privasi</a>
+                <a href="terms.html">Ketentuan</a>
+            </div>
+        </div>
+    </footer>
+    <!-- Cart Drawer -->
+    <div class="backdrop" id="backdrop" onclick="closeOverlays()"></div>
+    <aside class="drawer" id="cartDrawer">
+        <div class="drawer-head">
+            <h3><i class="fa-solid fa-bag-shopping" style="color:#a5b4fc; margin-right:6px;"></i> Keranjang Addon</h3>
+            <button aria-label="Tutup" class="btn-icon" onclick="closeOverlays()"><i
+                    class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="drawer-body" id="cartItems"></div>
+        <div class="drawer-foot">
+            <div class="total-row">
+                <span>Total Estimasi</span>
+                <span id="cartTotal">Rp 0</span>
+            </div>
+            <button class="btn btn-primary" onclick="goCheckout()" style="width:100%;">
+                <i class="fa-solid fa-arrow-right"></i> Lanjut Checkout
             </button>
-</div>
-</aside>
-<!-- Detail Modal -->
-<div aria-labelledby="detailModalTitle" aria-modal="true" class="modal" id="detailModal" role="dialog">
-<div class="modal-card" id="detailModalCard"></div>
-</div>
-<div class="toast" id="toast"></div>
-<script src="config.js"></script>
-<script src="store-utils.js"></script>
-<script src="rich-text.js"></script>
-<script>
+        </div>
+    </aside>
+    <!-- Detail Modal -->
+    <div aria-labelledby="detailModalTitle" aria-modal="true" class="modal" id="detailModal" role="dialog">
+        <div class="modal-card" id="detailModalCard"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="config.js"></script>
+    <script src="store-utils.js"></script>
+    <script src="rich-text.js"></script>
+    <script>
         let allAddons = [];
         let ownedIds = new Set();
         let pendingIds = new Set();
@@ -926,7 +2194,7 @@
         }
 
         function copyPromoCode(code) {
-            navigator.clipboard.writeText(code).catch(() => {});
+            navigator.clipboard.writeText(code).catch(() => { });
             showToast(indexT(`Voucher code "${code}" copied! Use it at checkout.`, `Kode voucher "${code}" disalin! Gunakan saat checkout.`));
         }
 
@@ -1092,7 +2360,7 @@
                                 renderCarousel();
                                 renderCatalog();
                             }
-                        }).catch(() => {});
+                        }).catch(() => { });
                     }
                 } else if (!session) {
                     ownedIds.clear();
@@ -1136,11 +2404,11 @@
                             <p>${HeraStore.escapeHtml(addonPlainText(a, "subtitle") || addonPlainText(a, "description"))}</p>
                             <div class="slide-cta">
                                 ${isOwned
-                                    ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-circle-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
-                                    : isFree
-                                        ? `<button class="btn btn-primary" onclick="claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> ${indexT("Claim Free", "Klaim Gratis")}</button>`
-                                        : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-cart-shopping"></i> ${indexT("Buy Now", "Beli Sekarang")}</button>`
-                                }
+                        ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-circle-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
+                        : isFree
+                            ? `<button class="btn btn-primary" onclick="claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> ${indexT("Claim Free", "Klaim Gratis")}</button>`
+                            : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-cart-shopping"></i> ${indexT("Buy Now", "Beli Sekarang")}</button>`
+                    }
                                 <button class="btn btn-ghost" onclick="openDetail('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-circle-info"></i> ${indexT("Details", "Detail")}</button>
                             </div>
                         </div>
@@ -1176,8 +2444,8 @@
                 if (filterCat !== "ALL" && String(a.category).toLowerCase() !== filterCat.toLowerCase()) return false;
                 if (q) {
                     const hay = [a.title, a.title_en, a.title_id, a.subtitle, a.subtitle_en, a.subtitle_id,
-                        a.description, a.description_en, a.description_id, a.category, a.mc_version,
-                        ...(Array.isArray(a.tags) ? a.tags : [])].filter(Boolean).join(" ").toLowerCase();
+                    a.description, a.description_en, a.description_id, a.category, a.mc_version,
+                    ...(Array.isArray(a.tags) ? a.tags : [])].filter(Boolean).join(" ").toLowerCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -1232,9 +2500,9 @@
                             <div class="thumb-badges">
                                 <span class="badge badge-cat">${HeraStore.escapeHtml(addonCategoryText(a.category))}</span>
                                 ${isOwned
-                                    ? `<span class="badge badge-owned"><i class="fa-solid fa-check"></i> Owned</span>`
-                                    : (!isFree && pr.hasDiscount) ? `<span class="badge badge-disc">-${pr.percent}%</span>` : `<span class="badge ${isFree ? "badge-free" : "badge-paid"}">${isFree ? indexT("FREE", "GRATIS") : indexT("PREMIUM", "PREMIUM")}</span>`
-                                }
+                        ? `<span class="badge badge-owned"><i class="fa-solid fa-check"></i> Owned</span>`
+                        : (!isFree && pr.hasDiscount) ? `<span class="badge badge-disc">-${pr.percent}%</span>` : `<span class="badge ${isFree ? "badge-free" : "badge-paid"}">${isFree ? indexT("FREE", "GRATIS") : indexT("PREMIUM", "PREMIUM")}</span>`
+                    }
                             </div>
                         </div>
                         <div class="card-body">
@@ -1399,12 +2667,12 @@
                 <div class="modal-actionbar">
                     <div class="addon-detail-actions">
                         ${isOwned
-                            ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
-                            : isFree
-                                ? `<button class="btn btn-primary" onclick="closeOverlays(); claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> ${indexT("Claim Free to Library", "Klaim Gratis ke Library")}</button>`
-                                : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-bolt"></i> ${indexT("Buy Now", "Beli Sekarang")}</button>
+                    ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
+                    : isFree
+                        ? `<button class="btn btn-primary" onclick="closeOverlays(); claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> ${indexT("Claim Free to Library", "Klaim Gratis ke Library")}</button>`
+                        : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-bolt"></i> ${indexT("Buy Now", "Beli Sekarang")}</button>
                                    <button class="btn btn-ghost" onclick="toggleCartItem('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-cart-plus"></i> ${indexT("Add to Cart", "Tambah ke Keranjang")}</button>`
-                        }
+                }
                     </div>
                 </div>
             `;
@@ -1540,28 +2808,31 @@
             }).join("");
         }
 
+
         async function postVisitorTrack(payload) {
-            // Preferred path: workers.dev endpoint gets the visitor country from Cloudflare edge.
-            // An optional same-origin route is also supported for Cloudflare-proxied domains.
-            const configuredGeoUrl = String(window.HERA_CONFIG?.VISITOR_GEO_URL || "").trim();
-            const endpoints = [configuredGeoUrl, `${window.location.origin}/api/visitor-track`].filter(Boolean);
-            for (const endpoint of [...new Set(endpoints)]) {
-                try {
-                    const response = await fetch(endpoint, {
-                        method: "POST", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(payload), cache: "no-store", credentials: "omit"
-                    });
-                    if (response.ok) {
-                        const result = await response.json();
-                        if (result && result.status === "success") return result;
-                    }
-                } catch (_) { /* Try the next configured tracking route. */ }
-            }
-            // Direct Supabase fallback tracks visits but deliberately does not guess a country.
-            const safePayload = { ...payload };
+            // Send tracking directly through the existing Supabase API.
+            const safePayload = {
+                ...payload,
+                action: "track_visit"
+            };
+
+            // Country is detected securely by the Supabase Edge Function.
             delete safePayload.countryHint;
-            return await HeraStore.apiPost(safePayload);
+
+            try {
+                const result = await HeraStore.apiPost(safePayload);
+
+                if (!result || result.status !== "success") {
+                    console.warn("Visitor tracking was not successful:", result);
+                }
+
+                return result;
+            } catch (error) {
+                console.warn("Visitor tracking request failed:", error);
+                return null;
+            }
         }
+
         // Catalog search and filters
         $("searchInput").addEventListener("input", renderCatalog);
         $("sortSelect").addEventListener("change", renderCatalog);
@@ -1633,7 +2904,7 @@
                         renderCarousel();
                         renderCatalog();
                     }
-                } catch {}
+                } catch { }
             }
 
             // Always fetch real existing approved member count from live get_stats endpoint
@@ -1858,6 +3129,7 @@
 
         init();
     </script>
-<script src="site-language.js?v=20261219-lang-ui-2"></script>
+    <script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
+
 </html>
