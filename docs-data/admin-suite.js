@@ -7,8 +7,8 @@ window.HERA_DOCS_ADDONS.push({
   badge: "PRO",
   icon: "fa-solid fa-shield-halved",
   accent: "#8b5cf6",
-  summaryEn: "Complete server management suite for Minecraft Bedrock Edition — menus, permissions, regions, economy, NPCs, holograms, shops, plugins, and custom /as:* commands.",
-  summaryId: "Paket manajemen server lengkap untuk Minecraft Bedrock Edition — menu admin & member, izin, region, ekonomi, NPC, hologram, toko, plugin, dan perintah kustom /as:*.",
+  summaryEn: "Official user & admin guide for Admin Suite Pro — step-by-step workflows for every menu, feature, NPC system, economy tool, and command.",
+  summaryId: "Panduan resmi pengguna & admin untuk Admin Suite Pro — alur kerja lengkap setiap menu, fitur, sistem NPC, ekonomi, dan perintah.",
   pages: [
     {
       id: "overview",
@@ -16,681 +16,581 @@ window.HERA_DOCS_ADDONS.push({
       catId: "Memulai",
       titleEn: "Overview & Quick Start",
       titleId: "Ringkasan & Mulai Cepat",
-      leadEn: "Verified documentation for Admin Suite BP Pro & RP Pro v1.69.12, compiled directly from the addon source files.",
-      leadId: "Dokumentasi terverifikasi untuk Admin Suite BP Pro & RP Pro v1.69.12, disusun langsung dari kode sumber addon.",
+      leadEn: "Everything you need to install Admin Suite Pro, open the menus, and start managing your Minecraft Bedrock server.",
+      leadId: "Semua yang kamu butuhkan untuk memasang Admin Suite Pro, membuka menu, dan mulai mengelola server Minecraft Bedrock.",
       contentEn: `
         <div class="stat-grid">
-          <div class="stat-card"><div class="stat-val">1.69.12</div><div class="stat-lbl">BP &amp; RP Version</div></div>
-          <div class="stat-card"><div class="stat-val">17</div><div class="stat-lbl">Custom /as:* Commands</div></div>
-          <div class="stat-card"><div class="stat-val">16</div><div class="stat-lbl">NPC Module Types</div></div>
-          <div class="stat-card"><div class="stat-val">100</div><div class="stat-lbl">Cosmetic Hat Items</div></div>
+          <div class="stat-card"><div class="stat-val">1.69.12</div><div class="stat-lbl">Current Version</div></div>
+          <div class="stat-card"><div class="stat-val">16</div><div class="stat-lbl">Interactive NPC Types</div></div>
+          <div class="stat-card"><div class="stat-val">17</div><div class="stat-lbl">Quick /as:* Commands</div></div>
+          <div class="stat-card"><div class="stat-val">9</div><div class="stat-lbl">Menu Languages</div></div>
         </div>
 
-        <h2 id="pack-manifest">Pack Manifest &amp; Dependencies</h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Property</th><th>Behavior Pack (AdminSuiteBP Pro)</th><th>Resource Pack (AdminSuiteRP Pro)</th></tr></thead>
-          <tbody>
-            <tr><td>Display Name</td><td><code>§dAdmin Suite BP §aPro</code></td><td><code>§dAdmin Suite RP §aPro</code></td></tr>
-            <tr><td>UUID</td><td><code>b05214ca-bd0f-4264-a70f-c8e7ea4af4c8</code></td><td><code>4fef30f2-0cc9-4c1c-927a-6f2e25788a4b</code></td></tr>
-            <tr><td>Min Engine</td><td><code>1.21.0</code></td><td><code>1.21.0</code></td></tr>
-            <tr><td>Script Entry</td><td><code>scripts/.core.js</code></td><td>—</td></tr>
-            <tr><td>Author</td><td><code>Heraclaus</code></td><td><code>Heraclaus</code></td></tr>
-          </tbody>
-        </table></div>
-        <p>Required Bedrock Script API beta modules declared in <code>manifest.json</code>:</p>
-        <ul>
-          <li><code>@minecraft/server</code> — <code>2.13.0-beta</code></li>
-          <li><code>@minecraft/server-ui</code> — <code>2.5.0-beta</code></li>
-          <li><code>@minecraft/server-admin</code> — <code>1.0.0-beta</code></li>
-        </ul>
-
-        <h2 id="core-items">Core Items</h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Item ID</th><th>In-Game Name</th><th>Source File</th><th>Purpose</th></tr></thead>
-          <tbody>
-            <tr><td><code>as:admin</code></td><td>Admin Suite</td><td><code>items/as_admin.json</code></td><td>Opens the Admin Suite main menu (JSON UI <code>admin_form.json</code>).</td></tr>
-            <tr><td><code>as:member</code></td><td>Member Suite</td><td><code>items/as_member.json</code></td><td>Opens the Member Suite main menu (JSON UI <code>member_form.json</code>).</td></tr>
-            <tr><td><code>as:npceditor</code></td><td>NPC Editor</td><td><code>items/as_npceditor.json</code></td><td>Interacts with and configures registered NPC entities.</td></tr>
-            <tr><td><code>as:keygrave</code></td><td>Key Grave</td><td><code>items/as_keygrave.json</code></td><td>Key item used by the Gravestones plugin module.</td></tr>
-            <tr><td><code>bp:quota_100</code></td><td>Add +100 blocks</td><td><code>items/ClaimBlock/as_bp100.json</code></td><td>Grants +100 land claim quota blocks.</td></tr>
-            <tr><td><code>bp:quota_500</code></td><td>Add +500 blocks</td><td><code>items/ClaimBlock/as_bp500.json</code></td><td>Grants +500 land claim quota blocks.</td></tr>
-          </tbody>
-        </table></div>
-
-        <h2 id="installation">Quick Setup</h2>
+        <h2 id="requirements">Requirements &amp; Setup</h2>
         <ol>
-          <li>Import both <code>AdminSuiteBP Pro</code> and <code>AdminSuiteRP Pro</code> into your Minecraft Bedrock world/server.</li>
-          <li>Enable <strong>Beta APIs</strong> in world experiments so <code>@minecraft/server</code>, <code>@minecraft/server-ui</code>, and <code>@minecraft/server-admin</code> beta modules load.</li>
-          <li>Assign the <code>admin</code> tag or configure roles via <code>Access Control</code> (<code>permissions.js</code>).</li>
-          <li>Use <code>/give @s as:admin</code> to open the Admin Menu, or <code>/give @s as:member</code> / <code>/as:member</code> for the Member Menu.</li>
+          <li>Install both the <strong>Admin Suite Pro Behavior Pack</strong> and <strong>Resource Pack</strong> on your world or server (Minecraft Bedrock <code>1.21.0+</code>).</li>
+          <li>Enable <strong>Beta APIs</strong> in your world Experiments settings so all menus and interactive features run properly.</li>
+          <li>Enter the world and assign yourself operator/admin access (via the <code>admin</code> tag or your server owner setup).</li>
         </ol>
+
+        <h2 id="key-items">Essential Items</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Item</th><th>Give Command</th><th>How It Is Used</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Admin Suite</strong></td><td><code>/give @s as:admin</code></td><td>Opens the main Admin control panel containing moderation, world protection, NPC, shop, and settings menus.</td></tr>
+            <tr><td><strong>Member Suite</strong></td><td><code>/give @s as:member</code></td><td>Opens the player menu for Home, Warp, TPA, Economy, Auction House, Clan, Land Claim, Shop, and Reports.</td></tr>
+            <tr><td><strong>NPC Editor</strong></td><td><code>/give @s as:npceditor</code></td><td>Interact directly with any placed NPC to edit its appearance, interaction type, data, or position.</td></tr>
+            <tr><td><strong>Key Grave</strong></td><td><code>/give @s as:keygrave</code></td><td>Special key used with the Gravestones feature to retrieve items safely.</td></tr>
+            <tr><td><strong>Claim Block +100</strong></td><td><code>/give @s bp:quota_100</code></td><td>Adds <strong>+100 blocks</strong> to a player's Land Claim quota.</td></tr>
+            <tr><td><strong>Claim Block +500</strong></td><td><code>/give @s bp:quota_500</code></td><td>Adds <strong>+500 blocks</strong> to a player's Land Claim quota.</td></tr>
+          </tbody>
+        </table></div>
+
+        <div class="callout info">
+          <strong>Tip for players:</strong> Players do not need to carry the Member Suite item — they can also open it anytime by running <code>/as:member</code>.
+        </div>
       `,
       contentId: `
         <div class="stat-grid">
-          <div class="stat-card"><div class="stat-val">1.69.12</div><div class="stat-lbl">Versi BP &amp; RP</div></div>
+          <div class="stat-card"><div class="stat-val">1.69.12</div><div class="stat-lbl">Versi Saat Ini</div></div>
+          <div class="stat-card"><div class="stat-val">16</div><div class="stat-lbl">Tipe NPC Interaktif</div></div>
           <div class="stat-card"><div class="stat-val">17</div><div class="stat-lbl">Perintah /as:*</div></div>
-          <div class="stat-card"><div class="stat-val">16</div><div class="stat-lbl">Tipe Modul NPC</div></div>
-          <div class="stat-card"><div class="stat-val">100</div><div class="stat-lbl">Item Topi Kosmetik</div></div>
+          <div class="stat-card"><div class="stat-val">9</div><div class="stat-lbl">Bahasa Menu</div></div>
         </div>
 
-        <h2 id="pack-manifest">Manifest Pack &amp; Dependensi</h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Properti</th><th>Behavior Pack (AdminSuiteBP Pro)</th><th>Resource Pack (AdminSuiteRP Pro)</th></tr></thead>
-          <tbody>
-            <tr><td>Nama Tampil</td><td><code>§dAdmin Suite BP §aPro</code></td><td><code>§dAdmin Suite RP §aPro</code></td></tr>
-            <tr><td>UUID</td><td><code>b05214ca-bd0f-4264-a70f-c8e7ea4af4c8</code></td><td><code>4fef30f2-0cc9-4c1c-927a-6f2e25788a4b</code></td></tr>
-            <tr><td>Min Engine</td><td><code>1.21.0</code></td><td><code>1.21.0</code></td></tr>
-            <tr><td>Entry Script</td><td><code>scripts/.core.js</code></td><td>—</td></tr>
-            <tr><td>Author</td><td><code>Heraclaus</code></td><td><code>Heraclaus</code></td></tr>
-          </tbody>
-        </table></div>
-        <p>Modul beta Script API yang dideklarasikan di <code>manifest.json</code>:</p>
-        <ul>
-          <li><code>@minecraft/server</code> — <code>2.13.0-beta</code></li>
-          <li><code>@minecraft/server-ui</code> — <code>2.5.0-beta</code></li>
-          <li><code>@minecraft/server-admin</code> — <code>1.0.0-beta</code></li>
-        </ul>
-
-        <h2 id="core-items">Item Inti</h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>ID Item</th><th>Nama In-Game</th><th>File Sumber</th><th>Fungsi</th></tr></thead>
-          <tbody>
-            <tr><td><code>as:admin</code></td><td>Admin Suite</td><td><code>items/as_admin.json</code></td><td>Membuka menu utama Admin Suite (JSON UI <code>admin_form.json</code>).</td></tr>
-            <tr><td><code>as:member</code></td><td>Member Suite</td><td><code>items/as_member.json</code></td><td>Membuka menu utama Member Suite (JSON UI <code>member_form.json</code>).</td></tr>
-            <tr><td><code>as:npceditor</code></td><td>NPC Editor</td><td><code>items/as_npceditor.json</code></td><td>Berinteraksi dan mengonfigurasi entitas NPC terdaftar.</td></tr>
-            <tr><td><code>as:keygrave</code></td><td>Key Grave</td><td><code>items/as_keygrave.json</code></td><td>Item kunci untuk modul plugin Gravestones.</td></tr>
-            <tr><td><code>bp:quota_100</code></td><td>Add +100 blocks</td><td><code>items/ClaimBlock/as_bp100.json</code></td><td>Menambah kuota klaim lahan sebanyak +100 blok.</td></tr>
-            <tr><td><code>bp:quota_500</code></td><td>Add +500 blocks</td><td><code>items/ClaimBlock/as_bp500.json</code></td><td>Menambah kuota klaim lahan sebanyak +500 blok.</td></tr>
-          </tbody>
-        </table></div>
-
-        <h2 id="installation">Instalasi Cepat</h2>
+        <h2 id="requirements">Syarat &amp; Pemasangan</h2>
         <ol>
-          <li>Pasang <code>AdminSuiteBP Pro</code> dan <code>AdminSuiteRP Pro</code> pada world/server Minecraft Bedrock.</li>
-          <li>Aktifkan <strong>Beta APIs</strong> di eksperimen world agar modul beta Script API dapat berjalan.</li>
-          <li>Berikan tag <code>admin</code> atau atur role melalui menu <code>Akses &amp; Izin</code> (<code>permissions.js</code>).</li>
-          <li>Gunakan <code>/give @s as:admin</code> untuk membuka Menu Admin, atau <code>/give @s as:member</code> / <code>/as:member</code> untuk Menu Member.</li>
+          <li>Pasang <strong>Behavior Pack</strong> dan <strong>Resource Pack Admin Suite Pro</strong> di world atau server kamu (Minecraft Bedrock <code>1.21.0+</code>).</li>
+          <li>Aktifkan <strong>Beta APIs</strong> di pengaturan Eksperimen world agar seluruh menu dan fitur interaktif berjalan normal.</li>
+          <li>Masuk ke dalam world lalu pastikan akun adminmu memiliki akses (melalui tag <code>admin</code> atau pengaturan owner server).</li>
         </ol>
-      `
-    },
-    {
-      id: "architecture",
-      catEn: "Getting Started",
-      catId: "Memulai",
-      titleEn: "Architecture & Access Control",
-      titleId: "Arsitektur & Kontrol Akses",
-      leadEn: "How the addon initializes actions, verifies licenses, resolves tags vs. permissions, and routes custom JSON UI forms.",
-      leadId: "Cara addon mendaftarkan aksi, memverifikasi lisensi, memeriksa tag vs. permission, dan mengarahkan form JSON UI kustom.",
-      contentEn: `
-        <h2 id="registry">Action Registry (<code>scripts/registry.js</code>)</h2>
-        <p>Every feature registers itself into one of four arrays sorted by <code>priority</code>:</p>
-        <ul>
-          <li><code>registeredActions</code> via <code>registerAdminAction()</code> — Admin Suite menu buttons.</li>
-          <li><code>registeredMemberActions</code> via <code>registerMemberAction()</code> — Member Suite menu buttons.</li>
-          <li><code>registeredSettingsActions</code> via <code>registerSettingsAction()</code> — Entries inside the Settings menu.</li>
-          <li><code>registeredCommands</code> via <code>registerCommand()</code> — Slash commands under the <code>/as:*</code> namespace.</li>
-        </ul>
 
-        <h2 id="permission-resolution">Access Resolution (<code>canUseAdminAction</code>)</h2>
+        <h2 id="key-items">Item Penting</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Item</th><th>Perintah Ambil</th><th>Kegunaan</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Admin Suite</strong></td><td><code>/give @s as:admin</code></td><td>Membuka panel utama Admin berisi moderasi, proteksi dunia, NPC, toko, dan pengaturan server.</td></tr>
+            <tr><td><strong>Member Suite</strong></td><td><code>/give @s as:member</code></td><td>Membuka menu pemain untuk Home, Warp, TPA, Ekonomi, Rumah Lelang, Klan, Klaim Lahan, Toko, dan Laporan.</td></tr>
+            <tr><td><strong>NPC Editor</strong></td><td><code>/give @s as:npceditor</code></td><td>Berinteraksi langsung dengan NPC untuk mengedit tampilan, fungsi interaksi, data, atau posisinya.</td></tr>
+            <tr><td><strong>Key Grave</strong></td><td><code>/give @s as:keygrave</code></td><td>Kunci khusus untuk fitur Gravestones saat mengambil kembali item pemain.</td></tr>
+            <tr><td><strong>Claim Block +100</strong></td><td><code>/give @s bp:quota_100</code></td><td>Menambah kuota Klaim Lahan pemain sebanyak <strong>+100 blok</strong>.</td></tr>
+            <tr><td><strong>Claim Block +500</strong></td><td><code>/give @s bp:quota_500</code></td><td>Menambah kuota Klaim Lahan pemain sebanyak <strong>+500 blok</strong>.</td></tr>
+          </tbody>
+        </table></div>
+
         <div class="callout info">
-          <strong>Alternative Check (OR, not AND):</strong> For non-<code>ownerOnly</code> actions, a player can access a button if they have <strong>either</strong> the action's <code>requiredTag</code> <strong>or</strong> its <code>requiredPermission</code> node via their assigned role in <code>framework:data:roles</code> / <code>framework:data:playerroles</code>.
+          <strong>Tips untuk pemain:</strong> Pemain tidak wajib membawa item Member Suite — menu juga bisa dibuka kapan saja dengan perintah <code>/as:member</code>.
         </div>
+      `
+    },
+    {
+      id: "access-control",
+      catEn: "Admin Guide",
+      catId: "Panduan Admin",
+      titleEn: "Roles & Access Control",
+      titleId: "Cara Set Role & Izin",
+      leadEn: "Step-by-step guide to creating staff roles, granting menu permissions, and assigning roles to players.",
+      leadId: "Panduan langkah demi langkah membuat role staff, mengatur izin menu, dan menetapkan role ke pemain.",
+      contentEn: `
+        <p>Open <strong>Admin Suite → Access Control</strong> to decide exactly which staff members can open each admin menu — for example giving Moderators access to <em>Player</em> and <em>Broadcast</em> without giving them <em>World Manager</em> or <em>Access Control</em>.</p>
+
+        <h2 id="create-role">1. Create a New Role</h2>
         <ol>
-          <li>If <code>action.ownerOnly</code> is <code>true</code>, only the verified license owner (<code>isLicenseOwner(player)</code>) passes.</li>
-          <li>The verified license owner always passes all admin checks.</li>
-          <li>Otherwise, <code>player.hasTag(requiredTag) || playerHasPermission(player, requiredPermission)</code> is evaluated.</li>
-          <li>General admin actions with neither requirement default to requiring the <code>admin</code> tag.</li>
-          <li><code>commands.public</code> always returns <code>true</code> for every player.</li>
+          <li>Open <strong>Admin Suite</strong> and click <strong>Access Control</strong>.</li>
+          <li>Select <strong>Create Role</strong>.</li>
+          <li>Enter a role name (for example: <code>Moderator</code>, <code>Helper</code>, or <code>Builder</code>).</li>
+          <li>Toggle on only the permissions that role should have (such as Player Management, Broadcast, Reports, or ClearLag).</li>
+          <li>Save the role.</li>
         </ol>
 
-        <h2 id="license">License Verification (<code>main.js</code> &amp; <code>permissions.js</code>)</h2>
-        <p>Dynamic properties used for license state:</p>
-        <ul>
-          <li><code>heraclaus_license_token_v3</code> — Signed license token verified via <code>verifyLicenseToken()</code> (<code>license_crypto.js</code> + <code>license_public_key.js</code>).</li>
-          <li><code>heraclaus_pro_owners_v2</code> — Derived cache of the verified owner name only; legacy plain owner lists are never accepted as proof.</li>
-          <li><code>heraclaus_legacy_owners_backup_v3</code> — One-time backup preserving legacy dynamic property data before migration.</li>
-        </ul>
+        <h2 id="assign-role">2. Assign a Role to a Player</h2>
+        <ol>
+          <li>Inside <strong>Access Control</strong>, choose the option to manage player roles.</li>
+          <li>Select the target player from the list.</li>
+          <li>Choose the role you created and confirm.</li>
+          <li>The player immediately gets access to the menus allowed by that role.</li>
+        </ol>
 
-        <h2 id="ui-routing">Resource Pack JSON UI Routing</h2>
-        <p>All custom forms are defined in <code>AdminSuiteRP Pro/ui/_ui_defs.json</code>:</p>
+        <h2 id="manage-roles">3. Common Staff Permissions</h2>
         <div class="table-wrap"><table>
-          <thead><tr><th>UI File</th><th>Role</th></tr></thead>
+          <thead><tr><th>Menu / Feature</th><th>What It Allows Staff To Do</th></tr></thead>
           <tbody>
-            <tr><td><code>ui/admin_form.json</code></td><td>Custom styled grid/list layout for the Admin Suite menu.</td></tr>
-            <tr><td><code>ui/member_form.json</code></td><td>Custom layout for Member Suite (buttons prefixed with <code>§m§e§m§b§e§r</code>).</td></tr>
-            <tr><td><code>ui/shop_form_new.json</code></td><td>Server Shop interface.</td></tr>
-            <tr><td><code>ui/modal_form.json</code></td><td>Styled modal dialog forms.</td></tr>
-            <tr><td><code>ui/server_form.json</code></td><td>Custom server form router.</td></tr>
-            <tr><td><code>ui/progress_form.json</code></td><td>Progress indicator form.</td></tr>
-            <tr><td><code>ui/chest_screen.json</code></td><td>Custom chest GUI used by Inventory Viewer &amp; menus.</td></tr>
-            <tr><td><code>ui/customForm/inventory_screen.json</code></td><td>Inventory customization screen.</td></tr>
-            <tr><td><code>ui/pocket_containers.json</code></td><td>Pocket UI container adjustments.</td></tr>
+            <tr><td><strong>Access Control</strong></td><td>Create/edit roles and assign staff permissions.</td></tr>
+            <tr><td><strong>Broadcast</strong></td><td>Send server-wide announcements.</td></tr>
+            <tr><td><strong>Player</strong></td><td>Moderate online players (ban, mute, teleport, etc.).</td></tr>
+            <tr><td><strong>Entity Control</strong></td><td>Clear or manage mobs/entities on the server.</td></tr>
+            <tr><td><strong>Server Logs</strong></td><td>Review recorded server activity logs.</td></tr>
+            <tr><td><strong>Spy Control</strong></td><td>Monitor players discreetly (exit anytime with <code>/as:spyoff</code>).</td></tr>
+            <tr><td><strong>Inventory Viewer</strong></td><td>Inspect another player's inventory (also via <code>/as:chest</code>).</td></tr>
+            <tr><td><strong>NPC System</strong></td><td>Create, edit, move, and remove interactive NPCs.</td></tr>
+            <tr><td><strong>Lobby Protection / Region Manager</strong></td><td>Configure protected zones and build rules.</td></tr>
+            <tr><td><strong>World Manager / WorldBorder</strong></td><td>Manage world rules, dimensions, and world boundaries.</td></tr>
+            <tr><td><strong>Shop Admin</strong></td><td>Manage items and prices in the Server Shop.</td></tr>
+            <tr><td><strong>Holograms / Ranks / Sidebar</strong></td><td>Customize floating text, leaderboards, ranks, and scoreboards.</td></tr>
           </tbody>
         </table></div>
       `,
       contentId: `
-        <h2 id="registry">Registry Aksi (<code>scripts/registry.js</code>)</h2>
-        <p>Setiap fitur mendaftarkan dirinya ke salah satu dari empat array yang diurutkan berdasarkan <code>priority</code>:</p>
+        <p>Buka <strong>Admin Suite → Akses &amp; Izin</strong> untuk mengatur secara spesifik menu mana saja yang boleh dibuka oleh setiap staff — misalnya memberi Moderator akses ke <em>Player</em> dan <em>Siaran</em> tanpa akses ke <em>Manajer Dunia</em> atau <em>Akses &amp; Izin</em>.</p>
+
+        <h2 id="create-role">1. Cara Membuat Role Baru</h2>
+        <ol>
+          <li>Buka <strong>Admin Suite</strong> lalu pilih <strong>Akses &amp; Izin</strong>.</li>
+          <li>Pilih <strong>Buat Role</strong>.</li>
+          <li>Masukkan nama role (contoh: <code>Moderator</code>, <code>Helper</code>, atau <code>Builder</code>).</li>
+          <li>Aktifkan izin menu yang boleh digunakan oleh role tersebut (misalnya Player, Siaran, Laporan, atau ClearLag).</li>
+          <li>Simpan role.</li>
+        </ol>
+
+        <h2 id="assign-role">2. Cara Menetapkan Role ke Pemain</h2>
+        <ol>
+          <li>Di dalam menu <strong>Akses &amp; Izin</strong>, buka bagian pengelolaan role pemain.</li>
+          <li>Pilih nama pemain yang ingin diberi role.</li>
+          <li>Pilih role yang sudah dibuat lalu konfirmasi.</li>
+          <li>Pemain langsung bisa mengakses seluruh menu yang diizinkan oleh role tersebut.</li>
+        </ol>
+
+        <h2 id="manage-roles">3. Daftar Izin Populer untuk Staff</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Menu / Fitur</th><th>Hak Akses yang Diberikan</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Akses &amp; Izin</strong></td><td>Membuat/mengedit role dan mengatur izin staff.</td></tr>
+            <tr><td><strong>Siaran (Broadcast)</strong></td><td>Mengirim pengumuman ke seluruh pemain di server.</td></tr>
+            <tr><td><strong>Player</strong></td><td>Moderasi pemain (kick, ban, mute, teleport, dan lainnya).</td></tr>
+            <tr><td><strong>Kendali Entitas</strong></td><td>Mengelola atau membersihkan mob/entitas di server.</td></tr>
+            <tr><td><strong>Log Server</strong></td><td>Melihat catatan aktivitas server.</td></tr>
+            <tr><td><strong>Kendali Mata-mata (Spy)</strong></td><td>Memantau pemain secara diam-diam (keluar lewat <code>/as:spyoff</code>).</td></tr>
+            <tr><td><strong>Inventory Viewer</strong></td><td>Memeriksa isi inventaris pemain lain (juga lewat <code>/as:chest</code>).</td></tr>
+            <tr><td><strong>NPC Sistem</strong></td><td>Membuat, mengedit, memindahkan, dan menghapus NPC interaktif.</td></tr>
+            <tr><td><strong>Perlindungan Lobby / Region</strong></td><td>Mengatur zona aman dan aturan bangun/hancur blok.</td></tr>
+            <tr><td><strong>Manajer Dunia / Batas Dunia</strong></td><td>Mengatur aturan dunia, dimensi, dan batas area bermain.</td></tr>
+            <tr><td><strong>Toko Admin</strong></td><td>Mengatur daftar barang dan harga di Toko Server.</td></tr>
+            <tr><td><strong>Hologram / Rank / Sidebar</strong></td><td>Mengatur teks melayang, leaderboard, rank, dan papan skor.</td></tr>
+          </tbody>
+        </table></div>
+      `
+    },
+    {
+      id: "npc-guide",
+      catEn: "Admin Guide",
+      catId: "Panduan Admin",
+      titleEn: "NPC System Guide",
+      titleId: "Cara Membuat & Kelola NPC",
+      leadEn: "Step-by-step workflow to spawn, customize, move, edit, and remove interactive server NPCs.",
+      leadId: "Alur lengkap membuat, mengatur tampilan, memindahkan, mengedit, hingga menghapus NPC interaktif di server.",
+      contentEn: `
+        <h2 id="create-npc">1. Create a New NPC</h2>
+        <ol>
+          <li>Open <strong>Admin Suite → NPC System</strong>.</li>
+          <li>Click <strong>Create NPC</strong>.</li>
+          <li>Choose the <strong>NPC Interaction Type</strong> from the 16 available systems below.</li>
+          <li>Choose the <strong>NPC Entity Model</strong> (including player skins &amp; custom characters).</li>
+          <li>If using a player model, optionally pick a <strong>Player Skin Variant</strong> and toggle <strong>Player Animation</strong>.</li>
+          <li>Enter the <strong>NPC Name</strong> (floating title above the NPC). Use <code>||</code> to create a new line — for example: <code>Harbor||Item Shop</code>.</li>
+          <li>Confirm to spawn the NPC at your position.</li>
+        </ol>
+
+        <h2 id="manage-npc">2. Edit, Move, or Remove an NPC</h2>
+        <p>You can manage any existing NPC in two ways:</p>
         <ul>
-          <li><code>registeredActions</code> lewat <code>registerAdminAction()</code> — Tombol menu Admin Suite.</li>
-          <li><code>registeredMemberActions</code> lewat <code>registerMemberAction()</code> — Tombol menu Member Suite.</li>
-          <li><code>registeredSettingsActions</code> lewat <code>registerSettingsAction()</code> — Entri di dalam menu Pengaturan.</li>
-          <li><code>registeredCommands</code> lewat <code>registerCommand()</code> — Perintah slash di bawah namespace <code>/as:*</code>.</li>
+          <li>From <strong>Admin Suite → NPC System → Manage NPC</strong>, or</li>
+          <li>By interacting directly with the NPC while holding the <strong>NPC Editor</strong> item (<code>/give @s as:npceditor</code>).</li>
+        </ul>
+        <p>Available actions for each NPC:</p>
+        <ul>
+          <li><strong>Teleport to NPC</strong> — Jump directly to where the NPC is placed.</li>
+          <li><strong>Edit NPC Appearance</strong> — Change model, skin variant, animation, or display name.</li>
+          <li><strong>Configure NPC Interaction</strong> — Switch the NPC's behavior or update its settings.</li>
+          <li><strong>Reset NPC Interaction Data</strong> — Clear saved configuration data for that NPC.</li>
+          <li><strong>Delete NPC</strong> — Permanently remove the NPC.</li>
         </ul>
 
-        <h2 id="permission-resolution">Aturan Pengecekan Akses (<code>canUseAdminAction</code>)</h2>
         <div class="callout info">
-          <strong>Pengecekan Alternatif (ATAU, bukan DAN):</strong> Untuk fitur non-<code>ownerOnly</code>, pemain bisa membuka tombol jika memiliki <strong>salah satu</strong> dari <code>requiredTag</code> <strong>atau</strong> <code>requiredPermission</code> pada role-nya di <code>framework:data:roles</code> / <code>framework:data:playerroles</code>.
+          <strong>Safe from cleanup:</strong> All placed Admin Suite NPCs and holograms are automatically protected when you run ClearLag or mob cleanup tools.
         </div>
+
+        <h2 id="npc-types">3. All 16 Interactive NPC Types</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>NPC Type</th><th>What It Opens / Does for Players</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Bank</strong></td><td>Quick access to player banking and balance management.</td></tr>
+            <tr><td><strong>Clan</strong></td><td>Opens the Clan menu to create, join, or manage clans.</td></tr>
+            <tr><td><strong>Command</strong></td><td>Runs configured commands when a player interacts with the NPC.</td></tr>
+            <tr><td><strong>Cosmetic</strong></td><td>Opens the Cosmetic Shop / wardrobe featuring 100 wearable hats.</td></tr>
+            <tr><td><strong>Daily Reward</strong></td><td>Lets players claim daily login rewards.</td></tr>
+            <tr><td><strong>Name Card</strong></td><td>Customizes player display identity / name card settings.</td></tr>
+            <tr><td><strong>Quest</strong></td><td>Gives players quests to complete for rewards (check progress via <code>/as:myquest</code>).</td></tr>
+            <tr><td><strong>Rank</strong></td><td>Opens the Rank menu to browse or buy ranks and skills.</td></tr>
+            <tr><td><strong>Redeem Code</strong></td><td>Lets players enter gift/promo codes to claim rewards.</td></tr>
+            <tr><td><strong>Report</strong></td><td>Lets players submit bug or rule-breaker reports directly to staff.</td></tr>
+            <tr><td><strong>Rules</strong></td><td>Displays server rules cleanly when interacted with.</td></tr>
+            <tr><td><strong>Shop</strong></td><td>Opens the Server Shop to buy and sell items.</td></tr>
+            <tr><td><strong>Starter Kit</strong></td><td>Grants a starter item kit to new players.</td></tr>
+            <tr><td><strong>Transfer Server</strong></td><td>Transfers players to another configured server address.</td></tr>
+            <tr><td><strong>Warp</strong></td><td>Opens the Warp menu to teleport to server destinations.</td></tr>
+            <tr><td><strong>World Border</strong></td><td>Shows or teleports players across configured sub-worlds / border zones.</td></tr>
+          </tbody>
+        </table></div>
+      `,
+      contentId: `
+        <h2 id="create-npc">1. Cara Membuat NPC Baru</h2>
         <ol>
-          <li>Jika <code>action.ownerOnly</code> bernilai <code>true</code>, hanya pemilik lisensi terverifikasi (<code>isLicenseOwner(player)</code>) yang diizinkan.</li>
-          <li>Pemilik lisensi terverifikasi selalu melewati seluruh pengecekan admin.</li>
-          <li>Selain itu, sistem mengevaluasi <code>player.hasTag(requiredTag) || playerHasPermission(player, requiredPermission)</code>.</li>
-          <li>Aksi admin umum tanpa requirement otomatis mensyaratkan tag <code>admin</code>.</li>
-          <li><code>commands.public</code> selalu mengembalikan <code>true</code> untuk semua pemain.</li>
+          <li>Buka <strong>Admin Suite → NPC Sistem</strong>.</li>
+          <li>Pilih <strong>Buat NPC</strong>.</li>
+          <li>Pilih <strong>NPC Tipe Interaksi</strong> dari 16 jenis sistem yang tersedia di bawah.</li>
+          <li>Pilih <strong>NPC Model Entitas</strong> (termasuk model player &amp; karakter kustom).</li>
+          <li>Jika memilih model player, kamu bisa mengatur <strong>NPC Varian Skin Player</strong> dan mengaktifkan <strong>NPC Animasi Player</strong>.</li>
+          <li>Isi <strong>Nama NPC</strong> (teks di atas kepala NPC). Gunakan <code>||</code> untuk membuat baris baru — contoh: <code>Pelabuhan||Toko Item</code>.</li>
+          <li>Konfirmasi untuk memunculkan NPC di posisimu.</li>
         </ol>
 
-        <h2 id="license">Verifikasi Lisensi (<code>main.js</code> &amp; <code>permissions.js</code>)</h2>
-        <p>Dynamic property yang dipakai untuk state lisensi:</p>
+        <h2 id="manage-npc">2. Cara Mengedit, Memindahkan, atau Menghapus NPC</h2>
+        <p>Kamu bisa mengelola NPC dengan dua cara:</p>
         <ul>
-          <li><code>heraclaus_license_token_v3</code> — Token lisensi bertanda tangan yang diverifikasi oleh <code>verifyLicenseToken()</code> (<code>license_crypto.js</code> + <code>license_public_key.js</code>).</li>
-          <li><code>heraclaus_pro_owners_v2</code> — Cache turunan berisi pemilik terverifikasi; daftar owner lama tidak pernah dianggap sebagai bukti lisensi.</li>
-          <li><code>heraclaus_legacy_owners_backup_v3</code> — Cadangan satu kali untuk data lama sebelum migrasi.</li>
+          <li>Lewat <strong>Admin Suite → NPC Sistem → Kelola NPC</strong>, atau</li>
+          <li>Berinteraksi langsung dengan NPC sambil memegang item <strong>NPC Editor</strong> (<code>/give @s as:npceditor</code>).</li>
+        </ul>
+        <p>Opsi pengelolaan yang tersedia:</p>
+        <ul>
+          <li><strong>Teleport ke NPC</strong> — Langsung berpindah ke lokasi NPC berada.</li>
+          <li><strong>Sunting NPC Penampilan</strong> — Mengubah model, varian skin, animasi, atau nama.</li>
+          <li><strong>Atur NPC Interaksi</strong> — Mengubah fungsi/pengaturan interaksi NPC.</li>
+          <li><strong>Reset NPC Data Interaksi</strong> — Mengatur ulang data interaksi NPC.</li>
+          <li><strong>Hapus NPC</strong> — Menghapus NPC secara permanen.</li>
         </ul>
 
-        <h2 id="ui-routing">Routing JSON UI Resource Pack</h2>
-        <p>Seluruh form kustom didaftarkan melalui <code>AdminSuiteRP Pro/ui/_ui_defs.json</code>:</p>
+        <div class="callout info">
+          <strong>Aman dari ClearLag:</strong> Seluruh NPC dan hologram Admin Suite otomatis dilindungi agar tidak ikut terhapus saat pembersihan mob/entitas dijalankan.
+        </div>
+
+        <h2 id="npc-types">3. Daftar 16 Tipe NPC Interaktif</h2>
         <div class="table-wrap"><table>
-          <thead><tr><th>File UI</th><th>Peran</th></tr></thead>
+          <thead><tr><th>Tipe NPC</th><th>Fungsi Saat Diklik Pemain</th></tr></thead>
           <tbody>
-            <tr><td><code>ui/admin_form.json</code></td><td>Tata letak kustom menu Admin Suite.</td></tr>
-            <tr><td><code>ui/member_form.json</code></td><td>Tata letak kustom menu Member Suite (tombol berawalan <code>§m§e§m§b§e§r</code>).</td></tr>
-            <tr><td><code>ui/shop_form_new.json</code></td><td>Antarmuka Toko Server.</td></tr>
-            <tr><td><code>ui/modal_form.json</code></td><td>Form modal dialog kustom.</td></tr>
-            <tr><td><code>ui/server_form.json</code></td><td>Router form server kustom.</td></tr>
-            <tr><td><code>ui/progress_form.json</code></td><td>Form indikator progres.</td></tr>
-            <tr><td><code>ui/chest_screen.json</code></td><td>GUI chest kustom untuk Inventory Viewer &amp; menu.</td></tr>
-            <tr><td><code>ui/customForm/inventory_screen.json</code></td><td>Layar kustomisasi inventaris.</td></tr>
-            <tr><td><code>ui/pocket_containers.json</code></td><td>Penyesuaian container untuk Pocket UI.</td></tr>
+            <tr><td><strong>Bank</strong></td><td>Akses cepat ke layanan bank dan saldo pemain.</td></tr>
+            <tr><td><strong>Klan (Clan)</strong></td><td>Membuka menu klan untuk membuat, bergabung, atau mengelola klan.</td></tr>
+            <tr><td><strong>Command</strong></td><td>Menjalankan perintah tertentu ketika pemain berinteraksi dengan NPC.</td></tr>
+            <tr><td><strong>Kosmetik</strong></td><td>Membuka toko/lemari kosmetik berisi 100 topi kustom.</td></tr>
+            <tr><td><strong>Hadiah Harian (Daily Reward)</strong></td><td>Memungkinkan pemain mengklaim hadiah harian.</td></tr>
+            <tr><td><strong>Name Card</strong></td><td>Mengatur tampilan identitas / kartu nama pemain.</td></tr>
+            <tr><td><strong>Quest</strong></td><td>Memberikan misi untuk hadiah (cek progres lewat <code>/as:myquest</code>).</td></tr>
+            <tr><td><strong>Rank</strong></td><td>Membuka menu rank untuk melihat atau membeli rank dan skill.</td></tr>
+            <tr><td><strong>Redeem Code</strong></td><td>Tempat pemain menukarkan kode hadiah/promo.</td></tr>
+            <tr><td><strong>Laporan (Report)</strong></td><td>Tempat pemain mengirim laporan pelanggaran atau bug ke staff.</td></tr>
+            <tr><td><strong>Aturan (Rules)</strong></td><td>Menampilkan daftar aturan server saat diklik.</td></tr>
+            <tr><td><strong>Toko (Shop)</strong></td><td>Membuka Toko Server untuk jual-beli item.</td></tr>
+            <tr><td><strong>Starter Kit</strong></td><td>Memberikan paket item awal bagi pemain baru.</td></tr>
+            <tr><td><strong>Transfer Server</strong></td><td>Memindahkan pemain ke alamat server lain.</td></tr>
+            <tr><td><strong>Warp</strong></td><td>Membuka menu warp untuk teleportasi ke lokasi server.</td></tr>
+            <tr><td><strong>World Border</strong></td><td>Menampilkan atau memindahkan pemain antar zona/batas dunia.</td></tr>
           </tbody>
         </table></div>
       `
     },
     {
-      id: "admin-menu",
-      catEn: "In-Game Menus",
-      catId: "Menu In-Game",
-      titleEn: "Admin Suite Menu (as:admin)",
-      titleId: "Menu Admin Suite (as:admin)",
-      leadEn: "Every button registered via registerAdminAction(), sorted in exact priority order from the source code.",
-      leadId: "Seluruh tombol yang terdaftar melalui registerAdminAction(), diurutkan sesuai nilai priority asli di kode sumber.",
+      id: "world-protection",
+      catEn: "Admin Guide",
+      catId: "Panduan Admin",
+      titleEn: "Lobby Protection, Regions & World",
+      titleId: "Proteksi Lobby, Region & Dunia",
+      leadEn: "How to protect your spawn/lobby area, create custom regions, split dimensions with WorldBorder, and manage world rules.",
+      leadId: "Cara melindungi area spawn/lobby, membuat region kustom, membagi batas dunia (WorldBorder), dan mengatur aturan world.",
       contentEn: `
-        <p>Opening <code>as:admin</code> displays every action below that passes <code>canUseAdminAction()</code>, ordered from lowest <code>priority</code> to highest.</p>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Priority</th><th>UI Label (EN / ID)</th><th>Permission Node</th><th>Icon Path</th><th>Source File</th></tr></thead>
-          <tbody>
-            <tr><td><code>1</code></td><td><strong>Access Control</strong> / Akses &amp; Izin</td><td><code>permissions.manage</code> (tag: <code>admin</code>)</td><td><code>textures/menu/access</code></td><td><code>modules/admin/access.js</code></td></tr>
-            <tr><td><code>2</code></td><td><strong>Broadcast</strong> / Siaran</td><td><code>admin.broadcast</code></td><td><code>textures/menu/broadcast</code></td><td><code>modules/admin/broadcast.js</code></td></tr>
-            <tr><td><code>3</code></td><td><strong>Entity Control</strong> / Kendali Entitas</td><td><code>killmanager.use</code></td><td><code>textures/menu/kill</code></td><td><code>modules/admin/killManager.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>Player</strong> / Player</td><td><code>admin.players.manage</code></td><td><code>textures/menu/player</code></td><td><code>modules/admin/player.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>Special Items</strong> / Item Spesial</td><td><code>items.use</code></td><td><code>textures/blocks/command_block</code></td><td><code>modules/config/items.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>WorldBorder</strong> / Batas Dunia</td><td><code>worldborder.use</code></td><td><code>textures/button/pos</code></td><td><code>modules/config/worldBorder.js</code></td></tr>
-            <tr><td><code>5</code></td><td><strong>Server Logs</strong> / Log Server</td><td><code>module.logs</code></td><td><code>textures/menu/server</code></td><td><code>modules/admin/serverLogs.js</code></td></tr>
-            <tr><td><code>6</code></td><td><strong>Spy Control</strong> / Kendali Mata-mata</td><td><code>spy.use</code></td><td><code>textures/menu/spy</code></td><td><code>modules/admin/spy.js</code></td></tr>
-            <tr><td><code>7</code></td><td><strong>Lobby Protection</strong> / Perlindungan Lobby</td><td><code>lobby.protect.use</code></td><td><code>textures/menu/lobby</code></td><td><code>modules/config/lobbyProtect.js</code></td></tr>
-            <tr><td><code>8</code></td><td><strong>World Manager</strong> / Manajer Dunia</td><td><code>admin.world.manage</code></td><td><code>textures/menu/world</code></td><td><code>modules/config/world.js</code></td></tr>
-            <tr><td><code>9</code></td><td><strong>Region Manager</strong> / Manajer Region</td><td><code>regions.manage</code></td><td><code>textures/menu/regions</code></td><td><code>modules/config/regions.js</code></td></tr>
-            <tr><td><code>10</code></td><td><strong>ClearLag</strong> / ClearLag</td><td><code>clearlag.manage</code></td><td><code>textures/menu/clear</code></td><td><code>modules/extended/clearLag.js</code></td></tr>
-            <tr><td><code>11</code></td><td><strong>Holograms &amp; Leaderboards</strong> / Holograms &amp; Leader</td><td><code>hologram.manage</code></td><td><code>textures/menu/hologram</code></td><td><code>modules/extended/float.js</code></td></tr>
-            <tr><td><code>12</code></td><td><strong>Ranks &amp; Skills</strong></td><td><code>rank.admin</code></td><td><code>textures/menu/ranks</code></td><td><code>modules/extended/ranks.js</code></td></tr>
-            <tr><td><code>13</code></td><td><strong>Display &amp; Identity</strong> / Tampilan &amp; Identitas</td><td><code>rank.admin</code></td><td><code>textures/menu/display</code></td><td><code>modules/extended/display.js</code></td></tr>
-            <tr><td><code>14</code></td><td><strong>Sidebar</strong> / Batang sisi</td><td><code>scoreboard.manage</code></td><td><code>textures/menu/sidebar</code></td><td><code>modules/extended/sidebar.js</code></td></tr>
-            <tr><td><code>15</code></td><td><strong>Member Menu</strong> / Menu Anggota</td><td><code>admin.menu.member</code></td><td><code>textures/menu/member</code></td><td><code>modules/member/member.js</code></td></tr>
-            <tr><td><code>24</code></td><td><strong>NPC System</strong> / NPC Sistem</td><td><code>npc.tools</code></td><td><code>textures/menu/npc</code></td><td><code>modules/npc/npcSystem.js</code></td></tr>
-            <tr><td><code>26</code></td><td><strong>Shop Admin</strong> / Toko Admin</td><td><code>shop.manage</code></td><td><code>textures/menu/market</code></td><td><code>modules/shop/shop.js</code></td></tr>
-            <tr><td><code>28</code></td><td><strong>Inventory Viewer</strong> / Inventory Penilik</td><td><code>admin.invsee</code></td><td><code>textures/menu/chest</code></td><td><code>modules/system/chest.js</code></td></tr>
-            <tr><td><code>30</code></td><td><strong>Reset Member Books</strong> / Reset Buku Anggota</td><td><code>admin.resetmember</code></td><td><code>textures/menu/resetbook</code></td><td><code>modules/system/book.js</code></td></tr>
-            <tr><td><code>37</code></td><td><strong>Settings</strong> / Pengaturan</td><td><code>admin.settings.manage</code></td><td><code>textures/menu/settings</code></td><td><code>modules/settings.js</code></td></tr>
-            <tr><td><code>99</code></td><td><strong>Set Spawn</strong> (in-progress module)</td><td><code>setspawn.use</code></td><td><code>textures/menu/spawn</code></td><td><code>modules/config/setSpawn(proses).js</code></td></tr>
-            <tr><td><code>99</code></td><td><strong>Shop Admin (Exclusive variant)</strong></td><td><code>shop.manage</code></td><td><code>textures/menu/shop</code></td><td><code>modules/shop/shop - exclusive.js</code></td></tr>
-          </tbody>
-        </table></div>
-        <div class="callout warn">
-          <strong>Helper modules (no direct button):</strong> <code>modules/admin/bans.js</code> (ban database helpers: <code>getBansDB</code>, <code>setBan</code>, <code>removeBan</code>), <code>modules/config/graveKeepInventory.js</code>, <code>modules/config/mobSpawnRules.js</code>, <code>modules/config/protectionAreas.js</code>, <code>modules/extended/minimapStorage.js</code>, <code>modules/extended/minimapTargets.js</code>, <code>modules/shop/shopData.js</code>, <code>modules/shop/textureResolver.js</code>, and <code>modules/shop/customForm.js</code>.
-        </div>
+        <h2 id="lobby">Lobby Protection</h2>
+        <ol>
+          <li>Open <strong>Admin Suite → Lobby Protection</strong>.</li>
+          <li>Stand at the first corner of your lobby and set <strong>Pos 1</strong>.</li>
+          <li>Move to the opposite corner and set <strong>Pos 2</strong> (check that the dimension matches).</li>
+          <li>Enable the protection rules you want (block breaking/placing, PvP, mob spawning, explosions, etc.) and save.</li>
+        </ol>
+
+        <h2 id="regions">Region Manager</h2>
+        <p>Use <strong>Admin Suite → Region Manager</strong> to protect multiple named zones outside the main lobby (such as PvP arenas, markets, or event stages):</p>
+        <ol>
+          <li>Set <strong>Pos 1</strong> and <strong>Pos 2</strong> around the desired area.</li>
+          <li>Create a named region and customize its protection flags independently from other areas.</li>
+          <li>Edit or delete regions anytime from the Region Manager list.</li>
+        </ol>
+
+        <h2 id="world-border">WorldBorder &amp; Sub-Worlds</h2>
+        <p>Open <strong>Admin Suite → WorldBorder</strong> to divide a dimension into separate playable areas, each with its own boundary coordinates and spawn point.</p>
+
+        <h2 id="world-mgr">World Manager &amp; Special Items</h2>
+        <ul>
+          <li><strong>World Manager</strong>: Adjust world gamerules, time, weather, banned items, and bypass tags from a single panel.</li>
+          <li><strong>Special Items</strong>: Distribute and manage special server items directly through the Admin menu.</li>
+        </ul>
       `,
       contentId: `
-        <p>Membuka item <code>as:admin</code> menampilkan setiap tombol di bawah yang lolos <code>canUseAdminAction()</code>, diurutkan dari nilai <code>priority</code> terkecil ke terbesar.</p>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Priority</th><th>Label UI (EN / ID)</th><th>Permission Node</th><th>Path Ikon</th><th>File Sumber</th></tr></thead>
-          <tbody>
-            <tr><td><code>1</code></td><td><strong>Access Control</strong> / Akses &amp; Izin</td><td><code>permissions.manage</code> (tag: <code>admin</code>)</td><td><code>textures/menu/access</code></td><td><code>modules/admin/access.js</code></td></tr>
-            <tr><td><code>2</code></td><td><strong>Broadcast</strong> / Siaran</td><td><code>admin.broadcast</code></td><td><code>textures/menu/broadcast</code></td><td><code>modules/admin/broadcast.js</code></td></tr>
-            <tr><td><code>3</code></td><td><strong>Entity Control</strong> / Kendali Entitas</td><td><code>killmanager.use</code></td><td><code>textures/menu/kill</code></td><td><code>modules/admin/killManager.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>Player</strong> / Player</td><td><code>admin.players.manage</code></td><td><code>textures/menu/player</code></td><td><code>modules/admin/player.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>Special Items</strong> / Item Spesial</td><td><code>items.use</code></td><td><code>textures/blocks/command_block</code></td><td><code>modules/config/items.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>WorldBorder</strong> / Batas Dunia</td><td><code>worldborder.use</code></td><td><code>textures/button/pos</code></td><td><code>modules/config/worldBorder.js</code></td></tr>
-            <tr><td><code>5</code></td><td><strong>Server Logs</strong> / Log Server</td><td><code>module.logs</code></td><td><code>textures/menu/server</code></td><td><code>modules/admin/serverLogs.js</code></td></tr>
-            <tr><td><code>6</code></td><td><strong>Spy Control</strong> / Kendali Mata-mata</td><td><code>spy.use</code></td><td><code>textures/menu/spy</code></td><td><code>modules/admin/spy.js</code></td></tr>
-            <tr><td><code>7</code></td><td><strong>Lobby Protection</strong> / Perlindungan Lobby</td><td><code>lobby.protect.use</code></td><td><code>textures/menu/lobby</code></td><td><code>modules/config/lobbyProtect.js</code></td></tr>
-            <tr><td><code>8</code></td><td><strong>World Manager</strong> / Manajer Dunia</td><td><code>admin.world.manage</code></td><td><code>textures/menu/world</code></td><td><code>modules/config/world.js</code></td></tr>
-            <tr><td><code>9</code></td><td><strong>Region Manager</strong> / Manajer Region</td><td><code>regions.manage</code></td><td><code>textures/menu/regions</code></td><td><code>modules/config/regions.js</code></td></tr>
-            <tr><td><code>10</code></td><td><strong>ClearLag</strong> / ClearLag</td><td><code>clearlag.manage</code></td><td><code>textures/menu/clear</code></td><td><code>modules/extended/clearLag.js</code></td></tr>
-            <tr><td><code>11</code></td><td><strong>Holograms &amp; Leaderboards</strong> / Holograms &amp; Leader</td><td><code>hologram.manage</code></td><td><code>textures/menu/hologram</code></td><td><code>modules/extended/float.js</code></td></tr>
-            <tr><td><code>12</code></td><td><strong>Ranks &amp; Skills</strong></td><td><code>rank.admin</code></td><td><code>textures/menu/ranks</code></td><td><code>modules/extended/ranks.js</code></td></tr>
-            <tr><td><code>13</code></td><td><strong>Display &amp; Identity</strong> / Tampilan &amp; Identitas</td><td><code>rank.admin</code></td><td><code>textures/menu/display</code></td><td><code>modules/extended/display.js</code></td></tr>
-            <tr><td><code>14</code></td><td><strong>Sidebar</strong> / Batang sisi</td><td><code>scoreboard.manage</code></td><td><code>textures/menu/sidebar</code></td><td><code>modules/extended/sidebar.js</code></td></tr>
-            <tr><td><code>15</code></td><td><strong>Member Menu</strong> / Menu Anggota</td><td><code>admin.menu.member</code></td><td><code>textures/menu/member</code></td><td><code>modules/member/member.js</code></td></tr>
-            <tr><td><code>24</code></td><td><strong>NPC System</strong> / NPC Sistem</td><td><code>npc.tools</code></td><td><code>textures/menu/npc</code></td><td><code>modules/npc/npcSystem.js</code></td></tr>
-            <tr><td><code>26</code></td><td><strong>Shop Admin</strong> / Toko Admin</td><td><code>shop.manage</code></td><td><code>textures/menu/market</code></td><td><code>modules/shop/shop.js</code></td></tr>
-            <tr><td><code>28</code></td><td><strong>Inventory Viewer</strong> / Inventory Penilik</td><td><code>admin.invsee</code></td><td><code>textures/menu/chest</code></td><td><code>modules/system/chest.js</code></td></tr>
-            <tr><td><code>30</code></td><td><strong>Reset Member Books</strong> / Reset Buku Anggota</td><td><code>admin.resetmember</code></td><td><code>textures/menu/resetbook</code></td><td><code>modules/system/book.js</code></td></tr>
-            <tr><td><code>37</code></td><td><strong>Settings</strong> / Pengaturan</td><td><code>admin.settings.manage</code></td><td><code>textures/menu/settings</code></td><td><code>modules/settings.js</code></td></tr>
-            <tr><td><code>99</code></td><td><strong>Set Spawn</strong> (modul dalam proses)</td><td><code>setspawn.use</code></td><td><code>textures/menu/spawn</code></td><td><code>modules/config/setSpawn(proses).js</code></td></tr>
-            <tr><td><code>99</code></td><td><strong>Shop Admin (varian Exclusive)</strong></td><td><code>shop.manage</code></td><td><code>textures/menu/shop</code></td><td><code>modules/shop/shop - exclusive.js</code></td></tr>
-          </tbody>
-        </table></div>
-        <div class="callout warn">
-          <strong>Modul helper (tanpa tombol langsung):</strong> <code>modules/admin/bans.js</code> (helper database ban: <code>getBansDB</code>, <code>setBan</code>, <code>removeBan</code>), <code>modules/config/graveKeepInventory.js</code>, <code>modules/config/mobSpawnRules.js</code>, <code>modules/config/protectionAreas.js</code>, <code>modules/extended/minimapStorage.js</code>, <code>modules/extended/minimapTargets.js</code>, <code>modules/shop/shopData.js</code>, <code>modules/shop/textureResolver.js</code>, dan <code>modules/shop/customForm.js</code>.
-        </div>
+        <h2 id="lobby">Perlindungan Lobby</h2>
+        <ol>
+          <li>Buka <strong>Admin Suite → Perlindungan Lobby</strong>.</li>
+          <li>Berdiri di sudut pertama area lobby lalu atur <strong>Pos 1</strong>.</li>
+          <li>Pindah ke sudut berseberangan lalu atur <strong>Pos 2</strong> (pastikan dimensi sama).</li>
+          <li>Aktifkan aturan perlindungan yang diinginkan (hancur/pasang blok, PvP, spawn mob, ledakan, dll.) lalu simpan.</li>
+        </ol>
+
+        <h2 id="regions">Region Manager</h2>
+        <p>Gunakan <strong>Admin Suite → Manajer Region</strong> untuk melindungi banyak zona bernama di luar lobby utama (seperti arena PvP, pasar, atau panggung event):</p>
+        <ol>
+          <li>Tentukan <strong>Pos 1</strong> dan <strong>Pos 2</strong> pada area yang diinginkan.</li>
+          <li>Buat region baru dengan nama khusus dan atur izin proteksinya secara terpisah.</li>
+          <li>Edit atau hapus region kapan saja lewat daftar Region Manager.</li>
+        </ol>
+
+        <h2 id="world-border">Batas Dunia (WorldBorder)</h2>
+        <p>Buka <strong>Admin Suite → Batas Dunia</strong> untuk membagi dimensi menjadi beberapa dunia terpisah, lalu atur batas koordinat dan titik spawn masing-masing.</p>
+
+        <h2 id="world-mgr">Manajer Dunia &amp; Item Spesial</h2>
+        <ul>
+          <li><strong>Manajer Dunia</strong>: Mengatur aturan world (gamerules), waktu, cuaca, item yang dilarang, dan bypass tag dari satu menu.</li>
+          <li><strong>Item Spesial</strong>: Mengambil dan mengelola item khusus server langsung dari menu Admin.</li>
+        </ul>
       `
     },
     {
-      id: "member-menu",
-      catEn: "In-Game Menus",
-      catId: "Menu In-Game",
-      titleEn: "Member Suite Menu (as:member)",
-      titleId: "Menu Member Suite (as:member)",
-      leadEn: "Every player-facing feature registered via registerMemberAction() and routed through member_form.json.",
-      leadId: "Seluruh fitur pemain yang didaftarkan melalui registerMemberAction() dan diarahkan lewat member_form.json.",
+      id: "moderation",
+      catEn: "Admin Guide",
+      catId: "Panduan Admin",
+      titleEn: "Moderation & Server Tools",
+      titleId: "Moderasi & Alat Server",
+      leadEn: "Day-to-day tools for keeping your server clean, safe, and easy to monitor.",
+      leadId: "Alat harian untuk menjaga server tetap aman, rapi, dan mudah dipantau oleh staff.",
       contentEn: `
-        <p>Players can open this menu using the <code>as:member</code> item or the <code>/as:member</code> command. Member UI buttons use the <code>§m§e§m§b§e§r</code> prefix for custom Resource Pack routing in <code>ui/member_form.json</code>.</p>
         <div class="table-wrap"><table>
-          <thead><tr><th>Priority</th><th>UI Label (EN / ID)</th><th>Icon Path</th><th>Source File</th></tr></thead>
+          <thead><tr><th>Menu</th><th>What It Does</th></tr></thead>
           <tbody>
-            <tr><td><code>0</code></td><td><strong>Warp</strong> / Warp</td><td><code>textures/member/teleport</code></td><td><code>modules/member/warp.js</code></td></tr>
-            <tr><td><code>1</code></td><td><strong>Auction House</strong> / Rumah Lelang</td><td><code>textures/member/auction</code></td><td><code>modules/member/auction.js</code></td></tr>
-            <tr><td><code>1</code></td><td><strong>Home</strong> / Rumah</td><td><code>textures/member/home</code></td><td><code>modules/member/home.js</code></td></tr>
-            <tr><td><code>2</code></td><td><strong>TPA</strong> / TPA</td><td><code>textures/member/tpa</code></td><td><code>modules/member/tpa.js</code></td></tr>
-            <tr><td><code>3</code></td><td><strong>Economy</strong> / Ekonomi</td><td><code>textures/member/money</code></td><td><code>modules/member/money.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>Clan</strong> / Klan</td><td><code>textures/member/clan</code></td><td><code>modules/member/clan.js</code></td></tr>
-            <tr><td><code>5</code></td><td><strong>Land Claim</strong> (<code>land.js</code>)</td><td><code>textures/member/land</code></td><td><code>modules/member/land.js</code></td></tr>
-            <tr><td><code>6</code></td><td><strong>Reports</strong> / Laporan</td><td><code>textures/member/report</code></td><td><code>modules/member/report.js</code></td></tr>
-            <tr><td><code>10</code></td><td><strong>Language</strong> / Bahasa</td><td><code>textures/flag/language</code></td><td><code>scripts/lang/language.js</code></td></tr>
-            <tr><td><code>99</code></td><td><strong>Server Settings</strong> / Pengaturan Server</td><td><code>textures/member/config</code></td><td><code>modules/member/config.js</code></td></tr>
-            <tr><td>—</td><td><strong>Minimap</strong> / Minimap</td><td><code>textures/button/minimap</code></td><td><code>modules/extended/minimap.js</code></td></tr>
-            <tr><td>—</td><td><strong>Toggle Sidebar</strong> / Jungkitkan Batang Sisi</td><td><code>textures/menu/sidebar</code></td><td><code>modules/extended/sidebar.js</code></td></tr>
-            <tr><td>—</td><td><strong>Server Shop</strong> / Toko Server</td><td><code>textures/menu/market</code></td><td><code>modules/shop/shop.js</code></td></tr>
-            <tr><td>—</td><td><strong>Server Shop (Exclusive variant)</strong></td><td><code>textures/menu/shop</code></td><td><code>modules/shop/shop - exclusive.js</code></td></tr>
+            <tr><td><strong>Broadcast</strong></td><td>Send formatted server-wide announcements to all online players.</td></tr>
+            <tr><td><strong>Entity Control</strong></td><td>Manage and clear unwanted mobs or entities quickly.</td></tr>
+            <tr><td><strong>Player</strong></td><td>Moderate players (kick, ban, mute, teleport, and inspect status).</td></tr>
+            <tr><td><strong>Server Logs</strong></td><td>Review recorded moderation and activity history.</td></tr>
+            <tr><td><strong>Spy Control</strong></td><td>Watch players discreetly for moderation checks. Run <code>/as:spyoff</code> anytime to disable spy mode.</td></tr>
+            <tr><td><strong>Inventory Viewer</strong></td><td>View a player's inventory cleanly (also accessible via <code>/as:chest</code>).</td></tr>
+            <tr><td><strong>Reset Member Books</strong></td><td>Refresh/reset member menu items across players after major updates.</td></tr>
           </tbody>
         </table></div>
       `,
       contentId: `
-        <p>Pemain dapat membuka menu ini menggunakan item <code>as:member</code> atau perintah <code>/as:member</code>. Tombol UI Member memakai awalan <code>§m§e§m§b§e§r</code> agar diarahkan ke layout kustom <code>ui/member_form.json</code>.</p>
         <div class="table-wrap"><table>
-          <thead><tr><th>Priority</th><th>Label UI (EN / ID)</th><th>Path Ikon</th><th>File Sumber</th></tr></thead>
+          <thead><tr><th>Menu</th><th>Fungsi Utama</th></tr></thead>
           <tbody>
-            <tr><td><code>0</code></td><td><strong>Warp</strong> / Warp</td><td><code>textures/member/teleport</code></td><td><code>modules/member/warp.js</code></td></tr>
-            <tr><td><code>1</code></td><td><strong>Auction House</strong> / Rumah Lelang</td><td><code>textures/member/auction</code></td><td><code>modules/member/auction.js</code></td></tr>
-            <tr><td><code>1</code></td><td><strong>Home</strong> / Rumah</td><td><code>textures/member/home</code></td><td><code>modules/member/home.js</code></td></tr>
-            <tr><td><code>2</code></td><td><strong>TPA</strong> / TPA</td><td><code>textures/member/tpa</code></td><td><code>modules/member/tpa.js</code></td></tr>
-            <tr><td><code>3</code></td><td><strong>Economy</strong> / Ekonomi</td><td><code>textures/member/money</code></td><td><code>modules/member/money.js</code></td></tr>
-            <tr><td><code>4</code></td><td><strong>Clan</strong> / Klan</td><td><code>textures/member/clan</code></td><td><code>modules/member/clan.js</code></td></tr>
-            <tr><td><code>5</code></td><td><strong>Land Claim</strong> (<code>land.js</code>)</td><td><code>textures/member/land</code></td><td><code>modules/member/land.js</code></td></tr>
-            <tr><td><code>6</code></td><td><strong>Reports</strong> / Laporan</td><td><code>textures/member/report</code></td><td><code>modules/member/report.js</code></td></tr>
-            <tr><td><code>10</code></td><td><strong>Language</strong> / Bahasa</td><td><code>textures/flag/language</code></td><td><code>scripts/lang/language.js</code></td></tr>
-            <tr><td><code>99</code></td><td><strong>Server Settings</strong> / Pengaturan Server</td><td><code>textures/member/config</code></td><td><code>modules/member/config.js</code></td></tr>
-            <tr><td>—</td><td><strong>Minimap</strong> / Minimap</td><td><code>textures/button/minimap</code></td><td><code>modules/extended/minimap.js</code></td></tr>
-            <tr><td>—</td><td><strong>Toggle Sidebar</strong> / Jungkitkan Batang Sisi</td><td><code>textures/menu/sidebar</code></td><td><code>modules/extended/sidebar.js</code></td></tr>
-            <tr><td>—</td><td><strong>Server Shop</strong> / Toko Server</td><td><code>textures/menu/market</code></td><td><code>modules/shop/shop.js</code></td></tr>
-            <tr><td>—</td><td><strong>Server Shop (varian Exclusive)</strong></td><td><code>textures/menu/shop</code></td><td><code>modules/shop/shop - exclusive.js</code></td></tr>
+            <tr><td><strong>Siaran (Broadcast)</strong></td><td>Mengirim pengumuman ke seluruh pemain yang sedang online.</td></tr>
+            <tr><td><strong>Kendali Entitas</strong></td><td>Mengelola dan membersihkan mob atau entitas berlebih dengan cepat.</td></tr>
+            <tr><td><strong>Player</strong></td><td>Moderasi pemain (kick, ban, mute, teleport, dan cek status).</td></tr>
+            <tr><td><strong>Log Server</strong></td><td>Melihat riwayat aktivitas dan tindakan moderasi di server.</td></tr>
+            <tr><td><strong>Kendali Mata-mata (Spy)</strong></td><td>Memantau pemain secara diam-diam saat moderasi. Ketik <code>/as:spyoff</code> untuk keluar dari mode spy.</td></tr>
+            <tr><td><strong>Inventory Viewer</strong></td><td>Memeriksa isi inventaris pemain lain (bisa juga lewat <code>/as:chest</code>).</td></tr>
+            <tr><td><strong>Reset Buku Anggota</strong></td><td>Menyegarkan kembali item menu Member untuk pemain setelah update besar.</td></tr>
           </tbody>
         </table></div>
+      `
+    },
+    {
+      id: "display-ranks",
+      catEn: "Admin Guide",
+      catId: "Panduan Admin",
+      titleEn: "Performance, Ranks & Visuals",
+      titleId: "Performa, Rank & Tampilan",
+      leadEn: "Keep TPS smooth with ClearLag and customize how your server looks with holograms, ranks, display names, sidebar, and minimap.",
+      leadId: "Jaga performa TPS dengan ClearLag serta percantik tampilan server lewat hologram, rank, identitas, sidebar, dan minimap.",
+      contentEn: `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Module</th><th>How to Use</th></tr></thead>
+          <tbody>
+            <tr><td><strong>ClearLag</strong></td><td>Configure automatic cleanup of ground items/entities to reduce lag. NPCs and holograms are automatically excluded.</td></tr>
+            <tr><td><strong>Holograms &amp; Leaderboards</strong></td><td>Create floating text displays and live server leaderboards anywhere in the world.</td></tr>
+            <tr><td><strong>Ranks &amp; Skills</strong></td><td>Create server ranks, set expiry durations, attach skills, and offer them in the Rank Shop. Players can check with <code>/as:rank</code> and <code>/as:myrank</code>.</td></tr>
+            <tr><td><strong>Display &amp; Identity</strong></td><td>Customize player display names, tags, and chat identity formatting.</td></tr>
+            <tr><td><strong>Sidebar</strong></td><td>Configure the live scoreboard sidebar displayed on the right side of the screen. Players can toggle visibility in Member Suite.</td></tr>
+            <tr><td><strong>Minimap</strong></td><td>Players can enable or adjust the minimap HUD from the Member Suite menu.</td></tr>
+          </tbody>
+        </table></div>
+      `,
+      contentId: `
+        <div class="table-wrap"><table>
+          <thead><tr><th>Modul</th><th>Cara Penggunaan</th></tr></thead>
+          <tbody>
+            <tr><td><strong>ClearLag</strong></td><td>Mengatur pembersihan otomatis item/entitas di tanah untuk mengurangi lag. NPC dan hologram otomatis tidak ikut terhapus.</td></tr>
+            <tr><td><strong>Hologram &amp; Leaderboard</strong></td><td>Membuat teks melayang dan papan peringkat otomatis di mana saja.</td></tr>
+            <tr><td><strong>Ranks &amp; Skills</strong></td><td>Membuat rank server, mengatur durasi masa aktif, menambahkan skill, dan menawarkannya di Rank Shop. Pemain bisa cek lewat <code>/as:rank</code> dan <code>/as:myrank</code>.</td></tr>
+            <tr><td><strong>Tampilan &amp; Identitas</strong></td><td>Mengatur nama tampil, tag, dan format identitas pemain di chat.</td></tr>
+            <tr><td><strong>Sidebar</strong></td><td>Mengatur papan skor (scoreboard) di sisi kanan layar. Pemain bisa menyembunyikan/menampilkannya lewat Member Suite.</td></tr>
+            <tr><td><strong>Minimap</strong></td><td>Pemain dapat mengaktifkan atau menyesuaikan tampilan minimap HUD lewat menu Member Suite.</td></tr>
+          </tbody>
+        </table></div>
+      `
+    },
+    {
+      id: "member-features",
+      catEn: "Player Guide",
+      catId: "Panduan Pemain",
+      titleEn: "Member Suite & Economy",
+      titleId: "Fitur Member & Ekonomi",
+      leadEn: "Everything players can do inside the Member Suite menu (/as:member or as:member item).",
+      leadId: "Seluruh fitur yang dapat digunakan pemain di dalam menu Member Suite (/as:member atau item as:member).",
+      contentEn: `
+        <h2 id="member-menus">Member Menu Features</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Menu</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Warp</strong></td><td>Teleport to public server locations set up by admins.</td></tr>
+            <tr><td><strong>Home</strong></td><td>Save personal home locations and teleport back anytime.</td></tr>
+            <tr><td><strong>TPA</strong></td><td>Send or accept teleport requests with other players.</td></tr>
+            <tr><td><strong>Economy</strong></td><td>Check balance, transfer money, and use banking options.</td></tr>
+            <tr><td><strong>Server Shop</strong></td><td>Buy and sell items configured by admins in Shop Admin.</td></tr>
+            <tr><td><strong>Auction House</strong></td><td>List your items for sale and bid/buy from other players.</td></tr>
+            <tr><td><strong>Clan</strong></td><td>Create a clan, invite friends, level up, and manage clan roles.</td></tr>
+            <tr><td><strong>Land Claim</strong></td><td>Protect your personal base from griefing using claim quotas.</td></tr>
+            <tr><td><strong>Reports</strong></td><td>Send reports about bugs or rule violations directly to staff.</td></tr>
+            <tr><td><strong>Minimap &amp; Toggle Sidebar</strong></td><td>Personalize HUD elements on your screen.</td></tr>
+            <tr><td><strong>Language</strong></td><td>Switch menu language across 9 supported locales (EN, ID, DE, ES, FR, PT-BR, RU, TH, VI).</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="land-claim-guide">How to Claim Land</h2>
+        <ol>
+          <li>Open <strong>Member Suite → Land</strong>.</li>
+          <li>Stand at corner 1 of your base and set <strong>Pos 1</strong>.</li>
+          <li>Stand at the opposite corner and set <strong>Pos 2</strong>.</li>
+          <li>Choose <strong>Claim Selected Area</strong>, give your land a name (e.g., <em>Survival Base</em>), and confirm the size.</li>
+          <li>Need more area? Use <code>bp:quota_100</code> or <code>bp:quota_500</code> claim block items to expand your quota.</li>
+        </ol>
+      `,
+      contentId: `
+        <h2 id="member-menus">Fitur di Menu Member</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Menu</th><th>Fungsi</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Warp</strong></td><td>Teleportasi ke lokasi publik server yang dibuat admin.</td></tr>
+            <tr><td><strong>Home (Rumah)</strong></td><td>Menyimpan titik rumah pribadi dan kembali kapan saja.</td></tr>
+            <tr><td><strong>TPA</strong></td><td>Mengirim atau menerima permintaan teleport ke pemain lain.</td></tr>
+            <tr><td><strong>Ekonomi</strong></td><td>Cek saldo, kirim uang, dan akses fitur bank.</td></tr>
+            <tr><td><strong>Toko Server</strong></td><td>Jual-beli item yang telah diatur admin melalui Toko Admin.</td></tr>
+            <tr><td><strong>Rumah Lelang (Auction House)</strong></td><td>Menjual item atau membeli barang lelang dari pemain lain.</td></tr>
+            <tr><td><strong>Klan (Clan)</strong></td><td>Membuat klan, mengundang teman, menaikkan level, dan mengatur anggota.</td></tr>
+            <tr><td><strong>Klaim Lahan (Land Claim)</strong></td><td>Melindungi bangunan pribadi dari griefing sesuai kuota blok.</td></tr>
+            <tr><td><strong>Laporan (Reports)</strong></td><td>Mengirim laporan bug atau pelanggaran ke tim staff.</td></tr>
+            <tr><td><strong>Minimap &amp; Toggle Sidebar</strong></td><td>Mengatur tampilan HUD pribadi di layar.</td></tr>
+            <tr><td><strong>Bahasa</strong></td><td>Mengganti bahasa menu ke 9 pilihan bahasa (ID, EN, DE, ES, FR, PT-BR, RU, TH, VI).</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="land-claim-guide">Cara Klaim Lahan (Land Claim)</h2>
+        <ol>
+          <li>Buka <strong>Member Suite → Manajer Daratan / Land</strong>.</li>
+          <li>Berdiri di sudut pertama rumah/markasmu lalu atur <strong>Pos 1</strong>.</li>
+          <li>Pindah ke sudut berseberangan lalu atur <strong>Pos 2</strong>.</li>
+          <li>Pilih <strong>Klaim Area Terpilih</strong>, beri nama lahan (contoh: <em>Markas Survival</em>), lalu konfirmasi ukuran area.</li>
+          <li>Jika kuota kurang, gunakan item <code>bp:quota_100</code> atau <code>bp:quota_500</code> untuk menambah kuota blok klaim.</li>
+        </ol>
       `
     },
     {
       id: "settings-plugins",
-      catEn: "In-Game Menus",
-      catId: "Menu In-Game",
-      titleEn: "Settings & Plugin Modules",
-      titleId: "Pengaturan & Modul Plugin",
-      leadEn: "Entries registered inside Settings via registerSettingsAction() and standalone plugin modules.",
-      leadId: "Seluruh entri di dalam menu Pengaturan melalui registerSettingsAction() serta modul plugin terpisah.",
+      catEn: "Player & Server",
+      catId: "Pemain & Server",
+      titleEn: "Settings, Plugins & Duel",
+      titleId: "Pengaturan, Plugin & Duel",
+      leadEn: "Configure global module defaults inside Settings and use built-in plugins like Gravestones, Health Bar, Login System, and Duels.",
+      leadId: "Atur konfigurasi bawaan setiap modul di menu Pengaturan serta manfaatkan plugin bawaan seperti Gravestones, Health Bar, Login System, dan Duel.",
       contentEn: `
-        <p>The Settings hub (<code>modules/settings.js</code>, priority <code>37</code>, permission <code>admin.settings.manage</code>) aggregates configuration callbacks from the following modules:</p>
+        <h2 id="settings-hub">Settings Hub</h2>
+        <p>Inside <strong>Admin Suite → Settings</strong>, admins can tune defaults for:</p>
+        <ul>
+          <li><strong>Warp, Home, Economy, Clan, Land Claim, Auction House, and Reports</strong></li>
+          <li><strong>Default Server Language</strong> — Set the default language for new players</li>
+          <li><strong>Random Teleport (RTP)</strong> — Configure cooldowns and access mode (Admin only, Public, or Off)</li>
+          <li><strong>Lore Editor</strong> — Edit custom item lore (also via <code>/as:lore</code>)</li>
+        </ul>
+
+        <h2 id="plugins">Built-in Plugins</h2>
         <div class="table-wrap"><table>
-          <thead><tr><th>Priority</th><th>Module</th><th>Icon Path</th><th>Source File</th></tr></thead>
+          <thead><tr><th>Plugin</th><th>Description</th></tr></thead>
           <tbody>
-            <tr><td><code>0</code></td><td>Warp Settings</td><td><code>textures/member/teleport</code></td><td><code>modules/member/warp.js</code></td></tr>
-            <tr><td><code>0</code></td><td>Random Teleport (RTP) Settings</td><td><code>textures/button/pos</code></td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>1</code></td><td>Auction House Settings</td><td><code>textures/member/auction</code></td><td><code>modules/member/auction.js</code></td></tr>
-            <tr><td><code>1</code></td><td>Home Settings</td><td><code>textures/member/home</code></td><td><code>modules/member/home.js</code></td></tr>
-            <tr><td><code>3</code></td><td>Economy Settings</td><td><code>textures/member/money</code></td><td><code>modules/member/money.js</code></td></tr>
-            <tr><td><code>4</code></td><td>Clan Settings</td><td><code>textures/member/clan</code></td><td><code>modules/member/clan.js</code></td></tr>
-            <tr><td><code>5</code></td><td>Land Claim Settings</td><td><code>textures/member/land</code></td><td><code>modules/member/land.js</code></td></tr>
-            <tr><td><code>6</code></td><td>Reports Settings</td><td><code>textures/member/report</code></td><td><code>modules/member/report.js</code></td></tr>
-            <tr><td><code>10</code></td><td>Default Server Language</td><td><code>textures/flag/language</code></td><td><code>scripts/lang/language.js</code></td></tr>
-            <tr><td>—</td><td>Gravestones Plugin (<code>as:keygrave</code>, block <code>grave.json</code>)</td><td><code>textures/plugin/gravestones</code></td><td><code>modules/plugin/gravestones.js</code></td></tr>
-            <tr><td>—</td><td>Health Bar Plugin</td><td><code>textures/plugin/healthbar</code></td><td><code>modules/plugin/healthbar.js</code></td></tr>
-            <tr><td>—</td><td>Login System Plugin (<code>getLoginData</code>)</td><td><code>textures/plugin/in</code></td><td><code>modules/plugin/login.js</code></td></tr>
-            <tr><td>—</td><td>Lore Editor (<code>showLoreUI</code>)</td><td><code>textures/items/book_normal</code></td><td><code>modules/system/lore.js</code></td></tr>
+            <tr><td><strong>Gravestones</strong></td><td>Protects player items inside a gravestone upon death. Can be unlocked with the <strong>Key Grave</strong> (<code>as:keygrave</code>) item.</td></tr>
+            <tr><td><strong>Health Bar</strong></td><td>Displays entity/player health indicators cleanly in-game.</td></tr>
+            <tr><td><strong>Login System</strong></td><td>Optional in-game account verification and login flow for server security.</td></tr>
+            <tr><td><strong>Duel / Combat System</strong></td><td>Challenge players to fair duels using <code>/as:combat</code>, surrender with <code>/as:suren</code>, or toggle requests via <code>/as:dueloff</code> / <code>/as:duelon</code>.</td></tr>
           </tbody>
         </table></div>
       `,
       contentId: `
-        <p>Pusat Pengaturan (<code>modules/settings.js</code>, priority <code>37</code>, permission <code>admin.settings.manage</code>) mengumpulkan konfigurasi dari modul berikut:</p>
+        <h2 id="settings-hub">Pusat Pengaturan</h2>
+        <p>Di dalam <strong>Admin Suite → Pengaturan</strong>, admin bisa menyesuaikan konfigurasi untuk:</p>
+        <ul>
+          <li><strong>Warp, Home, Ekonomi, Klan, Land Claim, Rumah Lelang, dan Laporan</strong></li>
+          <li><strong>Bahasa Default Server</strong> — Menentukan bahasa awal bagi pemain baru</li>
+          <li><strong>Random Teleport (RTP)</strong> — Mengatur cooldown dan mode akses (Khusus Admin, Publik, atau Nonaktif)</li>
+          <li><strong>Penyunting Lore</strong> — Mengubah deskripsi/lore item (bisa juga lewat <code>/as:lore</code>)</li>
+        </ul>
+
+        <h2 id="plugins">Plugin Bawaan</h2>
         <div class="table-wrap"><table>
-          <thead><tr><th>Priority</th><th>Modul</th><th>Path Ikon</th><th>File Sumber</th></tr></thead>
+          <thead><tr><th>Plugin</th><th>Fungsi</th></tr></thead>
           <tbody>
-            <tr><td><code>0</code></td><td>Pengaturan Warp</td><td><code>textures/member/teleport</code></td><td><code>modules/member/warp.js</code></td></tr>
-            <tr><td><code>0</code></td><td>Pengaturan Random Teleport (RTP)</td><td><code>textures/button/pos</code></td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>1</code></td><td>Pengaturan Rumah Lelang (Auction House)</td><td><code>textures/member/auction</code></td><td><code>modules/member/auction.js</code></td></tr>
-            <tr><td><code>1</code></td><td>Pengaturan Home</td><td><code>textures/member/home</code></td><td><code>modules/member/home.js</code></td></tr>
-            <tr><td><code>3</code></td><td>Pengaturan Ekonomi</td><td><code>textures/member/money</code></td><td><code>modules/member/money.js</code></td></tr>
-            <tr><td><code>4</code></td><td>Pengaturan Klan</td><td><code>textures/member/clan</code></td><td><code>modules/member/clan.js</code></td></tr>
-            <tr><td><code>5</code></td><td>Pengaturan Land Claim</td><td><code>textures/member/land</code></td><td><code>modules/member/land.js</code></td></tr>
-            <tr><td><code>6</code></td><td>Pengaturan Laporan (Reports)</td><td><code>textures/member/report</code></td><td><code>modules/member/report.js</code></td></tr>
-            <tr><td><code>10</code></td><td>Bahasa Default Server</td><td><code>textures/flag/language</code></td><td><code>scripts/lang/language.js</code></td></tr>
-            <tr><td>—</td><td>Plugin Gravestones (<code>as:keygrave</code>, blok <code>grave.json</code>)</td><td><code>textures/plugin/gravestones</code></td><td><code>modules/plugin/gravestones.js</code></td></tr>
-            <tr><td>—</td><td>Plugin Health Bar</td><td><code>textures/plugin/healthbar</code></td><td><code>modules/plugin/healthbar.js</code></td></tr>
-            <tr><td>—</td><td>Plugin Sistem Login (<code>getLoginData</code>)</td><td><code>textures/plugin/in</code></td><td><code>modules/plugin/login.js</code></td></tr>
-            <tr><td>—</td><td>Penyunting Lore (<code>showLoreUI</code>)</td><td><code>textures/items/book_normal</code></td><td><code>modules/system/lore.js</code></td></tr>
+            <tr><td><strong>Gravestones</strong></td><td>Menyimpan item pemain ke dalam batu nisan saat mati agar tidak hilang. Bisa dibuka dengan item <strong>Key Grave</strong> (<code>as:keygrave</code>).</td></tr>
+            <tr><td><strong>Health Bar</strong></td><td>Menampilkan indikator darah entitas/pemain secara rapi di dalam game.</td></tr>
+            <tr><td><strong>Sistem Login</strong></td><td>Fitur login/verifikasi akun tambahan di dalam game untuk keamanan server.</td></tr>
+            <tr><td><strong>Sistem Duel / Combat</strong></td><td>Tantang pemain lain berduel lewat <code>/as:combat</code>, menyerah dengan <code>/as:suren</code>, atau atur izin tantangan lewat <code>/as:dueloff</code> / <code>/as:duelon</code>.</td></tr>
           </tbody>
         </table></div>
-      `
-    },
-    {
-      id: "npc-system",
-      catEn: "Systems & Modules",
-      catId: "Sistem & Modul",
-      titleEn: "NPC System (16 Registered Types)",
-      titleId: "Sistem NPC (16 Tipe Terdaftar)",
-      leadEn: "Managed via Admin Menu → NPC System (npc.tools) and the as:npceditor item. All NPCs carry the one_click_npc tag.",
-      leadId: "Dikelola lewat Menu Admin → NPC Sistem (npc.tools) dan item as:npceditor. Semua NPC memakai tag one_click_npc.",
-      contentEn: `
-        <p>The NPC registry (<code>modules/npc/npcRegistry.js</code>) protects entities matching <code>typeId === "minecraft:npc"</code>, tag <code>one_click_npc</code>, or type family <code>npc</code> from mob cleanup (alongside <code>app:hologram</code>).</p>
-        <div class="table-wrap"><table>
-          <thead><tr><th>#</th><th>Module ID (<code>typeId</code>)</th><th>Source File</th></tr></thead>
-          <tbody>
-            <tr><td>1</td><td><code>global_bank_npc</code></td><td><code>modules/npc/bankNpc.js</code></td></tr>
-            <tr><td>2</td><td><code>global_clan_npc</code></td><td><code>modules/npc/clanNpc.js</code></td></tr>
-            <tr><td>3</td><td><code>command</code></td><td><code>modules/npc/commandNpc.js</code></td></tr>
-            <tr><td>4</td><td><code>cosmetic_npc</code></td><td><code>modules/npc/cosmeticNpc.js</code> (+ <code>cosmeticDatabase.js</code>)</td></tr>
-            <tr><td>5</td><td><code>daily_reward_npc</code></td><td><code>modules/npc/dailyNpc.js</code></td></tr>
-            <tr><td>6</td><td><code>namecard_npc</code></td><td><code>modules/npc/nameCardNpc.js</code></td></tr>
-            <tr><td>7</td><td><code>quest_npc</code></td><td><code>modules/npc/questNpc.js</code> (+ <code>questDatabase.js</code>)</td></tr>
-            <tr><td>8</td><td><code>global_rank_npc</code></td><td><code>modules/npc/rankNpc.js</code></td></tr>
-            <tr><td>9</td><td><code>redeem_npc</code></td><td><code>modules/npc/redeemNpc.js</code></td></tr>
-            <tr><td>10</td><td><code>global_report_npc</code></td><td><code>modules/npc/reportNpc.js</code></td></tr>
-            <tr><td>11</td><td><code>rules_npc</code></td><td><code>modules/npc/rulesNpc.js</code></td></tr>
-            <tr><td>12</td><td><code>global_shop_npc</code></td><td><code>modules/npc/shopNpc.js</code></td></tr>
-            <tr><td>13</td><td><code>starter_kit</code></td><td><code>modules/npc/starterKit.js</code></td></tr>
-            <tr><td>14</td><td><code>transfer_server_npc</code></td><td><code>modules/npc/transferNpc.js</code></td></tr>
-            <tr><td>15</td><td><code>global_warp_npc</code></td><td><code>modules/npc/warpNpc.js</code></td></tr>
-            <tr><td>16</td><td><code>worldborder_npc</code></td><td><code>modules/npc/worldBorderNpc.js</code></td></tr>
-          </tbody>
-        </table></div>
-        <p>Supporting files in <code>scripts/modules/npc/</code>: <code>npcSystem.js</code> (core interaction &amp; admin UI), <code>npcRegistry.js</code> (registration &amp; cleanup protection), <code>npcDirection.js</code> (facing helpers), and <code>atelier_hat/lights.js</code> + <code>atelier_hat/luminous.js</code> (hat lighting helpers).</p>
-      `,
-      contentId: `
-        <p>Registry NPC (<code>modules/npc/npcRegistry.js</code>) melindungi entitas dengan <code>typeId === "minecraft:npc"</code>, tag <code>one_click_npc</code>, atau type family <code>npc</code> dari pembersihan mob (bersama <code>app:hologram</code>).</p>
-        <div class="table-wrap"><table>
-          <thead><tr><th>#</th><th>Module ID (<code>typeId</code>)</th><th>File Sumber</th></tr></thead>
-          <tbody>
-            <tr><td>1</td><td><code>global_bank_npc</code></td><td><code>modules/npc/bankNpc.js</code></td></tr>
-            <tr><td>2</td><td><code>global_clan_npc</code></td><td><code>modules/npc/clanNpc.js</code></td></tr>
-            <tr><td>3</td><td><code>command</code></td><td><code>modules/npc/commandNpc.js</code></td></tr>
-            <tr><td>4</td><td><code>cosmetic_npc</code></td><td><code>modules/npc/cosmeticNpc.js</code> (+ <code>cosmeticDatabase.js</code>)</td></tr>
-            <tr><td>5</td><td><code>daily_reward_npc</code></td><td><code>modules/npc/dailyNpc.js</code></td></tr>
-            <tr><td>6</td><td><code>namecard_npc</code></td><td><code>modules/npc/nameCardNpc.js</code></td></tr>
-            <tr><td>7</td><td><code>quest_npc</code></td><td><code>modules/npc/questNpc.js</code> (+ <code>questDatabase.js</code>)</td></tr>
-            <tr><td>8</td><td><code>global_rank_npc</code></td><td><code>modules/npc/rankNpc.js</code></td></tr>
-            <tr><td>9</td><td><code>redeem_npc</code></td><td><code>modules/npc/redeemNpc.js</code></td></tr>
-            <tr><td>10</td><td><code>global_report_npc</code></td><td><code>modules/npc/reportNpc.js</code></td></tr>
-            <tr><td>11</td><td><code>rules_npc</code></td><td><code>modules/npc/rulesNpc.js</code></td></tr>
-            <tr><td>12</td><td><code>global_shop_npc</code></td><td><code>modules/npc/shopNpc.js</code></td></tr>
-            <tr><td>13</td><td><code>starter_kit</code></td><td><code>modules/npc/starterKit.js</code></td></tr>
-            <tr><td>14</td><td><code>transfer_server_npc</code></td><td><code>modules/npc/transferNpc.js</code></td></tr>
-            <tr><td>15</td><td><code>global_warp_npc</code></td><td><code>modules/npc/warpNpc.js</code></td></tr>
-            <tr><td>16</td><td><code>worldborder_npc</code></td><td><code>modules/npc/worldBorderNpc.js</code></td></tr>
-          </tbody>
-        </table></div>
-        <p>File pendukung di <code>scripts/modules/npc/</code>: <code>npcSystem.js</code> (interaksi inti &amp; UI admin), <code>npcRegistry.js</code> (pendaftaran &amp; proteksi cleanup), <code>npcDirection.js</code> (helper arah hadap), serta <code>atelier_hat/lights.js</code> + <code>atelier_hat/luminous.js</code> (helper pencahayaan topi).</p>
       `
     },
     {
       id: "commands",
       catEn: "Reference",
       catId: "Referensi",
-      titleEn: "Slash Commands (/as:*)",
-      titleId: "Perintah Slash (/as:*)",
-      leadEn: "All 17 custom commands registered via registerCommand() in AdminSuiteBP Pro.",
-      leadId: "Seluruh 17 perintah kustom yang terdaftar lewat registerCommand() di AdminSuiteBP Pro.",
+      titleEn: "Commands Reference (/as:*)",
+      titleId: "Daftar Perintah (/as:*)",
+      leadEn: "Quick reference of every in-game slash command available in Admin Suite Pro.",
+      leadId: "Daftar ringkas seluruh perintah slash in-game yang tersedia di Admin Suite Pro.",
       contentEn: `
         <div class="table-wrap"><table>
-          <thead><tr><th>Command</th><th>Permission Level</th><th>Description (from source)</th><th>Source File</th></tr></thead>
+          <thead><tr><th>Command</th><th>Category</th><th>Description</th></tr></thead>
           <tbody>
-            <tr><td><code>/as:spyoff</code></td><td><code>0</code></td><td>Disable spy mode</td><td><code>modules/admin/spy.js</code></td></tr>
-            <tr><td><code>/as:rank</code></td><td><code>Any</code></td><td>List all available ranks</td><td><code>modules/extended/ranks.js</code></td></tr>
-            <tr><td><code>/as:myrank</code></td><td><code>Any</code></td><td>Check your current rank and skills</td><td><code>modules/extended/ranks.js</code></td></tr>
-            <tr><td><code>/as:member</code></td><td><code>Any</code></td><td>Open Member Suite menu</td><td><code>modules/member/member.js</code></td></tr>
-            <tr><td><code>/as:myquest</code></td><td><code>Any</code></td><td>View your current active quests</td><td><code>modules/npc/questNpc.js</code></td></tr>
-            <tr><td><code>/as:chat</code></td><td><code>Any</code></td><td>Shows chat help</td><td><code>modules/system/chat.js</code></td></tr>
-            <tr><td><code>/as:resetprefix</code></td><td><code>Any</code></td><td>Resets chat prefix to default</td><td><code>modules/system/chat.js</code></td></tr>
-            <tr><td><code>/as:lore</code></td><td><code>Any</code></td><td>Open Lore editor</td><td><code>modules/system/chat.js</code></td></tr>
-            <tr><td><code>/as:chest</code></td><td><code>Any</code></td><td>Open a player's inventory viewer</td><td><code>modules/system/chest.js</code></td></tr>
-            <tr><td><code>/as:combat</code></td><td><code>Any</code></td><td>Opens the Duel Menu to challenge players</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:suren</code></td><td><code>Any</code></td><td>Surrender from the current duel</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:dueloff</code></td><td><code>Any</code></td><td>Disable receiving duel requests</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:duelon</code></td><td><code>Any</code></td><td>Enable receiving duel requests</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:rtp</code></td><td><code>Any</code></td><td>Random Teleport command</td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>/as:rtpa</code></td><td><code>Any</code></td><td>Set RTP to Admin only</td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>/as:rtpp</code></td><td><code>Any</code></td><td>Set RTP to Public</td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>/as:rtpoff</code></td><td><code>Any</code></td><td>Turn off RTP</td><td><code>modules/system/rtp.js</code></td></tr>
+            <tr><td><code>/as:member</code></td><td>Menu</td><td>Opens the Member Suite menu.</td></tr>
+            <tr><td><code>/as:rank</code></td><td>Ranks</td><td>Lists all available server ranks.</td></tr>
+            <tr><td><code>/as:myrank</code></td><td>Ranks</td><td>Checks your current rank and skills.</td></tr>
+            <tr><td><code>/as:myquest</code></td><td>Quests</td><td>Views your currently active quests.</td></tr>
+            <tr><td><code>/as:combat</code></td><td>Duel</td><td>Opens the Duel Menu to challenge another player.</td></tr>
+            <tr><td><code>/as:suren</code></td><td>Duel</td><td>Surrenders from the current duel.</td></tr>
+            <tr><td><code>/as:duelon</code></td><td>Duel</td><td>Enables receiving duel requests.</td></tr>
+            <tr><td><code>/as:dueloff</code></td><td>Duel</td><td>Disables receiving duel requests.</td></tr>
+            <tr><td><code>/as:rtp</code></td><td>Teleport</td><td>Teleports you to a random safe location.</td></tr>
+            <tr><td><code>/as:rtpa</code></td><td>Admin (RTP)</td><td>Sets RTP access to Admin only.</td></tr>
+            <tr><td><code>/as:rtpp</code></td><td>Admin (RTP)</td><td>Sets RTP access to Public.</td></tr>
+            <tr><td><code>/as:rtpoff</code></td><td>Admin (RTP)</td><td>Turns off Random Teleport.</td></tr>
+            <tr><td><code>/as:chat</code></td><td>Chat</td><td>Shows chat formatting help.</td></tr>
+            <tr><td><code>/as:resetprefix</code></td><td>Chat</td><td>Resets your chat prefix to default.</td></tr>
+            <tr><td><code>/as:lore</code></td><td>Item</td><td>Opens the Lore Editor for held items.</td></tr>
+            <tr><td><code>/as:chest</code></td><td>Admin</td><td>Opens the Inventory Viewer for a player.</td></tr>
+            <tr><td><code>/as:spyoff</code></td><td>Admin</td><td>Disables spy mode.</td></tr>
           </tbody>
         </table></div>
       `,
       contentId: `
         <div class="table-wrap"><table>
-          <thead><tr><th>Perintah</th><th>Level Izin</th><th>Deskripsi (dari kode sumber)</th><th>File Sumber</th></tr></thead>
+          <thead><tr><th>Perintah</th><th>Kategori</th><th>Fungsi</th></tr></thead>
           <tbody>
-            <tr><td><code>/as:spyoff</code></td><td><code>0</code></td><td>Disable spy mode</td><td><code>modules/admin/spy.js</code></td></tr>
-            <tr><td><code>/as:rank</code></td><td><code>Any</code></td><td>List all available ranks</td><td><code>modules/extended/ranks.js</code></td></tr>
-            <tr><td><code>/as:myrank</code></td><td><code>Any</code></td><td>Check your current rank and skills</td><td><code>modules/extended/ranks.js</code></td></tr>
-            <tr><td><code>/as:member</code></td><td><code>Any</code></td><td>Membuka menu Member Suite</td><td><code>modules/member/member.js</code></td></tr>
-            <tr><td><code>/as:myquest</code></td><td><code>Any</code></td><td>View your current active quests</td><td><code>modules/npc/questNpc.js</code></td></tr>
-            <tr><td><code>/as:chat</code></td><td><code>Any</code></td><td>Shows chat help</td><td><code>modules/system/chat.js</code></td></tr>
-            <tr><td><code>/as:resetprefix</code></td><td><code>Any</code></td><td>Resets chat prefix to default</td><td><code>modules/system/chat.js</code></td></tr>
-            <tr><td><code>/as:lore</code></td><td><code>Any</code></td><td>Open Lore editor</td><td><code>modules/system/chat.js</code></td></tr>
-            <tr><td><code>/as:chest</code></td><td><code>Any</code></td><td>Membuka Inventory Viewer pemain</td><td><code>modules/system/chest.js</code></td></tr>
-            <tr><td><code>/as:combat</code></td><td><code>Any</code></td><td>Opens the Duel Menu to challenge players</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:suren</code></td><td><code>Any</code></td><td>Surrender from the current duel</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:dueloff</code></td><td><code>Any</code></td><td>Disable receiving duel requests</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:duelon</code></td><td><code>Any</code></td><td>Enable receiving duel requests</td><td><code>modules/system/combat.js</code></td></tr>
-            <tr><td><code>/as:rtp</code></td><td><code>Any</code></td><td>Random Teleport command</td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>/as:rtpa</code></td><td><code>Any</code></td><td>Set RTP to Admin only</td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>/as:rtpp</code></td><td><code>Any</code></td><td>Set RTP to Public</td><td><code>modules/system/rtp.js</code></td></tr>
-            <tr><td><code>/as:rtpoff</code></td><td><code>Any</code></td><td>Turn off RTP</td><td><code>modules/system/rtp.js</code></td></tr>
+            <tr><td><code>/as:member</code></td><td>Menu</td><td>Membuka menu Member Suite.</td></tr>
+            <tr><td><code>/as:rank</code></td><td>Rank</td><td>Menampilkan daftar semua rank yang tersedia di server.</td></tr>
+            <tr><td><code>/as:myrank</code></td><td>Rank</td><td>Mengecek rank dan skill yang sedang kamu miliki.</td></tr>
+            <tr><td><code>/as:myquest</code></td><td>Quest</td><td>Melihat daftar quest aktif milikmu.</td></tr>
+            <tr><td><code>/as:combat</code></td><td>Duel</td><td>Membuka menu Duel untuk menantang pemain lain.</td></tr>
+            <tr><td><code>/as:suren</code></td><td>Duel</td><td>Menyerah dari duel yang sedang berlangsung.</td></tr>
+            <tr><td><code>/as:duelon</code></td><td>Duel</td><td>Mengaktifkan penerimaan tantangan duel.</td></tr>
+            <tr><td><code>/as:dueloff</code></td><td>Duel</td><td>Menonaktifkan penerimaan tantangan duel.</td></tr>
+            <tr><td><code>/as:rtp</code></td><td>Teleport</td><td>Teleport ke lokasi aman secara acak.</td></tr>
+            <tr><td><code>/as:rtpa</code></td><td>Admin (RTP)</td><td>Mengatur RTP hanya bisa dipakai Admin.</td></tr>
+            <tr><td><code>/as:rtpp</code></td><td>Admin (RTP)</td><td>Mengatur RTP bisa dipakai Publik.</td></tr>
+            <tr><td><code>/as:rtpoff</code></td><td>Admin (RTP)</td><td>Mematikan fitur Random Teleport.</td></tr>
+            <tr><td><code>/as:chat</code></td><td>Chat</td><td>Menampilkan bantuan fitur chat.</td></tr>
+            <tr><td><code>/as:resetprefix</code></td><td>Chat</td><td>Mengembalikan prefix chat ke bawaan.</td></tr>
+            <tr><td><code>/as:lore</code></td><td>Item</td><td>Membuka Penyunting Lore untuk item.</td></tr>
+            <tr><td><code>/as:chest</code></td><td>Admin</td><td>Membuka Inventory Viewer pemain.</td></tr>
+            <tr><td><code>/as:spyoff</code></td><td>Admin</td><td>Mematikan mode Spy.</td></tr>
           </tbody>
         </table></div>
-      `
-    },
-    {
-      id: "permissions",
-      catEn: "Reference",
-      catId: "Referensi",
-      titleEn: "Permission Nodes",
-      titleId: "Daftar Permission Node",
-      leadEn: "Complete list of permission strings used across AdminSuiteBP Pro roles and Access Control.",
-      leadId: "Daftar lengkap string permission yang dipakai di role dan Akses & Izin AdminSuiteBP Pro.",
-      contentEn: `
-        <div class="table-wrap"><table>
-          <thead><tr><th>Permission Node</th><th>Controlled Module / Feature</th><th>File</th></tr></thead>
-          <tbody>
-            <tr><td><code>permissions.manage</code></td><td>Access Control (roles &amp; assignments)</td><td><code>modules/admin/access.js</code></td></tr>
-            <tr><td><code>admin.broadcast</code></td><td>Broadcast messages</td><td><code>modules/admin/broadcast.js</code></td></tr>
-            <tr><td><code>killmanager.use</code></td><td>Entity Control / Kill Manager</td><td><code>modules/admin/killManager.js</code></td></tr>
-            <tr><td><code>admin.players.manage</code></td><td>Player management</td><td><code>modules/admin/player.js</code></td></tr>
-            <tr><td><code>module.logs</code></td><td>Server Logs</td><td><code>modules/admin/serverLogs.js</code></td></tr>
-            <tr><td><code>spy.use</code></td><td>Spy Control</td><td><code>modules/admin/spy.js</code></td></tr>
-            <tr><td><code>items.use</code></td><td>Special Items</td><td><code>modules/config/items.js</code></td></tr>
-            <tr><td><code>lobby.protect.use</code></td><td>Lobby Protection</td><td><code>modules/config/lobbyProtect.js</code></td></tr>
-            <tr><td><code>regions.manage</code></td><td>Region Manager</td><td><code>modules/config/regions.js</code></td></tr>
-            <tr><td><code>setspawn.use</code></td><td>Set Spawn</td><td><code>modules/config/setSpawn(proses).js</code></td></tr>
-            <tr><td><code>admin.world.manage</code></td><td>World Manager</td><td><code>modules/config/world.js</code></td></tr>
-            <tr><td><code>worldborder.use</code></td><td>WorldBorder</td><td><code>modules/config/worldBorder.js</code></td></tr>
-            <tr><td><code>clearlag.manage</code></td><td>ClearLag</td><td><code>modules/extended/clearLag.js</code></td></tr>
-            <tr><td><code>hologram.manage</code></td><td>Holograms &amp; Leaderboards</td><td><code>modules/extended/float.js</code></td></tr>
-            <tr><td><code>rank.admin</code></td><td>Ranks &amp; Skills, Display &amp; Identity</td><td><code>modules/extended/ranks.js</code>, <code>display.js</code></td></tr>
-            <tr><td><code>scoreboard.manage</code></td><td>Sidebar</td><td><code>modules/extended/sidebar.js</code></td></tr>
-            <tr><td><code>admin.menu.member</code></td><td>Open Member Menu from Admin Menu</td><td><code>modules/member/member.js</code></td></tr>
-            <tr><td><code>npc.tools</code></td><td>NPC System</td><td><code>modules/npc/npcSystem.js</code></td></tr>
-            <tr><td><code>shop.manage</code></td><td>Shop Admin</td><td><code>modules/shop/shop.js</code></td></tr>
-            <tr><td><code>admin.invsee</code></td><td>Inventory Viewer</td><td><code>modules/system/chest.js</code></td></tr>
-            <tr><td><code>admin.resetmember</code></td><td>Reset Member Books</td><td><code>modules/system/book.js</code></td></tr>
-            <tr><td><code>admin.settings.manage</code></td><td>Settings hub</td><td><code>modules/settings.js</code></td></tr>
-            <tr><td><code>commands.public</code></td><td>Always granted to all players</td><td><code>scripts/permissions.js</code></td></tr>
-          </tbody>
-        </table></div>
-      `,
-      contentId: `
-        <div class="table-wrap"><table>
-          <thead><tr><th>Permission Node</th><th>Modul / Fitur Terkait</th><th>File</th></tr></thead>
-          <tbody>
-            <tr><td><code>permissions.manage</code></td><td>Akses &amp; Izin (role &amp; penugasan)</td><td><code>modules/admin/access.js</code></td></tr>
-            <tr><td><code>admin.broadcast</code></td><td>Siaran / Broadcast</td><td><code>modules/admin/broadcast.js</code></td></tr>
-            <tr><td><code>killmanager.use</code></td><td>Kendali Entitas / Kill Manager</td><td><code>modules/admin/killManager.js</code></td></tr>
-            <tr><td><code>admin.players.manage</code></td><td>Manajemen pemain</td><td><code>modules/admin/player.js</code></td></tr>
-            <tr><td><code>module.logs</code></td><td>Log Server</td><td><code>modules/admin/serverLogs.js</code></td></tr>
-            <tr><td><code>spy.use</code></td><td>Kendali Mata-mata (Spy)</td><td><code>modules/admin/spy.js</code></td></tr>
-            <tr><td><code>items.use</code></td><td>Item Spesial</td><td><code>modules/config/items.js</code></td></tr>
-            <tr><td><code>lobby.protect.use</code></td><td>Perlindungan Lobby</td><td><code>modules/config/lobbyProtect.js</code></td></tr>
-            <tr><td><code>regions.manage</code></td><td>Manajer Region</td><td><code>modules/config/regions.js</code></td></tr>
-            <tr><td><code>setspawn.use</code></td><td>Set Spawn</td><td><code>modules/config/setSpawn(proses).js</code></td></tr>
-            <tr><td><code>admin.world.manage</code></td><td>Manajer Dunia</td><td><code>modules/config/world.js</code></td></tr>
-            <tr><td><code>worldborder.use</code></td><td>Batas Dunia (WorldBorder)</td><td><code>modules/config/worldBorder.js</code></td></tr>
-            <tr><td><code>clearlag.manage</code></td><td>ClearLag</td><td><code>modules/extended/clearLag.js</code></td></tr>
-            <tr><td><code>hologram.manage</code></td><td>Holograms &amp; Leaderboards</td><td><code>modules/extended/float.js</code></td></tr>
-            <tr><td><code>rank.admin</code></td><td>Ranks &amp; Skills, Tampilan &amp; Identitas</td><td><code>modules/extended/ranks.js</code>, <code>display.js</code></td></tr>
-            <tr><td><code>scoreboard.manage</code></td><td>Sidebar</td><td><code>modules/extended/sidebar.js</code></td></tr>
-            <tr><td><code>admin.menu.member</code></td><td>Akses Menu Member dari Menu Admin</td><td><code>modules/member/member.js</code></td></tr>
-            <tr><td><code>npc.tools</code></td><td>NPC Sistem</td><td><code>modules/npc/npcSystem.js</code></td></tr>
-            <tr><td><code>shop.manage</code></td><td>Toko Admin</td><td><code>modules/shop/shop.js</code></td></tr>
-            <tr><td><code>admin.invsee</code></td><td>Inventory Viewer</td><td><code>modules/system/chest.js</code></td></tr>
-            <tr><td><code>admin.resetmember</code></td><td>Reset Buku Anggota</td><td><code>modules/system/book.js</code></td></tr>
-            <tr><td><code>admin.settings.manage</code></td><td>Pusat Pengaturan</td><td><code>modules/settings.js</code></td></tr>
-            <tr><td><code>commands.public</code></td><td>Selalu diizinkan untuk semua pemain</td><td><code>scripts/permissions.js</code></td></tr>
-          </tbody>
-        </table></div>
-      `
-    },
-    {
-      id: "file-structure",
-      catEn: "Reference",
-      catId: "Referensi",
-      titleEn: "Complete File & Asset Map",
-      titleId: "Peta File & Aset Lengkap",
-      leadEn: "Verified directory inventory of AdminSuiteBP Pro and AdminSuiteRP Pro.",
-      leadId: "Inventaris direktori terverifikasi dari AdminSuiteBP Pro dan AdminSuiteRP Pro.",
-      contentEn: `
-        <h2 id="bp-tree">Behavior Pack (<code>AdminSuiteBP Pro/</code>)</h2>
-        <pre><code>AdminSuiteBP Pro/
-├── manifest.json              # v1.69.12, min_engine 1.21.0
-├── pack_icon.png
-├── blocks/                    # 1 block (grave.json)
-├── cameras/presets/           # 1 preset (cctv.json)
-├── entities/
-│   ├── (root)                 # 14 core entities (hologram, grave, chestadmin, npcas, npcshop, etc.)
-│   ├── cubecraft/             # 63 NPC/race entity definitions
-│   └── hive/                  # 34 NPC/game entity definitions
-├── functions/                 # 1 function (reload.mcfunction)
-├── items/                     # 6 core/claim items + 100 cosmetic hat item JSONs
-└── scripts/
-    ├── .core.js               # Manifest script entry point
-    ├── main.js                # License post-validation &amp; blacklist check
-    ├── license_crypto.js      # Signature verification
-    ├── license_public_key.js  # Public verification key
-    ├── permissions.js         # Roles, permissions &amp; owner resolution
-    ├── registry.js            # Admin, Member, Settings &amp; Command registries
-    ├── validation.js
-    ├── lang/                  # language.js + 9 locales (de_DE, en_US, es_ES, fr_FR, id_ID, pt_BR, ru_RU, th_TH, vi_VN)
-    └── modules/
-        ├── admin/             # access, bans, broadcast, killManager, player, serverLogs, spy (7 files)
-        ├── config/            # graveKeepInventory, items, lobbyProtect, mobSpawnRules, protectionAreas, regions, setSpawn(proses), world, worldBorder (9 files)
-        ├── extended/          # clearLag, display, float, minimap, minimapStorage, minimapTargets, ranks, sidebar (8 files)
-        ├── member/            # auction, clan, config, home, land, member, money, report, tpa, warp (10 files)
-        ├── npc/               # npcSystem, npcRegistry, npcDirection, 16 NPC modules, databases, atelier_hat/
-        ├── plugin/            # gravestones, healthbar, login (3 files)
-        ├── shop/              # customForm, shop, shop - exclusive, shopData, textureResolver (5 files)
-        ├── system/            # book, chat, chest, combat, lore, rtp (6 files)
-        └── settings.js        # Settings hub</code></pre>
-
-        <h2 id="rp-tree">Resource Pack (<code>AdminSuiteRP Pro/</code>)</h2>
-        <pre><code>AdminSuiteRP Pro/
-├── manifest.json              # v1.69.12 (paired with BP UUID)
-├── ui/                        # 14 JSON files (9 registered in _ui_defs.json)
-├── texts/                     # 29 .lang localization files + languages.json
-├── textures/
-│   ├── hats/                  # 100 hat textures
-│   ├── menu/                  # 27 Admin menu icons
-│   ├── member/                # 9 Member menu icons
-│   ├── plugin/                # 3 plugin icons
-│   ├── flag/                  # 10 language flag icons
-│   ├── ui/                    # Custom JSON UI textures &amp; 9-slice definitions
-│   └── button/                # Action button icons
-├── models/ &amp; attachables/     # Cosmetic hats, NPCs, holograms &amp; grave block
-├── animations/ &amp; animation_controllers/
-└── particles/                 # World border &amp; NPC hub particles</code></pre>
-      `,
-      contentId: `
-        <h2 id="bp-tree">Behavior Pack (<code>AdminSuiteBP Pro/</code>)</h2>
-        <pre><code>AdminSuiteBP Pro/
-├── manifest.json              # v1.69.12, min_engine 1.21.0
-├── pack_icon.png
-├── blocks/                    # 1 blok (grave.json)
-├── cameras/presets/           # 1 preset (cctv.json)
-├── entities/
-│   ├── (root)                 # 14 entitas inti (hologram, grave, chestadmin, npcas, npcshop, dll.)
-│   ├── cubecraft/             # 63 definisi entitas NPC/race
-│   └── hive/                  # 34 definisi entitas NPC/game
-├── functions/                 # 1 function (reload.mcfunction)
-├── items/                     # 6 item inti/klaim + 100 JSON item topi kosmetik
-└── scripts/
-    ├── .core.js               # Entry point script di manifest
-    ├── main.js                # Validasi lisensi &amp; pengecekan blacklist
-    ├── license_crypto.js      # Verifikasi tanda tangan lisensi
-    ├── license_public_key.js  # Kunci publik verifikasi
-    ├── permissions.js         # Role, permission &amp; resolusi owner
-    ├── registry.js            # Registry Admin, Member, Settings &amp; Command
-    ├── validation.js
-    ├── lang/                  # language.js + 9 bahasa (de_DE, en_US, es_ES, fr_FR, id_ID, pt_BR, ru_RU, th_TH, vi_VN)
-    └── modules/
-        ├── admin/             # access, bans, broadcast, killManager, player, serverLogs, spy (7 file)
-        ├── config/            # graveKeepInventory, items, lobbyProtect, mobSpawnRules, protectionAreas, regions, setSpawn(proses), world, worldBorder (9 file)
-        ├── extended/          # clearLag, display, float, minimap, minimapStorage, minimapTargets, ranks, sidebar (8 file)
-        ├── member/            # auction, clan, config, home, land, member, money, report, tpa, warp (10 file)
-        ├── npc/               # npcSystem, npcRegistry, npcDirection, 16 modul NPC, database, atelier_hat/
-        ├── plugin/            # gravestones, healthbar, login (3 file)
-        ├── shop/              # customForm, shop, shop - exclusive, shopData, textureResolver (5 file)
-        ├── system/            # book, chat, chest, combat, lore, rtp (6 file)
-        └── settings.js        # Pusat Pengaturan</code></pre>
-
-        <h2 id="rp-tree">Resource Pack (<code>AdminSuiteRP Pro/</code>)</h2>
-        <pre><code>AdminSuiteRP Pro/
-├── manifest.json              # v1.69.12 (terhubung ke UUID BP)
-├── ui/                        # 14 file JSON (9 terdaftar di _ui_defs.json)
-├── texts/                     # 29 file lokalisasi .lang + languages.json
-├── textures/
-│   ├── hats/                  # 100 tekstur topi
-│   ├── menu/                  # 27 ikon menu Admin
-│   ├── member/                # 9 ikon menu Member
-│   ├── plugin/                # 3 ikon plugin
-│   ├── flag/                  # 10 ikon bendera bahasa
-│   ├── ui/                    # Tekstur JSON UI kustom &amp; 9-slice
-│   └── button/                # Ikon tombol aksi
-├── models/ &amp; attachables/     # Topi kosmetik, NPC, hologram &amp; blok grave
-├── animations/ &amp; animation_controllers/
-└── particles/                 # Partikel batas dunia &amp; NPC hub</code></pre>
       `
     }
   ]
