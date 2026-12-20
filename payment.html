@@ -261,26 +261,31 @@ select,
 </div>
 </div>
 <div id="manualPaymentFields" class="gateway-note" style="display:none;margin-top:12px;">
-  <strong id="manualPaymentHeading">USD Manual Payment</strong>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <strong id="manualPaymentHeading">USD Manual Payment</strong>
+    <button type="button" class="btn btn-ghost" id="switchManualMethodBtn" style="padding:6px 10px;font-size:.75rem;">
+      <i class="fa-solid fa-rotate-left"></i> <span class="lang-en">Change Method / New Order</span><span class="lang-id">Ganti Metode / Order Baru</span>
+    </button>
+  </div>
   <p id="manualPaymentInstructions" style="margin:8px 0 10px;"></p>
   <div id="paypalManualRecipient" style="display:none;margin:8px 0;padding:10px;background:rgba(15,23,42,.55);border-radius:9px;">
-    <small style="display:block;opacity:.8;">PayPal recipient</small>
+    <small style="display:block;opacity:.8;"><span class="lang-en">PayPal recipient</span><span class="lang-id">Penerima PayPal</span></small>
     <strong id="paypalRecipientEmail">jhayyan009@gmail.com</strong>
-    <button type="button" class="btn btn-ghost" id="copyPaypalEmailBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;">Copy</button>
+    <button type="button" class="btn btn-ghost" id="copyPaypalEmailBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;"><span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
   </div>
   <div id="manualOrderReference" style="margin:8px 0;padding:10px;background:rgba(15,23,42,.55);border-radius:9px;">
-    <small style="display:block;opacity:.8;">Order ID / ID Pesanan</small>
+    <small style="display:block;opacity:.8;"><span class="lang-en">Order ID</span><span class="lang-id">ID Pesanan</span></small>
     <strong id="manualOrderIdText" style="overflow-wrap:anywhere;"></strong>
-    <button type="button" class="btn btn-ghost" id="copyManualOrderBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;">Copy</button>
+    <button type="button" class="btn btn-ghost" id="copyManualOrderBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;"><span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
     <div id="manualOrderAmount" style="margin-top:5px;font-weight:700;"></div>
   </div>
   <a class="btn btn-primary" id="openSociaBuzzBtn" href="https://sociabuzz.com/heraclausid/tribe" target="_blank" rel="noopener noreferrer" style="display:none;margin:8px 0;">
-    <i class="fa-solid fa-arrow-up-right-from-square"></i> Open SociaBuzz TRIBE
+    <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="lang-en">Open SociaBuzz TRIBE</span><span class="lang-id">Buka SociaBuzz TRIBE</span>
   </a>
   <div class="field" style="margin:12px 0 8px;">
     <label for="receiptInput"><span class="lang-en">Upload payment proof (PNG/JPG/WEBP, max 3 MB) — required</span><span class="lang-id">Unggah bukti pembayaran (PNG/JPG/WEBP, maks. 3 MB) — wajib</span></label>
     <input accept="image/png,image/jpeg,image/webp" id="receiptInput" type="file" required />
-    <small id="uploadLabel" style="display:block;color:var(--muted);margin-top:5px;">No file selected / Belum ada file</small>
+    <small id="uploadLabel" style="display:block;color:var(--muted);margin-top:5px;"><span class="lang-en">No file selected</span><span class="lang-id">Belum ada file</span></small>
     <img id="uploadPreview" alt="Payment proof preview" style="display:none;max-width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:10px;" />
   </div>
   <button type="button" class="btn btn-primary" id="submitManualReceiptBtn" disabled>
@@ -307,7 +312,7 @@ select,
 </div>
 <div class="summary-list" id="summaryList"></div>
 <div style="margin:14px 0; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
-<label style="display:block; font-size:0.78rem; font-weight:700; color:#c7d2fe; margin-bottom:6px;"><i class="fa-solid fa-ticket"></i> Punya Kode Voucher?</label>
+<label id="voucherHeadingLabel" style="display:block; font-size:0.78rem; font-weight:700; color:#c7d2fe; margin-bottom:6px;"><i class="fa-solid fa-ticket"></i> <span class="lang-en">Have a Voucher Code?</span><span class="lang-id">Punya Kode Voucher?</span></label>
 <div style="display:flex; gap:8px;">
 <input id="voucherInput" placeholder="Masukkan kode voucher" style="flex:1; padding:9px 11px; border-radius:9px; background:var(--bg); border:1px solid var(--border); color:#fff; font-size:0.85rem; text-transform:uppercase;" type="text"/>
 <button class="btn btn-ghost" onclick="applyVoucher()" style="padding:9px 13px; font-size:0.82rem;" type="button">Pakai</button>
@@ -327,9 +332,10 @@ select,
 <i class="fa-solid fa-plus"></i> Tambah Addon Lain
                     </a>
 </div>
-<div class="gateway-note">
+<div class="gateway-note" id="sidebarGatewayNote">
 <i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i>
-                    Checkout multi-item otomatis menggunakan Fintar untuk IDR serta PayPal atau SociaBuzz untuk USD.
+                    <span class="lang-en">Currency-based checkout: IDR is routed automatically to Fintar; USD can be paid through PayPal or SociaBuzz. Payment credentials stay on the server.</span>
+                    <span class="lang-id">Checkout berdasarkan mata uang: IDR otomatis ke Fintar; USD dapat dibayar melalui PayPal atau SociaBuzz. Kredensial pembayaran tetap tersimpan di server.</span>
                 </div>
 </aside>
 </div>
@@ -379,6 +385,81 @@ select,
             payInfo.innerHTML = (PAY_INFO_TEXT[selectedMethod] || PAY_INFO_TEXT.QRIS)[lang];
         }
 
+        const MANUAL_ORDER_STORAGE_KEY = "hera_manual_usd_order";
+        const CHECKOUT_PREF_STORAGE_KEY = "hera_checkout_pref";
+        const MANUAL_ORDER_TTL_MS = 24 * 60 * 60 * 1000;
+
+        function saveCheckoutPref() {
+            try {
+                localStorage.setItem(CHECKOUT_PREF_STORAGE_KEY, JSON.stringify({
+                    currency: selectedCurrency,
+                    provider: selectedProvider
+                }));
+            } catch (_) {}
+        }
+
+        function loadCheckoutPref() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(CHECKOUT_PREF_STORAGE_KEY) || "null");
+                return raw && typeof raw === "object" ? raw : null;
+            } catch (_) { return null; }
+        }
+
+        function saveManualOrderState(order) {
+            try {
+                const payload = JSON.stringify({ ...order, savedAt: Date.now() });
+                localStorage.setItem(MANUAL_ORDER_STORAGE_KEY, payload);
+                sessionStorage.setItem(MANUAL_ORDER_STORAGE_KEY, payload);
+            } catch (_) {}
+        }
+
+        function clearManualOrderState() {
+            try { localStorage.removeItem(MANUAL_ORDER_STORAGE_KEY); } catch (_) {}
+            try { sessionStorage.removeItem(MANUAL_ORDER_STORAGE_KEY); } catch (_) {}
+        }
+
+        function loadManualOrderState() {
+            try {
+                const raw = localStorage.getItem(MANUAL_ORDER_STORAGE_KEY) || sessionStorage.getItem(MANUAL_ORDER_STORAGE_KEY);
+                const parsed = JSON.parse(raw || "null");
+                if (!parsed || typeof parsed !== "object") return null;
+                if (parsed.savedAt && Date.now() - Number(parsed.savedAt) > MANUAL_ORDER_TTL_MS) {
+                    clearManualOrderState();
+                    return null;
+                }
+                return parsed;
+            } catch (_) { return null; }
+        }
+
+        function renderManualPaymentTexts() {
+            if (!manualUsdOrder) return;
+            const isPaypal = manualUsdOrder.provider === "paypal";
+            $("manualPaymentHeading").textContent = isPaypal
+                ? payT("PayPal Manual Payment", "Pembayaran Manual PayPal")
+                : payT("SociaBuzz Manual Payment", "Pembayaran Manual SociaBuzz");
+            $("paypalManualRecipient").style.display = isPaypal ? "block" : "none";
+            $("paypalRecipientEmail").textContent = paypalReceiverEmail;
+            $("openSociaBuzzBtn").style.display = !isPaypal ? "inline-flex" : "none";
+            $("openSociaBuzzBtn").href = sociabuzzCheckoutUrl;
+            $("manualOrderIdText").textContent = manualUsdOrder.orderId;
+            $("manualOrderAmount").textContent = `USD ${Number(manualUsdOrder.totalUsd || 0).toFixed(2)}`;
+            $("manualPaymentInstructions").textContent = isPaypal
+                ? payT(
+                    `Send exactly USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} to the PayPal account shown above. Include order ID ${manualUsdOrder.orderId} in the payment note if PayPal allows a note. After paying, upload a screenshot of the completed transaction below. Admin will verify the recipient, amount, and transaction before approving the order.`,
+                    `Kirim tepat USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} ke akun PayPal di atas. Cantumkan ID order ${manualUsdOrder.orderId} pada catatan pembayaran jika PayPal menyediakan kolom catatan. Setelah membayar, unggah screenshot transaksi berhasil di bawah. Admin akan memeriksa penerima, nominal, dan transaksi sebelum menyetujui order.`
+                )
+                : payT(
+                    `Open Heraclaus SociaBuzz TRIBE and contribute exactly USD ${Number(manualUsdOrder.totalUsd).toFixed(2)}. Include order ID ${manualUsdOrder.orderId} in the message if available. Return here and upload the payment confirmation below. Admin will verify the transaction before approving the order.`,
+                    `Buka SociaBuzz TRIBE Heraclaus dan bayar tepat USD ${Number(manualUsdOrder.totalUsd).toFixed(2)}. Cantumkan ID order ${manualUsdOrder.orderId} pada pesan jika tersedia. Kembali ke halaman ini lalu unggah konfirmasi pembayaran di bawah. Admin akan memeriksa transaksi sebelum menyetujui order.`
+                );
+            if (!manualUsdOrder.proofSubmitted) {
+                $("manualProofStatus").textContent = payT(
+                    "Payment proof is required before admin review.",
+                    "Bukti pembayaran wajib dikirim sebelum diperiksa admin."
+                );
+            }
+        }
+
         function updatePaymentProviderUI() {
             const isIdr = selectedCurrency === "IDR";
             if (isIdr) {
@@ -388,11 +469,12 @@ select,
                 (selectedProvider === "sociabuzz" && !sociabuzzEnabled)) {
                 selectedProvider = paypalEnabled ? "paypal" : sociabuzzEnabled ? "sociabuzz" : "";
             }
+            if (!manualUsdOrder) saveCheckoutPref();
 
             const paypalButton = document.getElementById("paypalProviderBtn");
             const sociabuzzButton = document.getElementById("sociabuzzProviderBtn");
-            if (paypalButton) paypalButton.disabled = !paypalEnabled;
-            if (sociabuzzButton) sociabuzzButton.disabled = !sociabuzzEnabled;
+            if (paypalButton) paypalButton.disabled = !paypalEnabled || !!manualUsdOrder;
+            if (sociabuzzButton) sociabuzzButton.disabled = !sociabuzzEnabled || !!manualUsdOrder;
 
             document.querySelectorAll("#paymentProviders [data-provider]").forEach(button => {
                 button.classList.toggle("active", button.dataset.provider === selectedProvider);
@@ -728,29 +810,14 @@ select,
                     provider: String(res.paymentProvider),
                     totalUsd: Number(res.totalUsd || 0)
                 };
-                try { sessionStorage.setItem("hera_manual_usd_order", JSON.stringify(manualUsdOrder)); } catch (_) {}
+                manualUsdOrder.proofSubmitted = false;
+                saveManualOrderState(manualUsdOrder);
+                saveCheckoutPref();
                 $("checkoutCurrency").disabled = true;
                 document.querySelectorAll("#paymentProviders [data-provider]").forEach(button => button.disabled = true);
                 sociabuzzCheckoutUrl = String(res.checkoutUrl || sociabuzzCheckoutUrl);
                 if (res.recipientEmail) paypalReceiverEmail = String(res.recipientEmail);
-                $("manualPaymentHeading").textContent = res.paymentProvider === "paypal" ? "PayPal Manual Payment" : "SociaBuzz Manual Payment";
-                $("paypalManualRecipient").style.display = res.paymentProvider === "paypal" ? "block" : "none";
-                $("paypalRecipientEmail").textContent = paypalReceiverEmail;
-                $("openSociaBuzzBtn").style.display = res.paymentProvider === "sociabuzz" ? "inline-flex" : "none";
-                $("openSociaBuzzBtn").href = sociabuzzCheckoutUrl;
-                $("manualOrderIdText").textContent = manualUsdOrder.orderId;
-                $("manualOrderAmount").textContent = `USD ${manualUsdOrder.totalUsd.toFixed(2)}`;
-                const instructions = res.paymentProvider === "paypal"
-                    ? payT(
-                        `Send exactly USD ${manualUsdOrder.totalUsd.toFixed(2)} to the PayPal account shown above. Include order ID ${manualUsdOrder.orderId} in the payment note if PayPal allows a note. After paying, upload a screenshot of the completed transaction below. Admin will verify the recipient, amount, and transaction before approving the order.`,
-                        `Kirim tepat USD ${manualUsdOrder.totalUsd.toFixed(2)} ke akun PayPal di atas. Cantumkan ID order ${manualUsdOrder.orderId} pada catatan pembayaran jika PayPal menyediakan kolom catatan. Setelah membayar, unggah screenshot transaksi berhasil di bawah. Admin akan memeriksa penerima, nominal, dan transaksi sebelum menyetujui order.`
-                    )
-                    : payT(
-                        `Open Heraclaus SociaBuzz TRIBE and contribute exactly USD ${manualUsdOrder.totalUsd.toFixed(2)}. Include order ID ${manualUsdOrder.orderId} in the message if available. Return here and upload the payment confirmation below. Admin will verify the transaction before approving the order.`,
-                        `Buka SociaBuzz TRIBE Heraclaus dan bayar tepat USD ${manualUsdOrder.totalUsd.toFixed(2)}. Cantumkan ID order ${manualUsdOrder.orderId} pada pesan jika tersedia. Kembali ke halaman ini lalu unggah konfirmasi pembayaran di bawah. Admin akan memeriksa transaksi sebelum menyetujui order.`
-                    );
-                $("manualPaymentInstructions").textContent = instructions;
-                $("manualProofStatus").textContent = payT("Payment proof is required before admin review.", "Bukti pembayaran wajib dikirim sebelum diperiksa admin.");
+                renderManualPaymentTexts();
                 $("manualPaymentFields").style.display = "block";
                 $("receiptInput").value = "";
                 $("uploadPreview").style.display = "none";
@@ -780,6 +847,26 @@ select,
             catch { showMsg(paypalReceiverEmail, "success"); }
         });
 
+        $("switchManualMethodBtn").addEventListener("click", () => {
+            const msg = payT(
+                "Discard the pending payment panel and choose a different payment method or create a new order? If you already paid, do NOT discard this screen—upload your receipt instead.",
+                "Tutup panel order menunggu ini dan pilih metode pembayaran lain atau buat order baru? Jika kamu sudah membayar, JANGAN tutup—silakan unggah bukti pembayaranmu."
+            );
+            if (!window.confirm(msg)) return;
+            manualUsdOrder = null;
+            manualReceiptBase64 = "";
+            receiptBase64 = "";
+            clearManualOrderState();
+            $("manualPaymentFields").style.display = "none";
+            $("receiptInput").value = "";
+            $("receiptInput").disabled = false;
+            $("uploadPreview").style.display = "none";
+            $("uploadLabel").textContent = payT("No file selected", "Belum ada file");
+            $("checkoutCurrency").disabled = false;
+            updatePaymentProviderUI();
+            showMsg(payT("You can now choose PayPal or SociaBuzz again.", "Sekarang kamu bisa memilih PayPal atau SociaBuzz kembali."), "success");
+        });
+
         $("submitManualReceiptBtn").addEventListener("click", async () => {
             if (!manualUsdOrder || !manualReceiptBase64) {
                 return showMsg(payT("Create an order and select a payment proof first.", "Buat order dan pilih bukti pembayaran terlebih dahulu."), "error");
@@ -797,7 +884,8 @@ select,
                 if (res.status !== "success") throw new Error(res.message || payT("Could not upload payment proof.", "Gagal mengunggah bukti pembayaran."));
                 HeraStore.clearCart();
                 manualUsdOrder.receiptToken = "";
-                try { sessionStorage.removeItem("hera_manual_usd_order"); } catch (_) {}
+                manualUsdOrder.proofSubmitted = true;
+                clearManualOrderState();
                 $("manualProofStatus").textContent = payT("Receipt submitted. Your order is waiting for admin verification.", "Bukti berhasil dikirim. Order menunggu verifikasi admin.");
                 button.innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Proof Submitted", "Bukti Terkirim")}`;
                 $("receiptInput").disabled = true;
@@ -851,13 +939,21 @@ select,
                 const a = allAddons.find(x => x.id === id);
                 return a && a.addon_type !== "FREE" && (HeraStore.getAddonPriceAmount(a, "IDR") > 0 || HeraStore.getAddonPriceAmount(a, "USD") > 0);
             });
+            const savedPref = loadCheckoutPref();
+            if (savedPref && ["IDR", "USD"].includes(String(savedPref.currency || "").toUpperCase())) {
+                selectedCurrency = String(savedPref.currency).toUpperCase();
+            }
+            if (savedPref && ["paypal", "sociabuzz", "fintar"].includes(String(savedPref.provider || "").toLowerCase())) {
+                selectedProvider = String(savedPref.provider).toLowerCase();
+            } else {
+                selectedProvider = selectedCurrency === "IDR" ? "fintar" : (paypalEnabled ? "paypal" : sociabuzzEnabled ? "sociabuzz" : "");
+            }
             $("checkoutCurrency").value = selectedCurrency;
-            selectedProvider = selectedCurrency === "IDR" ? "fintar" : (paypalEnabled ? "paypal" : sociabuzzEnabled ? "sociabuzz" : "");
             updateCheckoutCurrencyAvailability();
 
-            // Restore the pending manual USD upload capability if the buyer refreshed this tab.
+            // Restore the pending manual USD upload capability across reloads or reopened tabs (24h TTL).
             try {
-                const savedManualOrder = JSON.parse(sessionStorage.getItem("hera_manual_usd_order") || "null");
+                const savedManualOrder = loadManualOrderState();
                 if (savedManualOrder && /^[A-Z0-9-]{8,80}$/i.test(String(savedManualOrder.orderId || "")) &&
                     /^[a-f0-9]{64}$/i.test(String(savedManualOrder.receiptToken || "")) &&
                     ["paypal", "sociabuzz"].includes(String(savedManualOrder.provider || "")) &&
@@ -868,16 +964,7 @@ select,
                     $("checkoutCurrency").value = "USD";
                     $("checkoutCurrency").disabled = true;
                     document.querySelectorAll("#paymentProviders [data-provider]").forEach(button => button.disabled = true);
-                    $("manualPaymentHeading").textContent = manualUsdOrder.provider === "paypal" ? "PayPal Manual Payment" : "SociaBuzz Manual Payment";
-                    $("paypalManualRecipient").style.display = manualUsdOrder.provider === "paypal" ? "block" : "none";
-                    $("paypalRecipientEmail").textContent = paypalReceiverEmail;
-                    $("openSociaBuzzBtn").style.display = manualUsdOrder.provider === "sociabuzz" ? "inline-flex" : "none";
-                    $("openSociaBuzzBtn").href = sociabuzzCheckoutUrl;
-                    $("manualOrderIdText").textContent = manualUsdOrder.orderId;
-                    $("manualOrderAmount").textContent = `USD ${Number(manualUsdOrder.totalUsd).toFixed(2)}`;
-                    $("manualPaymentInstructions").textContent = manualUsdOrder.provider === "paypal"
-                        ? payT(`Send exactly USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} to the PayPal account shown above. Include order ID ${manualUsdOrder.orderId} in the payment note if available, then upload the completed transaction screenshot.`, `Kirim tepat USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} ke akun PayPal di atas. Cantumkan ID order ${manualUsdOrder.orderId} pada catatan jika tersedia, lalu unggah screenshot transaksi berhasil.`)
-                        : payT(`Pay exactly USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} on Heraclaus SociaBuzz TRIBE, then return here and upload the payment confirmation.`, `Bayar tepat USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} di SociaBuzz TRIBE Heraclaus, lalu kembali ke sini dan unggah konfirmasi pembayaran.`);
+                    renderManualPaymentTexts();
                     $("manualPaymentFields").style.display = "block";
                     $("submitBtn").disabled = true;
                     $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Order Created — Upload Proof Below", "Order Dibuat — Unggah Bukti di Bawah")}`;
@@ -984,7 +1071,14 @@ select,
             const payLabels = document.querySelectorAll(".card .field > label");
             payLabels.forEach(lbl => {
                 if (lbl.textContent.includes("Metode") || lbl.textContent.includes("Payment Method")) {
-                    lbl.textContent = isEn ? "Payment Method *" : "Metode Pembayaran *";
+                    const enSpan = lbl.querySelector(".lang-en");
+                    const idSpan = lbl.querySelector(".lang-id");
+                    if (enSpan && idSpan) {
+                        enSpan.textContent = "Payment Method *";
+                        idSpan.textContent = "Metode Pembayaran *";
+                    } else {
+                        lbl.textContent = isEn ? "Payment Method *" : "Metode Pembayaran *";
+                    }
                 }
             });
 
@@ -1018,15 +1112,17 @@ select,
             if (vBtn) vBtn.textContent = isEn ? "Apply" : "Pakai";
 
             const voucherLabel = document.querySelector("#discountRow > span");
-            if (voucherLabel) voucherLabel.innerHTML = isEn ? 'Voucher Discount (<span id="voucherTag"></span>)' : 'Potongan Voucher (<span id="voucherTag"></span>)';
+            const prevVoucherTag = document.getElementById("voucherTag")?.textContent || "";
+            if (voucherLabel) voucherLabel.innerHTML = isEn ? `Voucher Discount (<span id="voucherTag">${HeraStore.escapeHtml(prevVoucherTag)}</span>)` : `Potongan Voucher (<span id="voucherTag">${HeraStore.escapeHtml(prevVoucherTag)}</span>)`;
             const totalSpan = document.querySelector(".total-box span");
             if (totalSpan) totalSpan.textContent = isEn ? "Total Payment" : "Total Pembayaran";
             const addMore = document.querySelector('aside a.btn-ghost');
             if (addMore) addMore.innerHTML = isEn ? '<i class="fa-solid fa-plus"></i> Add More Addons' : '<i class="fa-solid fa-plus"></i> Tambah Addon Lain';
-            const gwNote = document.querySelector(".gateway-note");
+            const gwNote = document.getElementById("sidebarGatewayNote");
             if (gwNote) gwNote.innerHTML = isEn
                 ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Currency-based checkout: IDR is routed automatically to Fintar; USD can be paid through PayPal or SociaBuzz. Payment credentials stay on the server.'
                 : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Checkout berdasarkan mata uang: IDR otomatis ke Fintar; USD dapat dibayar melalui PayPal atau SociaBuzz. Kredensial pembayaran tetap tersimpan di server.';
+            if (typeof manualUsdOrder !== "undefined" && manualUsdOrder) renderManualPaymentTexts();
         }
         function togglePayLang() {
             if (!window.HeraStore) return;
@@ -1034,6 +1130,10 @@ select,
             applyPayLang();
             renderSummary();
         }
+        window.addEventListener("hera:lang-changed", () => {
+            applyPayLang();
+            renderSummary();
+        });
         applyPayLang();
 
         init();
