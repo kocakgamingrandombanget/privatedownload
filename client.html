@@ -1434,6 +1434,7 @@ select,
     user-select: text !important;
 }
 </style>
+<script src="docs-data/admin-suite.js"></script>
 </head>
 <body class="lang-id">
 <div class="ambient-bg">
@@ -2370,9 +2371,13 @@ select,
 <input id="adm-addon-download" placeholder="https://..." type="url"/>
 </div>
 <div class="studio-field full">
-<label><span class="lang-en">Documentation URL (Optional)</span><span class="lang-id">URL Dokumentasi (Opsional)</span></label>
-<input id="adm-addon-docs" placeholder="docs.html#admin-suite/overview" type="text"/>
-<small class="thumbnail-helper"><span class="lang-en">Link this catalog card to its documentation (e.g., <code>docs.html#slug/overview</code> or full URL). Leave blank to hide the Docs button.</span><span class="lang-id">Hubungkan kartu katalog ini ke dokumentasinya (misal: <code>docs.html#slug/overview</code> atau URL lengkap). Kosongkan untuk menyembunyikan tombol Docs.</span></small>
+<label><span class="lang-en">Documentation Page (Optional)</span><span class="lang-id">Halaman Dokumentasi (Opsional)</span></label>
+<select id="adm-addon-docs-select" class="docs-picker-select">
+<option value="">— Tanpa Dokumentasi (Sembunyikan tombol) —</option>
+<option value="__custom__">URL Kustom / Eksternal...</option>
+</select>
+<input id="adm-addon-docs" placeholder="https://... atau docs.html#slug/overview" type="text" style="display:none;margin-top:8px;"/>
+<small class="thumbnail-helper"><span class="lang-en">Choose a documentation page from the list (auto-loaded from <code>docs-data/</code>), pick Custom URL for external links, or leave none to hide the Docs button.</span><span class="lang-id">Pilih halaman dokumentasi dari daftar (otomatis dibaca dari <code>docs-data/</code>), pilih URL Kustom untuk link eksternal, atau biarkan tanpa dokumentasi untuk menyembunyikan tombol Docs.</span></small>
 </div>
 <div class="studio-field full"><div class="admin-form-section-title"><i class="fa-solid fa-language"></i><span class="lang-en">Localized Content</span><span class="lang-id">Konten Dua Bahasa</span></div></div>
 <div class="studio-field full">
@@ -2580,9 +2585,13 @@ select,
 <small class="rich-editor-help"><span class="lang-en">Supports headings, bold, italic, lists, links, images, tables, preview, and HTML source mode.</span><span class="lang-id">Mendukung heading, tebal, miring, daftar, tautan, gambar, tabel, pratinjau, dan mode sumber HTML.</span></small>
 </div>
 <div class="studio-field full">
-<label><span class="lang-en">Documentation URL (Optional)</span><span class="lang-id">URL Dokumentasi (Opsional)</span></label>
-<input id="suite-product-docs-url" placeholder="docs.html#admin-suite/overview" type="text"/>
-<small class="thumbnail-helper"><span class="lang-en">Link Admin Suite card to its documentation (e.g., <code>docs.html#admin-suite/overview</code>). Leave blank to hide the Docs button.</span><span class="lang-id">Hubungkan kartu Admin Suite ke dokumentasinya (misal: <code>docs.html#admin-suite/overview</code>). Kosongkan untuk menyembunyikan tombol Docs.</span></small>
+<label><span class="lang-en">Documentation Page (Optional)</span><span class="lang-id">Halaman Dokumentasi (Opsional)</span></label>
+<select id="suite-product-docs-select" class="docs-picker-select">
+<option value="">— Tanpa Dokumentasi (Sembunyikan tombol) —</option>
+<option value="__custom__">URL Kustom / Eksternal...</option>
+</select>
+<input id="suite-product-docs-url" placeholder="https://... atau docs.html#admin-suite/overview" type="text" style="display:none;margin-top:8px;"/>
+<small class="thumbnail-helper"><span class="lang-en">Choose a documentation page from the list (auto-loaded from <code>docs-data/</code>), pick Custom URL for external links, or leave none to hide the Docs button.</span><span class="lang-id">Pilih halaman dokumentasi dari daftar (otomatis dibaca dari <code>docs-data/</code>), pilih URL Kustom untuk link eksternal, atau biarkan tanpa dokumentasi untuk menyembunyikan tombol Docs.</span></small>
 </div>
 <div class="studio-field full" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
 <button class="studio-btn primary" id="btn-save-suite-product" type="submit"><i class="fa-solid fa-floppy-disk"></i><span class="lang-en">Save Product Details</span><span class="lang-id">Simpan Detail Produk</span></button>
@@ -5253,8 +5262,12 @@ select,
         if (!addon || String(addon.id) !== "heraclaus-suite") return;
         document.getElementById("suite-product-summary-en").value = String(addon.subtitle_en ?? "");
         document.getElementById("suite-product-summary-id").value = String(addon.subtitle_id ?? addon.subtitle ?? "");
-        const suiteDocsInput = document.getElementById("suite-product-docs-url");
-        if (suiteDocsInput) suiteDocsInput.value = String(addon.docs_url ?? "");
+        if (typeof window.setDocsPickerValue === "function") {
+            window.setDocsPickerValue("suite-product-docs-select", "suite-product-docs-url", String(addon.docs_url ?? ""));
+        } else {
+            const suiteDocsInput = document.getElementById("suite-product-docs-url");
+            if (suiteDocsInput) suiteDocsInput.value = String(addon.docs_url ?? "");
+        }
         if (window.HeraRichText) {
             window.HeraRichText.setValue("suite-product-description-en", String(addon.description_en ?? ""));
             window.HeraRichText.setValue("suite-product-description-id", String(addon.description_id ?? addon.description ?? ""));
@@ -5388,7 +5401,11 @@ select,
         updateThumbnailPreview("adm-addon-img", "adm-addon-img-file", "adm-addon-img-preview");
         document.getElementById("adm-addon-banner").value = a.banner_url || "";
         document.getElementById("adm-addon-download").value = a.download_url || "";
-        document.getElementById("adm-addon-docs").value = a.docs_url || "";
+        if (typeof window.setDocsPickerValue === "function") {
+            window.setDocsPickerValue("adm-addon-docs-select", "adm-addon-docs", a.docs_url || "");
+        } else {
+            document.getElementById("adm-addon-docs").value = a.docs_url || "";
+        }
         document.getElementById("adm-addon-subtitle-en").value = String(a.subtitle_en ?? a.subtitle ?? "");
         document.getElementById("adm-addon-subtitle-id").value = String(a.subtitle_id ?? a.subtitle ?? "");
         if (window.HeraRichText) HeraRichText.setValue("adm-addon-desc-en", String(a.description_en ?? a.description ?? "")); else document.getElementById("adm-addon-desc-en").value = String(a.description_en ?? a.description ?? "");
@@ -5426,6 +5443,9 @@ select,
 
     window.resetAdminAddonForm = function () {
         resetAdminContentForm("admin-addon-form", { previewIds: ["adm-addon-img-preview"] });
+        if (typeof window.setDocsPickerValue === "function") {
+            window.setDocsPickerValue("adm-addon-docs-select", "adm-addon-docs", "");
+        }
         document.getElementById("adm-addon-id").value = "";
         document.getElementById("adm-addon-active").checked = true;
     };
@@ -6496,5 +6516,98 @@ select,
 })();
 </script>
 <script src="site-language.js?v=20261219-lang-ui-2"></script>
+<script>
+(function () {
+    function getAvailableDocs() {
+        const list = Array.isArray(window.HERA_DOCS_ADDONS) ? window.HERA_DOCS_ADDONS : [];
+        return list.map(function (d) {
+            const id = String(d && d.id ? d.id : "").trim();
+            if (!id) return null;
+            const firstPage = (Array.isArray(d.pages) && d.pages[0] && d.pages[0].id) ? String(d.pages[0].id).trim() : "overview";
+            const ver = d.version ? ("v" + String(d.version).trim()) : "";
+            const name = String(d.name || id).trim();
+            return {
+                url: "docs.html#" + id + "/" + firstPage,
+                label: ver ? (name + " (" + ver + ")") : name
+            };
+        }).filter(Boolean);
+    }
+
+    function populateDocsSelect(selectId) {
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = "";
+        const optNone = document.createElement("option");
+        optNone.value = "";
+        optNone.textContent = "— Tanpa Dokumentasi (Sembunyikan tombol) —";
+        sel.appendChild(optNone);
+
+        getAvailableDocs().forEach(function (item) {
+            const opt = document.createElement("option");
+            opt.value = item.url;
+            opt.textContent = item.label;
+            sel.appendChild(opt);
+        });
+
+        const optCustom = document.createElement("option");
+        optCustom.value = "__custom__";
+        optCustom.textContent = "URL Kustom / Eksternal...";
+        sel.appendChild(optCustom);
+
+        if (prev) sel.value = prev;
+    }
+
+    window.setDocsPickerValue = function (selectId, inputId, url) {
+        populateDocsSelect(selectId);
+        const sel = document.getElementById(selectId);
+        const inp = document.getElementById(inputId);
+        const val = String(url || "").trim();
+        if (inp) inp.value = val;
+        if (!sel) return;
+        if (!val) {
+            sel.value = "";
+            if (inp) inp.style.display = "none";
+            return;
+        }
+        const hasOption = Array.from(sel.options).some(function (o) { return o.value === val; });
+        if (hasOption) {
+            sel.value = val;
+            if (inp) inp.style.display = "none";
+        } else {
+            sel.value = "__custom__";
+            if (inp) inp.style.display = "";
+        }
+    };
+
+    function bindDocsPicker(selectId, inputId) {
+        populateDocsSelect(selectId);
+        const sel = document.getElementById(selectId);
+        const inp = document.getElementById(inputId);
+        if (!sel || !inp || sel.dataset.docsBound === "1") return;
+        sel.dataset.docsBound = "1";
+        sel.addEventListener("change", function () {
+            if (sel.value === "__custom__") {
+                inp.style.display = "";
+                inp.focus();
+            } else {
+                inp.value = sel.value;
+                inp.style.display = "none";
+            }
+        });
+    }
+
+    function initAllDocsPickers() {
+        bindDocsPicker("adm-addon-docs-select", "adm-addon-docs");
+        bindDocsPicker("suite-product-docs-select", "suite-product-docs-url");
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initAllDocsPickers);
+    } else {
+        initAllDocsPickers();
+    }
+})();
+</script>
 </body>
 </html>
