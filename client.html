@@ -5559,8 +5559,13 @@
                     const fintarPaid = isFintarOrder && fintarStatus === "succeeded" && typeof o.fintar_livemode === "boolean";
                     const fintarModeLabel = o.fintar_livemode === true ? "Live" : o.fintar_livemode === false ? "Sandbox" : "Mode unknown";
                     const paypalStatus = String(o.paypal_status || "not_started").toUpperCase();
-                    const paypalPaid = isPayPalOrder && paypalStatus === "COMPLETED";
+                    const paypalLegacyApiOrder = isPayPalOrder && !!String(o.paypal_mode || "").trim();
+                    const manualPaymentStatus = String(o.manual_payment_status || "not_started").toLowerCase();
+                    const manualProofSubmitted = ["submitted", "verified"].includes(manualPaymentStatus) && !!String(o.receipt_path || "").trim();
+                    const paypalPaid = isPayPalOrder && (paypalLegacyApiOrder ? paypalStatus === "COMPLETED" : manualProofSubmitted);
                     const sociabuzzStatus = String(o.sociabuzz_status || "not_started").toLowerCase();
+                    const legacySociaBuzzVerified = isSociaBuzzOrder && manualPaymentStatus === "not_started" && sociabuzzStatus === "verified_manually" && String(o.sociabuzz_reference || "").trim().length >= 5;
+                    const sociabuzzPaid = isSociaBuzzOrder && (manualProofSubmitted || legacySociaBuzzVerified);
                     const sandboxCleared = !!o.fintar_sandbox_cleared_at || o.status === "CANCELLED";
                     const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
                     const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
@@ -5607,11 +5612,11 @@
                     const paymentMeta = isFintarOrder
                         ? `<div style="font-size:.78rem;color:${fintarPaid ? "#6ee7b7" : "#fbbf24"};">Fintar · ${HeraStore.escapeHtml(fintarModeLabel)} · ${HeraStore.escapeHtml(fintarStatus.toUpperCase())}${o.fintar_payment_request_id ? ` · ${HeraStore.escapeHtml(o.fintar_payment_request_id)}` : ""}${o.fintar_expires_at ? ` · ${t("Expires", "Kedaluwarsa")}: ${HeraStore.escapeHtml(o.fintar_expires_at)}` : ""}${sandboxCleared && o.fintar_livemode === false ? ` · ${t("TEST CLEARED", "DATA UJI DIBERSIHKAN")}` : ""}</div>`
                         : isPayPalOrder
-                            ? `<div style="font-size:.78rem;color:${paypalPaid ? "#6ee7b7" : "#fbbf24"};">PayPal ${HeraStore.escapeHtml(String(o.paypal_mode || "").toUpperCase())} · ${HeraStore.escapeHtml(paypalStatus)}${o.paypal_order_id ? ` · ${HeraStore.escapeHtml(o.paypal_order_id)}` : ""}${o.paypal_capture_id ? ` · Capture ${HeraStore.escapeHtml(o.paypal_capture_id)}` : ""}</div>`
+                            ? `<div style="font-size:.78rem;color:${paypalPaid ? "#6ee7b7" : "#fbbf24"};">PayPal · ${paypalLegacyApiOrder ? `API ${HeraStore.escapeHtml(String(o.paypal_mode).toUpperCase())} · ${HeraStore.escapeHtml(paypalStatus)}` : `MANUAL · ${HeraStore.escapeHtml(manualPaymentStatus.toUpperCase())}`}${o.paypal_order_id ? ` · ${HeraStore.escapeHtml(o.paypal_order_id)}` : ""}${o.manual_payment_reference ? ` · ${t("Reference", "Referensi")}: ${HeraStore.escapeHtml(o.manual_payment_reference)}` : ""}</div>`
                             : isSociaBuzzOrder
-                                ? `<div style="font-size:.78rem;color:${sociabuzzStatus === "verified_manually" ? "#6ee7b7" : "#fbbf24"};">SociaBuzz · ${HeraStore.escapeHtml(sociabuzzStatus.toUpperCase())}${o.sociabuzz_reference ? ` · ${t("Reference", "Referensi")}: ${HeraStore.escapeHtml(o.sociabuzz_reference)}` : ""}</div>`
+                                ? `<div style="font-size:.78rem;color:${sociabuzzStatus === "verified_manually" ? "#6ee7b7" : "#fbbf24"};">SociaBuzz · ${HeraStore.escapeHtml((legacySociaBuzzVerified ? sociabuzzStatus : manualPaymentStatus).toUpperCase())}${o.sociabuzz_reference ? ` · ${t("Reference", "Referensi")}: ${HeraStore.escapeHtml(o.sociabuzz_reference)}` : ""}</div>`
                                 : `<div style="font-size:.78rem;color:#94a3b8;">${t("Legacy manual payment", "Pembayaran manual lama")}</div>`;
-                    const receiptButton = !isFintarOrder && !isPayPalOrder && !isSociaBuzzOrder && o.receipt_path
+                    const receiptButton = !isFintarOrder && o.receipt_path
                         ? `<button class="studio-btn" onclick="viewAdminOrderReceipt('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-image"></i> ${t("View Receipt", "Lihat Bukti")}</button>`
                         : "";
                     const fintarCheckoutButton = isFintarOrder && o.fintar_checkout_url && !fintarPaid
@@ -5637,10 +5642,10 @@
                                 ${receiptButton}
                                 ${fintarCheckoutButton}
                                 ${isFintarOrder && o.fintar_livemode === false && fintarPaid && o.status === "APPROVED" && !sandboxCleared ? `<button class="studio-btn danger" onclick="adminClearFintarSandboxOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-broom"></i> ${t("Clear Sandbox Test", "Hapus Data Uji Sandbox")}</button>` : ""}
-                                ${o.status === "PENDING" && (isFintarOrder ? fintarPaid : isPayPalOrder ? paypalPaid : true) ? `
-                                    <button class="studio-btn success" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'APPROVED', '${providerName}')"><i class="fa-solid fa-check"></i> ${isSociaBuzzOrder ? t("Verify &amp; Approve", "Verifikasi &amp; ACC") : t("Approve &amp; Add to Library", "ACC &amp; Kirim ke Library")}</button>
+                                ${o.status === "PENDING" && (isFintarOrder ? fintarPaid : isPayPalOrder ? paypalPaid : isSociaBuzzOrder ? sociabuzzPaid : true) ? `
+                                    <button class="studio-btn success" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'APPROVED', '${isPayPalOrder && !paypalLegacyApiOrder ? "paypal_manual" : providerName}')"><i class="fa-solid fa-check"></i> ${(isSociaBuzzOrder || (isPayPalOrder && !paypalLegacyApiOrder)) ? t("Verify &amp; Approve", "Verifikasi &amp; ACC") : t("Approve &amp; Add to Library", "ACC &amp; Kirim ke Library")}</button>
                                 ` : ""}
-                                ${o.status === "PENDING" && !isFintarOrder && !isPayPalOrder ? `
+                                ${o.status === "PENDING" && !isFintarOrder && (!isPayPalOrder || !paypalLegacyApiOrder) ? `
                                     <button class="studio-btn danger" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'REJECTED', '${providerName}')"><i class="fa-solid fa-xmark"></i> ${t("Reject", "Tolak")}</button>
                                 ` : ""}
                             </div>
@@ -5757,16 +5762,17 @@
 
     window.reviewAdminOrder = async function (orderId, decision, paymentProvider = "") {
         let adminNote = "";
-        if (decision === "APPROVED" && String(paymentProvider).toLowerCase() === "sociabuzz") {
-            adminNote = String(prompt("Masukkan ID/referensi transaksi SociaBuzz yang sudah kamu cocokkan di dashboard SociaBuzz:") || "").trim();
+        if (decision === "APPROVED" && ["paypal_manual", "sociabuzz"].includes(String(paymentProvider).toLowerCase())) {
+            const providerLabel = String(paymentProvider).toLowerCase() === "paypal_manual" ? "PayPal" : "SociaBuzz";
+            adminNote = String(prompt(`Masukkan ID/referensi transaksi ${providerLabel} yang sudah dicocokkan dengan bukti pembayaran:`) || "").trim();
             if (adminNote.length < 5) {
-                alert("Referensi transaksi SociaBuzz wajib diisi (minimal 5 karakter) sebelum order di-ACC.");
+                alert(`Referensi transaksi ${providerLabel} wajib diisi (minimal 5 karakter) sebelum order di-ACC.`);
                 return;
             }
         }
         const label = decision === "APPROVED"
-            ? (String(paymentProvider).toLowerCase() === "sociabuzz"
-                ? "Saya sudah memverifikasi transaksi SociaBuzz tersebut. ACC order dan masukkan addon ke Library?"
+            ? (["paypal_manual", "sociabuzz"].includes(String(paymentProvider).toLowerCase())
+                ? `Saya sudah memeriksa bukti dan transaksi ${String(paymentProvider).toLowerCase() === "paypal_manual" ? "PayPal" : "SociaBuzz"}. ACC order dan masukkan addon ke Library?`
                 : "ACC pesanan ini dan masukkan addon ke Library pembeli?")
             : "Tolak pesanan ini?";
         if (!confirm(label)) return;

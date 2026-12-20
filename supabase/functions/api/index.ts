@@ -28,7 +28,14 @@ const PAYPAL_SANDBOX_WEBHOOK_ID = Deno.env.get("PAYPAL_SANDBOX_WEBHOOK_ID") ?? "
 const PAYPAL_LIVE_CLIENT_ID = Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "";
 const PAYPAL_LIVE_CLIENT_SECRET = Deno.env.get("PAYPAL_LIVE_CLIENT_SECRET") ?? "";
 const PAYPAL_LIVE_WEBHOOK_ID = Deno.env.get("PAYPAL_LIVE_WEBHOOK_ID") ?? "";
-const SOCIABUZZ_CHECKOUT_URL = Deno.env.get("SOCIABUZZ_CHECKOUT_URL") ?? "";
+const PAYPAL_MANUAL_RECEIVER_EMAIL =
+  (Deno.env.get("PAYPAL_MANUAL_RECEIVER_EMAIL") ?? "jhayyan009@gmail.com").trim().toLowerCase();
+const SOCIABUZZ_CHECKOUT_URL =
+  (Deno.env.get("SOCIABUZZ_CHECKOUT_URL") ?? "https://sociabuzz.com/heraclausid/tribe").trim();
+
+function isValidEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
 
 type PayPalMode = "sandbox" | "live";
 type PayPalConfig = {
@@ -1643,12 +1650,21 @@ serve(async (req: Request) => {
       const action = url.searchParams.get("action") ?? "";
 
       if (action === "get_checkout_config") {
-        const paypalConfig = getActivePayPalConfig();
         return jsonResponse({
           status: "success",
           fintar: { enabled: isActiveFintarConfigured(), currency: "IDR" },
-          paypal: { enabled: !!paypalConfig, currency: "USD" },
-          sociabuzz: { enabled: isValidSociaBuzzCheckoutUrl(SOCIABUZZ_CHECKOUT_URL), currency: "USD" },
+          paypal: {
+            enabled: isValidEmailAddress(PAYPAL_MANUAL_RECEIVER_EMAIL),
+            currency: "USD",
+            mode: "manual",
+            receiverEmail: PAYPAL_MANUAL_RECEIVER_EMAIL,
+          },
+          sociabuzz: {
+            enabled: isValidSociaBuzzCheckoutUrl(SOCIABUZZ_CHECKOUT_URL),
+            currency: "USD",
+            mode: "manual",
+            checkoutUrl: SOCIABUZZ_CHECKOUT_URL,
+          },
           checkoutRouting: { IDR: "fintar", USD: ["paypal", "sociabuzz"] },
         }, origin);
       }
@@ -3004,7 +3020,7 @@ serve(async (req: Request) => {
       const fintarMode = paymentProvider === "fintar" ? getActiveFintarMode() : "invalid";
       const fintarIsLive = fintarMode === "live";
       const fintarSecretKey = paymentProvider === "fintar" ? getActiveFintarSecretKey() : "";
-      const paypalConfig = paymentProvider === "paypal" ? getActivePayPalConfig() : null;
+      const paypalEnabledForManual = paymentProvider === "paypal" && isValidEmailAddress(PAYPAL_MANUAL_RECEIVER_EMAIL);
       const sociabuzzEnabled = paymentProvider === "sociabuzz" && isValidSociaBuzzCheckoutUrl(SOCIABUZZ_CHECKOUT_URL);
       const paymentMethod = paymentProvider === "fintar"
         ? "Fintar Checkout"
@@ -3019,13 +3035,13 @@ serve(async (req: Request) => {
         if (uniqueIds.length > 50) {
           throw new Error("Fintar Checkout mendukung maksimal 50 baris addon per transaksi.");
         }
-      } else if (paymentProvider === "paypal" && !paypalConfig) {
-        throw new Error(`PayPal ${PAYPAL_ACTIVE_MODE} belum dikonfigurasi lengkap. Periksa Client ID, Client Secret, dan Webhook ID di Supabase Secrets.`);
+      } else if (paymentProvider === "paypal" && !paypalEnabledForManual) {
+        throw new Error("Alamat penerima PayPal belum dikonfigurasi dengan benar di Supabase Secrets.");
       } else if (paymentProvider === "sociabuzz" && !sociabuzzEnabled) {
-        throw new Error("SociaBuzz belum dikonfigurasi. Masukkan URL halaman SociaBuzz HTTPS milik toko ke SOCIABUZZ_CHECKOUT_URL di Supabase Secrets.");
+        throw new Error("SociaBuzz belum dikonfigurasi. Periksa SOCIABUZZ_CHECKOUT_URL di Supabase Secrets.");
       }
 
-      // New checkout no longer accepts manual receipt uploads. Legacy manual orders remain readable in the admin panel.
+      // USD PayPal and SociaBuzz are manual-proof methods: no PayPal API call is made.
 
       let buyerEmail = "";
       let buyerGamertag = "";
@@ -3148,13 +3164,13 @@ serve(async (req: Request) => {
       const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
       const totalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
 
-      // Checkout providers are fully external; receipt upload remains only for historical manual orders.
+      // Create the order first; manual USD payment proof is uploaded in a second step.
       const storagePath = "";
       const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${randomHex(2).toUpperCase()}`;
-      let paypalCheckoutToken = "";
-      if (paymentProvider === "paypal") {
-        paypalCheckoutToken = randomHex(32);
-        buyerMeta.paypalCheckoutTokenHash = await sha256Hex(paypalCheckoutToken);
+      let manualReceiptToken = "";
+      if (paymentProvider === "paypal" || paymentProvider === "sociabuzz") {
+        manualReceiptToken = randomHex(32);
+        buyerMeta.manualReceiptTokenHash = await sha256Hex(manualReceiptToken);
       }
       const orderRecord = {
         id: orderId,
@@ -3173,7 +3189,11 @@ serve(async (req: Request) => {
         payment_method: paymentMethod,
         payment_provider: paymentProvider,
         fintar_livemode: paymentProvider === "fintar" ? fintarIsLive : null,
-        paypal_mode: paymentProvider === "paypal" ? paypalConfig!.mode : null,
+        // NULL paypal_mode identifies new manual PayPal orders. Existing API-created
+        // PayPal orders retain their sandbox/live mode and remain backward compatible.
+        paypal_mode: null,
+        manual_payment_status: paymentProvider === "paypal" || paymentProvider === "sociabuzz" ? "awaiting_payment" : "not_started",
+        manual_payment_reference: "",
         sociabuzz_status: paymentProvider === "sociabuzz" ? "awaiting_manual_verification" : "not_started",
         sociabuzz_checkout_url: paymentProvider === "sociabuzz" ? SOCIABUZZ_CHECKOUT_URL : "",
         receipt_path: storagePath,
@@ -3362,117 +3382,22 @@ serve(async (req: Request) => {
         }
       }
 
-      let paypalOrderId = "";
-      let paypalApproveUrl = "";
-      if (paymentProvider === "paypal") {
-        const config = paypalConfig!;
-        let accessToken = "";
-        try {
-          accessToken = await getPayPalAccessToken(config);
-        } catch (authError) {
-          const message = authError instanceof Error ? authError.message : "PayPal authentication failed.";
-          await supabase.rpc("fail_paypal_order_creation", { p_order_id: orderId, p_error: message });
-          throw authError;
-        }
-
-        const paypalPayload = {
-          intent: "CAPTURE",
-          purchase_units: [{
-            reference_id: orderId,
-            custom_id: orderId,
-            invoice_id: orderId,
-            description: `Heraclaus Studio digital addon order ${orderId}`.slice(0, 127),
-            amount: {
-              currency_code: "USD",
-              value: totalUsd.toFixed(2),
-            },
-          }],
-          application_context: {
-            brand_name: "Heraclaus Studio",
-            user_action: "PAY_NOW",
-            shipping_preference: "NO_SHIPPING",
-            return_url: `${SITE_URL}/payment.html?paypal_return=1&orderId=${encodeURIComponent(orderId)}&checkoutToken=${encodeURIComponent(paypalCheckoutToken)}`,
-            cancel_url: `${SITE_URL}/payment.html?paypal_cancel=1&orderId=${encodeURIComponent(orderId)}&checkoutToken=${encodeURIComponent(paypalCheckoutToken)}`,
-          },
+      if (paymentProvider === "paypal" || paymentProvider === "sociabuzz") {
+        const manualUpdate: Record<string, unknown> = {
+          manual_payment_status: "awaiting_payment",
         };
-
-        let paypalResponse: Response | null = null;
-        let lastPayPalNetworkError: unknown = null;
-        // Same PayPal-Request-Id and identical payload make retries idempotent.
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try {
-            paypalResponse = await fetch(`${config.apiBase}/v2/checkout/orders`, {
-              method: "POST",
-              headers: {
-                Authorization: `Bearer ${accessToken}`,
-                "Content-Type": "application/json",
-                Accept: "application/json",
-                "PayPal-Request-Id": `hera-create-${orderId}`,
-                Prefer: "return=representation",
-              },
-              body: JSON.stringify(paypalPayload),
-              signal: AbortSignal.timeout(18000),
-            });
-            if (paypalResponse.status < 500) break;
-          } catch (networkError) {
-            lastPayPalNetworkError = networkError;
-          }
+        if (paymentProvider === "sociabuzz") {
+          manualUpdate.sociabuzz_status = "awaiting_manual_verification";
+          manualUpdate.sociabuzz_checkout_url = SOCIABUZZ_CHECKOUT_URL;
         }
-
-        if (!paypalResponse || paypalResponse.status >= 500) {
-          await supabase.from("addon_orders").update({
-            paypal_status: "unknown",
-            paypal_error: "PayPal create request outcome is unknown; reconcile using the same PayPal-Request-Id before retrying.",
-          }).eq("id", orderId).eq("payment_provider", "paypal");
-          console.error("PayPal create request outcome unknown:", lastPayPalNetworkError);
-          throw new Error(`Status pembuatan PayPal belum dapat dipastikan. Simpan nomor pesanan ${orderId} dan hubungi admin sebelum membuat checkout ulang.`);
+        const { error: manualSaveError } = await supabase
+          .from("addon_orders")
+          .update(manualUpdate)
+          .eq("id", orderId)
+          .eq("payment_provider", paymentProvider);
+        if (manualSaveError) {
+          throw new Error(`Order dibuat tetapi status pembayaran manual gagal disimpan: ${manualSaveError.message}`);
         }
-
-        const paypalRaw = await paypalResponse.text();
-        let paypalResult: Record<string, unknown> = {};
-        try { paypalResult = paypalRaw ? JSON.parse(paypalRaw) as Record<string, unknown> : {}; } catch { paypalResult = {}; }
-
-        if (!paypalResponse.ok) {
-          const message = String((paypalResult as any)?.message ?? (paypalResult as any)?.details?.[0]?.description ?? `HTTP ${paypalResponse.status}`).slice(0, 240);
-          await supabase.rpc("fail_paypal_order_creation", { p_order_id: orderId, p_error: message });
-          throw new Error(`PayPal tidak dapat membuat order: ${message}`);
-        }
-
-        paypalOrderId = String(paypalResult.id ?? "");
-        const links = Array.isArray(paypalResult.links) ? paypalResult.links as Array<Record<string, unknown>> : [];
-        const approveLink = links.find((link) => ["approve", "payer-action"].includes(String(link.rel ?? "").toLowerCase()));
-        paypalApproveUrl = String(approveLink?.href ?? "");
-        let approveUrl: URL | null = null;
-        try { approveUrl = new URL(paypalApproveUrl); } catch { approveUrl = null; }
-        const validApproveUrl = !!approveUrl && approveUrl.protocol === "https:" &&
-          (approveUrl.hostname === "paypal.com" || approveUrl.hostname.endsWith(".paypal.com"));
-        if (!paypalOrderId || !validApproveUrl || String(paypalResult.status ?? "").toUpperCase() !== "CREATED") {
-          await supabase.from("addon_orders").update({
-            paypal_status: "unknown",
-            paypal_error: "PayPal create response failed order ID, approval URL, or status validation.",
-          }).eq("id", orderId).eq("payment_provider", "paypal");
-          throw new Error(`Respons PayPal tidak dapat diverifikasi. Simpan nomor pesanan ${orderId} dan hubungi admin sebelum checkout ulang.`);
-        }
-
-        const { error: savePayPalError } = await supabase.from("addon_orders").update({
-          paypal_order_id: paypalOrderId,
-          paypal_status: "created",
-          paypal_mode: config.mode,
-          paypal_error: "",
-        }).eq("id", orderId).eq("payment_provider", "paypal");
-        if (savePayPalError) {
-          await supabase.from("addon_orders").update({
-            paypal_status: "unknown",
-            paypal_error: "PayPal order was created but its reference could not be saved locally.",
-          }).eq("id", orderId);
-          throw new Error(`PayPal order dibuat tetapi referensinya gagal disimpan. Nomor pesanan ${orderId}; hubungi admin sebelum mencoba lagi.`);
-        }
-      } else if (paymentProvider === "sociabuzz") {
-        const { error: saveSociaBuzzError } = await supabase.from("addon_orders").update({
-          sociabuzz_status: "awaiting_manual_verification",
-          sociabuzz_checkout_url: SOCIABUZZ_CHECKOUT_URL,
-        }).eq("id", orderId).eq("payment_provider", "sociabuzz");
-        if (saveSociaBuzzError) throw new Error(`Order SociaBuzz dibuat tetapi pengaturan checkout gagal disimpan: ${saveSociaBuzzError.message}`);
       }
 
       await postDiscord(DISCORD_WEBHOOK, {
@@ -3488,7 +3413,7 @@ serve(async (req: Request) => {
               value: currency === "USD" ? `$${totalUsd.toFixed(2)}` : `Rp ${totalIdr.toLocaleString("id-ID")}`,
               inline: true,
             },
-            { name: "Status", value: paymentProvider === "fintar" ? "FINTAR — PAYMENT PENDING" : paymentProvider === "paypal" ? `PAYPAL ${paypalConfig!.mode.toUpperCase()} — PAYMENT PENDING` : "SOCIABUZZ — MANUAL PAYMENT VERIFICATION", inline: true },
+            { name: "Status", value: paymentProvider === "fintar" ? "FINTAR — PAYMENT PENDING" : paymentProvider === "paypal" ? "PAYPAL — MANUAL PAYMENT PROOF REQUIRED" : "SOCIABUZZ — MANUAL PAYMENT PROOF REQUIRED", inline: true },
           ],
           timestamp: new Date().toISOString(),
         }],
@@ -3513,21 +3438,93 @@ serve(async (req: Request) => {
                 orderId,
                 totalUsd,
                 paymentProvider: "paypal",
-                paypalOrderId,
-                approveUrl: paypalApproveUrl,
-                paypalMode: paypalConfig!.mode,
-                message: "PayPal order created. Buyer approval and server-side capture are required before admin approval.",
+                manual: true,
+                receiptToken: manualReceiptToken,
+                recipientEmail: PAYPAL_MANUAL_RECEIVER_EMAIL,
+                message: "PayPal manual order created. Upload the payment proof for admin verification.",
               }
             : {
                 status: "success",
                 orderId,
                 totalUsd,
                 paymentProvider: "sociabuzz",
+                manual: true,
+                receiptToken: manualReceiptToken,
                 checkoutUrl: SOCIABUZZ_CHECKOUT_URL,
-                message: "SociaBuzz checkout created. Payment must be matched manually by an admin before approval.",
+                message: "SociaBuzz manual order created. Upload the payment proof for admin verification.",
               },
         origin,
       );
+    }
+
+    if (action === "submit_manual_payment_receipt") {
+      const orderId = String(data.orderId ?? "").trim();
+      const receiptToken = String(data.receiptToken ?? "").trim();
+      const fileBase64 = String(data.fileBase64 ?? "");
+      if (!orderId || !/^[a-f0-9]{64}$/i.test(receiptToken)) {
+        throw new Error("Referensi order atau token upload bukti tidak valid.");
+      }
+      const { data: order, error: orderError } = await supabase
+        .from("addon_orders")
+        .select("id, currency, payment_provider, paypal_mode, status, receipt_path, buyer_meta")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (orderError || !order) throw new Error("Order tidak ditemukan.");
+      const provider = String(order.payment_provider ?? "").toLowerCase();
+      if (String(order.currency ?? "").toUpperCase() !== "USD" || !["paypal", "sociabuzz"].includes(provider)) {
+        throw new Error("Upload bukti hanya tersedia untuk order USD PayPal/SociaBuzz manual.");
+      }
+      if (provider === "paypal" && order.paypal_mode) {
+        throw new Error("Order PayPal API lama tidak menerima bukti manual.");
+      }
+      if (order.status !== "PENDING") throw new Error("Order tidak lagi menunggu pembayaran.");
+      if (String(order.receipt_path ?? "").trim()) throw new Error("Bukti pembayaran untuk order ini sudah pernah dikirim.");
+      const meta = (order.buyer_meta ?? {}) as Record<string, unknown>;
+      const expectedHash = String(meta.manualReceiptTokenHash ?? "");
+      const receivedHash = await sha256Hex(receiptToken);
+      if (!expectedHash || !safeSecretEquals(expectedHash, receivedHash)) {
+        throw new Error("Token upload bukti tidak cocok. Gunakan sesi checkout yang membuat order ini.");
+      }
+      const match = fileBase64.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || match[2].length > 4_200_000) {
+        throw new Error("Bukti harus berupa PNG/JPG/WEBP dengan ukuran maksimal 3 MB.");
+      }
+      const mimeType = match[1];
+      const bytes = base64ToBytes(match[2]);
+      if (!bytes.byteLength || bytes.byteLength > 3 * 1024 * 1024) {
+        throw new Error("Ukuran bukti pembayaran maksimal 3 MB.");
+      }
+      const isPng = mimeType === "image/png" && bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+      const isJpeg = mimeType === "image/jpeg" && bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const isWebp = mimeType === "image/webp" && bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+      if (!isPng && !isJpeg && !isWebp) throw new Error("File bukan gambar PNG/JPG/WEBP yang valid.");
+      const ext = mimeType === "image/png" ? "png" : mimeType === "image/jpeg" ? "jpg" : "webp";
+      const storagePath = `receipts/usd-orders/${orderId}-${randomHex(4)}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from(RECEIPT_BUCKET).upload(storagePath, bytes, {
+        contentType: mimeType,
+        cacheControl: "3600",
+        upsert: false,
+      });
+      if (uploadError) throw new Error(`Gagal mengunggah bukti pembayaran: ${uploadError.message}`);
+
+      const nextMeta = { ...meta, manualReceiptSubmitted: true };
+      const { data: updated, error: updateError } = await supabase
+        .from("addon_orders")
+        .update({
+          receipt_path: storagePath,
+          manual_payment_status: "submitted",
+          buyer_meta: nextMeta,
+        })
+        .eq("id", orderId)
+        .eq("status", "PENDING")
+        .eq("receipt_path", "")
+        .select("id")
+        .maybeSingle();
+      if (updateError || !updated) {
+        await supabase.storage.from(RECEIPT_BUCKET).remove([storagePath]);
+        throw new Error(updateError?.message || "Bukti tidak tersimpan. Order mungkin sudah berubah atau bukti sudah dikirim.");
+      }
+      return jsonResponse({ status: "success", orderId, manualPaymentStatus: "submitted" }, origin);
     }
 
     if (action === "admin_get_addon_releases") {
@@ -3958,22 +3955,57 @@ serve(async (req: Request) => {
         }
       }
       if (reviewProvider === "paypal") {
-        if (decision === "APPROVED" && String(order.paypal_status ?? "").toUpperCase() !== "COMPLETED") {
-          throw new Error("PayPal order belum berstatus COMPLETED dari server-side capture. Jangan ACC berdasarkan redirect browser.");
-        }
-        if (decision === "REJECTED") {
-          throw new Error("Order PayPal tidak bisa ditolak dari panel ini sebelum status PayPal direkonsiliasi. Batalkan checkout dari alur buyer atau periksa PayPal Dashboard.");
+        const legacyApiOrder = Boolean(String(order.paypal_mode ?? "").trim());
+        if (legacyApiOrder) {
+          if (decision === "APPROVED" && String(order.paypal_status ?? "").toUpperCase() !== "COMPLETED") {
+            throw new Error("PayPal API order lama belum berstatus COMPLETED dari server-side capture.");
+          }
+          if (decision === "REJECTED") {
+            throw new Error("Order PayPal API lama harus direkonsiliasi dari dashboard PayPal sebelum ditolak.");
+          }
+        } else if (decision === "APPROVED") {
+          if (!["submitted", "verified"].includes(String(order.manual_payment_status ?? "")) || !String(order.receipt_path ?? "").trim()) {
+            throw new Error("Bukti pembayaran PayPal belum diunggah. Periksa bukti sebelum ACC.");
+          }
+          if (adminNote.length < 5) {
+            throw new Error("Masukkan ID/referensi transaksi PayPal yang sudah diperiksa sebelum ACC.");
+          }
+          const { error: verificationError } = await supabase.from("addon_orders").update({
+            manual_payment_status: "verified",
+            manual_payment_reference: adminNote.slice(0, 180),
+          }).eq("id", orderId).eq("status", "PENDING");
+          if (verificationError) throw new Error(`Could not save PayPal manual verification: ${verificationError.message}`);
         }
       }
       if (reviewProvider === "sociabuzz" && decision === "APPROVED") {
-        if (adminNote.length < 5) {
-          throw new Error("Masukkan referensi transaksi SociaBuzz yang sudah diverifikasi secara manual sebelum ACC.");
+        const isLegacyVerifiedSociaBuzz =
+          String(order.manual_payment_status ?? "not_started") === "not_started" &&
+          String(order.sociabuzz_status ?? "") === "verified_manually" &&
+          String(order.sociabuzz_reference ?? "").trim().length >= 5;
+        if (!isLegacyVerifiedSociaBuzz &&
+            (!["submitted", "verified"].includes(String(order.manual_payment_status ?? "")) || !String(order.receipt_path ?? "").trim())) {
+          throw new Error("Bukti pembayaran SociaBuzz belum diunggah. Periksa bukti sebelum ACC.");
         }
-        const { error: verificationError } = await supabase.from("addon_orders").update({
+        if (adminNote.length < 5) {
+          throw new Error("Masukkan ID/referensi transaksi SociaBuzz yang sudah diverifikasi secara manual sebelum ACC.");
+        }
+        const verificationUpdate: Record<string, unknown> = {
           sociabuzz_status: "verified_manually",
           sociabuzz_reference: adminNote.slice(0, 180),
-        }).eq("id", orderId).eq("status", "PENDING");
+        };
+        if (!isLegacyVerifiedSociaBuzz) {
+          verificationUpdate.manual_payment_status = "verified";
+          verificationUpdate.manual_payment_reference = adminNote.slice(0, 180);
+        }
+        const { error: verificationError } = await supabase.from("addon_orders").update(verificationUpdate)
+          .eq("id", orderId).eq("status", "PENDING");
         if (verificationError) throw new Error(`Could not save SociaBuzz verification reference: ${verificationError.message}`);
+      }
+      if (reviewProvider === "paypal" && !String(order.paypal_mode ?? "").trim() && decision === "REJECTED") {
+        const { error: manualRejectStatusError } = await supabase.from("addon_orders").update({
+          manual_payment_status: "rejected",
+        }).eq("id", orderId).eq("status", "PENDING");
+        if (manualRejectStatusError) throw new Error(`Could not mark PayPal proof as rejected: ${manualRejectStatusError.message}`);
       }
 
       if (decision === "APPROVED") {
