@@ -134,3 +134,40 @@ In the admin Client Portal → Addon Orders, the order should show **Fintar Sand
 - The webhook handler rejects `livemode: true`, even if a live webhook were accidentally pointed to this endpoint.
 - USD checkout is not converted to IDR. Use the existing manual USD flow until a verified currency conversion and pricing policy is implemented.
 - Sandbox QR/Virtual Account values are intentionally non-payable. Use Fintar's simulate-payment endpoint to test success/expiry.
+
+
+## Product access controls and Sandbox test cleanup
+
+The Admin → Addon Orders panel keeps two separate actions. They are deliberately not interchangeable:
+
+### Revoke access / Cabut akses
+
+This is the regular product-access control for an approved paid addon. It:
+
+- hides only the selected purchased addon from the member's active Library;
+- keeps the order, payment record, voucher usage, and download counters unchanged;
+- records the reason, admin actor, and timestamp in an access-event history;
+- offers **Restore access / Pulihkan akses** later without creating a new order.
+
+It is available for approved manual orders and confirmed Fintar Sandbox orders. It does not delete the order. Because revoked entitlements are excluded from active ownership, the member can check out the addon again if that is appropriate.
+
+### Clear Sandbox Test / Hapus Data Uji Sandbox
+
+This is the stronger test-reset action, available only for an approved Fintar order when `fintar_status = succeeded` and `fintar_livemode = false`. Use it when you want to clean up a successful test checkout and repeat the checkout flow. It:
+
+- removes the `PURCHASE` Library entitlement tied to that exact test order;
+- returns the voucher usage reserved by the test order;
+- reverses the addon download counter increments from that test order;
+- marks the order `CANCELLED` and retains its Fintar/payment/audit record for admins;
+- hides the cleared test order from the member-facing order history and allows checkout again.
+
+Manual orders and live payments are never eligible for **Clear Sandbox Test**. Admin Suite/legacy license orders are excluded from both ordinary addon access revocation and Sandbox product cleanup because their entitlements are account-level and require the dedicated license-management workflow.
+
+### Apply the additional access migrations
+
+If the Fintar Sandbox gateway migration was already applied in the previous installation, run these two new migrations in this order:
+
+1. `supabase/migrations/20261220_member_library_access_revocation.sql`
+2. `supabase/migrations/20261220_z_fintar_sandbox_order_reset.sql`
+
+The second migration extends the shared access-event table created by the first one. Do not run the second migration before the first. After both complete, deploy the updated `api` Edge Function and publish the updated `client.html`.

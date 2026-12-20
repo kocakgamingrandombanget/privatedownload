@@ -4868,7 +4868,7 @@
                 const orders = libRes.orders || [];
                 ordersBox.innerHTML = orders.length
                     ? orders.map(o => {
-                        const cls = o.status === "APPROVED" ? "owned" : o.status === "REJECTED" ? "rejected" : "pending";
+                        const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
                         const names = Array.isArray(o.items) ? o.items.map(i => i.title).join(", ") : "-";
                         const voucherInfo = o.voucher_code ? ` · ${t("Voucher", "Voucher")}: ${HeraStore.escapeHtml(o.voucher_code)}` : "";
                         return `
@@ -5496,9 +5496,15 @@
             const orders = res.orders || [];
             box.innerHTML = orders.length
                 ? orders.map(o => {
-                    const cls = o.status === "APPROVED" ? "owned" : o.status === "REJECTED" ? "rejected" : "pending";
+                    const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
+                    const isFintarOrder = String(o.payment_provider || "").toLowerCase() === "fintar";
+                    const fintarStatus = String(o.fintar_status || "not_started").toLowerCase();
+                    const fintarPaid = isFintarOrder && fintarStatus === "succeeded" && o.fintar_livemode === false;
+                    const sandboxCleared = !!o.fintar_sandbox_cleared_at || o.status === "CANCELLED";
                     const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
                     const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
+                    const accessRows = Array.isArray(o.member_library_access) ? o.member_library_access : [];
+                    const accessEvents = Array.isArray(o.member_library_access_events) ? o.member_library_access_events : [];
                     const items = Array.isArray(o.items) ? o.items.map(i => {
                         const sale = Number(orderCurrency === "USD" ? i.price_usd : i.price_idr) || 0;
                         const original = Number(orderCurrency === "USD" ? i.original_price_usd : i.original_price_idr) || sale;
@@ -5507,16 +5513,38 @@
                         const finalValue = Number.isFinite(finalPrice) ? finalPrice : Math.max(0, sale - voucherCut);
                         const saleLabel = original > sale ? `<s style="opacity:.55;margin-right:5px;">${money(original)}</s>` : "";
                         const voucherLabel = voucherCut > 0 ? `<span style="color:#6ee7b7;font-size:.74rem;">−${money(voucherCut)} ${t("voucher", "voucher")}</span>` : "";
-                        return `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><span>• ${HeraStore.escapeHtml(i.title || i.addon_id || "Addon")}</span><span>${saleLabel}${money(finalValue)} ${voucherLabel}</span></div>`;
+                        const addonId = String(i.addon_id || "");
+                        const access = accessRows.find(a => String(a.addon_id) === addonId && String(a.order_id || "") === String(o.id));
+                        // Keep ordinary product access controls available for manual orders
+                        // and confirmed Fintar Sandbox orders. Sandbox cleanup remains a
+                        // separate, stronger action that also releases test counters/vouchers.
+                        const canManageAccess = o.status === "APPROVED" &&
+                            (!isFintarOrder || fintarPaid) && access && access.source === "PURCHASE" &&
+                            String(access.addon_type || "").toUpperCase() === "PAID" &&
+                            access.is_suite_legacy !== true && addonId !== "heraclaus-suite";
+                        let accessControl = "";
+                        if (canManageAccess && access.revoked_at) {
+                            const reason = access.revoke_reason ? `<small style="display:block;color:#fda4af;margin-top:3px;max-width:240px;text-align:right;">${t("Reason:", "Alasan:")} ${HeraStore.escapeHtml(access.revoke_reason)}</small>` : "";
+                            accessControl = `<span style="display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px;"><span style="font-size:.7rem;color:#fda4af;">${t("ACCESS REVOKED", "AKSES DICABUT")}</span><button type="button" class="studio-btn success" style="padding:5px 8px;font-size:.72rem;" onclick="adminChangeAddonAccess('${encodeURIComponent(o.id)}','${encodeURIComponent(addonId)}','RESTORE')"><i class="fa-solid fa-rotate-left"></i> ${t("Restore access", "Pulihkan akses")}</button>${reason}</span>`;
+                        } else if (canManageAccess) {
+                            accessControl = `<button type="button" class="studio-btn danger" style="padding:5px 8px;font-size:.72rem;" onclick="adminChangeAddonAccess('${encodeURIComponent(o.id)}','${encodeURIComponent(addonId)}','REVOKE')"><i class="fa-solid fa-ban"></i> ${t("Revoke access", "Cabut akses")}</button>`;
+                        }
+                        const lastAccessEvent = accessEvents.find(event => String(event.addon_id) === addonId);
+                        const accessActionLabel = lastAccessEvent
+                            ? lastAccessEvent.action === "REVOKED" ? t("Revoked", "Dicabut")
+                                : lastAccessEvent.action === "SANDBOX_CLEARED" ? t("Sandbox test cleared", "Data uji Sandbox dibersihkan")
+                                : t("Restored", "Dipulihkan")
+                            : "";
+                        const accessHistory = lastAccessEvent
+                            ? `<small style="display:block;color:#94a3b8;font-size:.68rem;margin-top:3px;">${t("Last access action:", "Aksi akses terakhir:")} ${accessActionLabel} · ${HeraStore.escapeHtml(lastAccessEvent.reason || "")}</small>`
+                            : "";
+                        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid rgba(148,163,184,.08);"><span style="flex:1;min-width:150px;">• ${HeraStore.escapeHtml(i.title || addonId || "Addon")}${accessHistory}</span><span>${saleLabel}${money(finalValue)} ${voucherLabel}</span>${accessControl}</div>`;
                     }).join("") : "-";
                     const voucherMeta = o.voucher_code
                         ? `<div style="font-size:.76rem;color:#6ee7b7;">${t("Voucher:", "Voucher:")} ${HeraStore.escapeHtml(o.voucher_code)} · ${t("Discount", "Potongan")}: ${money(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr)}</div>`
                         : "";
-                    const isFintarOrder = String(o.payment_provider || "").toLowerCase() === "fintar";
-                    const fintarStatus = String(o.fintar_status || "not_started").toLowerCase();
-                    const fintarPaid = isFintarOrder && fintarStatus === "succeeded" && o.fintar_livemode === false;
                     const paymentMeta = isFintarOrder
-                        ? `<div style="font-size:.78rem;color:${fintarPaid ? "#6ee7b7" : "#fbbf24"};">Fintar Sandbox · ${HeraStore.escapeHtml(fintarStatus.toUpperCase())}${o.fintar_payment_request_id ? ` · ${HeraStore.escapeHtml(o.fintar_payment_request_id)}` : ""}${o.fintar_expires_at ? ` · ${t("Expires", "Kedaluwarsa")}: ${HeraStore.escapeHtml(o.fintar_expires_at)}` : ""}</div>`
+                        ? `<div style="font-size:.78rem;color:${fintarPaid ? "#6ee7b7" : "#fbbf24"};">Fintar Sandbox · ${HeraStore.escapeHtml(fintarStatus.toUpperCase())}${o.fintar_payment_request_id ? ` · ${HeraStore.escapeHtml(o.fintar_payment_request_id)}` : ""}${o.fintar_expires_at ? ` · ${t("Expires", "Kedaluwarsa")}: ${HeraStore.escapeHtml(o.fintar_expires_at)}` : ""}${sandboxCleared ? ` · ${t("TEST CLEARED", "DATA UJI DIBERSIHKAN")}` : ""}</div>`
                         : `<div style="font-size:.78rem;color:#94a3b8;">${t("Manual payment", "Pembayaran manual")}</div>`;
                     const receiptButton = !isFintarOrder && o.receipt_path
                         ? `<button class="studio-btn" onclick="viewAdminOrderReceipt('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-image"></i> ${t("View Receipt", "Lihat Bukti")}</button>`
@@ -5539,9 +5567,11 @@
                             ${paymentMeta}
                             <div style="font-size:0.82rem; color:#94a3b8;display:flex;flex-direction:column;gap:4px;">${items}</div>
                             ${voucherMeta}
+                            ${sandboxCleared ? `<div style="font-size:.76rem;color:#fda4af;">${t("Sandbox test data cleared", "Data uji Sandbox sudah dibersihkan")}${o.fintar_sandbox_cleared_at ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_cleared_at)}` : ""}${o.fintar_sandbox_clear_reason ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_clear_reason)}` : ""}</div>` : ""}
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                                 ${receiptButton}
                                 ${fintarCheckoutButton}
+                                ${isFintarOrder && fintarPaid && o.status === "APPROVED" && !sandboxCleared ? `<button class="studio-btn danger" onclick="adminClearFintarSandboxOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-broom"></i> ${t("Clear Sandbox Test", "Hapus Data Uji Sandbox")}</button>` : ""}
                                 ${o.status === "PENDING" && (!isFintarOrder || fintarPaid) ? `
                                     <button class="studio-btn success" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'APPROVED')"><i class="fa-solid fa-check"></i> ${t("Approve &amp; Add to Library", "ACC &amp; Kirim ke Library")}</button>
                                 ` : ""}
@@ -5555,6 +5585,98 @@
                 : `<div style="color:#94a3b8;">${t("No store orders yet.", "Belum ada pesanan store.")}</div>`;
         } catch (e) {
             box.innerHTML = `<div style="color:#fda4af;">${t("Failed to load orders:", "Gagal memuat pesanan:")} ${HeraStore.escapeHtml(e.message)}</div>`;
+        }
+    };
+
+    window.adminChangeAddonAccess = async function (encodedOrderId, encodedAddonId, mode) {
+        const orderId = decodeURIComponent(String(encodedOrderId || ""));
+        const addonId = decodeURIComponent(String(encodedAddonId || ""));
+        const isRestore = String(mode || "").toUpperCase() === "RESTORE";
+        if (!orderId || !addonId || (!isRestore && String(mode).toUpperCase() !== "REVOKE")) return;
+
+        const promptLabel = isRestore
+            ? t("Reason for restoring this product access:", "Alasan memulihkan akses produk ini:")
+            : t("Reason for revoking this product access:", "Alasan mencabut akses produk ini:");
+        const reason = window.prompt(promptLabel);
+        if (reason === null) return;
+        if (reason.trim().length < 5) {
+            alert(t("Please enter a reason with at least 5 characters.", "Masukkan alasan minimal 5 karakter."));
+            return;
+        }
+
+        const action = isRestore ? "admin_restore_addon_access" : "admin_revoke_addon_access";
+        const confirmText = isRestore
+            ? t("Restore this addon to the member's Library? The previous order and payment history will remain unchanged.", "Pulihkan addon ini ke Library member? Order dan riwayat pembayaran lama tetap utuh.")
+            : t("Revoke this addon from the member's Library? The order, payment proof, and payment status will remain unchanged.", "Cabut addon ini dari Library member? Order, bukti pembayaran, dan status pembayaran tetap utuh.");
+        if (!confirm(confirmText)) return;
+
+        const sess = getLegacySess();
+        if (!sess || sess.role !== "admin") {
+            alert(t("Admin session is not available. Please sign in again.", "Sesi admin tidak tersedia. Silakan login kembali."));
+            return;
+        }
+
+        try {
+            const res = await HeraStore.apiPost({
+                action,
+                adminToken: sess.adminToken,
+                orderId,
+                addonId,
+                reason: reason.trim(),
+            });
+            if (res.status !== "success") throw new Error(res.message || t("Access update failed.", "Gagal memperbarui akses."));
+            if (typeof showToast === "function") {
+                showToast(isRestore ? t("Addon access restored.", "Akses addon dipulihkan.") : t("Addon access revoked.", "Akses addon dicabut."));
+            }
+            await window.loadAdminOrders();
+        } catch (error) {
+            alert(error.message || t("Access update failed.", "Gagal memperbarui akses."));
+        }
+    };
+
+    window.adminClearFintarSandboxOrder = async function (orderId) {
+        const safeOrderId = String(orderId || "").trim();
+        if (!safeOrderId) return;
+
+        const reason = window.prompt(
+            t("Reason for clearing this Fintar Sandbox test order:", "Alasan membersihkan order uji Fintar Sandbox:"),
+            t("Sandbox test completed; reset order so the addon can be purchased again.", "Pengujian Sandbox selesai; reset order agar addon dapat dibeli ulang.")
+        );
+        if (reason === null) return;
+        if (reason.trim().length < 5) {
+            alert(t("Please enter a reason with at least 5 characters.", "Masukkan alasan minimal 5 karakter."));
+            return;
+        }
+
+        const confirmed = confirm(t(
+            "Clear this approved Fintar SANDBOX test order? Its Library entitlements will be removed, the test voucher use and download counters will be restored, and the order will be marked CANCELLED for audit. Manual/live orders are not affected. The addon can then be purchased again.",
+            "Bersihkan order uji Fintar SANDBOX yang sudah di-ACC? Akses addon pada Library akan dihapus, kuota voucher dan counter unduhan uji dikembalikan, lalu order ditandai CANCELLED untuk audit. Order manual/live tidak disentuh. Addon kemudian bisa dibeli ulang."
+        ));
+        if (!confirmed) return;
+
+        const sess = getLegacySess();
+        if (!sess || sess.role !== "admin") {
+            alert(t("Admin session is not available. Please sign in again.", "Sesi admin tidak tersedia. Silakan login kembali."));
+            return;
+        }
+
+        try {
+            const res = await HeraStore.apiPost({
+                action: "admin_clear_fintar_sandbox_order",
+                adminToken: sess.adminToken,
+                orderId: safeOrderId,
+                reason: reason.trim(),
+            });
+            if (res.status !== "success") throw new Error(res.message || t("Could not clear Sandbox test order.", "Gagal membersihkan order uji Sandbox."));
+            if (typeof showToast === "function") {
+                showToast(t("Sandbox test cleared. The addon can be purchased again.", "Data uji Sandbox dibersihkan. Addon sekarang bisa dibeli ulang."));
+            }
+            await window.loadAdminOrders();
+            if (typeof window.loadMemberStudioLibrary === "function") {
+                await window.loadMemberStudioLibrary();
+            }
+        } catch (error) {
+            alert(error.message || t("Could not clear Sandbox test order.", "Gagal membersihkan order uji Sandbox."));
         }
     };
 

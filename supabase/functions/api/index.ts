@@ -1145,11 +1145,13 @@ async function syncMemberLibrary(member: Record<string, unknown>) {
     }
   }
 
-  const { data: rows } = await supabase
+  const { data: rows, error: libraryError } = await supabase
     .from("member_library")
     .select("addon_id, source, claimed_at, order_id, addons(*)")
     .eq("member_id", memberId)
+    .is("revoked_at", null)
     .order("claimed_at", { ascending: false });
+  if (libraryError) throw new Error(`Could not load member Library: ${libraryError.message}`);
 
   const library = (rows ?? []).map((r: Record<string, unknown>) => ({
     addon_id: r.addon_id,
@@ -2493,11 +2495,13 @@ serve(async (req: Request) => {
     if (action === "get_my_library") {
       const member = await requireMemberLogin(data);
       const { library, ownedIds } = await syncMemberLibrary(member);
-      const { data: orders } = await supabase
+      const { data: orders, error: ordersError } = await supabase
         .from("addon_orders")
         .select("id, items, total_idr, total_usd, currency, payment_method, status, admin_note, created_at, reviewed_at")
         .ilike("buyer_email", String(member.email))
+        .neq("status", "CANCELLED")
         .order("created_at", { ascending: false });
+      if (ordersError) throw new Error(`Could not load member order history: ${ordersError.message}`);
 
       const pendingAddonIds = new Set<string>();
       for (const ord of orders ?? []) {
@@ -3194,7 +3198,143 @@ serve(async (req: Request) => {
         .select("*")
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
-      return jsonResponse({ status: "success", orders: orders ?? [] }, origin);
+
+      const orderRows = orders ?? [];
+      const memberIds = Array.from(new Set(
+        orderRows.map((order) => Number(order.member_id)).filter((id) => Number.isSafeInteger(id) && id > 0),
+      ));
+      let accessRows: Array<Record<string, unknown>> = [];
+      if (memberIds.length) {
+        const { data: rows, error: accessError } = await supabase
+          .from("member_library")
+          .select("member_id, addon_id, source, order_id, revoked_at, revoke_reason, addons(addon_type, is_suite_legacy)")
+          .in("member_id", memberIds);
+        if (accessError) throw new Error(`Could not load purchased addon access: ${accessError.message}`);
+        accessRows = (rows ?? []).map((row) => {
+          const addon = row.addons && typeof row.addons === "object"
+            ? row.addons as Record<string, unknown>
+            : {};
+          return {
+            member_id: row.member_id,
+            addon_id: row.addon_id,
+            source: row.source,
+            order_id: row.order_id,
+            revoked_at: row.revoked_at,
+            revoke_reason: row.revoke_reason ?? "",
+            addon_type: addon.addon_type ?? "",
+            is_suite_legacy: addon.is_suite_legacy === true,
+          };
+        });
+      }
+
+      const orderIds = orderRows.map((order) => String(order.id));
+      let accessEvents: Array<Record<string, unknown>> = [];
+      if (orderIds.length) {
+        const { data: events, error: eventError } = await supabase
+          .from("member_library_access_events")
+          .select("member_id, addon_id, order_id, action, reason, actor, created_at")
+          .in("order_id", orderIds)
+          .order("created_at", { ascending: false });
+        if (eventError) throw new Error(`Could not load addon access history: ${eventError.message}`);
+        accessEvents = (events ?? []) as Array<Record<string, unknown>>;
+      }
+
+      const enrichedOrders = orderRows.map((order) => ({
+        ...order,
+        member_library_access: accessRows.filter((row) =>
+          Number(row.member_id) === Number(order.member_id) && String(row.order_id ?? "") === String(order.id)
+        ),
+        member_library_access_events: accessEvents.filter((event) => String(event.order_id) === String(order.id)),
+      }));
+      return jsonResponse({ status: "success", orders: enrichedOrders }, origin);
+    }
+
+    if (action === "admin_revoke_addon_access" || action === "admin_restore_addon_access") {
+      await requireAdminLogin(data);
+      const orderId = String(data.orderId ?? "").trim();
+      const addonId = String(data.addonId ?? "").trim();
+      const reason = String(data.reason ?? "").trim().slice(0, 500);
+      const mode = action === "admin_revoke_addon_access" ? "REVOKE" : "RESTORE";
+
+      if (!orderId || !addonId) throw new Error("Order dan addon wajib dipilih.");
+      if (!reason) throw new Error("Alasan tindakan wajib diisi.");
+      if (reason.length < 5) throw new Error("Alasan minimal 5 karakter.");
+
+      const { data: order, error: orderError } = await supabase
+        .from("addon_orders")
+        .select("id, member_id, status, payment_provider, fintar_status, fintar_livemode, items")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (orderError || !order) throw new Error("Order tidak ditemukan.");
+      if (order.status !== "APPROVED") throw new Error("Akses hanya dapat diubah untuk order yang sudah disetujui.");
+      if (!order.member_id) throw new Error("Order ini belum terhubung ke akun member.");
+
+      if (String(order.payment_provider ?? "").toLowerCase() === "fintar") {
+        if (String(order.fintar_status ?? "").toLowerCase() !== "succeeded" || order.fintar_livemode !== false) {
+          throw new Error("Akses hanya dapat diubah untuk pembayaran Fintar Sandbox yang sudah terkonfirmasi.");
+        }
+      }
+
+      const orderItems = Array.isArray(order.items)
+        ? order.items as Array<Record<string, unknown>>
+        : [];
+      if (!orderItems.some((item) => String(item.addon_id ?? "") === addonId)) {
+        throw new Error("Addon tersebut tidak tercatat pada order yang dipilih.");
+      }
+
+      const { data: addon, error: addonError } = await supabase
+        .from("addons")
+        .select("id, addon_type, is_suite_legacy")
+        .eq("id", addonId)
+        .maybeSingle();
+      if (addonError || !addon) throw new Error("Produk addon tidak ditemukan.");
+      if (String(addon.addon_type ?? "").toUpperCase() !== "PAID") {
+        throw new Error("Fitur ini hanya berlaku untuk addon berbayar.");
+      }
+      if (addonId === "heraclaus-suite" || addon.is_suite_legacy === true) {
+        throw new Error("Admin Suite/produk legacy harus dikelola melalui pencabutan lisensi akun, bukan pencabutan addon biasa.");
+      }
+
+      const { data: changeResult, error: changeError } = await supabase.rpc("set_member_addon_access", {
+        p_member_id: Number(order.member_id),
+        p_addon_id: addonId,
+        p_order_id: orderId,
+        p_action: mode,
+        p_reason: reason,
+        p_actor: "admin",
+      });
+      if (changeError) throw new Error(changeError.message);
+
+      return jsonResponse({
+        status: "success",
+        action: mode,
+        result: changeResult ?? null,
+        message: mode === "REVOKE" ? "Akses addon berhasil dicabut." : "Akses addon berhasil dipulihkan.",
+      }, origin);
+    }
+
+    if (action === "admin_clear_fintar_sandbox_order") {
+      await requireAdminLogin(data);
+      const orderId = String(data.orderId ?? "").trim();
+      const reason = String(data.reason ?? "").trim().slice(0, 500);
+      if (!orderId) throw new Error("Order ID wajib diisi.");
+      if (reason.length < 5) throw new Error("Alasan pembersihan minimal 5 karakter.");
+
+      const { data: cleared, error: clearError } = await supabase.rpc(
+        "clear_fintar_sandbox_order",
+        {
+          p_order_id: orderId,
+          p_reason: reason,
+          p_actor: "admin",
+        },
+      );
+      if (clearError) throw new Error(clearError.message);
+
+      return jsonResponse({
+        status: "success",
+        result: cleared ?? null,
+        message: "Data order Fintar Sandbox berhasil dibersihkan. Addon sekarang dapat dibeli kembali.",
+      }, origin);
     }
 
     if (action === "admin_get_order_receipt") {
@@ -3304,8 +3444,12 @@ serve(async (req: Request) => {
               addon_id: aid,
               source: "PURCHASE",
               order_id: orderId,
+              claimed_at: new Date().toISOString(),
+              revoked_at: null,
+              revoked_by: null,
+              revoke_reason: null,
             },
-            { onConflict: "member_id,addon_id", ignoreDuplicates: true },
+            { onConflict: "member_id,addon_id", ignoreDuplicates: false },
           );
           if (libraryError) throw new Error(`Failed to add purchased addon to Library: ${libraryError.message}`);
           const { data: aRow } = await supabase
