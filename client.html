@@ -2963,6 +2963,42 @@ select,
 <p style="margin: 4px 0 0 0; font-style: italic;"><span class="lang-en">*License Key intentionally hidden for privacy</span><span class="lang-id">*Kunci Lisensi sengaja disembunyikan demi privasi</span></p>
 </div>
 </div>
+<div id="order-export-template" style="width: 500px; background: #050505; padding: 40px; font-family: 'Inter', sans-serif; color: #fff; box-sizing: border-box; position: relative;">
+<div style="position: absolute; top: 0; left: 0; width: 100%; height: 6px; background: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%);"></div>
+<div style="text-align: center; margin-bottom: 24px;">
+<h2 style="font-family: 'Outfit', sans-serif; margin: 0; color: #fff; font-size: 1.8rem;"><i class="fa-solid fa-code" style="color: #8b5cf6;"></i> Heraclaus</h2>
+<p style="margin: 5px 0 0 0; color: #a1a1aa; font-size: 0.9rem; font-weight: 500; text-transform: uppercase; letter-spacing: 2px;" id="ex-ord-subtitle">Official Order Invoice</p>
+</div>
+<div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px;">
+<table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+<tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-id">Order ID</td><td id="ex-ord-id" style="text-align: right; font-weight: 700; color: #fff; font-family: monospace;"></td></tr>
+<tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-customer">Customer</td><td id="ex-ord-gamertag" style="text-align: right; font-weight: 600; color: #fff;"></td></tr>
+<tr><td style="padding: 7px 0; color: #a1a1aa;">Email</td><td id="ex-ord-email" style="text-align: right; font-weight: 500; color: #fff;"></td></tr>
+<tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-date">Date</td><td id="ex-ord-date" style="text-align: right; font-weight: 500; color: #fff;"></td></tr>
+<tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-method">Payment Method</td><td id="ex-ord-method" style="text-align: right; font-weight: 600; color: #a5b4fc;"></td></tr>
+<tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-status">Status</td><td id="ex-ord-status" style="text-align: right; font-weight: 700;"></td></tr>
+</table>
+</div>
+<div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px 20px; margin-bottom: 18px;">
+<div id="ex-ord-lbl-items" style="font-size: 0.78rem; color: #a1a1aa; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; font-weight: 600;">Purchased Addons</div>
+<div id="ex-ord-items" style="display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; color: #e2e8f0;"></div>
+<div style="border-top: 1px dashed rgba(255,255,255,0.12); margin-top: 12px; padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem;">
+<div id="ex-ord-discount-row" style="display: none; justify-content: space-between; color: #6ee7b7;"><span id="ex-ord-discount-lbl">Voucher Discount</span><strong id="ex-ord-discount-val"></strong></div>
+<div id="ex-ord-fee-row" style="display: none; justify-content: space-between; color: #fcd34d;"><span id="ex-ord-fee-lbl">PayPal Admin Fee (12%)</span><strong id="ex-ord-fee-val"></strong></div>
+<div style="display: flex; justify-content: space-between; font-size: 1.05rem; margin-top: 4px;"><span id="ex-ord-lbl-total" style="color: #fff; font-weight: 600;">Total</span><strong id="ex-ord-total" style="color: #fcd34d; font-weight: 800;"></strong></div>
+</div>
+</div>
+<div id="ex-ord-receipt-wrap" style="display: none; text-align: center; margin-bottom: 18px;">
+<p id="ex-ord-lbl-receipt" style="color: #a1a1aa; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 10px 0;">Payment Receipt</p>
+<div style="background: #000; padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); display: inline-block; width: 100%; box-sizing: border-box;">
+<img crossorigin="anonymous" id="ex-ord-image" src="" style="width: 100%; max-height: 360px; object-fit: contain; border-radius: 6px; display: block;"/>
+</div>
+</div>
+<div style="margin-top: 22px; text-align: center; color: #71717a; font-size: 0.78rem; border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 16px;">
+<p id="ex-ord-footer1" style="margin: 0; font-weight: 500;">Generated securely via Heraclaus Studio</p>
+<p id="ex-ord-footer2" style="margin: 4px 0 0 0; font-style: italic;">*Email address partially masked for privacy</p>
+</div>
+</div>
 </div>
 <script>
         document.addEventListener('contextmenu', e => { if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) e.preventDefault(); });
@@ -4955,6 +4991,7 @@ select,
 
             if (ordersBox) {
                 const orders = libRes.orders || [];
+                window.__heraMemberOrdersCache = orders;
                 ordersBox.innerHTML = orders.length
                     ? orders.map(o => {
                         const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
@@ -4967,7 +5004,10 @@ select,
                                     <div style="font-size:0.84rem; color:#cbd5e1; margin-top:4px;">${HeraStore.escapeHtml(names)}</div>
                                     <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${new Date(o.created_at).toLocaleString(document.body.classList.contains("lang-en") ? "en-US" : "id-ID")}${voucherInfo}</div>
                                 </div>
-                                <div style="font-weight:800;color:#fcd34d;">${String(o.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</div>
+                                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                    <div style="font-weight:800;color:#fcd34d;">${String(o.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</div>
+                                    <button type="button" class="studio-btn" style="font-size:0.76rem; padding:6px 10px;" onclick="exportStoreOrderInvoice('${encodeURIComponent(String(o.id))}', 'member', this)"><i class="fa-solid fa-file-export"></i> ${t("Export Invoice", "Ekspor Invoice")}</button>
+                                </div>
                             </div>
                         `;
                     }).join("")
@@ -5805,6 +5845,7 @@ select,
                             ${o.unpaid_order_cleared_at ? `<div style="font-size:.76rem;color:#fda4af;">${t("Unpaid order cleared", "Order belum dibayar dibersihkan")} · ${HeraStore.escapeHtml(o.unpaid_order_cleared_at)} · ${HeraStore.escapeHtml(o.unpaid_order_clear_reason || "")}</div>` : ""}
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                                 <button type="button" class="studio-btn" onclick="copyAdminOrderDetails('${encodeURIComponent(String(o.id))}')"><i class="fa-regular fa-copy"></i> ${t("Copy order details", "Salin detail order")}</button>
+                                <button type="button" class="studio-btn" onclick="exportStoreOrderInvoice('${encodeURIComponent(String(o.id))}', 'admin', this)"><i class="fa-solid fa-file-export"></i> ${t("Export Invoice", "Ekspor Invoice")}</button>
                                 ${receiptButton}
                                 ${fintarCheckoutButton}
                                 ${unpaidDeleteEligible ? `<button class="studio-btn danger" onclick="adminDeleteUnpaidOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-trash-can"></i> ${t("Delete unpaid order", "Hapus order belum dibayar")}</button>` : ""}
@@ -6061,6 +6102,131 @@ select,
             window.open(res.url, "_blank");
         } else {
             alert(res.message || "Bukti tidak tersedia.");
+        }
+    };
+
+    window.exportStoreOrderInvoice = async function (encodedOrderId, scope, btnEl) {
+        const orderId = decodeURIComponent(String(encodedOrderId || ""));
+        const pool = scope === "admin"
+            ? (Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : [])
+            : (Array.isArray(window.__heraMemberOrdersCache) ? window.__heraMemberOrdersCache : []);
+        const o = pool.find(item => String(item.id) === orderId);
+        if (!o) return;
+        const sess = getLegacySess();
+        const originalHtml = btnEl ? btnEl.innerHTML : "";
+        if (btnEl) {
+            btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${t("Exporting...", "Mengekspor...")}`;
+            btnEl.disabled = true;
+        }
+        try {
+            if (typeof html2canvas !== "function") {
+                throw new Error(t("Invoice renderer is unavailable.", "Modul render invoice tidak tersedia."));
+            }
+            const isEn = document.body.classList.contains("lang-en");
+            const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+            const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
+
+            const buyerName = o.buyer_gamertag || (sess && sess.gamertag) || "-";
+            const rawEmail = String(o.buyer_email || (sess && sess.email) || "-");
+            let maskedEmail = rawEmail;
+            if (rawEmail.includes("@")) {
+                const parts = rawEmail.split("@");
+                maskedEmail = parts[0].substring(0, 3) + "***@" + parts[1];
+            }
+
+            document.getElementById("ex-ord-subtitle").textContent = isEn ? "Official Order Invoice" : "Faktur Resmi Pesanan";
+            document.getElementById("ex-ord-lbl-id").textContent = isEn ? "Order ID" : "ID Pesanan";
+            document.getElementById("ex-ord-lbl-customer").textContent = isEn ? "Customer" : "Pelanggan";
+            document.getElementById("ex-ord-lbl-date").textContent = isEn ? "Date" : "Tanggal";
+            document.getElementById("ex-ord-lbl-method").textContent = isEn ? "Payment Method" : "Metode Pembayaran";
+            document.getElementById("ex-ord-lbl-status").textContent = "Status";
+            document.getElementById("ex-ord-lbl-items").textContent = isEn ? "Purchased Addons" : "Addon yang Dibeli";
+            document.getElementById("ex-ord-lbl-total").textContent = isEn ? "Total Paid" : "Total Pembayaran";
+            document.getElementById("ex-ord-lbl-receipt").textContent = isEn ? "Payment Receipt" : "Bukti Pembayaran";
+            document.getElementById("ex-ord-footer1").textContent = isEn ? "Generated securely via Heraclaus Studio" : "Dibuat dengan aman melalui Heraclaus Studio";
+            document.getElementById("ex-ord-footer2").textContent = isEn ? "*Email address partially masked for privacy" : "*Alamat email disamarkan sebagian demi privasi";
+
+            document.getElementById("ex-ord-id").textContent = String(o.id || "-");
+            document.getElementById("ex-ord-gamertag").textContent = buyerName;
+            document.getElementById("ex-ord-email").textContent = maskedEmail;
+            document.getElementById("ex-ord-date").textContent = o.created_at
+                ? new Date(o.created_at).toLocaleString(isEn ? "en-US" : "id-ID")
+                : "-";
+            document.getElementById("ex-ord-method").textContent = String(o.payment_method || o.payment_provider || "Manual");
+
+            const stEl = document.getElementById("ex-ord-status");
+            const stUpper = String(o.status || "PENDING").toUpperCase();
+            stEl.textContent = stUpper;
+            stEl.style.color = stUpper === "APPROVED" ? "#10b981" : (stUpper === "PENDING" ? "#fcd34d" : "#f43f5e");
+
+            const itemsBox = document.getElementById("ex-ord-items");
+            const orderItems = Array.isArray(o.items) ? o.items : [];
+            itemsBox.innerHTML = orderItems.length
+                ? orderItems.map(item => {
+                    const title = HeraStore.escapeHtml(String(item.title || item.addon_id || "Addon"));
+                    const amt = Number(orderCurrency === "USD" ? (item.final_price_usd ?? item.price_usd) : (item.final_price_idr ?? item.price_idr)) || 0;
+                    return `<div style="display:flex;justify-content:space-between;gap:12px;"><span>• ${title}</span><strong style="white-space:nowrap;color:#fff;">${money(amt)}</strong></div>`;
+                }).join("")
+                : `<div style="color:#94a3b8;">-</div>`;
+
+            const discRow = document.getElementById("ex-ord-discount-row");
+            const discAmt = Number(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr) || 0;
+            if (o.voucher_code && discAmt > 0) {
+                discRow.style.display = "flex";
+                document.getElementById("ex-ord-discount-lbl").textContent = `${isEn ? "Voucher" : "Voucher"} (${o.voucher_code})`;
+                document.getElementById("ex-ord-discount-val").textContent = `-${money(discAmt)}`;
+            } else {
+                discRow.style.display = "none";
+            }
+
+            const feeRow = document.getElementById("ex-ord-fee-row");
+            const ppFee = orderCurrency === "USD" && o.buyer_meta ? Number(o.buyer_meta.paypalFeeUsd || 0) : 0;
+            if (ppFee > 0) {
+                feeRow.style.display = "flex";
+                document.getElementById("ex-ord-fee-lbl").textContent = isEn ? "PayPal Admin Fee (12%)" : "Biaya Admin PayPal (12%)";
+                document.getElementById("ex-ord-fee-val").textContent = `+${HeraStore.formatUsd(ppFee)}`;
+            } else {
+                feeRow.style.display = "none";
+            }
+
+            document.getElementById("ex-ord-total").textContent = money(orderCurrency === "USD" ? o.total_usd : o.total_idr);
+
+            const receiptWrap = document.getElementById("ex-ord-receipt-wrap");
+            const imgEl = document.getElementById("ex-ord-image");
+            receiptWrap.style.display = "none";
+            imgEl.removeAttribute("src");
+
+            if (scope === "admin" && o.receipt_path && String(o.payment_provider || "").toLowerCase() !== "fintar" && sess && sess.adminToken) {
+                try {
+                    const rRes = await HeraStore.apiPost({ action: "admin_get_order_receipt", adminToken: sess.adminToken, orderId: o.id });
+                    if (rRes && rRes.status === "success" && rRes.url) {
+                        await new Promise((resolve) => {
+                            imgEl.onload = () => { receiptWrap.style.display = "block"; resolve(); };
+                            imgEl.onerror = () => { receiptWrap.style.display = "none"; resolve(); };
+                            imgEl.src = rRes.url;
+                            setTimeout(resolve, 4500);
+                        });
+                    }
+                } catch (_) {
+                    receiptWrap.style.display = "none";
+                }
+            }
+
+            const template = document.getElementById("order-export-template");
+            const canvas = await html2canvas(template, { useCORS: true, backgroundColor: "#050505", scale: 2 });
+            const link = document.createElement("a");
+            link.download = `Invoice_Heraclaus_${String(o.id || "ORDER").replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+            if (typeof showToast === "function") showToast(t("Order invoice exported!", "Invoice order berhasil diekspor!"));
+        } catch (err) {
+            if (typeof showToast === "function") showToast((err && err.message) || t("Failed to export invoice.", "Gagal mengekspor invoice."), true);
+            else alert((err && err.message) || "Failed to export invoice.");
+        } finally {
+            if (btnEl) {
+                btnEl.innerHTML = originalHtml;
+                btnEl.disabled = false;
+            }
         }
     };
 

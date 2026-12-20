@@ -1,7 +1,0 @@
-name = "heraclaus-visitor-geo"
-main = "index.js"
-compatibility_date = "2026-12-19"
-workers_dev = true
-
-[vars]
-SUPABASE_API_URL = "https://rjapsznwuyklxezfufea.supabase.co/functions/v1/api"
