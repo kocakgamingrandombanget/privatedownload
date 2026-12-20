@@ -2470,8 +2470,11 @@
             const cart = HeraStore.getCart();
             grid.innerHTML = list.map(a => {
                 const isFree = HeraStore.isFreeAddon(a);
-                const priceLabel = HeraStore.formatAddonPrice(a);
-                const pr = HeraStore.getEffectivePrice(a);
+                const pr = HeraStore.getEffectivePrice(a, HeraStore.getDisplayCurrency());
+                const displayCurrency = HeraStore.getDisplayCurrency();
+                const priceLabel = !isFree && pr.hasDiscount
+                    ? `<s style="opacity:.58;font-size:.78em;margin-right:6px;">${displayCurrency === "USD" ? HeraStore.formatUsd(pr.original) : HeraStore.formatIdr(pr.original)}</s><strong>${displayCurrency === "USD" ? HeraStore.formatUsd(pr.final) : HeraStore.formatIdr(pr.final)}</strong>`
+                    : HeraStore.formatAddonPrice(a, displayCurrency);
                 const isOwned = ownedIds.has(String(a.id));
                 const isPending = pendingIds.has(String(a.id));
                 const inCart = cart.includes(a.id);
@@ -2542,14 +2545,16 @@
             const currency = HeraStore.getDisplayCurrency();
             let total = 0;
             body.innerHTML = items.map(a => {
-                const pr = HeraStore.getEffectivePrice(a);
+                const pr = HeraStore.getEffectivePrice(a, currency);
                 const amount = HeraStore.getAddonPriceAmount(a, currency); total += amount;
                 return `
                     <div class="cart-item">
                         <img src="${HeraStore.escapeHtml(a.image_url || "")}" alt="">
                         <div class="cart-item-info">
                             <h4>${HeraStore.escapeHtml(addonText(a, "title"))}</h4>
-                            <span>${currency === "USD" ? HeraStore.formatAddonPrice(a, "USD") : (pr.hasDiscount ? `<s style="opacity:0.6;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : "") + HeraStore.formatIdr(amount)}</span>
+                            <span>${currency === "USD"
+                            ? (pr.hasDiscount ? `<s style="opacity:0.6;margin-right:4px;">${HeraStore.formatUsd(pr.original)}</s>` : "") + HeraStore.formatUsd(amount)
+                            : (pr.hasDiscount ? `<s style="opacity:0.6;margin-right:4px;">${HeraStore.formatIdr(pr.original)}</s>` : "") + HeraStore.formatIdr(amount)}</span>
                         </div>
                         <button class="btn-icon" style="width:32px;height:32px;" onclick="toggleCartItem('${HeraStore.escapeHtml(a.id)}')" aria-label="${indexT("Remove", "Hapus")}">
                             <i class="fa-solid fa-trash-can" style="color:#fda4af; font-size:0.8rem;"></i>
@@ -2557,7 +2562,7 @@
                     </div>
                 `;
             }).join("");
-            const missingDisplayPrice = currency === "USD" && items.some(a => !HeraStore.isFreeAddon(a) && Number(a.price_usd || 0) <= 0);
+            const missingDisplayPrice = items.some(a => !HeraStore.isFreeAddon(a) && HeraStore.getAddonPriceAmount(a, currency) <= 0);
             $("cartTotal").textContent = missingDisplayPrice ? indexT("USD price unavailable", "Harga USD belum tersedia") : (currency === "USD" ? HeraStore.formatUsd(total) : HeraStore.formatIdr(total));
         }
 

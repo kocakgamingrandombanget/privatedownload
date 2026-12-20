@@ -2240,6 +2240,10 @@
 <input id="adm-addon-price-usd" min="0" step="0.01" type="number" value="0"/>
 </div>
 <div class="studio-field">
+<label><span class="lang-en">Discounted Price (USD; 0 = no discount)</span><span class="lang-id">Harga Diskon USD (0 = tidak diskon)</span></label>
+<input id="adm-addon-disc-usd" min="0" step="0.01" type="number" value="0"/>
+</div>
+<div class="studio-field">
 <label><span class="lang-en">Addon Version</span><span class="lang-id">Versi Addon</span></label>
 <input id="adm-addon-version" type="text" value="v1.0"/>
 </div>
@@ -4866,12 +4870,13 @@
                     ? orders.map(o => {
                         const cls = o.status === "APPROVED" ? "owned" : o.status === "REJECTED" ? "rejected" : "pending";
                         const names = Array.isArray(o.items) ? o.items.map(i => i.title).join(", ") : "-";
+                        const voucherInfo = o.voucher_code ? ` · ${t("Voucher", "Voucher")}: ${HeraStore.escapeHtml(o.voucher_code)}` : "";
                         return `
                             <div style="background:rgba(19,28,49,0.85); border:1px solid rgba(148,163,184,0.16); border-radius:14px; padding:15px 18px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
                                 <div>
                                     <div style="font-weight:700; font-size:0.95rem;">${HeraStore.escapeHtml(o.id)} <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span></div>
                                     <div style="font-size:0.84rem; color:#cbd5e1; margin-top:4px;">${HeraStore.escapeHtml(names)}</div>
-                                    <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${new Date(o.created_at).toLocaleString(document.body.classList.contains("lang-en") ? "en-US" : "id-ID")}</div>
+                                    <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${new Date(o.created_at).toLocaleString(document.body.classList.contains("lang-en") ? "en-US" : "id-ID")}${voucherInfo}</div>
                                 </div>
                                 <div style="font-weight:800;color:#fcd34d;">${String(o.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</div>
                             </div>
@@ -5204,6 +5209,7 @@
         document.getElementById("adm-addon-price-idr").value = a.price_idr || 0;
         document.getElementById("adm-addon-disc-idr").value = a.discount_price_idr || 0;
         document.getElementById("adm-addon-price-usd").value = a.price_usd || 0;
+        document.getElementById("adm-addon-disc-usd").value = a.discount_price_usd || 0;
         document.getElementById("adm-addon-version").value = a.version || "v1.0";
         document.getElementById("adm-addon-mc").value = a.mc_version || "1.21+";
         document.getElementById("adm-addon-img").value = a.image_url || "";
@@ -5284,6 +5290,7 @@
                     price_idr: Number(document.getElementById("adm-addon-price-idr").value || 0),
                     discount_price_idr: Number(document.getElementById("adm-addon-disc-idr").value || 0),
                     price_usd: Number(document.getElementById("adm-addon-price-usd").value || 0),
+                    discount_price_usd: Number(document.getElementById("adm-addon-disc-usd").value || 0),
                     version: document.getElementById("adm-addon-version").value.trim(),
                     mc_version: document.getElementById("adm-addon-mc").value.trim(),
                     image_url: document.getElementById("adm-addon-img").value.trim(),
@@ -5490,7 +5497,21 @@
             box.innerHTML = orders.length
                 ? orders.map(o => {
                     const cls = o.status === "APPROVED" ? "owned" : o.status === "REJECTED" ? "rejected" : "pending";
-                    const items = Array.isArray(o.items) ? o.items.map(i => `• ${i.title}`).join("<br>") : "-";
+                    const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+                    const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
+                    const items = Array.isArray(o.items) ? o.items.map(i => {
+                        const sale = Number(orderCurrency === "USD" ? i.price_usd : i.price_idr) || 0;
+                        const original = Number(orderCurrency === "USD" ? i.original_price_usd : i.original_price_idr) || sale;
+                        const voucherCut = Number(orderCurrency === "USD" ? i.voucher_discount_usd : i.voucher_discount_idr) || 0;
+                        const finalPrice = Number(orderCurrency === "USD" ? i.final_price_usd : i.final_price_idr);
+                        const finalValue = Number.isFinite(finalPrice) ? finalPrice : Math.max(0, sale - voucherCut);
+                        const saleLabel = original > sale ? `<s style="opacity:.55;margin-right:5px;">${money(original)}</s>` : "";
+                        const voucherLabel = voucherCut > 0 ? `<span style="color:#6ee7b7;font-size:.74rem;">−${money(voucherCut)} ${t("voucher", "voucher")}</span>` : "";
+                        return `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><span>• ${HeraStore.escapeHtml(i.title || i.addon_id || "Addon")}</span><span>${saleLabel}${money(finalValue)} ${voucherLabel}</span></div>`;
+                    }).join("") : "-";
+                    const voucherMeta = o.voucher_code
+                        ? `<div style="font-size:.76rem;color:#6ee7b7;">${t("Voucher:", "Voucher:")} ${HeraStore.escapeHtml(o.voucher_code)} · ${t("Discount", "Potongan")}: ${money(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr)}</div>`
+                        : "";
                     return `
                         <div style="background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px;">
                             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
@@ -5498,12 +5519,13 @@
                                     <strong>${HeraStore.escapeHtml(o.id)}</strong>
                                     <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span>
                                 </div>
-                                <strong style="color:#fcd34d;">${String(o.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</strong>
+                                <strong style="color:#fcd34d;">${orderCurrency === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</strong>
                             </div>
                             <div style="font-size:0.84rem; color:#cbd5e1;">
                                 <b>${t("Buyer:", "Pembeli:")}</b> ${HeraStore.escapeHtml(o.buyer_gamertag)} (${HeraStore.escapeHtml(o.buyer_email)}) · ${HeraStore.escapeHtml(o.payment_method || "Manual")}
                             </div>
-                            <div style="font-size:0.82rem; color:#94a3b8;">${items}</div>
+                            <div style="font-size:0.82rem; color:#94a3b8;display:flex;flex-direction:column;gap:4px;">${items}</div>
+                            ${voucherMeta}
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                                 <button class="studio-btn" onclick="viewAdminOrderReceipt('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-image"></i> ${t("View Receipt", "Lihat Bukti")}</button>
                                 ${o.status === "PENDING" ? `

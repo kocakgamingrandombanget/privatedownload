@@ -385,7 +385,8 @@ alter table public.visitor_logs enable row level security;
 -- Diskon Addon & Kode Voucher Promosi
 -- =============================================================================
 alter table public.addons
-    add column if not exists discount_price_idr integer not null default 0;
+    add column if not exists discount_price_idr integer not null default 0,
+    add column if not exists discount_price_usd numeric(10,2) not null default 0;
 
 alter table public.addon_orders
     add column if not exists voucher_code text default '',
@@ -483,3 +484,54 @@ END $$;
 ALTER TABLE public.vouchers ADD COLUMN IF NOT EXISTS description_en text default '';
 ALTER TABLE public.vouchers ADD COLUMN IF NOT EXISTS description_id text default '';
 ALTER TABLE public.addons ALTER COLUMN category SET DEFAULT 'Addon';
+
+
+-- Atomic addon order persistence and voucher usage accounting.
+ALTER TABLE public.addon_orders
+    ADD COLUMN IF NOT EXISTS voucher_code text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS discount_amount_idr integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS discount_amount_usd numeric(12,2) NOT NULL DEFAULT 0;
+
+CREATE OR REPLACE FUNCTION public.create_addon_order_with_voucher(p_order jsonb)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_code text := upper(btrim(coalesce(p_order->>'voucher_code', '')));
+BEGIN
+    IF jsonb_typeof(p_order) IS DISTINCT FROM 'object' THEN
+        RAISE EXCEPTION 'Invalid order payload.';
+    END IF;
+    IF v_code <> '' THEN
+        UPDATE public.vouchers
+        SET used_count = used_count + 1
+        WHERE code = v_code AND is_active = true
+          AND (expires_at IS NULL OR expires_at > statement_timestamp())
+          AND (max_uses <= 0 OR used_count < max_uses);
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Voucher is no longer valid or has reached its usage limit.';
+        END IF;
+    END IF;
+    INSERT INTO public.addon_orders (
+        id, member_id, buyer_email, buyer_gamertag, buyer_discord, buyer_meta, items,
+        total_idr, total_usd, voucher_code, discount_amount_idr, discount_amount_usd,
+        currency, payment_method, payment_provider, receipt_path, status
+    ) VALUES (
+        p_order->>'id', nullif(p_order->>'member_id', '')::bigint,
+        coalesce(p_order->>'buyer_email', ''), coalesce(p_order->>'buyer_gamertag', ''),
+        coalesce(p_order->>'buyer_discord', '-'), coalesce(p_order->'buyer_meta', '{}'::jsonb),
+        coalesce(p_order->'items', '[]'::jsonb),
+        coalesce(nullif(p_order->>'total_idr', '')::integer, 0),
+        coalesce(nullif(p_order->>'total_usd', '')::numeric(10,2), 0), v_code,
+        coalesce(nullif(p_order->>'discount_amount_idr', '')::integer, 0),
+        coalesce(nullif(p_order->>'discount_amount_usd', '')::numeric(12,2), 0),
+        CASE WHEN upper(coalesce(p_order->>'currency', 'IDR')) = 'USD' THEN 'USD' ELSE 'IDR' END,
+        coalesce(p_order->>'payment_method', 'QRIS'), coalesce(p_order->>'payment_provider', 'manual'),
+        coalesce(p_order->>'receipt_path', ''), coalesce(p_order->>'status', 'PENDING')
+    );
+END;
+$$;
+REVOKE ALL ON FUNCTION public.create_addon_order_with_voucher(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.create_addon_order_with_voucher(jsonb) TO service_role;

@@ -757,11 +757,12 @@ async function evaluateVoucher(
   const isEn = String(language || "id").toLowerCase() === "en";
   if (!code) return { valid: false, message: isEn ? "Enter a voucher code." : "Masukkan kode voucher." };
 
-  const { data: v } = await supabase
+  const { data: v, error: voucherError } = await supabase
     .from("vouchers")
     .select("*")
     .eq("code", code)
     .maybeSingle();
+  if (voucherError) throw new Error(`Voucher lookup failed: ${voucherError.message}`);
 
   if (!v || !v.is_active) {
     return { valid: false, message: isEn ? "Voucher code was not found or is inactive." : "Kode voucher tidak ditemukan atau sudah tidak aktif." };
@@ -773,32 +774,56 @@ async function evaluateVoucher(
     return { valid: false, message: isEn ? "This voucher has reached its usage limit." : "Kuota penggunaan voucher sudah habis." };
   }
 
-  // Legacy vouchers are read using their old currency/value until the dual-currency migration is applied.
+  // Legacy columns remain supported for older voucher records.
   const legacyCurrency = String(v.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
-  const idrValue = Number(v.discount_value_idr ?? (legacyCurrency === "IDR" ? v.discount_value : 0) ?? 0);
-  const usdValue = Number(v.discount_value_usd ?? (legacyCurrency === "USD" ? v.discount_value : 0) ?? 0);
-  const minIdr = Number(v.min_purchase_idr ?? (legacyCurrency === "IDR" ? v.min_purchase_value : 0) ?? 0);
-  const minUsd = Number(v.min_purchase_usd ?? (legacyCurrency === "USD" ? v.min_purchase_value : 0) ?? 0);
-  const totalIdrSafe = Math.max(0, Number(subtotalIdr || 0));
-  const totalUsdSafe = Math.max(0, Number(subtotalUsd || 0));
+  const rawIdrValue = v.discount_value_idr;
+  const rawUsdValue = v.discount_value_usd;
+  const idrValue = rawIdrValue === null || rawIdrValue === undefined
+    ? (legacyCurrency === "IDR" ? Number(v.discount_value ?? 0) : 0)
+    : Math.max(0, Number(rawIdrValue));
+  const usdValue = rawUsdValue === null || rawUsdValue === undefined
+    ? (legacyCurrency === "USD" ? Number(v.discount_value ?? 0) : 0)
+    : Math.max(0, Number(rawUsdValue));
+  const legacyMinimum = Number(v.min_purchase_value ?? 0);
+  const minIdr = Number(v.min_purchase_idr ?? 0) > 0
+    ? Number(v.min_purchase_idr)
+    : (legacyCurrency === "IDR" ? legacyMinimum : 0);
+  const minUsd = Number(v.min_purchase_usd ?? 0) > 0
+    ? Number(v.min_purchase_usd)
+    : (legacyCurrency === "USD" ? legacyMinimum : 0);
+
+  const normalizedItems = cartItems.map((item) => ({
+    addonId: String(item.addonId ?? ""),
+    priceIdr: Number.isFinite(Number(item.priceIdr)) ? Math.max(0, Number(item.priceIdr)) : 0,
+    priceUsd: Number.isFinite(Number(item.priceUsd)) ? Math.max(0, Number(item.priceUsd)) : 0,
+  }));
   const scopeType = String(v.scope_type || "ALL").toUpperCase() === "SPECIFIC" ? "SPECIFIC" : "ALL";
-  const allowedAddonIds = Array.isArray(v.addon_ids) ? v.addon_ids.map((id: unknown) => String(id)) : [];
-  let eligibleItems = cartItems;
-  if (scopeType === "SPECIFIC") {
-    eligibleItems = cartItems.filter((item) => allowedAddonIds.includes(String(item.addonId)));
-    if (!allowedAddonIds.length || !eligibleItems.length) {
-      return { valid: false, message: isEn ? "This voucher is not valid for the selected addon(s)." : "Voucher ini tidak berlaku untuk addon yang dipilih." };
-    }
+  const allowedAddonIds = Array.isArray(v.addon_ids)
+    ? Array.from(new Set(v.addon_ids.map((id: unknown) => String(id))) )
+    : [];
+
+  if (scopeType === "SPECIFIC" && !normalizedItems.length) {
+    return { valid: false, message: isEn ? "Product details are required for this voucher." : "Data produk diperlukan untuk voucher ini." };
   }
-  // When product rows are supplied, calculate the voucher from server-side addon prices.
-  // Specific-product vouchers discount only their eligible items, never the whole cart.
-  const baseIdr = cartItems.length ? (scopeType === "SPECIFIC" ? eligibleItems : cartItems).reduce((sum, item) => sum + Math.max(0, Number(item.priceIdr || 0)), 0) : totalIdrSafe;
-  const baseUsd = cartItems.length ? (scopeType === "SPECIFIC" ? eligibleItems : cartItems).reduce((sum, item) => sum + Math.max(0, Number(item.priceUsd || 0)), 0) : totalUsdSafe;
-  const subtotalIdrSafe = Math.max(0, baseIdr);
-  const subtotalUsdSafe = Math.max(0, baseUsd);
+
+  const eligibleItems = scopeType === "SPECIFIC"
+    ? normalizedItems.filter((item) => allowedAddonIds.includes(item.addonId))
+    : normalizedItems;
+
+  if (scopeType === "SPECIFIC" && (!allowedAddonIds.length || !eligibleItems.length)) {
+    return { valid: false, message: isEn ? "This voucher is not valid for the selected addon(s)." : "Voucher ini tidak berlaku untuk addon yang dipilih." };
+  }
+
+  const subtotalFor = (key: "priceIdr" | "priceUsd", fallback: number) =>
+    normalizedItems.length
+      ? eligibleItems.reduce((sum, item) => sum + item[key], 0)
+      : Math.max(0, Number(fallback || 0));
+
+  const eligibleSubtotalIdr = subtotalFor("priceIdr", subtotalIdr);
+  const eligibleSubtotalUsd = Number(subtotalFor("priceUsd", subtotalUsd).toFixed(2));
   const selectedValue = currency === "USD" ? usdValue : idrValue;
-  const selectedMin = currency === "USD" ? minUsd : minIdr;
-  const selectedSubtotal = currency === "USD" ? subtotalUsdSafe : subtotalIdrSafe;
+  const selectedMinimum = currency === "USD" ? minUsd : minIdr;
+  const selectedSubtotal = currency === "USD" ? eligibleSubtotalUsd : eligibleSubtotalIdr;
 
   if (!Number.isFinite(selectedValue) || selectedValue <= 0) {
     return {
@@ -808,28 +833,42 @@ async function evaluateVoucher(
         : `Voucher ini belum diatur untuk checkout ${currency}.`,
     };
   }
-  if (selectedSubtotal < selectedMin) {
+  if (selectedSubtotal < selectedMinimum) {
     const minLabel = currency === "USD"
-      ? `$${selectedMin.toFixed(2)}`
-      : `Rp ${Math.round(selectedMin).toLocaleString("id-ID")}`;
+      ? `$${selectedMinimum.toFixed(2)}`
+      : `Rp ${Math.round(selectedMinimum).toLocaleString("id-ID")}`;
     return {
       valid: false,
       message: isEn
-        ? `Minimum purchase is ${minLabel} for this voucher.`
-        : `Minimal belanja ${minLabel} untuk voucher ini.`,
+        ? `Minimum eligible purchase is ${minLabel} for this voucher.`
+        : `Minimal belanja addon yang memenuhi syarat adalah ${minLabel} untuk voucher ini.`,
     };
   }
 
-  const discountFor = (subtotal: number, rawValue: number, curr: "IDR" | "USD") => {
-    if (!Number.isFinite(rawValue) || rawValue <= 0) return 0;
+  const discountFor = (
+    subtotal: number,
+    rawValue: number,
+    minimum: number,
+    curr: "IDR" | "USD",
+  ) => {
+    if (!Number.isFinite(rawValue) || rawValue <= 0 || subtotal < minimum) return 0;
     const computed = v.discount_type === "PERCENT" ? (subtotal * rawValue) / 100 : rawValue;
     return curr === "USD"
       ? Number(Math.min(subtotal, Math.max(0, computed)).toFixed(2))
       : Math.min(subtotal, Math.max(0, Math.round(computed)));
   };
-  const discountIdr = discountFor(subtotalIdrSafe, idrValue, "IDR");
-  const discountUsd = discountFor(subtotalUsdSafe, usdValue, "USD");
+
+  const discountIdr = discountFor(eligibleSubtotalIdr, idrValue, minIdr, "IDR");
+  const discountUsd = discountFor(eligibleSubtotalUsd, usdValue, minUsd, "USD");
   const selectedDiscount = currency === "USD" ? discountUsd : discountIdr;
+  if (selectedSubtotal <= 0 || selectedDiscount <= 0) {
+    return {
+      valid: false,
+      message: isEn
+        ? "This voucher does not produce a discount for the eligible addons in the selected currency."
+        : "Voucher ini tidak menghasilkan potongan untuk addon yang memenuhi syarat dalam mata uang yang dipilih.",
+    };
+  }
 
   return {
     valid: true,
@@ -845,12 +884,96 @@ async function evaluateVoucher(
     applied_currency: currency,
     discount_idr: discountIdr,
     discount_usd: discountUsd,
-    final_total_idr: Math.max(0, subtotalIdrSafe - discountIdr),
-    final_total_usd: Number(Math.max(0, subtotalUsdSafe - discountUsd).toFixed(2)),
+    eligible_subtotal_idr: eligibleSubtotalIdr,
+    eligible_subtotal_usd: eligibleSubtotalUsd,
+    final_total_idr: Math.max(0, eligibleSubtotalIdr - discountIdr),
+    final_total_usd: Number(Math.max(0, eligibleSubtotalUsd - discountUsd).toFixed(2)),
     selected_discount: selectedDiscount,
     scope_type: scopeType,
     addon_ids: scopeType === "SPECIFIC" ? allowedAddonIds : [],
+    eligible_addon_ids: eligibleItems.map((item) => item.addonId),
   };
+}
+
+type AddonOrderItem = {
+  addon_id: string;
+  title: string;
+  price_idr: number;
+  original_price_idr: number;
+  price_usd: number;
+  original_price_usd: number;
+  sale_discount_idr: number;
+  sale_discount_usd: number;
+  voucher_discount_idr: number;
+  voucher_discount_usd: number;
+  final_price_idr: number;
+  final_price_usd: number;
+  voucher_eligible: boolean;
+  is_suite_legacy: boolean;
+};
+
+/**
+ * Allocates the selected-currency voucher reduction to eligible order lines.
+ * IDR uses whole Rupiah units; USD uses cents. Any rounding remainder is
+ * distributed by the largest fractional remainder so line totals equal the
+ * order-level voucher discount exactly.
+ */
+function allocateVoucherDiscountToItems(
+  items: AddonOrderItem[],
+  eligibleAddonIds: string[],
+  discountAmount: number,
+  currency: "IDR" | "USD",
+): AddonOrderItem[] {
+  const factor = currency === "USD" ? 100 : 1;
+  const priceField = currency === "USD" ? "price_usd" : "price_idr";
+  const eligible = new Set(eligibleAddonIds.map(String));
+  const prices = items.map((item) => Math.max(0, Math.round(Number(item[priceField] ?? 0) * factor)));
+  const eligibleIndexes = items.map((item, index) => eligible.has(String(item.addon_id)) ? index : -1).filter((index) => index >= 0);
+  const eligibleTotal = eligibleIndexes.reduce((sum, index) => sum + prices[index], 0);
+  const requested = Math.max(0, Math.min(eligibleTotal, Math.round(Number(discountAmount || 0) * factor)));
+  const shares = items.map(() => 0);
+
+  if (requested > 0 && eligibleTotal > 0) {
+    const remainders: Array<{ index: number; fraction: number }> = [];
+    let allocated = 0;
+    for (const index of eligibleIndexes) {
+      const exact = requested * prices[index] / eligibleTotal;
+      const base = Math.min(prices[index], Math.floor(exact));
+      shares[index] = base;
+      allocated += base;
+      remainders.push({ index, fraction: exact - Math.floor(exact) });
+    }
+    let remaining = requested - allocated;
+    remainders.sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+    for (const entry of remainders) {
+      if (remaining <= 0) break;
+      if (shares[entry.index] < prices[entry.index]) {
+        shares[entry.index] += 1;
+        remaining -= 1;
+      }
+    }
+  }
+
+  return items.map((item, index) => {
+    const share = shares[index] / factor;
+    const originalIdr = Number(item.original_price_idr ?? item.price_idr ?? 0);
+    const originalUsd = Number(item.original_price_usd ?? item.price_usd ?? 0);
+    const saleIdr = Number(item.price_idr ?? 0);
+    const saleUsd = Number(item.price_usd ?? 0);
+    const voucherIdr = currency === "IDR" ? share : 0;
+    const voucherUsd = currency === "USD" ? share : 0;
+    const next = {
+      ...item,
+      sale_discount_idr: Math.max(0, originalIdr - saleIdr),
+      sale_discount_usd: Number(Math.max(0, originalUsd - saleUsd).toFixed(2)),
+      voucher_discount_idr: voucherIdr,
+      voucher_discount_usd: Number(voucherUsd.toFixed(2)),
+      final_price_idr: Math.max(0, saleIdr - voucherIdr),
+      final_price_usd: Number(Math.max(0, saleUsd - voucherUsd).toFixed(2)),
+      voucher_eligible: eligible.has(String(item.addon_id)),
+    } as AddonOrderItem;
+    return next;
+  });
 }
 
 async function getActiveVouchers() {
@@ -2394,36 +2517,55 @@ serve(async (req: Request) => {
         .select("*")
         .in("id", uniqueIds)
         .eq("is_active", true);
-      if (addonErr || !addonRows || !addonRows.length) {
-        throw new Error("Addon yang dipilih tidak ditemukan.");
+      if (addonErr) throw new Error(`Gagal memuat addon checkout: ${addonErr.message}`);
+      if (!addonRows || addonRows.length !== uniqueIds.length) {
+        throw new Error("Satu atau beberapa addon sudah tidak tersedia. Muat ulang katalog dan coba lagi.");
       }
 
-      // Filter out already owned if logged in
+      // Never silently remove owned items: the displayed cart and the saved order must match.
       let ownedSet = new Set<string>();
       if (member) {
         const { ownedIds } = await syncMemberLibrary(member);
         ownedSet = new Set(ownedIds);
       }
-
-      const items = addonRows
-        .filter((a) => !ownedSet.has(String(a.id)))
-        .map((a) => {
-          const origIdr = Number(a.price_idr ?? 0);
-          const discIdr = Number(a.discount_price_idr ?? 0);
-          const finalIdr = discIdr > 0 && discIdr < origIdr ? discIdr : origIdr;
-          return {
-            addon_id: a.id,
-            title: a.title,
-            price_idr: finalIdr,
-            original_price_idr: origIdr,
-            price_usd: Number(a.price_usd ?? 0),
-            is_suite_legacy: !!a.is_suite_legacy || String(a.id) === "heraclaus-suite",
-          };
-        });
-
-      if (!items.length) {
-        throw new Error("Semua addon yang dipilih sudah ada di Library kamu.");
+      const alreadyOwned = addonRows.filter((a) => ownedSet.has(String(a.id)));
+      if (alreadyOwned.length) {
+        throw new Error("Satu atau beberapa addon sudah ada di Library kamu. Hapus addon tersebut dari keranjang sebelum checkout.");
       }
+
+      let items: AddonOrderItem[] = addonRows.map((a): AddonOrderItem => {
+        if (String(a.addon_type || "").toUpperCase() !== "PAID") {
+          throw new Error(`Addon ${String(a.title || a.id)} bukan produk berbayar. Gunakan fitur klaim gratis.`);
+        }
+        const origIdr = Math.max(0, Math.round(Number(a.price_idr ?? 0)));
+        const discIdr = Math.max(0, Math.round(Number(a.discount_price_idr ?? 0)));
+        if (discIdr > 0 && (origIdr <= 0 || discIdr >= origIdr)) {
+          throw new Error(`Konfigurasi diskon IDR untuk ${String(a.title || a.id)} tidak valid.`);
+        }
+        const finalIdr = discIdr > 0 ? discIdr : origIdr;
+        const origUsd = Number(Math.max(0, Number(a.price_usd ?? 0)).toFixed(2));
+        const discUsd = Number(Math.max(0, Number(a.discount_price_usd ?? 0)).toFixed(2));
+        if (discUsd > 0 && (origUsd <= 0 || discUsd >= origUsd)) {
+          throw new Error(`Konfigurasi diskon USD untuk ${String(a.title || a.id)} tidak valid.`);
+        }
+        const finalUsd = discUsd > 0 ? discUsd : origUsd;
+        return {
+          addon_id: String(a.id),
+          title: String(a.title || a.id),
+          price_idr: finalIdr,
+          original_price_idr: origIdr,
+          price_usd: finalUsd,
+          original_price_usd: origUsd,
+          sale_discount_idr: Math.max(0, origIdr - finalIdr),
+          sale_discount_usd: Number(Math.max(0, origUsd - finalUsd).toFixed(2)),
+          voucher_discount_idr: 0,
+          voucher_discount_usd: 0,
+          final_price_idr: finalIdr,
+          final_price_usd: finalUsd,
+          voucher_eligible: false,
+          is_suite_legacy: !!a.is_suite_legacy || String(a.id) === "heraclaus-suite",
+        };
+      });
       if (currency === "USD" && items.some((item) => Number(item.price_usd || 0) <= 0)) {
         throw new Error("Satu atau beberapa addon belum memiliki harga USD. Pilih IDR atau hubungi admin.");
       }
@@ -2445,8 +2587,20 @@ serve(async (req: Request) => {
         voucherCode = String(vCheck.code);
         discountAmountIdr = currency === "IDR" ? Number(vCheck.discount_idr ?? 0) : 0;
         discountAmountUsd = currency === "USD" ? Number(vCheck.discount_usd ?? 0) : 0;
-        const currentVoucher = (await supabase.from("vouchers").select("used_count").eq("code", voucherCode).maybeSingle()).data;
-        await supabase.from("vouchers").update({ used_count: Number(currentVoucher?.used_count ?? 0) + 1 }).eq("code", voucherCode);
+        const selectedDiscount = currency === "USD" ? discountAmountUsd : discountAmountIdr;
+        const selectedSubtotal = currency === "USD" ? subtotalUsd : subtotalIdr;
+        if (selectedDiscount <= 0 || selectedDiscount > selectedSubtotal) {
+          throw new Error("Voucher tidak menghasilkan potongan yang valid untuk mata uang checkout ini.");
+        }
+        const eligibleIds = Array.isArray(vCheck.eligible_addon_ids)
+          ? vCheck.eligible_addon_ids.map((id: unknown) => String(id))
+          : items.map((item) => String(item.addon_id));
+        items = allocateVoucherDiscountToItems(
+          items,
+          eligibleIds,
+          selectedDiscount,
+          currency,
+        );
       }
       const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
       const totalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
@@ -2463,7 +2617,7 @@ serve(async (req: Request) => {
       if (uploadErr) throw new Error(`Gagal upload bukti: ${uploadErr.message}`);
 
       const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${randomHex(2).toUpperCase()}`;
-      const { error: insErr } = await supabase.from("addon_orders").insert({
+      const orderRecord = {
         id: orderId,
         member_id: memberId,
         buyer_email: buyerEmail,
@@ -2481,8 +2635,29 @@ serve(async (req: Request) => {
         payment_provider: "manual",
         receipt_path: storagePath,
         status: "PENDING",
+      };
+      const { error: insErr } = await supabase.rpc("create_addon_order_with_voucher", {
+        p_order: orderRecord,
       });
-      if (insErr) throw new Error(`Gagal menyimpan pesanan: ${insErr.message}`);
+      if (insErr) {
+        // The response can be interrupted after PostgreSQL commits. Verify before
+        // deleting the receipt so a committed order never points to a missing file.
+        const { data: persistedOrder, error: verifyError } = await supabase
+          .from("addon_orders")
+          .select("id")
+          .eq("id", orderId)
+          .maybeSingle();
+        if (!persistedOrder) {
+          if (!verifyError) {
+            const { error: cleanupError } = await supabase.storage.from(RECEIPT_BUCKET).remove([storagePath]);
+            if (cleanupError) console.warn("Could not clean up failed order receipt upload:", cleanupError.message);
+          } else {
+            console.warn("Could not verify order persistence; keeping receipt to avoid a broken order reference:", verifyError.message);
+          }
+          throw new Error(`Gagal menyimpan pesanan: ${insErr.message}`);
+        }
+        console.warn("Order was persisted despite an interrupted RPC response:", orderId);
+      }
 
       await postDiscord(DISCORD_WEBHOOK, {
         content: `🛒 **Order Addon Baru: ${orderId}**`,
@@ -2650,6 +2825,31 @@ serve(async (req: Request) => {
             .filter(Boolean);
 
       const addonType = String(raw.addon_type ?? "FREE").toUpperCase() === "PAID" ? "PAID" : "FREE";
+      const priceIdrInput = Number(raw.price_idr ?? 0);
+      const discountPriceIdrInput = Number(raw.discount_price_idr ?? 0);
+      const priceUsdRaw = Number(raw.price_usd ?? 0);
+      const discountPriceUsdRaw = Number(raw.discount_price_usd ?? 0);
+      if (![priceIdrInput, discountPriceIdrInput, priceUsdRaw, discountPriceUsdRaw].every(Number.isFinite) ||
+          priceIdrInput < 0 || discountPriceIdrInput < 0 || priceUsdRaw < 0 || discountPriceUsdRaw < 0) {
+        throw new Error("Harga IDR dan USD harus berupa angka nol atau lebih.");
+      }
+      if (!Number.isSafeInteger(Math.round(priceIdrInput)) || !Number.isSafeInteger(Math.round(discountPriceIdrInput)) ||
+          priceIdrInput > 2147483647 || discountPriceIdrInput > 2147483647 ||
+          priceUsdRaw > 99999999.99 || discountPriceUsdRaw > 99999999.99) {
+        throw new Error("Harga addon melebihi batas kolom database atau tidak valid.");
+      }
+      const priceIdr = Math.round(priceIdrInput);
+      const discountPriceIdr = Math.round(discountPriceIdrInput);
+      const priceUsdInput = Number(priceUsdRaw.toFixed(2));
+      const discountPriceUsdInput = Number(discountPriceUsdRaw.toFixed(2));
+      if (addonType === "PAID" && discountPriceIdr > 0 &&
+          (priceIdr <= 0 || discountPriceIdr >= priceIdr)) {
+        throw new Error("Harga diskon IDR harus lebih rendah dari harga normal IDR. Isi 0 jika tidak ada diskon.");
+      }
+      if (addonType === "PAID" && discountPriceUsdInput > 0 &&
+          (priceUsdInput <= 0 || discountPriceUsdInput >= priceUsdInput)) {
+        throw new Error("Harga diskon USD harus lebih rendah dari harga normal USD. Isi 0 jika tidak ada diskon.");
+      }
       const allowedCategories = new Set(["Script", "Addon", "Cosmetic", "Texture", "World", "Behavior Pack", "Resource Pack", "UI", "Tool", "Map", "Skin", "Shader", "Sound", "Template", "Other"]);
       const requestedCategory = String(raw.category ?? "Addon").trim();
       const category = allowedCategories.has(requestedCategory) ? requestedCategory : "Other";
@@ -2667,9 +2867,10 @@ serve(async (req: Request) => {
         description_id: sanitizeRichHtml(raw.description_id ?? raw.description ?? ""),
         category,
         addon_type: addonType,
-        price_idr: addonType === "PAID" ? Math.max(0, Number(raw.price_idr ?? 0)) : 0,
-        discount_price_idr: addonType === "PAID" ? Math.max(0, Number(raw.discount_price_idr ?? 0)) : 0,
-        price_usd: addonType === "PAID" ? Math.max(0, Number(raw.price_usd ?? 0)) : 0,
+        price_idr: addonType === "PAID" ? priceIdr : 0,
+        discount_price_idr: addonType === "PAID" ? discountPriceIdr : 0,
+        price_usd: addonType === "PAID" ? priceUsdInput : 0,
+        discount_price_usd: addonType === "PAID" ? discountPriceUsdInput : 0,
         version: String(raw.version ?? "v1.0").trim() || "v1.0",
         mc_version: String(raw.mc_version ?? "1.21+").trim() || "1.21+",
         image_url: await resolveAddonThumbnail(raw.thumbnail_data_url, raw.image_url, `${id}/product`, "Addon card thumbnail"),
@@ -2874,16 +3075,18 @@ serve(async (req: Request) => {
       const addonIds = Array.isArray(data.addonIds) ? Array.from(new Set(data.addonIds.map((id: unknown) => String(id).trim()).filter(Boolean))) : [];
       if (!addonIds.length) throw new Error("Pilih addon sebelum menggunakan voucher.");
       const { data: addonRows, error: addonError } = await supabase.from("addons")
-        .select("id, price_idr, discount_price_idr, price_usd, addon_type, is_active")
+        .select("id, price_idr, discount_price_idr, price_usd, discount_price_usd, addon_type, is_active")
         .in("id", addonIds).eq("is_active", true);
       if (addonError) throw new Error(addonError.message);
       const cartItems = (addonRows ?? []).map((addon) => {
         const baseIdr = Number(addon.price_idr ?? 0);
         const discountedIdr = Number(addon.discount_price_idr ?? 0);
+        const baseUsd = Number(addon.price_usd ?? 0);
+        const discountedUsd = Number(addon.discount_price_usd ?? 0);
         return {
           addonId: String(addon.id),
           priceIdr: String(addon.addon_type || "").toUpperCase() === "FREE" ? 0 : (discountedIdr > 0 && discountedIdr < baseIdr ? discountedIdr : baseIdr),
-          priceUsd: String(addon.addon_type || "").toUpperCase() === "FREE" ? 0 : Number(addon.price_usd ?? 0),
+          priceUsd: String(addon.addon_type || "").toUpperCase() === "FREE" ? 0 : (discountedUsd > 0 && discountedUsd < baseUsd ? discountedUsd : baseUsd),
         };
       });
       if (cartItems.length !== addonIds.length) throw new Error("Salah satu addon di keranjang sudah tidak tersedia.");
@@ -2918,8 +3121,14 @@ serve(async (req: Request) => {
       if (discountType === "PERCENT" && (idrRaw > 95 || usdRaw > 95)) {
         throw new Error("Diskon persentase maksimal 95% untuk setiap mata uang.");
       }
+      if (idrRaw > 9999999999.99 || usdRaw > 9999999999.99 ||
+          minIdrRaw > 2147483647 || minUsdRaw > 9999999999.99) {
+        throw new Error("Nilai voucher melebihi batas kolom database.");
+      }
       const maxUsesRaw = Number(raw.max_uses ?? 0);
-      if (!Number.isFinite(maxUsesRaw) || maxUsesRaw < 0) throw new Error("Batas penggunaan voucher tidak valid.");
+      if (!Number.isSafeInteger(maxUsesRaw) || maxUsesRaw < 0 || maxUsesRaw > 2147483647) {
+        throw new Error("Batas penggunaan voucher harus berupa bilangan bulat yang valid.");
+      }
       const idrValue = discountType === "PERCENT" ? idrRaw : Math.round(idrRaw);
       const usdValue = discountType === "PERCENT" ? usdRaw : Number(usdRaw.toFixed(2));
       const minIdr = Math.round(minIdrRaw);
@@ -2927,8 +3136,14 @@ serve(async (req: Request) => {
       const expiryDate = raw.expires_at ? new Date(String(raw.expires_at)) : null;
       if (expiryDate && !Number.isFinite(expiryDate.getTime())) throw new Error("Tanggal kedaluwarsa voucher tidak valid.");
       const expiresAt = expiryDate ? expiryDate.toISOString() : null;
-      const scopeType = String(raw.scope_type ?? "ALL").toUpperCase() === "SPECIFIC" ? "SPECIFIC" : "ALL";
-      const addonIds = Array.isArray(raw.addon_ids) ? Array.from(new Set(raw.addon_ids.map((id: unknown) => String(id).trim()).filter(Boolean))) : [];
+      const requestedScope = String(raw.scope_type ?? "ALL").toUpperCase();
+      if (requestedScope !== "ALL" && requestedScope !== "SPECIFIC") {
+        throw new Error("Jenis cakupan voucher tidak valid.");
+      }
+      const scopeType = requestedScope;
+      const addonIds = Array.isArray(raw.addon_ids)
+        ? Array.from(new Set(raw.addon_ids.map((id: unknown) => String(id).trim()).filter(Boolean)))
+        : [];
       if (scopeType === "SPECIFIC") {
         if (!addonIds.length) throw new Error("Pilih minimal satu addon untuk voucher khusus.");
         const { data: scopedAddons, error: scopedError } = await supabase.from("addons").select("id").in("id", addonIds).eq("is_active", true);

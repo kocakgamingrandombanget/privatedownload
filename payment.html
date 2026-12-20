@@ -329,7 +329,7 @@
             const idrOption = $("checkoutCurrency").querySelector('option[value="IDR"]');
             const usdOption = $("checkoutCurrency").querySelector('option[value="USD"]');
             const supportsIdr = items.every(a => Number(a.price_idr || 0) > 0);
-            const supportsUsd = items.every(a => Number(a.price_usd || 0) > 0);
+            const supportsUsd = items.every(a => HeraStore.getAddonPriceAmount(a, "USD") > 0);
             if (idrOption) idrOption.disabled = items.length > 0 && !supportsIdr;
             if (usdOption) usdOption.disabled = items.length > 0 && !supportsUsd;
             if (items.length && !supportsIdr && !supportsUsd) return false;
@@ -392,16 +392,26 @@
             }
             let subtotalIdr = 0;
             let subtotalUsd = 0;
+            const voucherEligibleIds = new Set(
+                appliedVoucher && appliedVoucher.valid && Array.isArray(appliedVoucher.eligible_addon_ids)
+                    ? appliedVoucher.eligible_addon_ids.map(String)
+                    : []
+            );
             box.innerHTML = items.map(a => {
-                const priceIdr = HeraStore.getEffectivePrice(a);
-                const priceUsd = Math.max(0, Number(a.price_usd || 0));
+                const priceIdr = HeraStore.getEffectivePrice(a, "IDR");
+                const priceUsd = HeraStore.getEffectivePrice(a, "USD");
                 subtotalIdr += priceIdr.final;
-                subtotalUsd += priceUsd;
+                subtotalUsd += priceUsd.final;
+                const voucherStatus = appliedVoucher && appliedVoucher.valid
+                    ? (voucherEligibleIds.has(String(a.id))
+                        ? `<small style="display:block;color:#6ee7b7;font-size:.72rem;margin-top:3px;">${payT("Voucher applies to this addon", "Voucher berlaku untuk addon ini")}</small>`
+                        : `<small style="display:block;color:#94a3b8;font-size:.72rem;margin-top:3px;">${payT("Not included in this voucher", "Tidak termasuk voucher ini")}</small>`)
+                    : "";
                 const priceLabel = selectedCurrency === "USD"
-                    ? HeraStore.formatUsd(priceUsd)
+                    ? HeraStore.formatUsd(priceUsd.final)
                     : HeraStore.formatIdr(priceIdr.final);
                 const originalLabel = selectedCurrency === "USD"
-                    ? ""
+                    ? (priceUsd.hasDiscount ? `<s style="opacity:0.55;font-size:0.76rem;margin-right:4px;">${HeraStore.formatUsd(priceUsd.original)}</s>` : "")
                     : (priceIdr.hasDiscount ? `<s style="opacity:0.55;font-size:0.76rem;margin-right:4px;">${HeraStore.formatIdr(priceIdr.original)}</s>` : "");
                 return `
                     <div class="sum-item">
@@ -409,6 +419,7 @@
                         <div class="info">
                             <h4>${HeraStore.escapeHtml(a.title)}</h4>
                             <span>${HeraStore.escapeHtml(a.category || "Addon")} · ${HeraStore.escapeHtml(a.version || "v1.0")}</span>
+                            ${voucherStatus}
                         </div>
                         <div class="amt">${originalLabel}${priceLabel}</div>
                         <button class="rm-btn" onclick="removeItem('${HeraStore.escapeHtml(a.id)}')" title="${payT("Remove", "Hapus")}"><i class="fa-solid fa-xmark"></i></button>
@@ -564,7 +575,7 @@
             // Filter only PAID addons that actually exist
             selectedIds = selectedIds.filter(id => {
                 const a = allAddons.find(x => x.id === id);
-                return a && a.addon_type !== "FREE" && (Number(a.price_idr) > 0 || Number(a.price_usd) > 0);
+                return a && a.addon_type !== "FREE" && (HeraStore.getAddonPriceAmount(a, "IDR") > 0 || HeraStore.getAddonPriceAmount(a, "USD") > 0);
             });
             $("checkoutCurrency").value = selectedCurrency;
             updateCheckoutCurrencyAvailability();

@@ -90,9 +90,10 @@
         return cc;
     }
 
-    function getEffectivePrice(addon) {
-        const orig = Number((addon && addon.price_idr) || 0);
-        const disc = Number((addon && addon.discount_price_idr) || 0);
+    function getEffectivePrice(addon, currency = "IDR") {
+        const isUsd = String(currency).toUpperCase() === "USD";
+        const orig = Math.max(0, Number((addon && (isUsd ? addon.price_usd : addon.price_idr)) || 0));
+        const disc = Math.max(0, Number((addon && (isUsd ? addon.discount_price_usd : addon.discount_price_idr)) || 0));
         if (disc > 0 && disc < orig) {
             const pct = Math.round(((orig - disc) / orig) * 100);
             return { final: disc, original: orig, hasDiscount: true, percent: pct };
@@ -108,18 +109,19 @@
 
     function getAddonPriceAmount(addon, currency = getDisplayCurrency()) {
         if (!addon || isFreeAddon(addon)) return 0;
-        if (String(currency).toUpperCase() === "USD") return Math.max(0, Number(addon.price_usd || 0));
-        return getEffectivePrice(addon).final;
+        return getEffectivePrice(addon, currency).final;
     }
 
     function formatAddonPrice(addon, currency = getDisplayCurrency()) {
         if (isFreeAddon(addon)) return tr("Gratis", "Free");
-        if (String(currency).toUpperCase() === "USD") {
-            const amount = Math.max(0, Number(addon && addon.price_usd || 0));
-            return amount > 0 ? formatUsd(amount) : tr("Harga USD belum tersedia", "USD price unavailable");
+        const isUsd = String(currency).toUpperCase() === "USD";
+        const price = getEffectivePrice(addon || {}, isUsd ? "USD" : "IDR");
+        if (price.final <= 0) {
+            return isUsd
+                ? tr("Harga USD belum tersedia", "USD price unavailable")
+                : tr("Harga belum tersedia", "Price unavailable");
         }
-        const price = getEffectivePrice(addon || {});
-        return price.final > 0 ? formatIdr(price.final) : tr("Harga belum tersedia", "Price unavailable");
+        return isUsd ? formatUsd(price.final) : formatIdr(price.final);
     }
 
     function escapeHtml(value) {
