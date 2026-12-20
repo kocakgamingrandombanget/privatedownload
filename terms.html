@@ -11,7 +11,28 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet"/>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet"/>
 <link href="legal.css" rel="stylesheet"/>
-<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>    <link rel="stylesheet" href="form-clipboard.css?v=20261220-1">
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>
+
+<style id="hera-native-form-copy-paste">
+/* Native browser copy/paste: no custom clipboard buttons or handlers. */
+form,
+form *,
+input:not([type="hidden"]),
+textarea,
+select,
+[contenteditable]:not([contenteditable="false"]),
+[role="textbox"]:not([aria-readonly="true"]),
+.ql-editor,
+.ProseMirror,
+.rich-text-editor,
+.rich-editor,
+.editor-content {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+}
+</style>
 </head>
 <body class="lang-id">
 <div aria-hidden="true" class="ambient"></div>
@@ -81,6 +102,5 @@
 <footer><div class="container footer-inner"><p>© 2026 Heraclaus. <span class="lang-en">Not affiliated with Mojang or Microsoft.</span><span class="lang-id">Tidak berafiliasi dengan Mojang atau Microsoft.</span></p><div class="footer-links"><a href="index.html"><span class="lang-en">Home</span><span class="lang-id">Beranda</span></a><a href="privacy.html"><span class="lang-en">Privacy Policy</span><span class="lang-id">Kebijakan Privasi</span></a><a href="terms.html"><span class="lang-en">Terms of Service</span><span class="lang-id">Ketentuan Layanan</span></a><a href="client.html"><span class="lang-en">Client Portal</span><span class="lang-id">Portal Klien</span></a></div></div></footer>
 <script>function toggleLang(){const next=document.body.classList.contains('lang-id')?'en':'id';if(window.HeraLanguage)window.HeraLanguage.set(next);else{document.body.classList.remove('lang-id','lang-en');document.body.classList.add('lang-'+next);document.documentElement.lang=next;try{localStorage.setItem('heraclaus_lang',next)}catch(_){}}}try{const saved=localStorage.getItem('heraclaus_lang');if(saved==='id'||saved==='en'){document.body.classList.remove('lang-id','lang-en');document.body.classList.add('lang-'+saved);document.documentElement.lang=saved}}catch(_){}</script>
 <script src="site-language.js?v=20261219-lang-ui-2"></script>
-    <script src="form-clipboard.js?v=20261220-1"></script>
 </body>
 </html>

@@ -1,25 +1,22 @@
-# Heraclaus Studio — Universal Form Copy & Paste
+# Heraclaus Studio — Native Form Copy & Paste
 
-## What changed
+## Behaviour
 
-- Added shared `form-clipboard.js` and `form-clipboard.css` to all 16 website HTML pages.
-- Every eligible text input, textarea, select, and rich-text editor receives compact **Copy/Salin** and **Paste/Tempel** controls.
-- Multi-field forms receive a **Copy Form/Salin Form** action that copies labelled values together.
-- Dynamic forms and fields inserted after page load are handled by a MutationObserver.
-- Rich-text editor controls copy formatted HTML plus plain text where the browser Clipboard API supports it; paste inserts clipboard text into the current editor selection.
-- The admin Store Orders cards now include **Copy order details/Salin detail order**, including order ID, buyer, currency, provider status, totals, voucher, and purchased items. This is useful before ACC and when checking payment references.
-- Native keyboard shortcuts remain available: Ctrl+C/Ctrl+V on Windows/Linux and Cmd+C/Cmd+V on macOS.
-- The page styles that previously prevented text selection now explicitly allow text selection in fields and rich-text editors.
+- No custom Copy, Paste, or Copy Form buttons are added to forms.
+- Standard browser and operating-system clipboard behaviour is used throughout the website.
+- Text fields, textareas, editable rich-text areas, and readable form content can be selected and copied normally.
+- Users can use Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A on Windows/Linux, or Cmd+C, Cmd+X, Cmd+V, Cmd+A on macOS.
+- Right-click context-menu Copy/Paste remains available where supported by the browser.
+- Form content selection is explicitly enabled even on pages whose general page styling disables text selection.
+- Existing unrelated copy features (for example, copying a server address or a license key) are preserved.
 
-## Safety and compatibility
+## Security and compatibility
 
-- Password, secret, token, API-key, file, hidden, checkbox, and radio fields do not receive individual clipboard buttons. Passwords and secrets are intentionally excluded from the Copy Form output.
-- Native browser paste remains unchanged for these excluded fields.
-- Read-only fields can be copied but their Paste button is disabled.
-- Select paste matches an existing option by its value or visible label; it does not create new options.
-- Clipboard buttons use the browser Clipboard API on HTTPS and a copy fallback when available. If browser permission blocks clipboard access, Ctrl+C/Ctrl+V can still be used normally.
-- No Supabase schema or SQL migration is required. This is a frontend-only update.
+- No clipboard-reading or clipboard-writing JavaScript is installed for forms.
+- Password, API-key, token, file-upload, and other sensitive controls keep their normal native browser behaviour; they are not automatically exposed to a custom clipboard handler.
+- Select/dropdown controls remain native controls; normal keyboard navigation and browser behaviour apply.
+- No Supabase schema, SQL migration, Edge Function deployment, or API secret change is required.
 
 ## Deployment
 
-Publish the complete project files. Ensure both `form-clipboard.js` and `form-clipboard.css` are deployed at the website root alongside the HTML pages. No Edge Function redeploy or SQL migration is required for this update.
+Publish the updated website files from this package. There are no new JavaScript or CSS assets to deploy for clipboard support.

@@ -65,7 +65,28 @@
         .cat-group { background: rgba(245, 158, 11, 0.05); border: 1px dashed rgba(245, 158, 11, 0.3); padding: 1rem; border-radius: 8px; margin-bottom: 1rem; }
     </style>
 <script src="config.js"></script>
-<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>    <link rel="stylesheet" href="form-clipboard.css?v=20261220-1">
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>
+
+<style id="hera-native-form-copy-paste">
+/* Native browser copy/paste: no custom clipboard buttons or handlers. */
+form,
+form *,
+input:not([type="hidden"]),
+textarea,
+select,
+[contenteditable]:not([contenteditable="false"]),
+[role="textbox"]:not([aria-readonly="true"]),
+.ql-editor,
+.ProseMirror,
+.rich-text-editor,
+.rich-editor,
+.editor-content {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+}
+</style>
 </head>
 <body class="lang-id">
 <button class="admin-lang-toggle" id="adminLangToggle" onclick="toggleAdminDocsLang()" type="button">ID ⇄ EN</button>
@@ -467,6 +488,5 @@
         }
     </script>
 <script src="site-language.js?v=20261219-lang-ui-2"></script>
-    <script src="form-clipboard.js?v=20261220-1"></script>
 </body>
 </html>

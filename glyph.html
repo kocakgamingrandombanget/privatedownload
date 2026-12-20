@@ -152,7 +152,28 @@
         .split-image-container a { font-size: 0.8rem; margin-top: 0.75rem; color: var(--accent-secondary); text-decoration: none; font-weight: 500; }
         .split-image-container a:hover { text-decoration: underline; }
     </style>
-<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>    <link rel="stylesheet" href="form-clipboard.css?v=20261220-1">
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>
+
+<style id="hera-native-form-copy-paste">
+/* Native browser copy/paste: no custom clipboard buttons or handlers. */
+form,
+form *,
+input:not([type="hidden"]),
+textarea,
+select,
+[contenteditable]:not([contenteditable="false"]),
+[role="textbox"]:not([aria-readonly="true"]),
+.ql-editor,
+.ProseMirror,
+.rich-text-editor,
+.rich-editor,
+.editor-content {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+}
+</style>
 </head>
 <body class="lang-id">
 <div class="ambient-bg"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
@@ -769,6 +790,5 @@
         }
     </script>
 <script src="site-language.js?v=20261219-lang-ui-2"></script>
-    <script src="form-clipboard.js?v=20261220-1"></script>
 </body>
 </html>
