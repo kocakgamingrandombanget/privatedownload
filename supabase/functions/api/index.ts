@@ -115,6 +115,10 @@ function getActiveFintarSecretKey(): string {
   return "";
 }
 
+function getFintarSecretKeyForMode(mode: "sandbox" | "live"): string {
+  return mode === "live" ? FINTAR_LIVE_SECRET_KEY : FINTAR_SANDBOX_SECRET_KEY;
+}
+
 function isActiveFintarConfigured(): boolean {
   const mode = getActiveFintarMode();
   const key = getActiveFintarSecretKey();
@@ -3899,6 +3903,125 @@ serve(async (req: Request) => {
         status: "success",
         result: cleared ?? null,
         message: "Data order Fintar Sandbox berhasil dibersihkan. Addon sekarang dapat dibeli kembali.",
+      }, origin);
+    }
+
+    if (action === "admin_delete_unpaid_addon_order") {
+      await requireAdminLogin(data);
+      const orderId = String(data.orderId ?? "").trim();
+      const reason = String(data.reason ?? "").trim().slice(0, 500);
+      if (!orderId) throw new Error("Order ID wajib diisi.");
+      if (reason.length < 5) throw new Error("Alasan penghapusan minimal 5 karakter.");
+
+      const { data: order, error: orderError } = await supabase
+        .from("addon_orders")
+        .select("id, status, currency, payment_provider, receipt_path, voucher_code, total_idr, fintar_payment_request_id, fintar_livemode, fintar_status, fintar_error")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (orderError || !order) throw new Error("Order tidak ditemukan atau sudah pernah dibersihkan.");
+      if (!["PENDING", "REJECTED"].includes(String(order.status ?? "").toUpperCase())) {
+        throw new Error("Hanya order PENDING/REJECTED yang belum dibayar yang dapat dibersihkan.");
+      }
+      if (String(order.receipt_path ?? "").trim()) {
+        throw new Error("Order sudah memiliki bukti pembayaran. Verifikasi atau tolak bukti tersebut terlebih dahulu.");
+      }
+
+      const provider = String(order.payment_provider ?? "manual").toLowerCase();
+      let fintarReconciledStatus = "";
+
+      if (provider === "fintar") {
+        if (String(order.fintar_status ?? "").toLowerCase() === "succeeded") {
+          throw new Error("Pembayaran Fintar sudah succeeded dan tidak boleh dibersihkan sebagai order belum dibayar.");
+        }
+
+        const paymentRequestId = String(order.fintar_payment_request_id ?? "").trim();
+        if (!paymentRequestId) {
+          if (String(order.fintar_status ?? "").toLowerCase() !== "create_failed") {
+            throw new Error("Order Fintar belum memiliki payment request ID dan statusnya belum dipastikan gagal dibuat.");
+          }
+          fintarReconciledStatus = "create_failed";
+        } else {
+          if (typeof order.fintar_livemode !== "boolean") {
+            throw new Error("Mode Fintar order ini tidak diketahui. Order tidak dibersihkan.");
+          }
+          const fintarMode = order.fintar_livemode ? "live" : "sandbox";
+          const fintarKey = getFintarSecretKeyForMode(fintarMode);
+          if (!fintarKey) {
+            throw new Error(`Fintar ${fintarMode} API key tidak tersedia di Supabase Secrets; status provider tidak dapat direkonsiliasi.`);
+          }
+
+          // Reconcile once on explicit admin action. Fintar's retrieve endpoint is
+          // authoritative for terminal status; no background polling is performed.
+          const providerResponse = await fetch(
+            `https://api.fintar.id/v1/transactions/${encodeURIComponent(paymentRequestId)}`,
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${fintarKey}`,
+                Accept: "application/json",
+              },
+              signal: AbortSignal.timeout(12000),
+            },
+          );
+          const providerRaw = await providerResponse.text();
+          let providerTransaction: Record<string, unknown> = {};
+          try {
+            providerTransaction = providerRaw ? JSON.parse(providerRaw) as Record<string, unknown> : {};
+          } catch {
+            throw new Error("Respons rekonsiliasi Fintar bukan JSON yang valid. Order tidak dibersihkan.");
+          }
+          if (!providerResponse.ok) {
+            throw new Error(`Fintar menolak pemeriksaan status (HTTP ${providerResponse.status}). Order tidak dibersihkan.`);
+          }
+          if (
+            String(providerTransaction.id ?? "") !== paymentRequestId ||
+            String(providerTransaction.external_id ?? "") !== orderId ||
+            String(providerTransaction.currency ?? "").toUpperCase() !== "IDR" ||
+            Number(providerTransaction.amount) !== Number(order.total_idr) ||
+            providerTransaction.livemode !== order.fintar_livemode
+          ) {
+            throw new Error("Data transaksi Fintar tidak cocok dengan order (ID, nominal, mata uang, atau mode). Order tidak dibersihkan.");
+          }
+
+          fintarReconciledStatus = String(providerTransaction.status ?? "").toLowerCase();
+          if (!["expired", "failed", "canceled"].includes(fintarReconciledStatus)) {
+            const stateMessage = fintarReconciledStatus === "succeeded"
+              ? "Fintar sudah mengonfirmasi pembayaran berhasil. Order tidak boleh dihapus."
+              : "Pembayaran Fintar masih aktif/belum final. Selesaikan atau tunggu status final sebelum membersihkan order.";
+            throw new Error(stateMessage);
+          }
+
+          // Save provider's final state conditionally. If a paid webhook wins this
+          // race, the update affects no row and cleanup is aborted.
+          const { data: reconciledOrder, error: reconcileSaveError } = await supabase
+            .from("addon_orders")
+            .update({ fintar_status: fintarReconciledStatus, fintar_error: "" })
+            .eq("id", orderId)
+            .in("status", ["PENDING", "REJECTED"])
+            .neq("fintar_status", "succeeded")
+            .select("id")
+            .maybeSingle();
+          if (reconcileSaveError || !reconciledOrder) {
+            throw new Error(reconcileSaveError?.message || "Status order berubah saat rekonsiliasi. Muat ulang order dan periksa status pembayaran.");
+          }
+        }
+      }
+
+      const { data: cleanupResult, error: cleanupError } = await supabase.rpc(
+        "clear_unpaid_addon_order",
+        {
+          p_order_id: orderId,
+          p_reason: reason,
+          p_actor: "admin",
+          p_fintar_reconciled_status: fintarReconciledStatus,
+        },
+      );
+      if (cleanupError) throw new Error(cleanupError.message);
+
+      return jsonResponse({
+        status: "success",
+        result: cleanupResult ?? null,
+        message: "Order yang belum dibayar berhasil dibersihkan. Produk kembali tersedia untuk checkout.",
       }, origin);
     }
 

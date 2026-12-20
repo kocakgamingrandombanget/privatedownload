@@ -5547,7 +5547,9 @@
         try {
             const res = await HeraStore.apiPost({ action: "admin_get_addon_orders", adminToken: sess.adminToken });
             if (res.status !== "success") return;
-            const orders = res.orders || [];
+            const orders = (res.orders || []).filter(o =>
+                !o.unpaid_order_cleared_at || String(o.fintar_status || "").toLowerCase() === "succeeded"
+            );
             box.innerHTML = orders.length
                 ? orders.map(o => {
                     const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
@@ -5566,7 +5568,7 @@
                     const sociabuzzStatus = String(o.sociabuzz_status || "not_started").toLowerCase();
                     const legacySociaBuzzVerified = isSociaBuzzOrder && manualPaymentStatus === "not_started" && sociabuzzStatus === "verified_manually" && String(o.sociabuzz_reference || "").trim().length >= 5;
                     const sociabuzzPaid = isSociaBuzzOrder && (manualProofSubmitted || legacySociaBuzzVerified);
-                    const sandboxCleared = !!o.fintar_sandbox_cleared_at || o.status === "CANCELLED";
+                    const sandboxCleared = !!o.fintar_sandbox_cleared_at;
                     const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
                     const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
                     const accessRows = Array.isArray(o.member_library_access) ? o.member_library_access : [];
@@ -5622,6 +5624,18 @@
                     const fintarCheckoutButton = isFintarOrder && o.fintar_checkout_url && !fintarPaid
                         ? `<a class="studio-btn" href="${HeraStore.escapeHtml(o.fintar_checkout_url)}" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> ${t("Open Fintar Checkout", "Buka Checkout Fintar")}</a>`
                         : "";
+                    const noPaymentProof = !String(o.receipt_path || "").trim();
+                    // For an existing Fintar payment request, let the admin trigger one
+                    // server-side GET reconciliation. The server only clears final unpaid states.
+                    const fintarCanBeReconciled = !!o.fintar_payment_request_id && fintarStatus !== "succeeded";
+                    const fintarCreationFailed = fintarStatus === "create_failed" && !o.fintar_payment_request_id;
+                    const unpaidDeleteEligible = ["PENDING", "REJECTED"].includes(String(o.status || "").toUpperCase()) && noPaymentProof && (
+                        (isFintarOrder && (fintarCanBeReconciled || fintarCreationFailed)) ||
+                        (isPayPalOrder && !paypalLegacyApiOrder && !o.paypal_order_id && paypalStatus === "NOT_STARTED" && ["not_started", "awaiting_payment", "rejected"].includes(manualPaymentStatus)) ||
+                        (isSociaBuzzOrder && !String(o.sociabuzz_reference || "").trim() && ["not_started", "awaiting_manual_verification", "rejected"].includes(sociabuzzStatus) && ["not_started", "awaiting_payment", "rejected"].includes(manualPaymentStatus)) ||
+                        (providerName === "manual" && !o.paypal_order_id && !String(o.paypal_mode || "").trim() && !["completed", "capture_pending"].includes(paypalStatus) && manualPaymentStatus !== "verified")
+                    );
+                    const lateFintarPaidAfterClear = !!o.unpaid_order_cleared_at && isFintarOrder && fintarStatus === "succeeded";
                     return `
                         <div style="background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px;">
                             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
@@ -5635,12 +5649,15 @@
                                 <b>${t("Buyer:", "Pembeli:")}</b> ${HeraStore.escapeHtml(o.buyer_gamertag)} (${HeraStore.escapeHtml(o.buyer_email)}) · ${HeraStore.escapeHtml(o.payment_method || "Manual")}
                             </div>
                             ${paymentMeta}
+                            ${lateFintarPaidAfterClear ? `<div class="msg-box msg-error" style="display:block;margin:0;">${t("ALERT: Fintar reports this payment as succeeded after the unpaid order was cleared. No Library access was granted automatically. Reconcile this payment with Fintar and the buyer.", "PERINGATAN: Fintar melaporkan pembayaran berhasil setelah order dibersihkan sebagai belum dibayar. Akses Library tidak diberikan otomatis. Rekonsiliasikan transaksi ini dengan Fintar dan pembeli.")}</div>` : ""}
                             <div style="font-size:0.82rem; color:#94a3b8;display:flex;flex-direction:column;gap:4px;">${items}</div>
                             ${voucherMeta}
                             ${sandboxCleared ? `<div style="font-size:.76rem;color:#fda4af;">${t("Sandbox test data cleared", "Data uji Sandbox sudah dibersihkan")}${o.fintar_sandbox_cleared_at ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_cleared_at)}` : ""}${o.fintar_sandbox_clear_reason ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_clear_reason)}` : ""}</div>` : ""}
+                            ${o.unpaid_order_cleared_at ? `<div style="font-size:.76rem;color:#fda4af;">${t("Unpaid order cleared", "Order belum dibayar dibersihkan")} · ${HeraStore.escapeHtml(o.unpaid_order_cleared_at)} · ${HeraStore.escapeHtml(o.unpaid_order_clear_reason || "")}</div>` : ""}
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                                 ${receiptButton}
                                 ${fintarCheckoutButton}
+                                ${unpaidDeleteEligible ? `<button class="studio-btn danger" onclick="adminDeleteUnpaidOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-trash-can"></i> ${t("Delete unpaid order", "Hapus order belum dibayar")}</button>` : ""}
                                 ${isFintarOrder && o.fintar_livemode === false && fintarPaid && o.status === "APPROVED" && !sandboxCleared ? `<button class="studio-btn danger" onclick="adminClearFintarSandboxOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-broom"></i> ${t("Clear Sandbox Test", "Hapus Data Uji Sandbox")}</button>` : ""}
                                 ${o.status === "PENDING" && (isFintarOrder ? fintarPaid : isPayPalOrder ? paypalPaid : isSociaBuzzOrder ? sociabuzzPaid : true) ? `
                                     <button class="studio-btn success" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'APPROVED', '${isPayPalOrder && !paypalLegacyApiOrder ? "paypal_manual" : providerName}')"><i class="fa-solid fa-check"></i> ${(isSociaBuzzOrder || (isPayPalOrder && !paypalLegacyApiOrder)) ? t("Verify &amp; Approve", "Verifikasi &amp; ACC") : t("Approve &amp; Add to Library", "ACC &amp; Kirim ke Library")}</button>
@@ -5701,6 +5718,54 @@
             await window.loadAdminOrders();
         } catch (error) {
             alert(error.message || t("Access update failed.", "Gagal memperbarui akses."));
+        }
+    };
+
+    window.adminDeleteUnpaidOrder = async function (orderId) {
+        const safeOrderId = String(orderId || "").trim();
+        if (!safeOrderId) return;
+
+        const reason = window.prompt(
+            t("Reason for deleting this unpaid order:", "Alasan menghapus order yang belum dibayar:"),
+            t("No payment received and no payment proof uploaded.", "Pembayaran belum diterima dan bukti pembayaran belum diunggah.")
+        );
+        if (reason === null) return;
+        if (reason.trim().length < 5) {
+            alert(t("Please enter a reason with at least 5 characters.", "Masukkan alasan minimal 5 karakter."));
+            return;
+        }
+
+        const confirmed = confirm(t(
+            "Permanently remove this unpaid order from the active order list? Any reserved voucher use will be released, no paid order or Library entitlement will be touched, and a minimal cleanup audit record will be retained. If the buyer has already paid outside the website, do not delete this order.",
+            "Hapus order yang belum dibayar ini dari daftar order aktif? Kuota voucher yang sempat dipesan akan dikembalikan, order berbayar dan akses Library tidak disentuh, serta catatan audit minimum tetap disimpan. Jika pembeli sudah membayar di luar website, jangan hapus order ini."
+        ));
+        if (!confirmed) return;
+
+        const sess = getLegacySess();
+        if (!sess || sess.role !== "admin") {
+            alert(t("Admin session is not available. Please sign in again.", "Sesi admin tidak tersedia. Silakan login kembali."));
+            return;
+        }
+
+        try {
+            const res = await HeraStore.apiPost({
+                action: "admin_delete_unpaid_addon_order",
+                adminToken: sess.adminToken,
+                orderId: safeOrderId,
+                reason: reason.trim(),
+            });
+            if (res.status !== "success") {
+                throw new Error(res.message || t("Could not delete unpaid order.", "Gagal menghapus order yang belum dibayar."));
+            }
+            if (typeof showToast === "function") {
+                showToast(t("Unpaid order removed. The product is available for checkout again.", "Order belum dibayar dihapus. Produk sekarang tersedia untuk checkout ulang."));
+            }
+            await window.loadAdminOrders();
+            if (typeof window.loadMemberStudioLibrary === "function") {
+                await window.loadMemberStudioLibrary();
+            }
+        } catch (error) {
+            alert(error.message || t("Could not delete unpaid order.", "Gagal menghapus order yang belum dibayar."));
         }
     };
 

@@ -210,3 +210,13 @@ Then deploy the updated Supabase Edge Function `api` and upload the website, inc
 ## Currency-based checkout routing (2026-12-20)
 
 For the updated checkout rules (IDR → automatic Fintar; USD → PayPal or SociaBuzz), apply `supabase/migrations/20261220_zz_checkout_currency_routing_paypal_sociabuzz.sql` after the existing Fintar and voucher/access-control migrations. Configure the PayPal and SociaBuzz Supabase Edge Function secrets and register PayPal `PAYMENT.CAPTURE.COMPLETED` webhooks at the existing `api` Edge Function URL. Follow `HERACLAUS_CHECKOUT_CURRENCY_ROUTING_SETUP.md` for the full procedure.
+
+---
+
+## Unpaid order cleanup (2026-12-20)
+
+After the manual USD payment receipt migration and checkout routing migrations are installed, run:
+
+`supabase/migrations/20261220_zzzz_unpaid_order_cleanup.sql`
+
+Then deploy `supabase/functions/api/index.ts` and publish `client.html`. See `HERACLAUS_UNPAID_ORDER_CLEANUP.md` for provider-specific cleanup behavior and safety checks.
