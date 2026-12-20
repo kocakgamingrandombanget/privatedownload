@@ -1,0 +1,1266 @@
+/*
+ * Heraclaus Studio — mobile layout refinement
+ * Shared responsive layer for all 16 pages.
+ * Intentionally limited to layout, spacing, typography and overflow handling.
+ */
+
+:root {
+    --hera-mobile-gutter: 16px;
+    --hera-mobile-radius: 14px;
+}
+
+html {
+    max-width: 100%;
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+    min-width: 0;
+}
+
+img,
+picture,
+video,
+canvas,
+svg {
+    max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+    max-width: 100%;
+}
+
+button,
+[role="button"] {
+    -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+    outline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+    html,
+    body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
+    }
+
+    body {
+        min-width: 320px;
+    }
+
+    main,
+    section,
+    article,
+    aside,
+    header,
+    footer,
+    nav,
+    form {
+        min-width: 0;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    a,
+    label,
+    button,
+    td,
+    th {
+        overflow-wrap: anywhere;
+    }
+
+    input,
+    select,
+    textarea {
+        min-width: 0;
+        font-size: 16px;
+    }
+
+    textarea {
+        max-width: 100%;
+    }
+
+    button,
+    .btn,
+    .studio-btn,
+    .sd-btn,
+    .nav-btn,
+    .hdr-btn,
+    .portal-btn,
+    .lang-toggle,
+    .filter-btn,
+    .action-button {
+        line-height: 1.3;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-align: center;
+    }
+
+    .container,
+    .sd-shell {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    pre,
+    code,
+    .code-info {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    table {
+        max-width: 100%;
+    }
+
+    .modal-overlay,
+    .modal {
+        padding: 12px;
+    }
+
+    .modal-card,
+    .modal-content,
+    .modal-card.large {
+        width: 100%;
+        max-width: min(100%, 42rem);
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+    }
+
+    #toast-container {
+        left: 12px;
+        right: 12px;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        width: auto;
+        max-width: calc(100vw - 24px);
+    }
+
+    .toast {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* 01 — Main catalog / home */
+@media (max-width: 767px) {
+    body:has(#heroCarousel) .nav-inner {
+        gap: 8px;
+    }
+
+    body:has(#heroCarousel) .brand {
+        gap: 7px;
+        font-size: .94rem;
+    }
+
+    body:has(#heroCarousel) .brand-logo {
+        flex: 0 0 auto;
+    }
+
+    body:has(#heroCarousel) .nav-actions {
+        gap: 6px;
+        flex: 0 0 auto;
+    }
+
+    body:has(#heroCarousel) .nav-actions > .btn {
+        min-height: 38px;
+        padding: 7px 9px;
+        font-size: .76rem;
+    }
+
+    body:has(#heroCarousel) .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    body:has(#heroCarousel) .hero-wrap {
+        padding-top: 18px;
+    }
+
+    body:has(#heroCarousel) .slide-content {
+        padding: 24px 17px 42px;
+    }
+
+    body:has(#heroCarousel) .slide-content h1 {
+        font-size: clamp(1.65rem, 7.2vw, 2.2rem);
+        line-height: 1.12;
+    }
+
+    body:has(#heroCarousel) .section {
+        padding-top: 2.7rem;
+        padding-bottom: 2.7rem;
+    }
+
+    body:has(#heroCarousel) .section-head {
+        gap: 8px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    body:has(#heroCarousel) .addon-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    body:has(#heroCarousel) .addon-card {
+        width: 100%;
+        gap: 12px;
+    }
+
+    body:has(#heroCarousel) .card-body {
+        padding: 14px;
+    }
+
+    body:has(#heroCarousel) .card-title {
+        font-size: .98rem;
+    }
+
+    body:has(#heroCarousel) .card-desc {
+        font-size: .82rem;
+        line-height: 1.55;
+    }
+
+    body:has(#heroCarousel) .card-btns {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    body:has(#heroCarousel) .card-btns > * {
+        flex: 1 1 125px;
+        min-width: 0;
+    }
+
+    body:has(#heroCarousel) .panel {
+        padding: 15px;
+    }
+
+    body:has(#heroCarousel) .steps-grid {
+        gap: 12px;
+    }
+
+    body:has(#heroCarousel) .step-card {
+        padding: 15px;
+    }
+
+    body:has(#heroCarousel) .modal-card {
+        padding: 0;
+    }
+
+    body:has(#heroCarousel) .modal-content {
+        padding: 16px;
+    }
+
+    body:has(#heroCarousel) .modal-actionbar {
+        gap: 8px;
+        padding: 12px 16px;
+        flex-wrap: wrap;
+    }
+
+    body:has(#heroCarousel) .modal-actionbar > * {
+        flex: 1 1 130px;
+    }
+}
+
+/* 02 — Changelog */
+@media (max-width: 767px) {
+    body:has(#changelog-container) .container {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    body:has(#changelog-container) .app-bar .container {
+        gap: 8px;
+    }
+
+    body:has(#changelog-container) .main-content {
+        padding-top: 4.9rem;
+        padding-bottom: 2rem;
+    }
+
+    body:has(#changelog-container) .changelog-filter-panel {
+        padding: 12px;
+        border-radius: 13px;
+    }
+
+    body:has(#changelog-container) .changelog-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    body:has(#changelog-container) .filter-control {
+        height: 42px;
+        padding-left: 9px;
+        padding-right: 9px;
+        font-size: .78rem;
+    }
+
+    body:has(#changelog-container) .filter-actions {
+        align-items: center;
+        gap: 8px;
+    }
+
+    body:has(#changelog-container) .list-card-header {
+        gap: 8px;
+        padding: 12px;
+    }
+
+    body:has(#changelog-container) .accordion-content-area {
+        padding: 10px 12px 14px;
+    }
+}
+
+/* 03 — Portfolio */
+@media (max-width: 767px) {
+    body:has(#portfolio-grid) .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    body:has(#portfolio-grid) .main-content {
+        padding-top: 5.6rem;
+        padding-bottom: 2.5rem;
+    }
+
+    body:has(#portfolio-grid) .filter-container {
+        justify-content: flex-start;
+        gap: 7px;
+        margin-top: 1.6rem;
+        margin-bottom: 1.6rem;
+    }
+
+    body:has(#portfolio-grid) .filter-btn {
+        padding: 8px 12px;
+        font-size: .78rem;
+    }
+
+    body:has(#portfolio-grid) .portfolio-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    body:has(#portfolio-grid) .card-img-wrap {
+        height: clamp(150px, 48vw, 205px);
+    }
+
+    body:has(#portfolio-grid) .card-content {
+        padding: 16px;
+    }
+
+    body:has(#portfolio-grid) .modal-card {
+        padding: 16px;
+        border-radius: 14px;
+    }
+
+    body:has(#portfolio-grid) .admin-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    body:has(#portfolio-grid) .admin-table {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* 04 — Server directory */
+@media (max-width: 767px) {
+    body:has(#server-grid) .sd-shell {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    body:has(#server-grid) .sd-nav-in {
+        gap: 8px;
+    }
+
+    body:has(#server-grid) .sd-nav-actions {
+        gap: 6px;
+    }
+
+    body:has(#server-grid) .sd-btn {
+        padding: 8px 10px;
+        font-size: .76rem;
+    }
+
+    body:has(#server-grid) .sd-hero {
+        padding: 34px 0 18px;
+    }
+
+    body:has(#server-grid) .sd-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+        margin-top: 17px;
+    }
+
+    body:has(#server-grid) .sd-toolbar .sd-btn {
+        grid-column: auto;
+        width: 100%;
+    }
+
+    body:has(#server-grid) .sd-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding-bottom: 38px;
+    }
+
+    body:has(#server-grid) .sd-card {
+        padding: 15px;
+        border-radius: 15px;
+    }
+
+    body:has(#server-grid) .sd-address {
+        align-items: flex-start;
+    }
+}
+
+/* 05 — Tools */
+@media (max-width: 767px) {
+    body:has(#toolsGrid) .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    body:has(#toolsGrid) .nav-inner {
+        height: 62px;
+        gap: 8px;
+    }
+
+    body:has(#toolsGrid) .nav-actions {
+        gap: 7px;
+    }
+
+    body:has(#toolsGrid) .nav-actions .btn {
+        padding: 8px 10px;
+        font-size: .77rem;
+    }
+
+    body:has(#toolsGrid) .hero {
+        padding: 38px 0 22px;
+    }
+
+    body:has(#toolsGrid) .hero h1 {
+        font-size: clamp(1.7rem, 7vw, 2.25rem);
+    }
+
+    body:has(#toolsGrid) .hero p {
+        font-size: .88rem;
+        line-height: 1.65;
+    }
+
+    body:has(#toolsGrid) .filter-bar {
+        gap: 8px;
+        padding: 11px;
+        border-radius: 13px;
+    }
+
+    body:has(#toolsGrid) .tools-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 13px;
+        padding-bottom: 34px;
+    }
+
+    body:has(#toolsGrid) .tool-card {
+        padding: 16px;
+    }
+}
+
+/* 06 — Web services */
+@media (max-width: 767px) {
+    body:has(#nego-form) .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    body:has(#nego-form) .nav-actions {
+        gap: 6px;
+    }
+
+    body:has(#nego-form) .nav-actions .nav-btn {
+        padding: 7px 9px;
+        font-size: .76rem;
+    }
+
+    body:has(#nego-form) .section-hero {
+        padding: 6rem 0 2.8rem;
+    }
+
+    body:has(#nego-form) .section {
+        padding: 2.8rem 0;
+    }
+
+    body:has(#nego-form) .section-hero h1 {
+        font-size: clamp(1.8rem, 7.4vw, 2.4rem);
+        line-height: 1.13;
+    }
+
+    body:has(#nego-form) .feature-grid,
+    body:has(#nego-form) .pricing-wrap,
+    body:has(#nego-form) .addon-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 13px;
+        margin-top: 1.6rem;
+    }
+
+    body:has(#nego-form) .feature-card,
+    body:has(#nego-form) .price-card,
+    body:has(#nego-form) .addon-card {
+        padding: 17px;
+    }
+
+    body:has(#nego-form) .action-group {
+        margin-top: 1.35rem;
+        gap: 9px;
+    }
+
+    body:has(#nego-form) .btn {
+        min-height: 46px;
+        padding: 10px 14px;
+        font-size: .84rem;
+    }
+
+    body:has(#nego-form) .faq-wrap {
+        margin-top: 1.7rem;
+    }
+}
+
+/* 07 — Checkout */
+@media (max-width: 767px) {
+    body:has(#checkoutCurrency) .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    body:has(#checkoutCurrency) .nav-inner {
+        min-height: 60px;
+        gap: 8px;
+    }
+
+    body:has(#checkoutCurrency) .brand {
+        gap: 7px;
+        font-size: .9rem;
+    }
+
+    body:has(#checkoutCurrency) .nav-inner > .btn,
+    body:has(#checkoutCurrency) .nav-inner .btn {
+        padding: 8px 10px;
+        font-size: .76rem;
+    }
+
+    body:has(#checkoutCurrency) .checkout-wrap {
+        padding: 24px 0 42px;
+    }
+
+    body:has(#checkoutCurrency) .page-head {
+        margin-bottom: 18px;
+    }
+
+    body:has(#checkoutCurrency) .page-head h1 {
+        font-size: clamp(1.45rem, 6.5vw, 1.9rem);
+        line-height: 1.2;
+    }
+
+    body:has(#checkoutCurrency) .page-head p {
+        font-size: .86rem;
+    }
+
+    body:has(#checkoutCurrency) .grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    body:has(#checkoutCurrency) .card {
+        padding: 17px;
+        border-radius: 15px;
+    }
+
+    body:has(#checkoutCurrency) .card h2 {
+        font-size: 1rem;
+        margin-bottom: 12px;
+    }
+
+    body:has(#checkoutCurrency) .row-2,
+    body:has(#checkoutCurrency) .provider-options {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+    }
+
+    body:has(#checkoutCurrency) .pay-methods {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    body:has(#checkoutCurrency) .pay-opt {
+        padding: 10px 8px;
+        font-size: .77rem;
+    }
+
+    body:has(#checkoutCurrency) .account-banner {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    body:has(#checkoutCurrency) .gateway-note {
+        padding: 11px 12px;
+        font-size: .78rem;
+    }
+}
+
+/* 08 — Member / admin dashboard */
+@media (max-width: 767px) {
+    body:has(#main-navbar) .dashboard-wrapper {
+        padding: 1rem 12px;
+    }
+
+    body:has(#main-navbar) .dashboard-wrapper.active {
+        min-width: 0;
+    }
+
+    body:has(#main-navbar) .content-body {
+        min-width: 0;
+        width: 100%;
+        padding: 14px 12px;
+    }
+
+    body:has(#main-navbar) .section-title {
+        font-size: 1.15rem;
+        line-height: 1.25;
+    }
+
+    body:has(#main-navbar) .panel-card {
+        padding: 14px;
+        border-radius: 13px;
+    }
+
+    body:has(#main-navbar) .grid-cards {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    body:has(#main-navbar) .sidebar {
+        width: min(290px, 86vw);
+        max-width: 86vw;
+        height: 100dvh;
+        padding-bottom: max(18px, env(safe-area-inset-bottom));
+    }
+
+    body:has(#main-navbar) .modal-overlay {
+        align-items: flex-end;
+        padding: 10px;
+    }
+
+    body:has(#main-navbar) .modal-card {
+        width: 100%;
+        max-width: 100%;
+        max-height: calc(100dvh - 20px);
+        border-radius: 16px 16px 12px 12px;
+        padding: 15px;
+    }
+
+    body:has(#main-navbar) .modal-header {
+        gap: 10px;
+        align-items: flex-start;
+    }
+
+    body:has(#main-navbar) .modal-body {
+        min-width: 0;
+        overflow-x: hidden;
+    }
+
+    body:has(#main-navbar) .profile-field,
+    body:has(#main-navbar) .studio-section,
+    body:has(#main-navbar) .studio-section-intro,
+    body:has(#main-navbar) .studio-form-grid,
+    body:has(#main-navbar) .bilingual-input-grid {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    body:has(#main-navbar) .studio-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    body:has(#main-navbar) .bilingual-input-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    body:has(#main-navbar) .table-wrap,
+    body:has(#main-navbar) .history-table,
+    body:has(#main-navbar) .admin-table {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body:has(#main-navbar) .table-wrap table,
+    body:has(#main-navbar) .history-table table,
+    body:has(#main-navbar) .admin-table table {
+        min-width: 560px;
+    }
+
+    body:has(#main-navbar) .account-tier-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    body:has(#main-navbar) .studio-tier-banner {
+        align-items: flex-start;
+        padding: 12px;
+    }
+
+    body:has(#main-navbar) .studio-btn,
+    body:has(#main-navbar) .btn {
+        max-width: 100%;
+        min-width: 0;
+        padding: 9px 11px;
+        font-size: .8rem;
+    }
+}
+
+/* 09 — Admin documentation manager */
+@media (max-width: 767px) {
+    body:has(#docs-tbody) .auth-wrapper {
+        padding: 4.5rem 14px 2rem;
+    }
+
+    body:has(#docs-tbody) .auth-container {
+        padding: 1.35rem 1.1rem;
+        border-radius: 14px;
+    }
+
+    body:has(#docs-tbody) .dashboard-wrapper {
+        padding: 1rem 12px;
+    }
+
+    body:has(#docs-tbody) .card {
+        padding: 1rem;
+        border-radius: 12px;
+    }
+
+    body:has(#docs-tbody) .dashboard-wrapper h1 {
+        font-size: 1.45rem;
+        line-height: 1.2;
+    }
+
+    body:has(#docs-tbody) .dashboard-wrapper div[style*="grid-template-columns"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 12px !important;
+    }
+
+    body:has(#docs-tbody) .dashboard-wrapper table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body:has(#docs-tbody) .dashboard-wrapper th,
+    body:has(#docs-tbody) .dashboard-wrapper td {
+        padding: .7rem .65rem;
+        white-space: nowrap;
+    }
+
+    body:has(#docs-tbody) .admin-lang-toggle {
+        top: 10px;
+        right: 10px;
+        padding: 7px 10px;
+        font-size: .76rem;
+    }
+}
+
+/* 10 — Documentation reader */
+@media (max-width: 820px) {
+    body:has(#docMain) .docs-header {
+        padding: 0 12px;
+        gap: 8px;
+    }
+
+    body:has(#docMain) .brand {
+        font-size: .96rem;
+        gap: 7px;
+    }
+
+    body:has(#docMain) .addon-picker {
+        max-width: 31vw;
+        padding: 7px 25px 7px 8px;
+        font-size: .75rem;
+    }
+
+    body:has(#docMain) .hdr-btn {
+        padding: 7px 9px;
+        font-size: .75rem;
+    }
+
+    body:has(#docMain) .docs-shell {
+        display: block;
+        min-height: calc(100dvh - var(--header-h));
+    }
+
+    body:has(#docMain) .doc-main {
+        width: 100%;
+        max-width: 100%;
+        padding: 24px 16px 56px;
+    }
+
+    body:has(#docMain) .sidebar {
+        width: min(310px, 88vw);
+        max-width: 88vw;
+        padding: 18px 13px 34px;
+    }
+}
+
+@media (max-width: 480px) {
+    body:has(#docMain) .docs-header {
+        gap: 6px;
+        padding: 0 9px;
+    }
+
+    body:has(#docMain) .brand span.muted,
+    body:has(#docMain) .search-kbd {
+        display: none;
+    }
+
+    body:has(#docMain) .brand {
+        font-size: .88rem;
+    }
+
+    body:has(#docMain) .addon-picker {
+        max-width: 34vw;
+        font-size: .7rem;
+    }
+
+    body:has(#docMain) .hdr-btn {
+        padding: 7px 8px;
+        font-size: .72rem;
+    }
+
+    body:has(#docMain) .doc-main {
+        padding: 19px 13px 44px;
+    }
+}
+
+/* 11 — Glyph studio */
+@media (max-width: 767px) {
+    body:has(#Merger) .nav-container {
+        gap: 8px;
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    body:has(#Merger) .nav-actions {
+        gap: 6px;
+    }
+
+    body:has(#Merger) .nav-btn {
+        padding: 7px 9px;
+        font-size: .76rem;
+    }
+
+    body:has(#Merger) .container {
+        margin-top: 5.25rem;
+        margin-bottom: 2rem;
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    body:has(#Merger) .studio-card {
+        padding: 15px;
+        border-radius: 14px;
+    }
+
+    body:has(#Merger) .studio-header {
+        margin-bottom: 1.35rem;
+    }
+
+    body:has(#Merger) .studio-header h1 {
+        font-size: clamp(1.55rem, 6.8vw, 2rem);
+    }
+
+    body:has(#Merger) .tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+        margin-bottom: 1.35rem;
+    }
+
+    body:has(#Merger) .tab-button {
+        min-width: 0;
+        padding: 10px 5px;
+        font-size: .76rem;
+        line-height: 1.25;
+    }
+
+    body:has(#Merger) .control-group {
+        margin-bottom: 1rem;
+    }
+
+    body:has(#Merger) input[type="file"] {
+        padding: 10px;
+        font-size: .82rem;
+    }
+
+    body:has(#Merger) input[type="file"]::file-selector-button {
+        margin-right: 7px;
+        padding: 7px 9px;
+        font-size: .75rem;
+    }
+
+    body:has(#Merger) .action-button {
+        padding: 12px;
+        font-size: .88rem;
+    }
+
+    body:has(#Merger) #json-result-container {
+        padding: 13px;
+        padding-top: 3.6rem;
+    }
+
+    body:has(#Merger) #copy-all-btn {
+        top: 10px;
+        right: 10px;
+    }
+
+    body:has(#Merger) .icon-entry {
+        flex-wrap: wrap;
+        gap: 9px;
+        padding: 12px;
+    }
+
+    body:has(#Merger) .copy-btn {
+        margin-left: 0;
+    }
+}
+
+/* 12 — Pixel art generator */
+@media (max-width: 767px) {
+    body:has(#previewCanvas) {
+        align-items: flex-start;
+        padding: 12px 10px 24px;
+    }
+
+    body:has(#previewCanvas) .container {
+        margin-top: 0;
+        padding: 14px;
+        border-radius: 14px;
+    }
+
+    body:has(#previewCanvas) .header-title {
+        padding-bottom: 1rem;
+        margin-bottom: .8rem;
+    }
+
+    body:has(#previewCanvas) .header-title h2 {
+        font-size: 1.22rem;
+    }
+
+    body:has(#previewCanvas) .form-grid {
+        gap: 12px 8px;
+    }
+
+    body:has(#previewCanvas) label {
+        font-size: .75rem;
+        white-space: normal;
+    }
+
+    body:has(#previewCanvas) .canvas-container {
+        height: 190px;
+        padding: 10px;
+        margin-top: 1rem;
+    }
+
+    body:has(#previewCanvas) .btn-gradient {
+        margin-top: 1rem;
+        padding: 12px;
+        font-size: .9rem;
+    }
+}
+
+/* 13 — Character / pixel array editor */
+@media (max-width: 767px) {
+    body:has(#pixelGrid) {
+        align-items: stretch;
+        padding: 12px;
+    }
+
+    body:has(#pixelGrid) .container {
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+        width: 100%;
+    }
+
+    body:has(#pixelGrid) .editor-panel,
+    body:has(#pixelGrid) .output-panel {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        padding: 15px;
+        border-radius: 13px;
+    }
+
+    body:has(#pixelGrid) .char-menu {
+        width: 100%;
+        padding: 10px;
+        gap: 5px;
+        margin-bottom: 14px;
+    }
+
+    body:has(#pixelGrid) .header-input {
+        gap: 7px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    body:has(#pixelGrid) .header-input input {
+        width: 40px;
+        height: 40px;
+        font-size: 19px;
+    }
+
+    body:has(#pixelGrid) .toolbar,
+    body:has(#pixelGrid) .btn-group {
+        gap: 7px;
+    }
+
+    body:has(#pixelGrid) .tool-btn,
+    body:has(#pixelGrid) button.action-btn {
+        padding: 10px 7px;
+        font-size: .76rem;
+    }
+
+    body:has(#pixelGrid) .output-panel h3 {
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 1rem;
+    }
+
+    body:has(#pixelGrid) textarea {
+        min-height: 250px;
+        padding: 11px;
+        font-size: .78rem;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    body:has(#pixelGrid) .copy-btn {
+        padding: 7px 9px;
+    }
+}
+
+/* 14 — Lumière sample storefront */
+@media (max-width: 767px) {
+    html:has(#product-modal) body {
+        overflow-x: clip;
+    }
+
+    html:has(#product-modal) .container {
+        width: 100%;
+        max-width: 100%;
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    html:has(#product-modal) #navbar {
+        min-height: 64px;
+    }
+
+    html:has(#product-modal) #navbar .container {
+        gap: 10px;
+    }
+
+    html:has(#product-modal) #mobile-menu {
+        padding: 10px 16px 16px;
+    }
+
+    html:has(#product-modal) #home {
+        min-height: min(720px, 88svh);
+        padding-top: 5.5rem;
+        padding-bottom: 3rem;
+    }
+
+    html:has(#product-modal) #home h1 {
+        font-size: clamp(2.2rem, 10vw, 3.25rem);
+        line-height: 1.05;
+    }
+
+    html:has(#product-modal) #about,
+    html:has(#product-modal) #products,
+    html:has(#product-modal) #reviews,
+    html:has(#product-modal) #faq,
+    html:has(#product-modal) #contact {
+        scroll-margin-top: 76px;
+    }
+
+    html:has(#product-modal) #products .product-card {
+        margin-bottom: 6px;
+    }
+
+    html:has(#product-modal) #product-modal > div {
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        margin: 12px;
+    }
+}
+
+/* 15–16 — Legal pages */
+@media (max-width: 767px) {
+    body:has(.legal-layout) .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    body:has(.legal-layout) .navbar {
+        height: 60px;
+    }
+
+    body:has(.legal-layout) .nav-inner {
+        gap: 8px;
+    }
+
+    body:has(.legal-layout) .brand {
+        font-size: 1rem;
+        gap: 7px;
+    }
+
+    body:has(.legal-layout) .nav-actions {
+        gap: 6px;
+    }
+
+    body:has(.legal-layout) .lang-toggle,
+    body:has(.legal-layout) .portal-btn {
+        padding: 8px 9px;
+        font-size: .74rem;
+    }
+
+    body:has(.legal-layout) .hero {
+        padding: 48px 0 26px;
+    }
+
+    body:has(.legal-layout) .hero h1 {
+        font-size: clamp(1.9rem, 8vw, 2.45rem);
+        line-height: 1.12;
+    }
+
+    body:has(.legal-layout) .hero p {
+        font-size: .88rem;
+        line-height: 1.65;
+    }
+
+    body:has(.legal-layout) .meta {
+        gap: 7px;
+        margin-top: 16px;
+    }
+
+    body:has(.legal-layout) .meta span {
+        font-size: .68rem;
+        padding: 5px 9px;
+    }
+
+    body:has(.legal-layout) .legal-layout {
+        gap: 12px;
+        padding-bottom: 42px;
+    }
+
+    body:has(.legal-layout) .toc {
+        padding: 12px;
+        border-radius: 12px;
+    }
+
+    body:has(.legal-layout) .toc-links {
+        gap: 14px;
+        scrollbar-width: thin;
+        overscroll-behavior-x: contain;
+    }
+
+    body:has(.legal-layout) .toc a {
+        font-size: .74rem;
+    }
+
+    body:has(.legal-layout) .legal-card {
+        border-radius: 14px;
+    }
+
+    body:has(.legal-layout) .notice {
+        margin: 13px 13px 0;
+        padding: 12px;
+    }
+
+    body:has(.legal-layout) .legal-section {
+        padding: 18px 15px;
+        scroll-margin-top: 72px;
+    }
+
+    body:has(.legal-layout) .legal-section h2 {
+        align-items: flex-start;
+        gap: 9px;
+        font-size: 1.02rem;
+        line-height: 1.3;
+    }
+
+    body:has(.legal-layout) .legal-section h2 i {
+        width: 29px;
+        height: 29px;
+        flex: 0 0 29px;
+        font-size: .76rem;
+    }
+
+    body:has(.legal-layout) .legal-section p,
+    body:has(.legal-layout) .legal-section li {
+        font-size: .82rem;
+        line-height: 1.75;
+    }
+
+    body:has(.legal-layout) .related {
+        padding: 15px;
+        gap: 8px;
+    }
+
+    body:has(.legal-layout) .related a {
+        padding: 8px 10px;
+        font-size: .73rem;
+    }
+
+    body:has(.legal-layout) .footer-inner {
+        gap: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    :root {
+        --hera-mobile-gutter: 13px;
+    }
+
+    body:has(#changelog-container) .changelog-filter-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body:has(#server-grid) .sd-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body:has(#server-grid) .sd-stat:last-child {
+        grid-column: 1 / -1;
+    }
+
+    body:has(#checkoutCurrency) .pay-methods {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body:has(#Merger) .tabs {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
