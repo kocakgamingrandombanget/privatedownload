@@ -1311,6 +1311,65 @@
     .studio-btn.primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); border-color: transparent; color: #fff; }
     .studio-btn.success { background: rgba(16,185,129,0.18); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
     .studio-btn.danger { background: rgba(244,63,94,0.15); border-color: rgba(244,63,94,0.35); color: #fda4af; }
+    .order-status-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(148,163,184,0.14);
+    }
+    .order-status-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(148,163,184,0.22);
+        background: rgba(15,23,42,0.55);
+        color: #cbd5e1;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all .15s ease;
+    }
+    .order-status-tab:hover { border-color: rgba(129,140,248,0.55); color: #fff; }
+    .order-status-tab .tab-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: rgba(148,163,184,0.18);
+        color: #e2e8f0;
+    }
+    .order-status-tab.active {
+        background: rgba(99,102,241,0.2);
+        border-color: rgba(129,140,248,0.65);
+        color: #fff;
+    }
+    .order-status-tab.status-pending.active { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.55); color: #fde68a; }
+    .order-status-tab.status-pending .tab-count { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .order-status-tab.status-approved.active { background: rgba(16,185,129,0.18); border-color: rgba(16,185,129,0.55); color: #a7f3d0; }
+    .order-status-tab.status-approved .tab-count { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .order-status-tab.status-rejected.active { background: rgba(244,63,94,0.18); border-color: rgba(244,63,94,0.55); color: #fecdd3; }
+    .order-status-tab.status-rejected .tab-count { background: rgba(244,63,94,0.2); color: #fda4af; }
+    .order-status-tab.status-cancelled.active { background: rgba(100,116,139,0.25); border-color: rgba(148,163,184,0.55); color: #f1f5f9; }
+    .order-status-group-header {
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+        margin: 8px 0 2px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
 
 
     .bilingual-input-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
@@ -2456,6 +2515,7 @@ select,
 </div>
 <button class="studio-btn" onclick="loadAdminOrders()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button>
 </div>
+<div id="adminOrdersStatusTabs" class="order-status-tabs" role="tablist" aria-label="Order status filter"></div>
 <div id="adminOrdersList" style="display:flex; flex-direction:column; gap:12px;">
 <div style="color:#94a3b8;"><span class="lang-en">Loading orders...</span><span class="lang-id">Memuat pesanan...</span></div>
 </div>
@@ -5561,20 +5621,63 @@ select,
         }
     };
 
-    window.loadAdminOrders = async function () {
-        const sess = getLegacySess();
-        if (!sess || sess.role !== "admin") return;
+    window.__heraAdminOrdersCache = [];
+    window.__heraAdminOrderFilter = "ALL";
+
+    function normalizeOrderStatusBucket(order) {
+        const st = String(order?.status || "").trim().toUpperCase();
+        if (st === "APPROVED") return "APPROVED";
+        if (st === "REJECTED") return "REJECTED";
+        if (st === "CANCELLED" || st === "CANCELED") return "CANCELLED";
+        return "PENDING";
+    }
+
+    window.setAdminOrderStatusFilter = function (status) {
+        window.__heraAdminOrderFilter = String(status || "ALL").toUpperCase();
+        if (typeof window.renderAdminOrdersList === "function") {
+            window.renderAdminOrdersList();
+        }
+    };
+
+    window.renderAdminOrdersList = function () {
         const box = document.getElementById("adminOrdersList");
+        const tabsEl = document.getElementById("adminOrdersStatusTabs");
         if (!box) return;
-        try {
-            const res = await HeraStore.apiPost({ action: "admin_get_addon_orders", adminToken: sess.adminToken });
-            if (res.status !== "success") return;
-            const orders = (res.orders || []).filter(o =>
-                !o.unpaid_order_cleared_at || String(o.fintar_status || "").toLowerCase() === "succeeded"
-            );
-            window.__heraAdminOrderCopyText = new Map();
-            box.innerHTML = orders.length
-                ? orders.map(o => {
+        const allOrders = Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : [];
+        const counts = { ALL: allOrders.length, PENDING: 0, APPROVED: 0, REJECTED: 0, CANCELLED: 0 };
+        allOrders.forEach(o => {
+            const bucket = normalizeOrderStatusBucket(o);
+            counts[bucket] = (counts[bucket] || 0) + 1;
+        });
+
+        let activeFilter = String(window.__heraAdminOrderFilter || "ALL").toUpperCase();
+        if (!["ALL", "PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(activeFilter)) {
+            activeFilter = "ALL";
+        }
+
+        if (tabsEl) {
+            const tabDefs = [
+                { key: "ALL", cls: "status-all", label: t("All", "Semua"), count: counts.ALL },
+                { key: "PENDING", cls: "status-pending", label: t("Pending", "Menunggu"), count: counts.PENDING },
+                { key: "APPROVED", cls: "status-approved", label: t("Approved", "Disetujui"), count: counts.APPROVED },
+                { key: "REJECTED", cls: "status-rejected", label: t("Rejected", "Ditolak"), count: counts.REJECTED },
+                ...(counts.CANCELLED > 0 || activeFilter === "CANCELLED"
+                    ? [{ key: "CANCELLED", cls: "status-cancelled", label: t("Cancelled", "Dibatalkan"), count: counts.CANCELLED }]
+                    : []),
+            ];
+            tabsEl.innerHTML = tabDefs.map(tab => `
+                <button type="button"
+                    role="tab"
+                    aria-selected="${activeFilter === tab.key ? "true" : "false"}"
+                    class="order-status-tab ${tab.cls}${activeFilter === tab.key ? " active" : ""}"
+                    onclick="setAdminOrderStatusFilter('${tab.key}')">
+                    <span>${tab.label}</span>
+                    <span class="tab-count">${tab.count}</span>
+                </button>
+            `).join("");
+        }
+
+        const renderOrderCard = (o) => {
                     const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
                     const providerName = String(o.payment_provider || "").toLowerCase();
                     const isFintarOrder = providerName === "fintar";
@@ -5715,12 +5818,73 @@ select,
                             </div>
                         </div>
                     `;
-                }).join("")
-                : `<div style="color:#94a3b8;">${t("No store orders yet.", "Belum ada pesanan store.")}</div>`;
+        };
+
+        window.__heraAdminOrderCopyText = new Map();
+
+        if (!allOrders.length) {
+            box.innerHTML = `<div style="color:#94a3b8;">${t("No store orders yet.", "Belum ada pesanan store.")}</div>`;
+            return;
+        }
+
+        if (activeFilter === "ALL") {
+            const groups = [
+                { key: "PENDING", label: t("Pending", "Menunggu"), badge: "pending" },
+                { key: "APPROVED", label: t("Approved", "Disetujui"), badge: "owned" },
+                { key: "REJECTED", label: t("Rejected", "Ditolak"), badge: "rejected" },
+                { key: "CANCELLED", label: t("Cancelled", "Dibatalkan"), badge: "rejected" },
+            ];
+            box.innerHTML = groups.map(group => {
+                const groupOrders = allOrders.filter(o => normalizeOrderStatusBucket(o) === group.key);
+                if (!groupOrders.length) return "";
+                return `
+                    <div class="order-status-group-header">
+                        <span class="studio-badge ${group.badge}">${group.label}</span>
+                        <span>(${groupOrders.length})</span>
+                    </div>
+                    ${groupOrders.map(renderOrderCard).join("")}
+                `;
+            }).join("");
+            return;
+        }
+
+        const filtered = allOrders.filter(o => normalizeOrderStatusBucket(o) === activeFilter);
+        if (!filtered.length) {
+            const emptyLabels = {
+                PENDING: t("No pending orders.", "Belum ada pesanan menunggu."),
+                APPROVED: t("No approved orders.", "Belum ada pesanan disetujui."),
+                REJECTED: t("No rejected orders.", "Belum ada pesanan ditolak."),
+                CANCELLED: t("No cancelled orders.", "Belum ada pesanan dibatalkan."),
+            };
+            box.innerHTML = `<div style="color:#94a3b8;padding:12px 0;">${emptyLabels[activeFilter] || t("No orders in this status.", "Tidak ada pesanan pada status ini.")}</div>`;
+            return;
+        }
+        box.innerHTML = filtered.map(renderOrderCard).join("");
+    };
+
+    window.loadAdminOrders = async function () {
+        const sess = getLegacySess();
+        if (!sess || sess.role !== "admin") return;
+        const box = document.getElementById("adminOrdersList");
+        if (!box) return;
+        try {
+            const res = await HeraStore.apiPost({ action: "admin_get_addon_orders", adminToken: sess.adminToken });
+            if (res.status !== "success") return;
+            const orders = (res.orders || []).filter(o =>
+                !o.unpaid_order_cleared_at || String(o.fintar_status || "").toLowerCase() === "succeeded"
+            );
+            window.__heraAdminOrdersCache = orders;
+            window.renderAdminOrdersList();
         } catch (e) {
             box.innerHTML = `<div style="color:#fda4af;">${t("Failed to load orders:", "Gagal memuat pesanan:")} ${HeraStore.escapeHtml(e.message)}</div>`;
         }
     };
+
+    window.addEventListener("hera:lang-changed", () => {
+        if (Array.isArray(window.__heraAdminOrdersCache) && document.getElementById("adminOrdersStatusTabs")) {
+            window.renderAdminOrdersList();
+        }
+    });
 
     window.copyAdminOrderDetails = async function (encodedOrderId) {
         let orderId = "";
