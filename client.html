@@ -5516,21 +5516,33 @@ select,
             if (addons.some(a => a.id === selected)) select.value = selected;
             const releases = releaseRes.history || [];
             window.adminAddonReleaseCache = releases;
-            listBox.innerHTML = releases.length ? releases.map(r => `
+            const isEn = document.body.classList.contains("lang-en");
+            const locale = isEn ? "en-US" : "id-ID";
+            const totalReleaseDownloads = releases.reduce((sum, r) => sum + Math.max(0, Number(r.downloads || 0)), 0);
+            const summaryHtml = releases.length ? `
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 14px;border-radius:10px;background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.22);font-size:.82rem;color:#cbd5e1;">
+                    <span><i class="fa-solid fa-layer-group" style="color:#a78bfa;margin-right:6px;"></i>${t("Published Versions", "Versi Dirilis")}: <strong style="color:#fff;">${releases.length}</strong></span>
+                    <span><i class="fa-solid fa-download" style="color:#6ee7b7;margin-right:6px;"></i>${t("Total Release Downloads", "Total Unduhan Rilis")}: <strong style="color:#6ee7b7;">${totalReleaseDownloads.toLocaleString(locale)}</strong></span>
+                </div>` : "";
+            listBox.innerHTML = releases.length ? summaryHtml + releases.map(r => {
+                const dlCount = Math.max(0, Number(r.downloads || 0));
+                return `
                 <div class="release-admin-card">
                     ${r.thumbnailUrl ? `<img src="${HeraStore.escapeHtml(r.thumbnailUrl)}" alt="${HeraStore.escapeHtml(r.versionName)}" style="width:104px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;border:1px solid var(--border-light);" loading="lazy">` : ""}
                     <div style="min-width:220px;flex:1;">
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <strong style="color:#f8fafc;">${HeraStore.escapeHtml(document.body.classList.contains("lang-en") ? r.addonTitleEn : r.addonTitleId)}</strong>
+                            <strong style="color:#f8fafc;">${HeraStore.escapeHtml(isEn ? r.addonTitleEn : r.addonTitleId)}</strong>
                             <span class="studio-badge free">${HeraStore.escapeHtml(r.versionName)}</span>
+                            <span class="studio-badge owned" title="${t("Downloads for this version", "Jumlah unduhan versi ini")}" style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-download"></i>${dlCount.toLocaleString(locale)} ${t("downloads", "unduhan")}</span>
                         </div>
                         <div style="font-size:.76rem;color:#94a3b8;margin-top:4px;">${formatReleaseDate(r.date)} · MC ${HeraStore.escapeHtml(r.mcVersion || "—")}</div>
-                    </div>
+                    
                     <div class="release-platform-links">
                         <a class="studio-btn" href="changelog.html?addon=${encodeURIComponent(r.addonSlug || r.addonId)}" target="_blank" style="text-decoration:none;"><i class="fa-solid fa-list-ul"></i>${t("Changelog", "Riwayat")}</a>
                         <button class="studio-btn danger" type="button" onclick="deleteAdminAddonRelease('${HeraStore.escapeHtml(r.addonId)}', ${Number(r.id)})"><i class="fa-solid fa-trash"></i>${t("Delete", "Hapus")}</button>
                     </div>
-                </div>`).join("") : `<div class="studio-section-intro">${t("No addon releases have been published yet.", "Belum ada rilis addon yang diterbitkan.")}</div>`;
+                </div>`;
+            }).join("") : `<div class="studio-section-intro">${t("No addon releases have been published yet.", "Belum ada rilis addon yang diterbitkan.")}</div>`;
         } catch (err) {
             listBox.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;
         }
