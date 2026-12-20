@@ -1353,7 +1353,8 @@
     }
 </style>
 <link href="rich-text.css" rel="stylesheet"/>
-<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/></head>
+<link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>    <link rel="stylesheet" href="form-clipboard.css?v=20261220-1">
+</head>
 <body class="lang-id">
 <div class="ambient-bg">
 <div class="blob blob-1"></div>
@@ -5550,6 +5551,7 @@
             const orders = (res.orders || []).filter(o =>
                 !o.unpaid_order_cleared_at || String(o.fintar_status || "").toLowerCase() === "succeeded"
             );
+            window.__heraAdminOrderCopyText = new Map();
             box.innerHTML = orders.length
                 ? orders.map(o => {
                     const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
@@ -5636,6 +5638,29 @@
                         (providerName === "manual" && !o.paypal_order_id && !String(o.paypal_mode || "").trim() && !["completed", "capture_pending"].includes(paypalStatus) && manualPaymentStatus !== "verified")
                     );
                     const lateFintarPaidAfterClear = !!o.unpaid_order_cleared_at && isFintarOrder && fintarStatus === "succeeded";
+                    const orderCopyText = [
+                        `Order ID: ${o.id || "-"}`,
+                        `Buyer: ${o.buyer_gamertag || "-"}`,
+                        `Email: ${o.buyer_email || "-"}`,
+                        `Payment provider: ${o.payment_provider || o.payment_method || "-"}`,
+                        `Currency: ${orderCurrency}`,
+                        `Total: ${orderCurrency === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}`,
+                        `Order status: ${o.status || "-"}`,
+                        `Fintar status: ${isFintarOrder ? fintarStatus : "-"}`,
+                        `PayPal status: ${isPayPalOrder ? paypalStatus : "-"}`,
+                        `Manual payment status: ${manualPaymentStatus}`,
+                        `SociaBuzz status: ${isSociaBuzzOrder ? sociabuzzStatus : "-"}`,
+                        `Voucher: ${o.voucher_code || "-"}`,
+                        `Discount: ${o.voucher_code ? money(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr) : "-"}`,
+                        "Items:",
+                        ...(Array.isArray(o.items) ? o.items.map(item => {
+                            const itemId = String(item.addon_id || "-");
+                            const itemTitle = String(item.title || itemId);
+                            const itemAmount = Number(orderCurrency === "USD" ? (item.final_price_usd ?? item.price_usd) : (item.final_price_idr ?? item.price_idr)) || 0;
+                            return `- ${itemTitle} (${itemId}): ${money(itemAmount)}`;
+                        }) : ["- None"]),
+                    ].join("\n");
+                    window.__heraAdminOrderCopyText.set(String(o.id), orderCopyText);
                     return `
                         <div style="background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px;">
                             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
@@ -5655,6 +5680,7 @@
                             ${sandboxCleared ? `<div style="font-size:.76rem;color:#fda4af;">${t("Sandbox test data cleared", "Data uji Sandbox sudah dibersihkan")}${o.fintar_sandbox_cleared_at ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_cleared_at)}` : ""}${o.fintar_sandbox_clear_reason ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_clear_reason)}` : ""}</div>` : ""}
                             ${o.unpaid_order_cleared_at ? `<div style="font-size:.76rem;color:#fda4af;">${t("Unpaid order cleared", "Order belum dibayar dibersihkan")} · ${HeraStore.escapeHtml(o.unpaid_order_cleared_at)} · ${HeraStore.escapeHtml(o.unpaid_order_clear_reason || "")}</div>` : ""}
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                <button type="button" class="studio-btn" onclick="copyAdminOrderDetails('${encodeURIComponent(String(o.id))}')"><i class="fa-regular fa-copy"></i> ${t("Copy order details", "Salin detail order")}</button>
                                 ${receiptButton}
                                 ${fintarCheckoutButton}
                                 ${unpaidDeleteEligible ? `<button class="studio-btn danger" onclick="adminDeleteUnpaidOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-trash-can"></i> ${t("Delete unpaid order", "Hapus order belum dibayar")}</button>` : ""}
@@ -5672,6 +5698,34 @@
                 : `<div style="color:#94a3b8;">${t("No store orders yet.", "Belum ada pesanan store.")}</div>`;
         } catch (e) {
             box.innerHTML = `<div style="color:#fda4af;">${t("Failed to load orders:", "Gagal memuat pesanan:")} ${HeraStore.escapeHtml(e.message)}</div>`;
+        }
+    };
+
+    window.copyAdminOrderDetails = async function (encodedOrderId) {
+        let orderId = "";
+        try { orderId = decodeURIComponent(String(encodedOrderId || "")); } catch (_) { orderId = String(encodedOrderId || ""); }
+        const text = window.__heraAdminOrderCopyText instanceof Map
+            ? window.__heraAdminOrderCopyText.get(orderId)
+            : "";
+        if (!text) {
+            alert(t("Order details are not available. Refresh the order list.", "Detail order tidak tersedia. Muat ulang daftar pesanan."));
+            return;
+        }
+        if (window.HeraFormClipboard?.copyText) {
+            await window.HeraFormClipboard.copyText(text);
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+            if (typeof showToast === "function") showToast(t("Order details copied.", "Detail order disalin."));
+        } catch (_) {
+            const temp = document.createElement("textarea");
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            const ok = document.execCommand("copy");
+            temp.remove();
+            if (!ok) alert(t("Could not copy order details.", "Detail order gagal disalin."));
         }
     };
 
@@ -5860,5 +5914,6 @@
 })();
 </script>
 <script src="site-language.js?v=20261219-lang-ui-2"></script>
+    <script src="form-clipboard.js?v=20261220-1"></script>
 </body>
 </html>
