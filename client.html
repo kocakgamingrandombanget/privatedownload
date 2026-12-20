@@ -2369,6 +2369,11 @@ select,
 <label><span class="lang-en">Legacy Direct Download (Optional Fallback)</span><span class="lang-id">Unduhan Langsung Lama (Fallback Opsional)</span></label>
 <input id="adm-addon-download" placeholder="https://..." type="url"/>
 </div>
+<div class="studio-field full">
+<label><span class="lang-en">Documentation URL (Optional)</span><span class="lang-id">URL Dokumentasi (Opsional)</span></label>
+<input id="adm-addon-docs" placeholder="docs.html#admin-suite/overview" type="text"/>
+<small class="thumbnail-helper"><span class="lang-en">Link this catalog card to its documentation (e.g., <code>docs.html#slug/overview</code> or full URL). Leave blank to hide the Docs button.</span><span class="lang-id">Hubungkan kartu katalog ini ke dokumentasinya (misal: <code>docs.html#slug/overview</code> atau URL lengkap). Kosongkan untuk menyembunyikan tombol Docs.</span></small>
+</div>
 <div class="studio-field full"><div class="admin-form-section-title"><i class="fa-solid fa-language"></i><span class="lang-en">Localized Content</span><span class="lang-id">Konten Dua Bahasa</span></div></div>
 <div class="studio-field full">
 <label><span class="lang-en">Short Summary (Subtitle)</span><span class="lang-id">Ringkasan Singkat (Subtitle)</span></label>
@@ -2573,6 +2578,11 @@ select,
 <div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="suite-product-description-id" placeholder="Jelaskan fitur, modul, persyaratan, dan keunggulan Admin Suite dalam Bahasa Indonesia..."></textarea></div>
 </div>
 <small class="rich-editor-help"><span class="lang-en">Supports headings, bold, italic, lists, links, images, tables, preview, and HTML source mode.</span><span class="lang-id">Mendukung heading, tebal, miring, daftar, tautan, gambar, tabel, pratinjau, dan mode sumber HTML.</span></small>
+</div>
+<div class="studio-field full">
+<label><span class="lang-en">Documentation URL (Optional)</span><span class="lang-id">URL Dokumentasi (Opsional)</span></label>
+<input id="suite-product-docs-url" placeholder="docs.html#admin-suite/overview" type="text"/>
+<small class="thumbnail-helper"><span class="lang-en">Link Admin Suite card to its documentation (e.g., <code>docs.html#admin-suite/overview</code>). Leave blank to hide the Docs button.</span><span class="lang-id">Hubungkan kartu Admin Suite ke dokumentasinya (misal: <code>docs.html#admin-suite/overview</code>). Kosongkan untuk menyembunyikan tombol Docs.</span></small>
 </div>
 <div class="studio-field full" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
 <button class="studio-btn primary" id="btn-save-suite-product" type="submit"><i class="fa-solid fa-floppy-disk"></i><span class="lang-en">Save Product Details</span><span class="lang-id">Simpan Detail Produk</span></button>
@@ -5243,6 +5253,8 @@ select,
         if (!addon || String(addon.id) !== "heraclaus-suite") return;
         document.getElementById("suite-product-summary-en").value = String(addon.subtitle_en ?? "");
         document.getElementById("suite-product-summary-id").value = String(addon.subtitle_id ?? addon.subtitle ?? "");
+        const suiteDocsInput = document.getElementById("suite-product-docs-url");
+        if (suiteDocsInput) suiteDocsInput.value = String(addon.docs_url ?? "");
         if (window.HeraRichText) {
             window.HeraRichText.setValue("suite-product-description-en", String(addon.description_en ?? ""));
             window.HeraRichText.setValue("suite-product-description-id", String(addon.description_id ?? addon.description ?? ""));
@@ -5295,7 +5307,8 @@ select,
                     subtitle_en: document.getElementById("suite-product-summary-en").value.trim(),
                     subtitle_id: document.getElementById("suite-product-summary-id").value.trim(),
                     description_en: window.HeraRichText ? HeraRichText.getValue("suite-product-description-en") : document.getElementById("suite-product-description-en").value,
-                    description_id: window.HeraRichText ? HeraRichText.getValue("suite-product-description-id") : document.getElementById("suite-product-description-id").value
+                    description_id: window.HeraRichText ? HeraRichText.getValue("suite-product-description-id") : document.getElementById("suite-product-description-id").value,
+                    docs_url: String((document.getElementById("suite-product-docs-url") || {}).value || "").trim()
                 });
                 if (result.status !== "success" || !result.addon) throw new Error(result.message || t("Could not save Admin Suite product details.", "Gagal menyimpan detail produk Admin Suite."));
                 const cacheIndex = adminCatalogCache.findIndex(item => String(item.id) === "heraclaus-suite");
@@ -5375,6 +5388,7 @@ select,
         updateThumbnailPreview("adm-addon-img", "adm-addon-img-file", "adm-addon-img-preview");
         document.getElementById("adm-addon-banner").value = a.banner_url || "";
         document.getElementById("adm-addon-download").value = a.download_url || "";
+        document.getElementById("adm-addon-docs").value = a.docs_url || "";
         document.getElementById("adm-addon-subtitle-en").value = String(a.subtitle_en ?? a.subtitle ?? "");
         document.getElementById("adm-addon-subtitle-id").value = String(a.subtitle_id ?? a.subtitle ?? "");
         if (window.HeraRichText) HeraRichText.setValue("adm-addon-desc-en", String(a.description_en ?? a.description ?? "")); else document.getElementById("adm-addon-desc-en").value = String(a.description_en ?? a.description ?? "");
@@ -5455,6 +5469,7 @@ select,
                     thumbnail_data_url: thumbnailDataUrl,
                     banner_url: document.getElementById("adm-addon-banner").value.trim(),
                     download_url: document.getElementById("adm-addon-download").value.trim(),
+                    docs_url: document.getElementById("adm-addon-docs").value.trim(),
                     subtitle_en: document.getElementById("adm-addon-subtitle-en").value.trim(),
                     subtitle_id: document.getElementById("adm-addon-subtitle-id").value.trim(),
                     description_en: document.getElementById("adm-addon-desc-en").value.trim(),

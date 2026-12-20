@@ -3781,6 +3781,7 @@ serve(async (req: Request) => {
       const summaryId = String(data.subtitle_id ?? "").trim().slice(0, 500);
       const descriptionEn = sanitizeRichHtml(data.description_en ?? "");
       const descriptionId = sanitizeRichHtml(data.description_id ?? "");
+      const docsUrl = String(data.docs_url ?? "").trim();
       const { data: savedSuite, error: saveSuiteError } = await supabase
         .from("addons")
         .update({
@@ -3790,6 +3791,7 @@ serve(async (req: Request) => {
           description: descriptionId,
           description_en: descriptionEn,
           description_id: descriptionId,
+          docs_url: docsUrl,
           updated_at: new Date().toISOString(),
         })
         .eq("id", "heraclaus-suite")
@@ -3880,6 +3882,7 @@ serve(async (req: Request) => {
         image_url: await resolveAddonThumbnail(raw.thumbnail_data_url, raw.image_url, `${id}/product`, "Addon card thumbnail"),
         banner_url: String(raw.banner_url ?? "").trim(),
         download_url: String(raw.download_url ?? "").trim(),
+        docs_url: String(raw.docs_url ?? "").trim(),
         tags: tagsArr,
         is_featured: Boolean(raw.is_featured),
         is_suite_legacy: Boolean(raw.is_suite_legacy),

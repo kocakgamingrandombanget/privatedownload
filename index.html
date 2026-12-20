@@ -2456,6 +2456,16 @@ select,
 
         function moveSlide(step) { goSlide(currentSlide + step); }
 
+        // Only show the Docs button when the admin has explicitly connected a docs_url
+        // on the catalog item (works for Admin Suite and every other addon catalog card).
+        function getAddonDocUrl(a) {
+            if (!a) return "";
+            const url = String(a.docs_url || a.doc_url || "").trim();
+            if (!url) return "";
+            if (/^(https?:\/\/|docs\.html)/i.test(url)) return url;
+            return "";
+        }
+
         function renderCatalog() {
             const q = $("searchInput").value.trim().toLowerCase();
             const sort = $("sortSelect").value;
@@ -2541,7 +2551,7 @@ select,
                             </div>
                             <div class="card-foot">
                                 <div class="price ${isFree ? "free" : ""}">${priceLabel}</div>
-                                <div class="card-btns">${actionBtns}</div>
+                                <div class="card-btns">${getAddonDocUrl(a) ? `<a href="${HeraStore.escapeHtml(getAddonDocUrl(a))}" class="btn btn-sm btn-ghost" title="${indexT("Documentation", "Dokumentasi")}"><i class="fa-solid fa-book"></i> ${indexT("Docs", "Docs")}</a>` : ""}${actionBtns}</div>
                             </div>
                         </div>
                     </article>
