@@ -247,8 +247,8 @@ select,
 <button class="pay-opt" data-provider="sociabuzz" id="sociabuzzProviderBtn" type="button" disabled><i class="fa-solid fa-heart"></i> SociaBuzz</button>
 </div>
 <div id="paypalProviderInfo" class="gateway-note" style="display:none;">
-<span class="lang-en">Send the exact USD amount to the PayPal recipient shown after creating your order, then upload your payment receipt. Admin verification is required.</span>
-<span class="lang-id">Kirim nominal USD yang tepat ke alamat PayPal yang ditampilkan setelah order dibuat, lalu unggah bukti pembayaran. Pembayaran wajib diverifikasi admin.</span>
+<span class="lang-en">A <strong>12% PayPal admin fee</strong> is added automatically so the seller receives the full addon price without deductions. Send the <strong>final USD total</strong> shown below to the PayPal recipient after creating your order, then upload your payment receipt.</span>
+<span class="lang-id">Biaya admin PayPal <strong>12%</strong> ditambahkan otomatis agar penjual menerima harga addon penuh tanpa potongan. Kirim <strong>nominal akhir USD</strong> yang tertera ke alamat PayPal setelah order dibuat, lalu unggah bukti pembayaran.</span>
 </div>
 <div id="sociabuzzProviderInfo" class="gateway-note" style="display:none;">
 <span class="lang-en">Open Heraclaus SociaBuzz TRIBE, pay the exact USD total, then return here and upload your receipt. Admin verification is required.</span>
@@ -323,6 +323,10 @@ select,
 <span>Potongan Voucher (<span id="voucherTag"></span>)</span>
 <strong id="discountAmt">-Rp 0</strong>
 </div>
+<div id="paypalFeeRow" style="display:none; justify-content:space-between; font-size:0.86rem; color:#fcd34d; margin-bottom:8px;">
+<span id="paypalFeeLabel">Biaya Admin PayPal (12%)</span>
+<strong id="paypalFeeAmt">+$0.00</strong>
+</div>
 <div class="total-box">
 <span style="color:var(--muted); font-size:0.9rem;">Total Pembayaran</span>
 <strong id="orderTotal">Rp 0</strong>
@@ -388,6 +392,15 @@ select,
         const MANUAL_ORDER_STORAGE_KEY = "hera_manual_usd_order";
         const CHECKOUT_PREF_STORAGE_KEY = "hera_checkout_pref";
         const MANUAL_ORDER_TTL_MS = 24 * 60 * 60 * 1000;
+        const PAYPAL_FEE_RATE = 0.12; // 12% derived from $0.48 fee on $4.00
+
+        function calculatePaypalFeeUsd(netUsd) {
+            const base = Math.max(0, Number(netUsd || 0));
+            if (base <= 0) return { base: 0, fee: 0, total: 0 };
+            const total = Math.ceil(((base / (1 - PAYPAL_FEE_RATE)) - 1e-9) * 100) / 100;
+            const fee = Number((total - base).toFixed(2));
+            return { base: Number(base.toFixed(2)), fee, total };
+        }
 
         function saveCheckoutPref() {
             try {
@@ -442,11 +455,19 @@ select,
             $("openSociaBuzzBtn").style.display = !isPaypal ? "inline-flex" : "none";
             $("openSociaBuzzBtn").href = sociabuzzCheckoutUrl;
             $("manualOrderIdText").textContent = manualUsdOrder.orderId;
-            $("manualOrderAmount").textContent = `USD ${Number(manualUsdOrder.totalUsd || 0).toFixed(2)}`;
+            const totalStr = Number(manualUsdOrder.totalUsd || 0).toFixed(2);
+            const feeVal = Number(manualUsdOrder.paypalFeeUsd || 0);
+            const baseVal = Number(manualUsdOrder.netUsd || 0);
+            $("manualOrderAmount").textContent = (isPaypal && feeVal > 0 && baseVal > 0)
+                ? payT(
+                    `USD ${totalStr} (incl. $${feeVal.toFixed(2)} PayPal admin fee on $${baseVal.toFixed(2)})`,
+                    `USD ${totalStr} (termasuk biaya admin PayPal $${feeVal.toFixed(2)} dari $${baseVal.toFixed(2)})`
+                )
+                : `USD ${totalStr}`;
             $("manualPaymentInstructions").textContent = isPaypal
                 ? payT(
-                    `Send exactly USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} to the PayPal account shown above. Include order ID ${manualUsdOrder.orderId} in the payment note if PayPal allows a note. After paying, upload a screenshot of the completed transaction below. Admin will verify the recipient, amount, and transaction before approving the order.`,
-                    `Kirim tepat USD ${Number(manualUsdOrder.totalUsd).toFixed(2)} ke akun PayPal di atas. Cantumkan ID order ${manualUsdOrder.orderId} pada catatan pembayaran jika PayPal menyediakan kolom catatan. Setelah membayar, unggah screenshot transaksi berhasil di bawah. Admin akan memeriksa penerima, nominal, dan transaksi sebelum menyetujui order.`
+                    `Send the final amount of USD ${totalStr} (including the 12% PayPal admin fee) to the PayPal account shown above so the seller receives the full net amount. Include order ID ${manualUsdOrder.orderId} in the payment note if PayPal allows a note. After paying, upload a screenshot of the completed transaction below. Admin will verify the recipient, amount, and transaction before approving the order.`,
+                    `Kirim nominal akhir sebesar USD ${totalStr} (sudah termasuk biaya admin PayPal 12%) ke akun PayPal di atas agar penjual menerima nominal bersih penuh. Cantumkan ID order ${manualUsdOrder.orderId} pada catatan pembayaran jika PayPal menyediakan kolom catatan. Setelah membayar, unggah screenshot transaksi berhasil di bawah. Admin akan memeriksa penerima, nominal, dan transaksi sebelum menyetujui order.`
                 )
                 : payT(
                     `Open Heraclaus SociaBuzz TRIBE and contribute exactly USD ${Number(manualUsdOrder.totalUsd).toFixed(2)}. Include order ID ${manualUsdOrder.orderId} in the message if available. Return here and upload the payment confirmation below. Admin will verify the transaction before approving the order.`,
@@ -524,6 +545,7 @@ select,
                 if (button.disabled || selectedCurrency !== "USD") return;
                 selectedProvider = button.dataset.provider;
                 updatePaymentProviderUI();
+                renderSummary();
             });
         });
 
@@ -614,6 +636,8 @@ select,
                 currentSubtotalIdr = 0;
                 currentSubtotalUsd = 0;
                 $("discountRow").style.display = "none";
+                const feeRowEmpty = $("paypalFeeRow");
+                if (feeRowEmpty) feeRowEmpty.style.display = "none";
                 return;
             }
             const currencyAvailable = updateCheckoutCurrencyAvailability();
@@ -671,9 +695,22 @@ select,
             } else {
                 $("discountRow").style.display = "none";
             }
-            const finalTotal = selectedCurrency === "USD"
+            const baseTotal = selectedCurrency === "USD"
                 ? Number(Math.max(0, currentSubtotalUsd - discount).toFixed(2))
                 : Math.max(0, currentSubtotalIdr - discount);
+            let finalTotal = baseTotal;
+            const feeRow = $("paypalFeeRow");
+            const feeLabel = $("paypalFeeLabel");
+            const feeAmt = $("paypalFeeAmt");
+            if (selectedCurrency === "USD" && selectedProvider === "paypal" && baseTotal > 0) {
+                const pp = calculatePaypalFeeUsd(baseTotal);
+                finalTotal = pp.total;
+                if (feeRow) feeRow.style.display = "flex";
+                if (feeLabel) feeLabel.textContent = payT("PayPal Admin Fee (12%)", "Biaya Admin PayPal (12%)");
+                if (feeAmt) feeAmt.textContent = `+${HeraStore.formatUsd(pp.fee)}`;
+            } else {
+                if (feeRow) feeRow.style.display = "none";
+            }
             $("orderTotal").textContent = selectedCurrency === "USD"
                 ? HeraStore.formatUsd(finalTotal)
                 : HeraStore.formatIdr(finalTotal);
@@ -808,7 +845,9 @@ select,
                     orderId: String(res.orderId),
                     receiptToken: String(res.receiptToken),
                     provider: String(res.paymentProvider),
-                    totalUsd: Number(res.totalUsd || 0)
+                    totalUsd: Number(res.totalUsd || 0),
+                    netUsd: Number(res.netUsd || 0),
+                    paypalFeeUsd: Number(res.paypalFeeUsd || 0)
                 };
                 manualUsdOrder.proofSubmitted = false;
                 saveManualOrderState(manualUsdOrder);

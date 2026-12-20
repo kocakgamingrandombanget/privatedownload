@@ -72,6 +72,17 @@ function getActivePayPalConfig(): PayPalConfig | null {
   return getPayPalConfig(PAYPAL_ACTIVE_MODE);
 }
 
+// 12% PayPal fee rate derived from $0.48 deducted on a $4.00 payment.
+// Gross-up formula ensures seller nets the full base USD price after fee deduction.
+const PAYPAL_FEE_RATE = 0.12;
+function calculatePaypalFeeUsd(netUsd: number): { base: number; fee: number; total: number } {
+  const base = Math.max(0, Number(netUsd || 0));
+  if (base <= 0) return { base: 0, fee: 0, total: 0 };
+  const total = Math.ceil(((base / (1 - PAYPAL_FEE_RATE)) - 1e-9) * 100) / 100;
+  const fee = Number((total - base).toFixed(2));
+  return { base: Number(base.toFixed(2)), fee, total };
+}
+
 function isValidSociaBuzzCheckoutUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
@@ -3284,7 +3295,17 @@ serve(async (req: Request) => {
         );
       }
       const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
-      const totalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
+      const netTotalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
+      const paypalFeeInfo = (currency === "USD" && paymentProvider === "paypal")
+        ? calculatePaypalFeeUsd(netTotalUsd)
+        : { base: netTotalUsd, fee: 0, total: netTotalUsd };
+      const totalUsd = paypalFeeInfo.total;
+      const paypalFeeUsd = paypalFeeInfo.fee;
+      if (currency === "USD" && paymentProvider === "paypal") {
+        buyerMeta.netUsd = paypalFeeInfo.base;
+        buyerMeta.paypalFeeUsd = paypalFeeUsd;
+        buyerMeta.paypalFeeRate = PAYPAL_FEE_RATE;
+      }
 
       // Create the order first; manual USD payment proof is uploaded in a second step.
       const storagePath = "";
@@ -3532,7 +3553,11 @@ serve(async (req: Request) => {
             { name: "Item", value: items.map((i) => `• ${i.title}`).join("\n"), inline: false },
             {
               name: "Total",
-              value: currency === "USD" ? `$${totalUsd.toFixed(2)}` : `Rp ${totalIdr.toLocaleString("id-ID")}`,
+              value: currency === "USD"
+                ? (paymentProvider === "paypal" && paypalFeeUsd > 0
+                  ? `$${totalUsd.toFixed(2)} (Net $${netTotalUsd.toFixed(2)} + Fee $${paypalFeeUsd.toFixed(2)})`
+                  : `$${totalUsd.toFixed(2)}`)
+                : `Rp ${totalIdr.toLocaleString("id-ID")}`,
               inline: true,
             },
             { name: "Status", value: paymentProvider === "fintar" ? "FINTAR — PAYMENT PENDING" : paymentProvider === "paypal" ? "PAYPAL — MANUAL PAYMENT PROOF REQUIRED" : "SOCIABUZZ — MANUAL PAYMENT PROOF REQUIRED", inline: true },
@@ -3559,6 +3584,8 @@ serve(async (req: Request) => {
                 status: "success",
                 orderId,
                 totalUsd,
+                netUsd: netTotalUsd,
+                paypalFeeUsd,
                 paymentProvider: "paypal",
                 manual: true,
                 receiptToken: manualReceiptToken,
