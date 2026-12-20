@@ -93,6 +93,9 @@
         }
         .pay-opt i { display: block; font-size: 1.15rem; margin-bottom: 5px; }
         .pay-opt.active { border-color: var(--primary); background: rgba(99,102,241,0.16); color: #fff; }
+        .pay-opt:disabled { opacity: .38; cursor: not-allowed; filter: grayscale(1); }
+        .provider-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+        .sandbox-note { background:rgba(16,185,129,.09); border:1px solid rgba(16,185,129,.26); color:#a7f3d0; border-radius:12px; padding:13px 14px; font-size:.83rem; margin-bottom:15px; }
         .pay-info {
             background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
             padding: 14px; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 16px;
@@ -207,7 +210,25 @@
 </div>
 </div>
 </div>
-<!-- Metode Pembayaran (Selalu muncul) -->
+<!-- Provider selection: Fintar is Sandbox-only and IDR-only for this integration. -->
+<div class="field">
+<label><span class="lang-en">Payment Provider *</span><span class="lang-id">Penyedia Pembayaran *</span></label>
+<div class="provider-options" id="paymentProviders">
+<button class="pay-opt active" data-provider="manual" type="button"><i class="fa-solid fa-receipt"></i><span class="lang-en">Manual Payment</span><span class="lang-id">Pembayaran Manual</span></button>
+<button class="pay-opt" data-provider="fintar" id="fintarProviderBtn" type="button"><i class="fa-solid fa-shield-halved"></i>Fintar Sandbox</button>
+</div>
+<div class="sandbox-note" id="fintarSandboxInfo" style="display:none;">
+<strong><i class="fa-solid fa-flask"></i> Fintar Sandbox</strong><br>
+<span class="lang-en">Test checkout only. No real money moves. Fintar currently accepts whole IDR amounts in this API integration. Payment is confirmed by a signed webhook, not by the return page.</span>
+<span class="lang-id">Checkout khusus pengujian. Tidak ada uang sungguhan yang berpindah. Integrasi API Fintar ini saat ini hanya menerima nominal Rupiah utuh. Pembayaran dikonfirmasi melalui webhook bertanda tangan, bukan halaman redirect.</span>
+</div>
+<div id="fintarUsdNotice" style="display:none;color:#fbbf24;font-size:.78rem;margin:0 0 12px;">
+<span class="lang-en">Fintar Sandbox is available for IDR checkout only. Select IDR or use Manual Payment for USD.</span>
+<span class="lang-id">Fintar Sandbox hanya tersedia untuk checkout IDR. Pilih IDR atau gunakan Pembayaran Manual untuk USD.</span>
+</div>
+</div>
+<div id="manualPaymentFields">
+<!-- Metode Pembayaran Manual -->
 <div class="field">
 <label>Pilih Jenis Metode Pembayaran *</label>
 <div class="pay-methods" id="payMethods">
@@ -235,6 +256,7 @@
 </label>
 <input accept="image/png,image/jpeg,image/webp" id="receiptInput" style="display:none;" type="file"/>
 </div>
+</div>
 <button class="btn btn-primary" id="submitBtn" onclick="submitOrder()">
 <i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar
                 </button>
@@ -249,7 +271,7 @@
 <option value="IDR" data-en="IDR — Indonesian Rupiah (Rp)" data-id="IDR — Rupiah Indonesia (Rp)">IDR — Indonesian Rupiah (Rp)</option>
 <option value="USD" data-en="USD — US Dollar ($)" data-id="USD — Dolar Amerika ($)">USD — US Dollar ($)</option>
 </select>
-<small style="display:block;color:var(--muted);margin-top:5px;font-size:0.75rem;"><span class="lang-en">USD checkout uses each addon's USD price. Make sure your payment method supports USD.</span><span class="lang-id">Checkout USD memakai harga USD masing-masing addon. Pastikan metode pembayaran kamu mendukung USD.</span></small>
+<small style="display:block;color:var(--muted);margin-top:5px;font-size:0.75rem;"><span class="lang-en">USD checkout uses each addon's USD price. Fintar Sandbox is currently available for IDR only.</span><span class="lang-id">Checkout USD memakai harga USD masing-masing addon. Fintar Sandbox saat ini hanya tersedia untuk IDR.</span></small>
 </div>
 <div class="summary-list" id="summaryList"></div>
 <div style="margin:14px 0; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
@@ -275,7 +297,7 @@
 </div>
 <div class="gateway-note">
 <i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i>
-                    Sistem checkout ini sudah disiapkan mendukung multi-item &amp; struktur provider modular agar nantinya mudah dihubungkan ke payment gateway otomatis (Midtrans / Xendit / Tripay).
+                    Checkout mendukung multi-item, pembayaran manual, dan Fintar Sandbox untuk pengujian transaksi IDR.
                 </div>
 </aside>
 </div>
@@ -286,6 +308,7 @@
         let allAddons = [];
         let selectedIds = [];
         let selectedMethod = "QRIS";
+        let selectedProvider = "manual";
         let receiptBase64 = "";
         let appliedVoucher = null;
         let currentSubtotalIdr = 0;
@@ -315,6 +338,34 @@
             $("payInfo").innerHTML = (PAY_INFO_TEXT[selectedMethod] || PAY_INFO_TEXT.QRIS)[lang];
         }
 
+        function updatePaymentProviderUI() {
+            const fintarButton = document.querySelector('#paymentProviders [data-provider="fintar"]');
+            const canUseFintar = selectedCurrency === "IDR";
+            if (fintarButton) fintarButton.disabled = !canUseFintar;
+            if (!canUseFintar && selectedProvider === "fintar") selectedProvider = "manual";
+
+            document.querySelectorAll("#paymentProviders [data-provider]").forEach(button => {
+                button.classList.toggle("active", button.dataset.provider === selectedProvider);
+            });
+            $("manualPaymentFields").style.display = selectedProvider === "manual" ? "block" : "none";
+            $("fintarSandboxInfo").style.display = selectedProvider === "fintar" ? "block" : "none";
+            $("fintarUsdNotice").style.display = selectedCurrency === "USD" ? "block" : "none";
+
+            if (selectedProvider === "fintar") {
+                $("submitBtn").innerHTML = `<i class="fa-solid fa-lock"></i> ${payT("Continue to Fintar Sandbox", "Lanjut ke Fintar Sandbox")}`;
+            } else {
+                $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${payT("Submit Order & Receipt", "Kirim Pesanan & Bukti Bayar")}`;
+            }
+        }
+
+        document.querySelectorAll("#paymentProviders [data-provider]").forEach(button => {
+            button.addEventListener("click", () => {
+                if (button.disabled) return;
+                selectedProvider = button.dataset.provider === "fintar" ? "fintar" : "manual";
+                updatePaymentProviderUI();
+            });
+        });
+
         document.querySelectorAll("#payMethods .pay-opt").forEach(btn => {
             btn.addEventListener("click", () => {
                 document.querySelectorAll("#payMethods .pay-opt").forEach(b => b.classList.remove("active"));
@@ -333,15 +384,19 @@
             if (idrOption) idrOption.disabled = items.length > 0 && !supportsIdr;
             if (usdOption) usdOption.disabled = items.length > 0 && !supportsUsd;
             if (items.length && !supportsIdr && !supportsUsd) return false;
+            updatePaymentProviderUI();
             return selectedCurrency === "USD" ? supportsUsd : supportsIdr;
         }
 
         $("checkoutCurrency").addEventListener("change", () => {
             const previousCurrency = selectedCurrency;
             selectedCurrency = $("checkoutCurrency").value === "USD" ? "USD" : "IDR";
+            const previousProvider = selectedProvider;
             if (!updateCheckoutCurrencyAvailability()) {
                 selectedCurrency = previousCurrency;
+                selectedProvider = previousProvider;
                 $("checkoutCurrency").value = previousCurrency;
+                updatePaymentProviderUI();
                 showMsg(payT("One or more selected addons do not have a price in this currency.", "Satu atau beberapa addon tidak memiliki harga dalam mata uang ini."), "error");
                 return;
             }
@@ -501,17 +556,23 @@
 
         async function submitOrder() {
             if (!selectedIds.length) return showMsg(payT("Select at least one addon.", "Pilih minimal 1 addon."), "error");
-            if (!receiptBase64) return showMsg(payT("Please upload your payment receipt first.", "Harap unggah bukti pembayaran terlebih dahulu."), "error");
+            if (selectedProvider === "fintar" && selectedCurrency !== "IDR") {
+                return showMsg(payT("Fintar Sandbox supports IDR checkout only. Select IDR or use Manual Payment.", "Fintar Sandbox hanya mendukung checkout IDR. Pilih IDR atau gunakan Pembayaran Manual."), "error");
+            }
+            if (selectedProvider === "manual" && !receiptBase64) {
+                return showMsg(payT("Please upload your payment receipt first.", "Harap unggah bukti pembayaran terlebih dahulu."), "error");
+            }
 
             const payload = {
                 action: "create_addon_order",
                 addonIds: selectedIds,
-                paymentMethod: selectedMethod,
+                paymentProvider: selectedProvider,
+                paymentMethod: selectedProvider === "fintar" ? "Fintar Checkout (Sandbox)" : selectedMethod,
                 currency: selectedCurrency,
                 language: HeraStore.getLang(),
-                voucherCode: (appliedVoucher && appliedVoucher.valid) ? appliedVoucher.code : "",
-                fileBase64: receiptBase64
+                voucherCode: (appliedVoucher && appliedVoucher.valid) ? appliedVoucher.code : ""
             };
+            if (selectedProvider === "manual") payload.fileBase64 = receiptBase64;
 
             if (isLoggedIn) {
                 payload.memberToken = HeraStore.getMemberToken();
@@ -535,18 +596,28 @@
             try {
                 const res = await HeraStore.apiPost(payload);
                 if (res.status === "success") {
+                    if (res.paymentProvider === "fintar") {
+                        if (res.fintarLivemode !== false || !res.checkoutUrl) {
+                            throw new Error(payT("Fintar did not return a valid Sandbox checkout URL.", "Fintar tidak mengembalikan URL checkout Sandbox yang valid."));
+                        }
+                        HeraStore.clearCart();
+                        showMsg(payT(`Sandbox payment ${res.orderId} created. Redirecting to Fintar Checkout...`, `Pembayaran Sandbox ${res.orderId} dibuat. Mengalihkan ke Fintar Checkout...`), "success");
+                        $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${payT("Redirecting...", "Mengalihkan...")}`;
+                        window.location.assign(res.checkoutUrl);
+                        return;
+                    }
                     HeraStore.clearCart();
                     showMsg(payT(`Order ${res.orderId} was submitted successfully! An admin will verify your payment. Once approved, the addons will appear in your Library.`, `Pesanan ${res.orderId} berhasil dikirim! Admin akan segera memverifikasi pembayaran kamu. Setelah di-ACC, addon otomatis masuk ke Library.`), "success");
                     $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Order Submitted", "Pesanan Terkirim")}`;
                 } else {
                     showMsg(res.message || payT("Could not submit the order.", "Gagal mengirim pesanan."), "error");
                     $("submitBtn").disabled = false;
-                    $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${payT("Submit Order & Receipt", "Kirim Pesanan & Bukti Bayar")}`;
+                    updatePaymentProviderUI();
                 }
-            } catch {
-                showMsg(payT("Could not connect to the server. Please try again in a moment.", "Tidak dapat terhubung ke server. Silakan coba lagi beberapa saat lagi."), "error");
+            } catch (error) {
+                showMsg(error && error.message ? error.message : payT("Could not connect to the server. Please try again in a moment.", "Tidak dapat terhubung ke server. Silakan coba lagi beberapa saat lagi."), "error");
                 $("submitBtn").disabled = false;
-                $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${payT("Submit Order & Receipt", "Kirim Pesanan & Bukti Bayar")}`;
+                updatePaymentProviderUI();
             }
         }
 
@@ -581,6 +652,16 @@
             updateCheckoutCurrencyAvailability();
 
             renderSummary();
+            if (params.get("fintar_return") === "1") {
+                const returnedOrderId = String(params.get("orderId") || "").trim();
+                showMsg(
+                    payT(
+                        `You returned from Fintar for order ${returnedOrderId || "—"}. The order will be updated only after the signed Fintar webhook confirms payment. This page redirect is not payment proof.`,
+                        `Kamu kembali dari Fintar untuk pesanan ${returnedOrderId || "—"}. Status order hanya diperbarui setelah webhook Fintar bertanda tangan mengonfirmasi pembayaran. Redirect halaman ini bukan bukti pembayaran.`,
+                    ),
+                    "success",
+                );
+            }
         }
 
 
@@ -660,9 +741,10 @@
             if (upLbl && !receiptBase64) upLbl.textContent = isEn ? "Click to select receipt image" : "Klik untuk pilih gambar bukti transfer";
 
             const submitBtn = document.getElementById("submitBtn");
-            if (submitBtn && !/Submitting order|Mengirim pesanan|Order Submitted|Pesanan Terkirim/i.test(submitBtn.textContent)) {
+            if (submitBtn && !/Submitting order|Mengirim pesanan|Redirecting|Mengalihkan|Order Submitted|Pesanan Terkirim/i.test(submitBtn.textContent)) {
                 submitBtn.innerHTML = isEn ? '<i class="fa-solid fa-paper-plane"></i> Submit Order &amp; Receipt' : '<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar';
             }
+            updatePaymentProviderUI();
 
             const vInput = document.getElementById("voucherInput");
             if (vInput) vInput.placeholder = isEn ? "Enter voucher code" : "Masukkan kode voucher";
@@ -677,8 +759,8 @@
             if (addMore) addMore.innerHTML = isEn ? '<i class="fa-solid fa-plus"></i> Add More Addons' : '<i class="fa-solid fa-plus"></i> Tambah Addon Lain';
             const gwNote = document.querySelector(".gateway-note");
             if (gwNote) gwNote.innerHTML = isEn
-                ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> This checkout supports multiple items and a modular provider structure, making it ready for payment gateway integration.'
-                : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Sistem checkout ini sudah disiapkan mendukung multi-item dan struktur provider modular agar mudah dihubungkan ke payment gateway otomatis.';
+                ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Multi-item checkout with manual payment or Fintar Sandbox for IDR testing. No real money moves in Sandbox.'
+                : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Checkout multi-item mendukung pembayaran manual atau Fintar Sandbox untuk pengujian IDR. Mode Sandbox tidak memindahkan uang sungguhan.';
         }
         function togglePayLang() {
             if (!window.HeraStore) return;

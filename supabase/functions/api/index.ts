@@ -4,6 +4,9 @@ import sanitizeHtml from "https://esm.sh/sanitize-html@2.18.2?target=deno";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+// Sandbox-only Fintar credentials. Never expose these values to frontend code.
+const FINTAR_SECRET_KEY = Deno.env.get("FINTAR_SECRET_KEY") ?? "";
+const FINTAR_WEBHOOK_SECRET = Deno.env.get("FINTAR_WEBHOOK_SECRET") ?? "";
 
 const GOOGLE_WEB_CLIENT_ID =
   Deno.env.get("GOOGLE_WEB_CLIENT_ID") ??
@@ -1270,9 +1273,115 @@ async function memberLoginResult(member: Record<string, unknown>) {
 }
 
 // =============================================================================
+// Fintar Sandbox Webhook Verification
+// =============================================================================
+function bytesToLowerHex(bytes: Uint8Array): string {
+  return Array.from(bytes).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function constantTimeHexEquals(left: string, right: string): boolean {
+  const a = left.trim().toLowerCase();
+  const b = right.trim().toLowerCase();
+  if (!a || !b || a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
+async function verifyFintarWebhookSignature(
+  rawBody: string,
+  signatureHeader: string,
+  secret: string,
+): Promise<boolean> {
+  if (!secret || !signatureHeader) return false;
+
+  const parts = signatureHeader.split(",").map((part) => part.trim());
+  const timestampPart = parts.find((part) => part.startsWith("t="));
+  const timestamp = timestampPart ? timestampPart.slice(2) : "";
+  if (!/^\d{9,12}$/.test(timestamp)) return false;
+
+  const timestampSeconds = Number(timestamp);
+  if (!Number.isFinite(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) {
+    return false;
+  }
+
+  const signatures = parts
+    .filter((part) => part.startsWith("v1="))
+    .map((part) => part.slice(3))
+    .filter((value) => /^[a-f0-9]{64}$/i.test(value));
+  if (!signatures.length) return false;
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const digest = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`${timestamp}.${rawBody}`),
+  );
+  const expected = bytesToLowerHex(new Uint8Array(digest));
+  return signatures.some((signature) => constantTimeHexEquals(signature, expected));
+}
+
+async function handleFintarWebhook(req: Request): Promise<Response> {
+  try {
+    if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    if (!FINTAR_WEBHOOK_SECRET) {
+      console.error("FINTAR_WEBHOOK_SECRET is not configured.");
+      return new Response("Webhook is not configured", { status: 503 });
+    }
+
+    // Signature must be checked against the exact raw request body before JSON parsing.
+    const rawBody = await req.text();
+    const signature = req.headers.get("Fintar-Signature-V1") ?? "";
+    const valid = await verifyFintarWebhookSignature(rawBody, signature, FINTAR_WEBHOOK_SECRET);
+    if (!valid) return new Response("Invalid webhook signature", { status: 400 });
+
+    let event: Record<string, unknown>;
+    try {
+      event = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return new Response("Invalid JSON body", { status: 400 });
+    }
+
+    if (event.livemode !== false) {
+      // This deployment is deliberately locked to Sandbox. Never fulfil live events here.
+      return new Response("Live-mode events are disabled on this endpoint", { status: 403 });
+    }
+
+    const eventType = String(event.type ?? "");
+    if (!new Set(["payment.paid", "payment.expired", "payment.failed"]).has(eventType)) {
+      return new Response("Event ignored", { status: 200 });
+    }
+
+    const { data, error } = await supabase.rpc("process_fintar_webhook_event", {
+      p_event: event,
+    });
+    if (error) throw new Error(`Could not process Fintar event: ${error.message}`);
+
+    return new Response(JSON.stringify({ received: true, result: data ?? null }), {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  } catch (error) {
+    console.error("Fintar webhook error:", error);
+    return new Response("Webhook processing failed", { status: 500 });
+  }
+}
+
+// =============================================================================
 // Main HTTP Router
 // =============================================================================
 serve(async (req: Request) => {
+  // Fintar webhooks are routed by their signed header and use raw-body verification.
+  if (req.method === "POST" && req.headers.has("Fintar-Signature-V1")) {
+    return await handleFintarWebhook(req);
+  }
+
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(origin) });
@@ -2476,11 +2585,27 @@ serve(async (req: Request) => {
       const uniqueIds = Array.from(new Set(requestedIds));
       if (!uniqueIds.length) throw new Error("Pilih minimal 1 addon untuk checkout.");
 
-      const paymentMethod = String(data.paymentMethod ?? "QRIS").trim().slice(0, 40) || "QRIS";
+      const paymentProvider = String(data.paymentProvider ?? "manual").toLowerCase() === "fintar"
+        ? "fintar"
+        : "manual";
+      const paymentMethod = paymentProvider === "fintar"
+        ? "Fintar Checkout (Sandbox)"
+        : (String(data.paymentMethod ?? "QRIS").trim().slice(0, 40) || "QRIS");
       const currency = String(data.currency ?? "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+      if (paymentProvider === "fintar") {
+        if (currency !== "IDR") {
+          throw new Error("Fintar Sandbox saat ini hanya menerima nominal IDR. Gunakan metode manual untuk checkout USD.");
+        }
+        if (!FINTAR_SECRET_KEY || !FINTAR_SECRET_KEY.startsWith("ft_test_")) {
+          throw new Error("FINTAR_SECRET_KEY belum dikonfigurasi dengan test key ft_test_ di Supabase Secrets. Mode live tidak diizinkan pada integrasi ini.");
+        }
+      }
+
       const dataUrl = String(data.fileBase64 ?? "");
-      const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
-      if (!match || match[2].length > 3 * 1024 * 1024) {
+      const match = paymentProvider === "manual"
+        ? dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/)
+        : null;
+      if (paymentProvider === "manual" && (!match || match[2].length > 3 * 1024 * 1024)) {
         throw new Error("Bukti pembayaran harus berupa PNG/JPG/WEBP dan maksimal 3 MB.");
       }
 
@@ -2605,16 +2730,19 @@ serve(async (req: Request) => {
       const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
       const totalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
 
-      // Upload receipt
-      const mimeType = match[1];
-      const ext = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : "png";
-      const safeName = buyerGamertag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "buyer";
-      const storagePath = `receipts/order_${Date.now()}_${safeName}_${randomHex(4)}.${ext}`;
-      const fileBytes = base64ToBytes(match[2]);
-      const { error: uploadErr } = await supabase.storage
-        .from(RECEIPT_BUCKET)
-        .upload(storagePath, fileBytes, { contentType: mimeType, upsert: false });
-      if (uploadErr) throw new Error(`Gagal upload bukti: ${uploadErr.message}`);
+      // Manual orders upload a receipt. Fintar orders use a hosted Sandbox checkout instead.
+      let storagePath = "";
+      if (paymentProvider === "manual") {
+        const mimeType = match![1];
+        const ext = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : "png";
+        const safeName = buyerGamertag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "buyer";
+        storagePath = `receipts/order_${Date.now()}_${safeName}_${randomHex(4)}.${ext}`;
+        const fileBytes = base64ToBytes(match![2]);
+        const { error: uploadErr } = await supabase.storage
+          .from(RECEIPT_BUCKET)
+          .upload(storagePath, fileBytes, { contentType: mimeType, upsert: false });
+        if (uploadErr) throw new Error(`Gagal upload bukti: ${uploadErr.message}`);
+      }
 
       const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${randomHex(2).toUpperCase()}`;
       const orderRecord = {
@@ -2632,7 +2760,7 @@ serve(async (req: Request) => {
         discount_amount_usd: discountAmountUsd,
         currency,
         payment_method: paymentMethod,
-        payment_provider: "manual",
+        payment_provider: paymentProvider,
         receipt_path: storagePath,
         status: "PENDING",
       };
@@ -2659,6 +2787,143 @@ serve(async (req: Request) => {
         console.warn("Order was persisted despite an interrupted RPC response:", orderId);
       }
 
+      let fintarCheckoutUrl = "";
+      let fintarPaymentRequestId = "";
+      if (paymentProvider === "fintar") {
+        if (totalIdr <= 0) {
+          await supabase.rpc("fail_fintar_order_creation", {
+            p_order_id: orderId,
+            p_error: "Fintar requires a positive IDR amount.",
+          });
+          throw new Error("Total checkout harus lebih dari Rp 0 untuk menggunakan Fintar.");
+        }
+
+        // Fintar's API accepts whole Rupiah (IDR) amounts. Send one aggregate line
+        // so the gateway amount always matches the server-calculated voucher total.
+        const fintarRequestBody = {
+          description: `Heraclaus Studio order ${orderId}`,
+          external_id: orderId,
+          order_items: [{
+            name: `Heraclaus Studio — ${items.length} addon${items.length === 1 ? "" : "s"}`.slice(0, 120),
+            price: totalIdr,
+            quantity: 1,
+          }],
+          customer: {
+            name: buyerGamertag.slice(0, 120),
+            email: buyerEmail,
+          },
+          return_url: `${SITE_URL}/payment.html?fintar_return=1&orderId=${encodeURIComponent(orderId)}`,
+          expires_in_minutes: 60,
+        };
+        const fintarBody = JSON.stringify(fintarRequestBody);
+        let fintarResponse: Response | null = null;
+        let lastFintarNetworkError: unknown = null;
+
+        // Retry only with the exact same body and idempotency key. This prevents
+        // duplicate payment requests if the first response was lost in transit.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            fintarResponse = await fetch("https://api.fintar.id/v1/transactions", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${FINTAR_SECRET_KEY}`,
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "Idempotency-Key": `hera-${orderId}`,
+              },
+              body: fintarBody,
+              signal: AbortSignal.timeout(15000),
+            });
+            if (fintarResponse.status < 500) break;
+          } catch (networkError) {
+            lastFintarNetworkError = networkError;
+          }
+        }
+
+        if (!fintarResponse) {
+          await supabase.from("addon_orders").update({
+            fintar_status: "unknown",
+            fintar_error: "Fintar request outcome is unknown; retry safely with the same order idempotency key.",
+          }).eq("id", orderId).eq("payment_provider", "fintar");
+          console.error("Fintar request network outcome unknown:", lastFintarNetworkError);
+          throw new Error(`Status pembuatan pembayaran Fintar belum dapat dipastikan. Simpan nomor pesanan ${orderId} dan hubungi admin sebelum mencoba checkout ulang.`);
+        }
+
+        const fintarRaw = await fintarResponse.text();
+        let fintarResult: Record<string, unknown> = {};
+        try {
+          fintarResult = fintarRaw ? JSON.parse(fintarRaw) as Record<string, unknown> : {};
+        } catch {
+          fintarResult = {};
+        }
+
+        if (fintarResponse.status >= 500) {
+          await supabase.from("addon_orders").update({
+            fintar_status: "unknown",
+            fintar_error: `Fintar returned HTTP ${fintarResponse.status} twice; reconcile using the same idempotency key.`,
+          }).eq("id", orderId).eq("payment_provider", "fintar");
+          throw new Error(`Fintar belum dapat memastikan status pembuatan pembayaran. Simpan nomor pesanan ${orderId}; jangan buat pesanan duplikat.`);
+        }
+
+        if (!fintarResponse.ok) {
+          const providerMessage = String(
+            fintarResult.message ?? fintarResult.error ?? `HTTP ${fintarResponse.status}`,
+          ).slice(0, 220);
+          const { error: failError } = await supabase.rpc("fail_fintar_order_creation", {
+            p_order_id: orderId,
+            p_error: providerMessage,
+          });
+          if (failError) console.error("Could not roll back failed Fintar order reservation:", failError.message);
+          throw new Error(`Fintar menolak pembuatan pembayaran: ${providerMessage}`);
+        }
+
+        fintarPaymentRequestId = String(fintarResult.id ?? "");
+        fintarCheckoutUrl = String(fintarResult.checkout_url ?? "");
+        let checkoutUrl: URL | null = null;
+        try { checkoutUrl = new URL(fintarCheckoutUrl); } catch { checkoutUrl = null; }
+        const validCheckoutUrl = !!checkoutUrl &&
+          checkoutUrl.protocol === "https:" &&
+          /(^|\.)fintar\.id$/i.test(checkoutUrl.hostname) &&
+          checkoutUrl.pathname.startsWith("/p/");
+
+        const responseAmount = Number(fintarResult.amount);
+        const responseExternalId = String(fintarResult.external_id ?? "");
+        if (
+          !fintarPaymentRequestId ||
+          !validCheckoutUrl ||
+          fintarResult.livemode !== false ||
+          !Number.isSafeInteger(responseAmount) ||
+          responseAmount !== totalIdr ||
+          responseExternalId !== orderId
+        ) {
+          await supabase.from("addon_orders").update({
+            fintar_status: "unknown",
+            fintar_error: "Fintar response failed Sandbox, amount, external_id, or checkout URL validation.",
+          }).eq("id", orderId).eq("payment_provider", "fintar");
+          throw new Error("Respons Fintar tidak cocok dengan nominal/order Sandbox. Pesanan ditahan dan tidak akan diproses otomatis.");
+        }
+
+        const { error: saveFintarError } = await supabase.from("addon_orders").update({
+          fintar_payment_request_id: fintarPaymentRequestId,
+          fintar_checkout_url: fintarCheckoutUrl,
+          fintar_status: String(fintarResult.status ?? "pending"),
+          fintar_livemode: false,
+          fintar_fee: Math.max(0, Math.round(Number(fintarResult.fee ?? 0))),
+          fintar_net: Math.max(0, Math.round(Number(fintarResult.net ?? 0))),
+          fintar_expires_at: fintarResult.expires_at ? String(fintarResult.expires_at) : null,
+          external_ref: fintarPaymentRequestId,
+          fintar_error: "",
+        }).eq("id", orderId).eq("payment_provider", "fintar");
+
+        if (saveFintarError) {
+          await supabase.from("addon_orders").update({
+            fintar_status: "unknown",
+            fintar_error: "Payment created at Fintar but its reference could not be saved locally.",
+          }).eq("id", orderId);
+          throw new Error(`Pembayaran Sandbox dibuat, tetapi penyimpanan referensi lokal gagal. Nomor pesanan ${orderId}; hubungi admin.`);
+        }
+      }
+
       await postDiscord(DISCORD_WEBHOOK, {
         content: `🛒 **Order Addon Baru: ${orderId}**`,
         embeds: [{
@@ -2672,14 +2937,33 @@ serve(async (req: Request) => {
               value: currency === "USD" ? `$${totalUsd.toFixed(2)}` : `Rp ${totalIdr.toLocaleString("id-ID")}`,
               inline: true,
             },
-            { name: "Status", value: "PENDING REVIEW", inline: true },
+            { name: "Status", value: paymentProvider === "fintar" ? "FINTAR SANDBOX — PAYMENT PENDING" : "PENDING REVIEW", inline: true },
           ],
           timestamp: new Date().toISOString(),
         }],
       });
 
       return jsonResponse(
-        { status: "success", orderId, totalIdr, totalUsd, message: "Pesanan berhasil dikirim! Menunggu konfirmasi admin." },
+        paymentProvider === "fintar"
+          ? {
+              status: "success",
+              orderId,
+              totalIdr,
+              totalUsd,
+              paymentProvider: "fintar",
+              fintarLivemode: false,
+              fintarPaymentRequestId,
+              checkoutUrl: fintarCheckoutUrl,
+              message: "Fintar Sandbox checkout created. Payment confirmation will be verified by webhook.",
+            }
+          : {
+              status: "success",
+              orderId,
+              totalIdr,
+              totalUsd,
+              paymentProvider: "manual",
+              message: "Pesanan berhasil dikirim! Menunggu konfirmasi admin.",
+            },
         origin,
       );
     }
@@ -2944,6 +3228,15 @@ serve(async (req: Request) => {
         .eq("id", orderId)
         .maybeSingle();
       if (ordErr || !order) throw new Error("Order tidak ditemukan.");
+
+      if (String(order.payment_provider ?? "manual") === "fintar") {
+        if (decision === "APPROVED" && (String(order.fintar_status ?? "") !== "succeeded" || order.fintar_livemode !== false)) {
+          throw new Error("Pesanan Fintar belum memiliki konfirmasi payment.paid Sandbox yang valid. Jangan ACC berdasarkan redirect browser.");
+        }
+        if (decision === "REJECTED") {
+          throw new Error("Order Fintar tidak dapat ditolak dari panel ini. Fintar dapat mengirim payment.paid setelah event expired/failed; cocokkan status final di dashboard Sandbox terlebih dahulu.");
+        }
+      }
 
       if (decision === "APPROVED") {
         let memberId = order.member_id ? Number(order.member_id) : null;
