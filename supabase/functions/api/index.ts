@@ -3544,28 +3544,8 @@ serve(async (req: Request) => {
         }
       }
 
-      await postDiscord(DISCORD_WEBHOOK, {
-        content: `🛒 **Order Addon Baru: ${orderId}**`,
-        embeds: [{
-          title: `Heraclaus Addon Store — ${paymentMethod}`,
-          color: 3899894,
-          fields: [
-            { name: "Pembeli", value: `\`${buyerGamertag}\` (${buyerEmail})`, inline: false },
-            { name: "Item", value: items.map((i) => `• ${i.title}`).join("\n"), inline: false },
-            {
-              name: "Total",
-              value: currency === "USD"
-                ? (paymentProvider === "paypal" && paypalFeeUsd > 0
-                  ? `$${totalUsd.toFixed(2)} (Net $${netTotalUsd.toFixed(2)} + Fee $${paypalFeeUsd.toFixed(2)})`
-                  : `$${totalUsd.toFixed(2)}`)
-                : `Rp ${totalIdr.toLocaleString("id-ID")}`,
-              inline: true,
-            },
-            { name: "Status", value: paymentProvider === "fintar" ? "FINTAR — PAYMENT PENDING" : paymentProvider === "paypal" ? "PAYPAL — MANUAL PAYMENT PROOF REQUIRED" : "SOCIABUZZ — MANUAL PAYMENT PROOF REQUIRED", inline: true },
-          ],
-          timestamp: new Date().toISOString(),
-        }],
-      });
+      // Discord notification is sent only after the buyer submits payment proof
+      // (in submit_manual_payment_receipt), not when creating an unpaid order.
 
       return jsonResponse(
         paymentProvider === "fintar"
@@ -3616,7 +3596,7 @@ serve(async (req: Request) => {
       }
       const { data: order, error: orderError } = await supabase
         .from("addon_orders")
-        .select("id, currency, payment_provider, paypal_mode, status, receipt_path, buyer_meta")
+        .select("id, currency, payment_provider, payment_method, paypal_mode, status, receipt_path, buyer_meta, buyer_gamertag, buyer_email, items, total_usd")
         .eq("id", orderId)
         .maybeSingle();
       if (orderError || !order) throw new Error("Order tidak ditemukan.");
@@ -3674,6 +3654,30 @@ serve(async (req: Request) => {
         await supabase.storage.from(RECEIPT_BUCKET).remove([storagePath]);
         throw new Error(updateError?.message || "Bukti tidak tersimpan. Order mungkin sudah berubah atau bukti sudah dikirim.");
       }
+      const itemList = Array.isArray(order.items)
+        ? order.items.map((i: Record<string, unknown>) => `• ${String(i.title ?? i.addon_id ?? "Addon")}`).join("\n")
+        : "-";
+      const totalVal = Number(order.total_usd ?? 0);
+      const feeVal = Number(nextMeta.paypalFeeUsd ?? 0);
+      const netVal = Number(nextMeta.netUsd ?? 0);
+      const totalText = (provider === "paypal" && feeVal > 0 && netVal > 0)
+        ? `$${totalVal.toFixed(2)} (Net $${netVal.toFixed(2)} + Fee $${feeVal.toFixed(2)})`
+        : `$${totalVal.toFixed(2)}`;
+      const methodLabel = String(order.payment_method || (provider === "paypal" ? "PayPal" : "SociaBuzz"));
+      await postDiscord(DISCORD_WEBHOOK, {
+        content: `💳 **Bukti Pembayaran Masuk: ${orderId}**`,
+        embeds: [{
+          title: `Heraclaus Addon Store — ${methodLabel}`,
+          color: 16098851,
+          fields: [
+            { name: "Pembeli", value: `\`${String(order.buyer_gamertag ?? "-")}\` (${String(order.buyer_email ?? "-")})`, inline: false },
+            { name: "Item", value: itemList, inline: false },
+            { name: "Total", value: totalText, inline: true },
+            { name: "Status", value: `${provider.toUpperCase()} — BUKTI DIUNGGAH (MENUNGGU ACC ADMIN)`, inline: true },
+          ],
+          timestamp: new Date().toISOString(),
+        }],
+      });
       return jsonResponse({ status: "success", orderId, manualPaymentStatus: "submitted" }, origin);
     }
 
