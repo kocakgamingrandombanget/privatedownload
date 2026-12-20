@@ -2759,8 +2759,8 @@ select,
                 if (window._heraVisitorTrendChart) window._heraVisitorTrendChart.destroy();
                 const locale = indexT("en-US", "id-ID");
                 const labels = daily.map(item => {
-                    const date = new Date(`${item.date}T00:00:00`);
-                    return Number.isNaN(date.getTime()) ? String(item.date || "") : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+                    const date = new Date(`${item.date}T00:00:00+07:00`);
+                    return Number.isNaN(date.getTime()) ? String(item.date || "") : date.toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
                 });
                 window._heraVisitorTrendChart = new Chart(canvas, {
                     type: "line",
@@ -2812,7 +2812,9 @@ select,
             const palette = ["#818cf8", "#38bdf8", "#34d399", "#fbbf24", "#f472b6", "#a78bfa", "#2dd4bf", "#fb7185"];
             const maxCount = Math.max(...countries.map(c => Number(c.count || 0)), 1);
             const totalC = countries.reduce((sum, c) => sum + Number(c.count || 0), 0) || 1;
-            box.innerHTML = countries.map((c, idx) => {
+            const totalVisitsNum = Math.max(0, Number(stats.totalVisits || 0));
+            const unknownVisits = Math.max(0, Number(stats.unknownCountryVisits ?? (totalVisitsNum - totalC)));
+            const rowsHtml = countries.map((c, idx) => {
                 const code = String(c.code).toLowerCase();
                 const count = Number(c.count || 0);
                 const pct = Math.round((count / totalC) * 100);
@@ -2832,26 +2834,28 @@ select,
                         <div class="bar-track"><div class="bar-fill" style="width:${width}%;background:${color};"></div></div>
                     </div>`;
             }).join("");
+            const unknownNote = unknownVisits > 0
+                ? `<div style="margin-top:8px;color:var(--muted);font-size:.76rem;line-height:1.4;">${indexT(
+                    `+${unknownVisits.toLocaleString("en-US")} visits recorded without verified country metadata.`,
+                    `+${unknownVisits.toLocaleString("id-ID")} kunjungan tercatat tanpa metadata negara terverifikasi.`
+                )}</div>`
+                : "";
+            box.innerHTML = rowsHtml + unknownNote;
         }
 
 
         async function postVisitorTrack(payload) {
-            // Send tracking directly through the existing Supabase API.
             const safePayload = {
                 ...payload,
                 action: "track_visit"
             };
-
-            // Country is detected securely by the Supabase Edge Function.
             delete safePayload.countryHint;
 
             try {
                 const result = await HeraStore.apiPost(safePayload);
-
                 if (!result || result.status !== "success") {
                     console.warn("Visitor tracking was not successful:", result);
                 }
-
                 return result;
             } catch (error) {
                 console.warn("Visitor tracking request failed:", error);
@@ -3079,10 +3083,20 @@ select,
                 ? "Built by experienced Minecraft Bedrock developers — focused on performance, clean code, and player comfort."
                 : "Dikembangkan oleh kreator & developer Minecraft Bedrock berpengalaman — fokus pada performa, kerapian kode, dan kenyamanan pemain.";
 
-            const kpiSpans = document.querySelectorAll(".mini-kpi span");
-            if (kpiSpans[0]) kpiSpans[0].textContent = isEn ? "Total Visits" : "Total Kunjungan";
-            if (kpiSpans[1]) kpiSpans[1].textContent = isEn ? "Unique Visitors" : "Pengunjung Unik";
-            if (kpiSpans[2]) kpiSpans[2].textContent = isEn ? "Today" : "Hari Ini";
+            const kpiCards = document.querySelectorAll(".mini-kpi");
+            const kpiLabels = [
+                ["Total Visits", "Total Kunjungan"],
+                ["Unique Visitors", "Pengunjung Unik"],
+                ["Today", "Hari Ini"]
+            ];
+            kpiCards.forEach((card, idx) => {
+                const pair = kpiLabels[idx];
+                if (!pair) return;
+                const enSpan = card.querySelector(".lang-en");
+                const idSpan = card.querySelector(".lang-id");
+                if (enSpan) enSpan.textContent = pair[0];
+                if (idSpan) idSpan.textContent = pair[1];
+            });
 
             const trustH4 = document.querySelectorAll(".trust-item h4");
             const trustP = document.querySelectorAll(".trust-item p");

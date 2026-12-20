@@ -227,7 +227,7 @@
         const base = getApiUrl();
         if (!base) throw new Error("API URL belum dikonfigurasi");
         const qs = new URLSearchParams({ action, ...(params || {}) });
-        const resp = await fetch(`${base}?${qs.toString()}`);
+        const resp = await fetch(`${base}?${qs.toString()}`, { cache: "no-store" });
         return await resp.json();
     }
 

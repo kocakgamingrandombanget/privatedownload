@@ -871,12 +871,83 @@ function safeSecretEquals(left: string, right: string): boolean {
   return mismatch === 0;
 }
 
-function detectCountryCode(req: Request): string {
-  const trustedSecret = Deno.env.get("VISITOR_GEO_PROXY_SECRET") ?? "";
-  const presentedSecret = req.headers.get("x-heraclaus-geo-secret") ?? "";
-  const workerCountry = normalizeCountryCode(req.headers.get("x-heraclaus-geo-country"));
-  if (trustedSecret && safeSecretEquals(trustedSecret, presentedSecret) && workerCountry) return workerCountry;
+function isPublicIpAddress(ip: string): boolean {
+  const clean = ip.trim().replace(/^\[|\]$/g, "");
+  if (!clean) return false;
+  // Reject loopback, private, and link-local IPv4 ranges
+  if (
+    /^127\./.test(clean) ||
+    /^10\./.test(clean) ||
+    /^192\.168\./.test(clean) ||
+    /^169\.254\./.test(clean) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(clean) ||
+    clean === "0.0.0.0" ||
+    clean === "::1" ||
+    /^f[cd][0-9a-f]{2}:/i.test(clean) ||
+    /^fe80:/i.test(clean)
+  ) {
+    return false;
+  }
+  return /^[0-9.]{7,15}$/.test(clean) || /^[0-9a-f:]{3,45}$/i.test(clean);
+}
 
+function extractClientIp(req: Request): string {
+  const candidates = [
+    req.headers.get("cf-connecting-ip"),
+    req.headers.get("x-real-ip"),
+    ...(req.headers.get("x-forwarded-for")?.split(",") ?? []),
+  ];
+  for (const raw of candidates) {
+    const ip = String(raw ?? "").trim();
+    if (isPublicIpAddress(ip)) return ip;
+  }
+  return "";
+}
+
+async function lookupCountryByIp(ip: string): Promise<string> {
+  if (!isPublicIpAddress(ip)) return "";
+
+  // Primary lookup: ipwho.is (HTTPS, no API key required)
+  try {
+    const resp = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}?fields=success,country_code`, {
+      signal: AbortSignal.timeout(2500),
+      headers: { Accept: "application/json" },
+    });
+    if (resp.ok) {
+      const json = await resp.json() as { success?: boolean; country_code?: string };
+      if (json && json.success !== false) {
+        const code = normalizeCountryCode(json.country_code);
+        if (code) return code;
+      }
+    }
+  } catch (err) {
+    console.warn("Primary IP geolocation (ipwho.is) failed:", err);
+  }
+
+  // Fallback lookup: ipapi.co (HTTPS, no API key required)
+  try {
+    const resp = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/country/`, {
+      signal: AbortSignal.timeout(2500),
+      headers: { Accept: "text/plain" },
+    });
+    if (resp.ok) {
+      const text = await resp.text();
+      const code = normalizeCountryCode(text);
+      if (code) return code;
+    }
+  } catch (err) {
+    console.warn("Fallback IP geolocation (ipapi.co) failed:", err);
+  }
+
+  return "";
+}
+
+async function detectCountryCode(req: Request, ip: string): Promise<{ code: string; source: string }> {
+  // 1. Primary: real server-side IP geolocation lookup (raw IP is never stored)
+  const ipCountry = await lookupCountryByIp(ip);
+  if (ipCountry) return { code: ipCountry, source: "ip-lookup" };
+
+  // 2. Fallback: edge country headers only if IP lookup failed/timed out
   const requestWithCf = req as Request & { cf?: { country?: string } };
   const headerCountry = normalizeCountryCode(
     requestWithCf.cf?.country ||
@@ -885,9 +956,9 @@ function detectCountryCode(req: Request): string {
     req.headers.get("fly-client-country") ||
     req.headers.get("x-country-code")
   );
-  if (headerCountry) return headerCountry;
-  // Browser locale/timezone is not reliable geolocation. Only trusted edge metadata is accepted.
-  return "ZZ";
+  if (headerCountry) return { code: headerCountry, source: "edge-header" };
+
+  return { code: "ZZ", source: "unknown" };
 }
 
 
@@ -1233,6 +1304,7 @@ async function getVisitorStats() {
     totalDownloads: 140000 + catalogDownloads,
     totalAddons: addons.length,
     countries: Array.isArray(stats.countries) ? stats.countries : [],
+    unknownCountryVisits: Number(stats.unknownCountryVisits ?? 0),
     dailyVisits: Array.isArray(stats.dailyVisits) ? stats.dailyVisits : [],
     countryCoverage: String(stats.countryCoverage ?? "edge-geolocation"),
   };
@@ -2712,14 +2784,17 @@ serve(async (req: Request) => {
     // Studio Addon Actions (Visitor Stats, Free Account, Library, Store Orders)
     // =========================================================================
     if (action === "track_visit") {
-      const countryCode = detectCountryCode(req);
       const pagePath = String(data.pagePath ?? "/").slice(0, 120) || "/";
       const browserVisitorId = String(data.visitorId ?? "").trim();
-      const ip = req.headers.get("cf-connecting-ip") ||
-        req.headers.get("x-real-ip") ||
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+      const ip = extractClientIp(req);
       const ua = req.headers.get("user-agent") || "unknown";
-      const dayKey = new Date().toISOString().slice(0, 10);
+      // Use Asia/Jakarta (WIB) consistently with get_visitor_stats() SQL RPC.
+      const dayKey = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
       const hasStableBrowserId = /^[a-f0-9-]{32,64}$/i.test(browserVisitorId);
       const visitorIdentity = hasStableBrowserId
         ? `browser:${browserVisitorId}`
@@ -2728,20 +2803,63 @@ serve(async (req: Request) => {
       // a new unique visitor every midnight. The fallback IP identity stays day-scoped.
       const visitorHash = (await sha256Hex(hasStableBrowserId ? visitorIdentity : `${visitorIdentity}|${dayKey}`)).slice(0, 32);
 
-      await supabase
+      // Skip external IP lookup when this visitor already has a valid country recorded today.
+      const { data: existingVisit } = await supabase
         .from("visitor_logs")
-        .upsert(
-          {
-            visit_date: dayKey,
-            visitor_hash: visitorHash,
-            country_code: countryCode,
-            page_path: pagePath,
-          },
-          { onConflict: "visit_date,visitor_hash,page_path", ignoreDuplicates: true },
-        );
+        .select("country_code")
+        .eq("visit_date", dayKey)
+        .eq("visitor_hash", visitorHash)
+        .eq("page_path", pagePath)
+        .maybeSingle();
+
+      const existingCountry = normalizeCountryCode(existingVisit?.country_code);
+      let countryCode = existingCountry || "ZZ";
+      let countrySource = existingCountry ? "cached" : "unknown";
+
+      if (!existingCountry) {
+        const detected = await detectCountryCode(req, ip);
+        countryCode = detected.code;
+        countrySource = detected.source;
+
+        if (!existingVisit) {
+          const { error: visitInsertError } = await supabase
+            .from("visitor_logs")
+            .upsert(
+              {
+                visit_date: dayKey,
+                visitor_hash: visitorHash,
+                country_code: countryCode,
+                page_path: pagePath,
+              },
+              { onConflict: "visit_date,visitor_hash,page_path", ignoreDuplicates: true },
+            );
+
+          if (visitInsertError) {
+            console.error("Failed to record visitor_logs row:", visitInsertError);
+            throw new Error(`Visitor tracking failed: ${visitInsertError.message}`);
+          }
+        } else if (countryCode && countryCode !== "ZZ") {
+          const { error: visitUpdateError } = await supabase
+            .from("visitor_logs")
+            .update({ country_code: countryCode })
+            .eq("visit_date", dayKey)
+            .eq("visitor_hash", visitorHash)
+            .eq("page_path", pagePath)
+            .in("country_code", ["ZZ", "XX", ""]);
+          if (visitUpdateError) {
+            console.warn("Failed to update visitor country_code:", visitUpdateError);
+          }
+        }
+      }
 
       const stats = await getVisitorStats();
-      return jsonResponse({ status: "success", country: countryCode, stats }, origin);
+      return jsonResponse({
+        status: "success",
+        country: countryCode,
+        countrySource,
+        visitDate: dayKey,
+        stats,
+      }, origin);
     }
 
     if (action === "register_free") {
