@@ -1009,100 +1009,85 @@ async function getActiveVouchers() {
 }
 
 async function getActiveAddons() {
-  // The Admin Suite card must show the existing real download total.
-  // Its legacy addons.downloads_count counter is separate from the per-release
-  // downloads stored in releases.downloads. The documented public total combines
-  // both, so expose the same combined value to the catalog without writing it back.
-  const [addonsResult, suiteReleasesResult] = await Promise.all([
-    supabase
-      .from("addons")
-      .select("*")
-      .or("is_active.eq.true,id.eq.heraclaus-suite")
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("releases")
-      .select("downloads")
-      .eq("addon_id", "heraclaus-suite"),
-  ]);
+  // This is the single catalog source for both product cards and global metrics.
+  // Each product's public counter = its claim/purchase counter + all release downloads.
+  const { data: addons, error: addonsError } = await supabase
+    .from("addons")
+    .select("*")
+    .or("is_active.eq.true,id.eq.heraclaus-suite")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false });
 
-  if (addonsResult.error) {
-    console.error("getActiveAddons error:", addonsResult.error);
-    throw new Error(`Could not load addon catalog: ${addonsResult.error.message}`);
+  if (addonsError) {
+    console.error("getActiveAddons error:", addonsError);
+    throw new Error(`Could not load addon catalog: ${addonsError.message}`);
   }
 
-  const addons = addonsResult.data ?? [];
-  if (suiteReleasesResult.error) {
-    // Do not make the entire public catalog unavailable if release stats cannot
-    // be read; keep the persisted addon counter as a safe fallback.
-    console.error(
-      "Could not load Admin Suite release download totals:",
-      suiteReleasesResult.error.message,
-    );
-    return addons;
-  }
+  const rows = addons ?? [];
+  if (!rows.length) return [];
 
-  const suiteReleaseDownloads = (suiteReleasesResult.data ?? []).reduce(
-    (sum, release) => sum + Math.max(0, Number(release.downloads ?? 0)),
-    0,
+  const addonIds = rows.map((addon) => String(addon.id));
+  const { data: releaseTotalsRows, error: releasesError } = await supabase.rpc(
+    "get_addon_release_download_totals",
+    { p_addon_ids: addonIds },
   );
 
-  return addons.map((addon) => {
-    if (String(addon.id) !== "heraclaus-suite") return addon;
+  if (releasesError) {
+    // Aggregate inside Postgres so large release histories cannot be truncated
+    // by the REST API's row limit and desynchronize cards from global statistics.
+    throw new Error(`Could not load addon release download totals: ${releasesError.message}`);
+  }
 
-    const existingClaimDownloads = Math.max(0, Number(addon.downloads_count ?? 0));
-    return {
-      ...addon,
-      // Match the existing public statistics calculation: claims/purchases
-      // plus the download totals from every Admin Suite release.
-      downloads_count: existingClaimDownloads + suiteReleaseDownloads,
-    };
-  });
+  const releaseTotals = new Map<string, number>(
+    (releaseTotalsRows ?? []).map((row: Record<string, unknown>) => [
+      String(row.addon_id ?? ""),
+      Math.max(0, Number(row.total_downloads ?? 0)),
+    ]),
+  );
+
+  return rows.map((addon) => ({
+    ...addon,
+    downloads_count:
+      Math.max(0, Number(addon.downloads_count ?? 0)) + (releaseTotals.get(String(addon.id)) ?? 0),
+  }));
+}
+
+async function getMemberStats(): Promise<Record<string, unknown>> {
+  const { data, error } = await supabase.rpc("get_member_stats");
+  if (error) throw new Error(`Member statistics unavailable: ${error.message}`);
+  return data && typeof data === "object" ? data as Record<string, unknown> : {};
 }
 
 async function getVisitorStats() {
-  const { data: aggregate, error: aggregateError } = await supabase.rpc("get_visitor_stats");
-  if (aggregateError) throw new Error(`Visitor analytics unavailable: ${aggregateError.message}`);
+  const [aggregateResult, memberStats, addons] = await Promise.all([
+    supabase.rpc("get_visitor_stats"),
+    getMemberStats(),
+    getActiveAddons(),
+  ]);
 
-  const { count: totalMembers, error: memberCountError } = await supabase
-    .from("members")
-    .select("*", { count: "exact", head: true })
-    .eq("status", "APPROVED");
-  if (memberCountError) throw new Error(`Member statistics unavailable: ${memberCountError.message}`);
+  if (aggregateResult.error) {
+    throw new Error(`Visitor analytics unavailable: ${aggregateResult.error.message}`);
+  }
 
-  const { data: addons, error: addonCountError } = await supabase
-    .from("addons")
-    .select("id, downloads_count")
-    .or("is_active.eq.true,id.eq.heraclaus-suite");
-  if (addonCountError) throw new Error(`Addon statistics unavailable: ${addonCountError.message}`);
+  const stats = (aggregateResult.data && typeof aggregateResult.data === "object")
+    ? aggregateResult.data as Record<string, unknown>
+    : {};
 
-  // Reuse Admin Suite's existing per-release counter; do not create another Suite counter.
-  const { data: suiteReleases, error: suiteReleaseError } = await supabase
-    .from("releases")
-    .select("downloads")
-    .eq("addon_id", "heraclaus-suite");
-  if (suiteReleaseError) throw new Error(`Admin Suite download statistics unavailable: ${suiteReleaseError.message}`);
-
-  // Reuse existing addon claim/purchase counters for every product, including Admin Suite.
-  // Admin Suite release re-downloads remain in releases.downloads and are added separately.
-  const addonClaimDownloads = (addons ?? []).reduce(
-    (sum, addon) => sum + Number(addon.downloads_count ?? 0),
+  // The global download metric is the sum of the exact same per-product counters
+  // shown in the catalog, plus the existing external baseline.
+  const catalogDownloads = addons.reduce(
+    (sum, addon) => sum + Math.max(0, Number(addon.downloads_count ?? 0)),
     0,
   );
-  const adminSuiteReleaseDownloads = (suiteReleases ?? []).reduce(
-    (sum, release) => sum + Number(release.downloads ?? 0),
-    0,
-  );
-  const totalDownloads = 140000 + addonClaimDownloads + adminSuiteReleaseDownloads;
-  const stats = (aggregate && typeof aggregate === "object") ? aggregate as Record<string, unknown> : {};
 
   return {
     totalVisits: Number(stats.totalVisits ?? 0),
     uniqueVisitors: Number(stats.uniqueVisitors ?? 0),
     todayVisits: Number(stats.todayVisits ?? 0),
-    totalMembers: totalMembers ?? 0,
-    totalDownloads,
-    totalAddons: (addons ?? []).length,
+    totalMembers: Number(memberStats.activeUsers ?? 0),
+    duplicateMemberEmailGroups: Number(memberStats.duplicateEmailGroups ?? 0),
+    totalDownloads: 140000 + catalogDownloads,
+    totalAddons: addons.length,
     countries: Array.isArray(stats.countries) ? stats.countries : [],
     dailyVisits: Array.isArray(stats.dailyVisits) ? stats.dailyVisits : [],
     countryCoverage: String(stats.countryCoverage ?? "edge-geolocation"),
@@ -1415,12 +1400,11 @@ serve(async (req: Request) => {
         return jsonResponse({ status: "success", docs: await getDocs() }, origin);
       }
       if (action === "get_stats") {
-        const { data: rows } = await supabase
-          .from("members")
-          .select("gamertag, email, created_at")
-          .eq("status", "APPROVED")
-          .order("created_at", { ascending: false });
-        const members = (rows ?? []).map((r) => {
+        const memberStats = await getMemberStats();
+        const rows = Array.isArray(memberStats.members)
+          ? memberStats.members as Array<Record<string, unknown>>
+          : [];
+        const members = rows.map((r) => {
           const raw = String(r.email ?? "");
           let masked = "-";
           if (raw.includes("@")) {
@@ -1429,7 +1413,12 @@ serve(async (req: Request) => {
           }
           return { gamertag: r.gamertag, email: masked };
         });
-        return jsonResponse({ status: "success", activeUsers: members.length, members }, origin);
+        return jsonResponse({
+          status: "success",
+          activeUsers: Number(memberStats.activeUsers ?? 0),
+          duplicateEmailGroups: Number(memberStats.duplicateEmailGroups ?? 0),
+          members,
+        }, origin);
       }
       if (action === "get_addons") {
         const addons = await getActiveAddons();
@@ -2342,23 +2331,35 @@ serve(async (req: Request) => {
     // ---- Download Tracking ----
     if (action === "record_download") {
       const member = await requireMemberLogin(data);
-      const versionName = String(data.versionName ?? "");
-      const addonId = String(data.addonId ?? "heraclaus-suite");
+      const versionName = String(data.versionName ?? "").trim();
+      const addonId = String(data.addonId ?? "heraclaus-suite").trim();
       const releaseId = Number(data.releaseId ?? 0);
-      let releaseQuery = supabase.from("releases").select("id, downloads").eq("addon_id", addonId);
-      if (Number.isSafeInteger(releaseId) && releaseId > 0) releaseQuery = releaseQuery.eq("id", releaseId);
-      else releaseQuery = releaseQuery.eq("version_name", versionName);
-      const { data: rel } = await releaseQuery.maybeSingle();
-      if (rel) {
-        await supabase.from("releases")
-          .update({ downloads: (rel.downloads ?? 0) + 1 })
-          .eq("id", rel.id)
-          .eq("addon_id", addonId);
+
+      let releaseQuery = supabase.from("releases").select("id, version_name").eq("addon_id", addonId);
+      if (Number.isSafeInteger(releaseId) && releaseId > 0) {
+        releaseQuery = releaseQuery.eq("id", releaseId);
+      } else {
+        if (!versionName) throw new Error("Release ID or version name is required.");
+        releaseQuery = releaseQuery.eq("version_name", versionName);
       }
-      const dlHist = { ...(member.download_history ?? {}) } as Record<string, number>;
-      const historyKey = addonId === "heraclaus-suite" ? versionName : `${addonId}:${versionName}`;
-      dlHist[historyKey] = (dlHist[historyKey] ?? 0) + 1;
-      await supabase.from("members").update({ download_history: dlHist }).eq("id", member.id);
+
+      const { data: matches, error: releaseLookupError } = await releaseQuery.limit(2);
+      if (releaseLookupError) throw new Error(`Could not find release: ${releaseLookupError.message}`);
+      if (!matches?.length) throw new Error("Release not found; download counter was not changed.");
+      if (matches.length > 1) {
+        throw new Error("More than one release has this version name. Please use the exact release ID; duplicate release versions must be cleaned up by an admin.");
+      }
+
+      const release = matches[0];
+      const historyKey = addonId === "heraclaus-suite"
+        ? String(release.version_name)
+        : `${addonId}:${release.version_name}`;
+      const { error: recordError } = await supabase.rpc("record_release_download_and_member_history", {
+        p_release_id: Number(release.id),
+        p_member_id: Number(member.id),
+        p_history_key: historyKey,
+      });
+      if (recordError) throw new Error(`Could not record release download: ${recordError.message}`);
       return jsonResponse({ status: "success" }, origin);
     }
 
@@ -2463,13 +2464,17 @@ serve(async (req: Request) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Format email tidak valid.");
       if (password.length < 6) throw new Error("Password minimal 6 karakter.");
 
-      const { data: existing } = await supabase
+      const { data: existingRows, error: existingError } = await supabase
         .from("members")
         .select("id, status")
         .ilike("email", email)
-        .maybeSingle();
-      if (existing) {
-        throw new Error("Email sudah terdaftar. Silakan langsung login dengan akun lama kamu.");
+        .limit(2);
+      if (existingError) throw new Error(`Tidak dapat memeriksa email: ${existingError.message}`);
+      if ((existingRows ?? []).length > 0) {
+        const duplicateWarning = (existingRows ?? []).length > 1
+          ? " Terdeteksi lebih dari satu data akun dengan email ini; hubungi admin untuk merapikan data."
+          : "";
+        throw new Error(`Email sudah terdaftar. Silakan langsung login dengan akun lama kamu.${duplicateWarning}`);
       }
 
       const hashedKey = await hashPassword(password);
@@ -2540,41 +2545,25 @@ serve(async (req: Request) => {
         .eq("is_active", true)
         .maybeSingle();
       if (addonErr || !addon) throw new Error("Addon tidak ditemukan.");
-      if (String(addon.addon_type) !== "FREE" && Number(addon.price_idr) > 0) {
+      if (String(addon.addon_type ?? "").toUpperCase() !== "FREE") {
         throw new Error("Addon ini berbayar. Silakan beli melalui checkout.");
       }
 
-      const { data: already } = await supabase
-        .from("member_library")
-        .select("id")
-        .eq("member_id", member.id)
-        .eq("addon_id", addonId)
-        .maybeSingle();
-      if (already) {
-        return jsonResponse(
-          { status: "success", alreadyOwned: true, message: "Addon sudah ada di Library kamu." },
-          origin,
-        );
-      }
-
-      const { error: claimErr } = await supabase.from("member_library").insert({
-        member_id: Number(member.id),
-        addon_id: addonId,
-        source: "CLAIM",
+      const { data: claimResult, error: claimError } = await supabase.rpc("claim_free_addon_atomic", {
+        p_member_id: Number(member.id),
+        p_addon_id: addonId,
       });
-      if (claimErr) throw new Error(`Gagal klaim addon: ${claimErr.message}`);
-
-      await supabase
-        .from("addons")
-        .update({ downloads_count: Number(addon.downloads_count ?? 0) + 1 })
-        .eq("id", addonId);
+      if (claimError) throw new Error(`Gagal klaim addon: ${claimError.message}`);
+      const alreadyOwned = Boolean(claimResult?.already_owned);
 
       const { ownedIds } = await syncMemberLibrary(member);
       return jsonResponse(
         {
           status: "success",
-          alreadyOwned: false,
-          message: `"${addon.title}" berhasil diklaim ke Library!`,
+          alreadyOwned,
+          message: alreadyOwned
+            ? "Addon sudah ada di Library kamu."
+            : `"${addon.title}" berhasil diklaim ke Library!`,
           ownedAddonIds: ownedIds,
         },
         origin,
@@ -3051,6 +3040,13 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", addons: addons ?? [] }, origin);
     }
 
+    if (action === "admin_get_data_integrity_report") {
+      await requireAdminLogin(data);
+      const { data: report, error } = await supabase.rpc("get_data_integrity_report");
+      if (error) throw new Error(`Could not load data integrity report: ${error.message}`);
+      return jsonResponse({ status: "success", report: report ?? {} }, origin);
+    }
+
     if (action === "admin_update_suite_product") {
       await requireAdminLogin(data);
       const { data: existingSuite, error: suiteLookupError } = await supabase
@@ -3369,6 +3365,14 @@ serve(async (req: Request) => {
         .maybeSingle();
       if (ordErr || !order) throw new Error("Order tidak ditemukan.");
 
+      // Prevent repeated/double approval from incrementing counters more than once.
+      if (order.status === "APPROVED" && decision === "APPROVED") {
+        return jsonResponse({ status: "success", decision, alreadyProcessed: true }, origin);
+      }
+      if (order.status !== "PENDING") {
+        throw new Error(`Order berstatus ${String(order.status)} dan tidak dapat diproses ulang.`);
+      }
+
       if (String(order.payment_provider ?? "manual") === "fintar") {
         if (decision === "APPROVED" && (String(order.fintar_status ?? "") !== "succeeded" || order.fintar_livemode !== false)) {
           throw new Error("Pesanan Fintar belum memiliki konfirmasi payment.paid Sandbox yang valid. Jangan ACC berdasarkan redirect browser.");
@@ -3381,11 +3385,17 @@ serve(async (req: Request) => {
       if (decision === "APPROVED") {
         let memberId = order.member_id ? Number(order.member_id) : null;
         if (!memberId) {
-          const { data: found } = await supabase
+          const { data: matchingMembers, error: memberLookupError } = await supabase
             .from("members")
             .select("id")
-            .ilike("email", String(order.buyer_email))
-            .maybeSingle();
+            .ilike("email", String(order.buyer_email).trim())
+            .order("created_at", { ascending: true })
+            .limit(2);
+          if (memberLookupError) throw new Error(`Could not find buyer account: ${memberLookupError.message}`);
+          if ((matchingMembers ?? []).length > 1) {
+            throw new Error("Ada lebih dari satu akun dengan email pembeli ini. Rapikan data akun terlebih dahulu sebelum ACC order agar kepemilikan tidak masuk ke akun yang salah.");
+          }
+          const found = matchingMembers?.[0] ?? null;
           if (found) {
             memberId = Number(found.id);
           } else {
@@ -3435,45 +3445,21 @@ serve(async (req: Request) => {
           if (tierError) throw new Error(tierError.message);
         }
 
-        for (const it of items) {
-          const aid = String(it.addon_id ?? "");
-          if (!aid) continue;
-          const { error: libraryError } = await supabase.from("member_library").upsert(
-            {
-              member_id: memberId,
-              addon_id: aid,
-              source: "PURCHASE",
-              order_id: orderId,
-              claimed_at: new Date().toISOString(),
-              revoked_at: null,
-              revoked_by: null,
-              revoke_reason: null,
-            },
-            { onConflict: "member_id,addon_id", ignoreDuplicates: false },
-          );
-          if (libraryError) throw new Error(`Failed to add purchased addon to Library: ${libraryError.message}`);
-          const { data: aRow } = await supabase
-            .from("addons")
-            .select("downloads_count")
-            .eq("id", aid)
-            .maybeSingle();
-          if (aRow) {
-            await supabase
-              .from("addons")
-              .update({ downloads_count: Number(aRow.downloads_count ?? 0) + 1 })
-              .eq("id", aid);
-          }
+        // Grant every item, increment per-product counters, and mark the order
+        // APPROVED in one locked database transaction. This is safe against a
+        // double-click or two concurrent admin requests.
+        const { data: approvalResult, error: approvalError } = await supabase.rpc(
+          "approve_addon_order_with_entitlements",
+          {
+            p_order_id: orderId,
+            p_member_id: memberId,
+            p_admin_note: adminNote,
+          },
+        );
+        if (approvalError) throw new Error(`Could not approve addon order: ${approvalError.message}`);
+        if (approvalResult && typeof approvalResult === "object" && approvalResult.already_processed === true) {
+          return jsonResponse({ status: "success", decision, alreadyProcessed: true }, origin);
         }
-
-        await supabase
-          .from("addon_orders")
-          .update({
-            status: "APPROVED",
-            member_id: memberId,
-            admin_note: adminNote,
-            reviewed_at: new Date().toISOString(),
-          })
-          .eq("id", orderId);
 
         // Best-effort email notification
         try {

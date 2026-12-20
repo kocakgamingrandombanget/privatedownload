@@ -2437,6 +2437,13 @@
 <div id="adminOrdersList" style="display:flex; flex-direction:column; gap:12px;">
 <div style="color:#94a3b8;"><span class="lang-en">Loading orders...</span><span class="lang-id">Memuat pesanan...</span></div>
 </div>
+<div style="display:flex;justify-content:flex-end;margin-top:18px;">
+<button type="button" class="studio-btn" onclick="loadAdminDataIntegrityReport()"><i class="fa-solid fa-shield-halved"></i><span class="lang-en">Check Data Integrity</span><span class="lang-id">Periksa Integritas Data</span></button>
+</div>
+<div id="adminDataIntegrityReport" class="panel-card" style="display:none;margin-top:12px;background:rgba(2,6,23,.45);">
+<div class="studio-section-intro"><span class="lang-en">Duplicate data report</span><span class="lang-id">Laporan data duplikat</span></div>
+<div id="adminDataIntegrityReportBody"></div>
+</div>
 </div>
 </div>
 <div class="tab-content" id="tab-admin-suiteproduct">
@@ -5484,6 +5491,53 @@
     // Fill today's date on the release composer.
     const addonReleaseDate = document.getElementById("ar-date");
     if (addonReleaseDate && !addonReleaseDate.value) addonReleaseDate.value = localDateInputValue();
+
+    window.loadAdminDataIntegrityReport = async function () {
+        const panel = document.getElementById("adminDataIntegrityReport");
+        const body = document.getElementById("adminDataIntegrityReportBody");
+        const sess = getLegacySess();
+        if (!panel || !body) return;
+        if (!sess || sess.role !== "admin") {
+            alert(t("Admin session is not available. Please sign in again.", "Sesi admin tidak tersedia. Silakan login kembali."));
+            return;
+        }
+        panel.style.display = "block";
+        body.innerHTML = `<div style="color:#94a3b8;">${t("Checking database records...", "Memeriksa data database...")}</div>`;
+        try {
+            const result = await HeraStore.apiPost({
+                action: "admin_get_data_integrity_report",
+                adminToken: sess.adminToken
+            });
+            if (result.status !== "success") throw new Error(result.message || "Data integrity report unavailable.");
+            const report = result.report || {};
+            const sections = [
+                { key: "duplicate_email_groups", title: t("Duplicate member emails", "Email member duplikat"), rows: report.members?.duplicate_email_groups || [], label: row => row.email },
+                { key: "duplicate_gamertag_groups", title: t("Duplicate member gamertags", "Gamertag member duplikat"), rows: report.members?.duplicate_gamertag_groups || [], label: row => row.gamertag },
+                { key: "duplicate_english_titles", title: t("Duplicate addon English names", "Nama addon bahasa Inggris duplikat"), rows: report.addons?.duplicate_english_titles || [], label: row => row.title },
+                { key: "duplicate_indonesian_titles", title: t("Duplicate addon Indonesian names", "Nama addon bahasa Indonesia duplikat"), rows: report.addons?.duplicate_indonesian_titles || [], label: row => row.title },
+                { key: "duplicate_versions", title: t("Duplicate release versions", "Versi rilis duplikat"), rows: report.releases?.duplicate_versions || [], label: row => `${row.addon_id} · ${row.version}` }
+            ];
+            const totalGroups = sections.reduce((sum, section) => sum + section.rows.length, 0);
+            const summary = totalGroups === 0
+                ? `<div class="msg-box msg-success" style="display:block;">${t("No duplicate member emails, repeated gamertags, addon names, or release versions were found.", "Tidak ditemukan email/gamertag member, nama addon, atau versi rilis yang duplikat.")}</div>`
+                : `<div class="msg-box msg-error" style="display:block;">${t("Found", "Ditemukan")} ${totalGroups} ${t("duplicate groups. No records were deleted automatically.", "kelompok data duplikat. Tidak ada data yang dihapus otomatis.")}</div>`;
+            const details = sections.map(section => {
+                if (!section.rows.length) return "";
+                const items = section.rows.map(row => {
+                    const records = Array.isArray(row.records) ? row.records : [];
+                    const recordText = records.map(record => {
+                        const name = record.gamertag || record.title_en || record.title_id || record.version_name || record.id || "";
+                        return `<li><code>${HeraStore.escapeHtml(record.id || "")}</code> — ${HeraStore.escapeHtml(name)}</li>`;
+                    }).join("");
+                    return `<div style="padding:10px 0;border-bottom:1px solid rgba(148,163,184,.15);"><b>${HeraStore.escapeHtml(section.label(row) || "-")}</b> <span class="studio-badge rejected">${Number(row.count || records.length || 0)} ${t("records", "data")}</span><ul style="margin:7px 0 0 18px;color:#94a3b8;font-size:.8rem;">${recordText}</ul></div>`;
+                }).join("");
+                return `<section style="margin-top:14px;"><h4 style="margin:0 0 4px;">${HeraStore.escapeHtml(section.title)}</h4>${items}</section>`;
+            }).join("");
+            body.innerHTML = summary + details + `<p style="font-size:.78rem;color:#94a3b8;margin-top:14px;">${t("Review each group before merging or deleting records. Orders, release history, and Library entitlements may reference these IDs.", "Tinjau setiap kelompok sebelum menggabungkan atau menghapus data. Order, riwayat rilis, dan kepemilikan Library mungkin masih merujuk ID tersebut.")}</p>`;
+        } catch (error) {
+            body.innerHTML = `<div class="msg-box msg-error" style="display:block;">${HeraStore.escapeHtml(error.message || String(error))}</div>`;
+        }
+    };
 
     window.loadAdminOrders = async function () {
         const sess = getLegacySess();

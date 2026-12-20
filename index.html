@@ -2912,16 +2912,8 @@
                 } catch { }
             }
 
-            // Always fetch real existing approved member count from live get_stats endpoint
-            try {
-                const st = await HeraStore.apiGet("get_stats");
-                if (st && st.status === "success" && typeof st.activeUsers === "number") {
-                    $("statMembers").textContent = st.activeUsers.toLocaleString("id-ID");
-                }
-            } catch (e) {
-                $("statMembers").textContent = "—";
-                console.warn("Member stats unavailable:", e);
-            }
+            // Member totals are rendered from get_visitor_stats, which now reads
+            // the same canonical get_member_stats database function as get_stats.
 
             // Track all visitors with a non-identifying browser-generated visitor ID.
             try {
