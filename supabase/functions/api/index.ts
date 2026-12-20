@@ -174,6 +174,7 @@ const HERA_LICENSE_RSA_PRIVATE_PKCS8_B64 =
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
 const DISCORD_WEBHOOK_CHAT = Deno.env.get("DISCORD_WEBHOOK_CHAT") ?? "";
+const DISCORD_TESTIMONY_WEBHOOK = Deno.env.get("DISCORD_TESTIMONY_WEBHOOK") ?? "";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const RESEND_FROM =
@@ -4184,6 +4185,47 @@ serve(async (req: Request) => {
         .createSignedUrl(order.receipt_path, 300);
       if (error || !signed?.signedUrl) throw new Error("Gagal membuat link preview bukti.");
       return jsonResponse({ status: "success", url: signed.signedUrl }, origin);
+    }
+
+    if (action === "admin_send_invoice_discord") {
+      await requireAdminLogin(data);
+      const webhookUrl = DISCORD_TESTIMONY_WEBHOOK.trim();
+      if (!webhookUrl) {
+        throw new Error("Secret DISCORD_TESTIMONY_WEBHOOK belum diatur di Supabase Secrets.");
+      }
+      if (!/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\//i.test(webhookUrl)) {
+        throw new Error("Format URL DISCORD_TESTIMONY_WEBHOOK tidak valid.");
+      }
+      const content = String(data.content ?? "").trim().slice(0, 1900);
+      const imageBase64 = String(data.imageBase64 ?? "");
+      const rawFilename = String(data.filename ?? "invoice.png").replace(/[^a-zA-Z0-9._-]/g, "");
+      const filename = rawFilename.endsWith(".png") ? rawFilename : `${rawFilename || "invoice"}.png`;
+      if (!imageBase64.startsWith("data:image/png;base64,")) {
+        throw new Error("Gambar invoice harus berformat PNG.");
+      }
+      const b64 = imageBase64.slice("data:image/png;base64,".length);
+      const binaryStr = atob(b64);
+      if (binaryStr.length > 7 * 1024 * 1024) {
+        throw new Error("Ukuran gambar invoice terlalu besar (maks 7 MB).");
+      }
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      const formData = new FormData();
+      formData.append("payload_json", JSON.stringify({ content }));
+      formData.append("files[0]", new Blob([bytes], { type: "image/png" }), filename);
+
+      const dcRes = await fetch(webhookUrl, {
+        method: "POST",
+        body: formData,
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!dcRes.ok) {
+        const errText = await dcRes.text().catch(() => "");
+        throw new Error(`Discord webhook menolak pengiriman (HTTP ${dcRes.status}): ${errText.slice(0, 160)}`);
+      }
+      return jsonResponse({ status: "success", message: "Invoice berhasil dikirim ke Discord!" }, origin);
     }
 
     if (action === "admin_review_addon_order") {

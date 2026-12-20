@@ -1468,6 +1468,25 @@ select,
 <span class="lang-id">Menghubungkan ke server aman...</span>
 </div>
 </div>
+<div class="modal-overlay" id="discord-invoice-modal">
+<div class="modal-content" style="max-width:520px;">
+<div class="modal-header">
+<h3 style="margin:0;display:flex;align-items:center;gap:8px;"><i class="fa-brands fa-discord" style="color:#5865F2;"></i> <span class="lang-en">Send Invoice to Discord</span><span class="lang-id">Kirim Invoice ke Discord</span></h3>
+<button class="btn-icon danger" onclick="closeDiscordInvoiceModal()" style="width:2rem;height:2rem;border:none;background:transparent;"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+<p style="margin:0;font-size:0.84rem;color:var(--text-secondary);">
+<span class="lang-en">Edit the caption below if needed (for example, change the sequence number), then click Send to Discord. The official PNG invoice will be attached automatically.</span>
+<span class="lang-id">Edit keterangan di bawah jika perlu (misalnya nomor urut), lalu klik Kirim ke Discord. Gambar invoice PNG resmi akan dilampirkan otomatis.</span>
+</p>
+<textarea id="discord-invoice-caption" rows="6" style="width:100%;box-sizing:border-box;background:rgba(15,23,42,0.85);color:#fff;border:1px solid rgba(148,163,184,0.28);border-radius:10px;padding:12px;font-family:'Inter',sans-serif;font-size:0.9rem;line-height:1.5;resize:vertical;"></textarea>
+<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+<button type="button" class="studio-btn" onclick="closeDiscordInvoiceModal()"><span class="lang-en">Cancel</span><span class="lang-id">Batal</span></button>
+<button type="button" id="discord-invoice-send-btn" class="studio-btn" style="background:#5865F2;border-color:#5865F2;color:#fff;" onclick="confirmSendStoreOrderInvoiceDiscord()"><i class="fa-brands fa-discord"></i> <span class="lang-en">Send to Discord</span><span class="lang-id">Kirim ke Discord</span></button>
+</div>
+</div>
+</div>
+</div>
 <div class="modal-overlay" id="invoice-modal">
 <div class="modal-card">
 <div class="modal-header">
@@ -4667,7 +4686,17 @@ select,
                 });
                 const data = await response.json();
                 if (data.status !== 'success') throw new Error(data.message || 'Review failed');
-                showToast(decision === 'APPROVED' && !data.emailSent ? t('Approved, but account email failed. Check Supabase Edge Function logs.', 'Disetujui, tetapi email akun gagal. Periksa log Supabase Edge Function.') : t('Payment review saved.', 'Keputusan pembayaran tersimpan.'), decision === 'APPROVED' && !data.emailSent);
+                let dcSent = true;
+                if (decision === 'APPROVED') {
+                    dcSent = await window.autoSendLegacyInvoiceToDiscord({ ...member, status: 'APPROVED' }, session.adminToken);
+                }
+                if (decision === 'APPROVED' && !data.emailSent) {
+                    showToast(t('Approved, but account email failed. Check Supabase Edge Function logs.', 'Disetujui, tetapi email akun gagal. Periksa log Supabase Edge Function.'), true);
+                } else if (decision === 'APPROVED' && !dcSent) {
+                    showToast(t('Approved, but Discord invoice webhook failed (check DISCORD_TESTIMONY_WEBHOOK).', 'Disetujui, tapi webhook invoice Discord gagal (cek DISCORD_TESTIMONY_WEBHOOK).'), true);
+                } else {
+                    showToast(decision === 'APPROVED' ? t('Approved & invoice sent to Discord!', 'Disetujui & invoice terkirim ke Discord!') : t('Payment review saved.', 'Keputusan pembayaran tersimpan.'));
+                }
                 fetchAdminMembers();
             } catch (error) { showToast(error.message, true); }
         };
@@ -5846,6 +5875,7 @@ select,
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
                                 <button type="button" class="studio-btn" onclick="copyAdminOrderDetails('${encodeURIComponent(String(o.id))}')"><i class="fa-regular fa-copy"></i> ${t("Copy order details", "Salin detail order")}</button>
                                 <button type="button" class="studio-btn" onclick="exportStoreOrderInvoice('${encodeURIComponent(String(o.id))}', 'admin', this)"><i class="fa-solid fa-file-export"></i> ${t("Export Invoice", "Ekspor Invoice")}</button>
+                                <button type="button" class="studio-btn" style="border-color:rgba(88,101,242,0.5);color:#a5b4fc;" onclick="openDiscordInvoiceModal('${encodeURIComponent(String(o.id))}')"><i class="fa-brands fa-discord"></i> ${t("Send to Discord", "Kirim ke Discord")}</button>
                                 ${receiptButton}
                                 ${fintarCheckoutButton}
                                 ${unpaidDeleteEligible ? `<button class="studio-btn danger" onclick="adminDeleteUnpaidOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-trash-can"></i> ${t("Delete unpaid order", "Hapus order belum dibayar")}</button>` : ""}
@@ -6105,6 +6135,261 @@ select,
         }
     };
 
+    window.buildStoreOrderInvoiceDataUrl = async function (o, scope) {
+        if (!o) throw new Error(t("Order not found.", "Order tidak ditemukan."));
+        if (typeof html2canvas !== "function") {
+            throw new Error(t("Invoice renderer is unavailable.", "Modul render invoice tidak tersedia."));
+        }
+        const sess = getLegacySess();
+        const isEn = document.body.classList.contains("lang-en");
+        const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+        const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
+
+        const buyerName = o.buyer_gamertag || (sess && sess.gamertag) || "-";
+        const rawEmail = String(o.buyer_email || (sess && sess.email) || "-");
+        let maskedEmail = rawEmail;
+        if (rawEmail.includes("@")) {
+            const parts = rawEmail.split("@");
+            maskedEmail = parts[0].substring(0, 3) + "***@" + parts[1];
+        }
+
+        document.getElementById("ex-ord-subtitle").textContent = isEn ? "Official Order Invoice" : "Faktur Resmi Pesanan";
+        document.getElementById("ex-ord-lbl-id").textContent = isEn ? "Order ID" : "ID Pesanan";
+        document.getElementById("ex-ord-lbl-customer").textContent = isEn ? "Customer" : "Pelanggan";
+        document.getElementById("ex-ord-lbl-date").textContent = isEn ? "Date" : "Tanggal";
+        document.getElementById("ex-ord-lbl-method").textContent = isEn ? "Payment Method" : "Metode Pembayaran";
+        document.getElementById("ex-ord-lbl-status").textContent = "Status";
+        document.getElementById("ex-ord-lbl-items").textContent = isEn ? "Purchased Addons" : "Addon yang Dibeli";
+        document.getElementById("ex-ord-lbl-total").textContent = isEn ? "Total Paid" : "Total Pembayaran";
+        document.getElementById("ex-ord-lbl-receipt").textContent = isEn ? "Payment Receipt" : "Bukti Pembayaran";
+        document.getElementById("ex-ord-footer1").textContent = isEn ? "Generated securely via Heraclaus Studio" : "Dibuat dengan aman melalui Heraclaus Studio";
+        document.getElementById("ex-ord-footer2").textContent = isEn ? "*Email address partially masked for privacy" : "*Alamat email disamarkan sebagian demi privasi";
+
+        document.getElementById("ex-ord-id").textContent = String(o.id || "-");
+        document.getElementById("ex-ord-gamertag").textContent = buyerName;
+        document.getElementById("ex-ord-email").textContent = maskedEmail;
+        document.getElementById("ex-ord-date").textContent = o.created_at
+            ? new Date(o.created_at).toLocaleString(isEn ? "en-US" : "id-ID")
+            : "-";
+        document.getElementById("ex-ord-method").textContent = String(o.payment_method || o.payment_provider || "Manual");
+
+        const stEl = document.getElementById("ex-ord-status");
+        const stUpper = String(o.status || "PENDING").toUpperCase();
+        stEl.textContent = stUpper;
+        stEl.style.color = stUpper === "APPROVED" ? "#10b981" : (stUpper === "PENDING" ? "#fcd34d" : "#f43f5e");
+
+        const itemsBox = document.getElementById("ex-ord-items");
+        const orderItems = Array.isArray(o.items) ? o.items : [];
+        itemsBox.innerHTML = orderItems.length
+            ? orderItems.map(item => {
+                const title = HeraStore.escapeHtml(String(item.title || item.addon_id || "Addon"));
+                const amt = Number(orderCurrency === "USD" ? (item.final_price_usd ?? item.price_usd) : (item.final_price_idr ?? item.price_idr)) || 0;
+                return `<div style="display:flex;justify-content:space-between;gap:12px;"><span>• ${title}</span><strong style="white-space:nowrap;color:#fff;">${money(amt)}</strong></div>`;
+            }).join("")
+            : `<div style="color:#94a3b8;">-</div>`;
+
+        const discRow = document.getElementById("ex-ord-discount-row");
+        const discAmt = Number(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr) || 0;
+        if (o.voucher_code && discAmt > 0) {
+            discRow.style.display = "flex";
+            document.getElementById("ex-ord-discount-lbl").textContent = `${isEn ? "Voucher" : "Voucher"} (${o.voucher_code})`;
+            document.getElementById("ex-ord-discount-val").textContent = `-${money(discAmt)}`;
+        } else {
+            discRow.style.display = "none";
+        }
+
+        const feeRow = document.getElementById("ex-ord-fee-row");
+        const ppFee = orderCurrency === "USD" && o.buyer_meta ? Number(o.buyer_meta.paypalFeeUsd || 0) : 0;
+        if (ppFee > 0) {
+            feeRow.style.display = "flex";
+            document.getElementById("ex-ord-fee-lbl").textContent = isEn ? "PayPal Admin Fee (12%)" : "Biaya Admin PayPal (12%)";
+            document.getElementById("ex-ord-fee-val").textContent = `+${HeraStore.formatUsd(ppFee)}`;
+        } else {
+            feeRow.style.display = "none";
+        }
+
+        document.getElementById("ex-ord-total").textContent = money(orderCurrency === "USD" ? o.total_usd : o.total_idr);
+
+        const receiptWrap = document.getElementById("ex-ord-receipt-wrap");
+        const imgEl = document.getElementById("ex-ord-image");
+        receiptWrap.style.display = "none";
+        imgEl.removeAttribute("src");
+
+        if (scope === "admin" && o.receipt_path && String(o.payment_provider || "").toLowerCase() !== "fintar" && sess && sess.adminToken) {
+            try {
+                const rRes = await HeraStore.apiPost({ action: "admin_get_order_receipt", adminToken: sess.adminToken, orderId: o.id });
+                if (rRes && rRes.status === "success" && rRes.url) {
+                    await new Promise((resolve) => {
+                        imgEl.onload = () => { receiptWrap.style.display = "block"; resolve(); };
+                        imgEl.onerror = () => { receiptWrap.style.display = "none"; resolve(); };
+                        imgEl.src = rRes.url;
+                        setTimeout(resolve, 4500);
+                    });
+                }
+            } catch (_) {
+                receiptWrap.style.display = "none";
+            }
+        }
+
+        const template = document.getElementById("order-export-template");
+        const canvas = await html2canvas(template, { useCORS: true, backgroundColor: "#050505", scale: 2 });
+        return canvas.toDataURL("image/png");
+    };
+
+    window.__heraPendingDiscordOrderId = null;
+    window.buildDiscordTestimonyCaption = function (o) {
+        const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+        const costText = orderCurrency === "USD"
+            ? `$${Number(o.total_usd || 0).toFixed(2).replace(/\.00$/, "")}`
+            : HeraStore.formatIdr(o.total_idr);
+        const titles = Array.isArray(o.items) && o.items.length
+            ? o.items.map(i => String(i.title || i.addon_id || "Addon")).join(", ")
+            : "Heraclaus Addon";
+        return [
+            "Transaction completed ✅",
+            titles,
+            `Cost : ${costText}`,
+            `#${o.id}`,
+            "",
+            "Thank you for your support🙏"
+        ].join("\n");
+    };
+
+    window.autoSendOrderInvoiceToDiscord = async function (orderObj, adminToken) {
+        if (!orderObj || !adminToken) return false;
+        try {
+            const approvedOrder = { ...orderObj, status: "APPROVED" };
+            const content = window.buildDiscordTestimonyCaption(approvedOrder);
+            const imageBase64 = await window.buildStoreOrderInvoiceDataUrl(approvedOrder, "admin");
+            const filename = `Invoice_Heraclaus_${String(approvedOrder.id || "ORDER").replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
+            const res = await HeraStore.apiPost({
+                action: "admin_send_invoice_discord",
+                adminToken,
+                content,
+                imageBase64,
+                filename,
+            });
+            return !!(res && res.status === "success");
+        } catch (err) {
+            console.warn("autoSendOrderInvoiceToDiscord failed:", err);
+            return false;
+        }
+    };
+
+    window.autoSendLegacyInvoiceToDiscord = async function (member, adminToken) {
+        if (!member || !adminToken || typeof html2canvas !== "function") return false;
+        try {
+            let maskedEmail = member.email || "-";
+            if (member.email && member.email.includes("@")) {
+                const parts = member.email.split("@");
+                maskedEmail = parts[0].substring(0, 3) + "***@" + parts[1];
+            }
+            const maskedLicense = (member.license && member.license.length > 10) ? "****-****-****-****" : (member.license || "-");
+            document.getElementById("ex-gamertag").innerText = member.gamertag || "-";
+            document.getElementById("ex-email").innerText = maskedEmail;
+            document.getElementById("ex-date").innerText = member.date ? new Date(member.date).toLocaleString() : new Date().toLocaleString();
+            if (document.getElementById("ex-license")) document.getElementById("ex-license").innerText = maskedLicense;
+            const exStatusEl = document.getElementById("ex-status");
+            exStatusEl.innerText = "APPROVED";
+            exStatusEl.style.color = "#10b981";
+            const imgEl = document.getElementById("ex-image");
+            imgEl.style.display = "none";
+            if (member.receipt && member.receipt !== "-") {
+                try {
+                    const imageData = await getAdminReceiptImage(member.receipt);
+                    await new Promise((resolve) => {
+                        imgEl.onload = () => { imgEl.style.display = "block"; resolve(); };
+                        imgEl.onerror = () => { imgEl.style.display = "none"; resolve(); };
+                        imgEl.src = imageData;
+                        setTimeout(resolve, 4000);
+                    });
+                } catch (_) {
+                    imgEl.style.display = "none";
+                }
+            }
+            const template = document.getElementById("export-template");
+            const canvas = await html2canvas(template, { useCORS: true, backgroundColor: "#050505", scale: 2 });
+            const imageBase64 = canvas.toDataURL("image/png");
+            const content = [
+                "Transaction completed ✅",
+                "Admin Suite Pro Version",
+                `#${member.gamertag || "Member"}`,
+                "",
+                "Thank you for your support🙏"
+            ].join("\n");
+            const filename = `Invoice_Heraclaus_${String(member.gamertag || "MEMBER").replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
+            const res = await HeraStore.apiPost({
+                action: "admin_send_invoice_discord",
+                adminToken,
+                content,
+                imageBase64,
+                filename,
+            });
+            return !!(res && res.status === "success");
+        } catch (err) {
+            console.warn("autoSendLegacyInvoiceToDiscord failed:", err);
+            return false;
+        }
+    };
+
+    window.openDiscordInvoiceModal = function (encodedOrderId) {
+        const orderId = decodeURIComponent(String(encodedOrderId || ""));
+        const allOrders = Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : [];
+        const o = allOrders.find(item => String(item.id) === orderId);
+        if (!o) return;
+        window.__heraPendingDiscordOrderId = orderId;
+        const caption = window.buildDiscordTestimonyCaption(o);
+        const ta = document.getElementById("discord-invoice-caption");
+        if (ta) ta.value = caption;
+        const modal = document.getElementById("discord-invoice-modal");
+        if (modal) modal.classList.add("show");
+    };
+
+    window.closeDiscordInvoiceModal = function () {
+        const modal = document.getElementById("discord-invoice-modal");
+        if (modal) modal.classList.remove("show");
+        window.__heraPendingDiscordOrderId = null;
+    };
+
+    window.confirmSendStoreOrderInvoiceDiscord = async function () {
+        const orderId = window.__heraPendingDiscordOrderId;
+        const allOrders = Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : [];
+        const o = allOrders.find(item => String(item.id) === orderId);
+        const sess = getLegacySess();
+        if (!o || !sess || sess.role !== "admin" || !sess.adminToken) return;
+        const btn = document.getElementById("discord-invoice-send-btn");
+        const origHtml = btn ? btn.innerHTML : "";
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${t("Sending...", "Mengirim...")}`;
+        }
+        try {
+            const content = String((document.getElementById("discord-invoice-caption") || {}).value || "").trim();
+            const imageBase64 = await window.buildStoreOrderInvoiceDataUrl(o, "admin");
+            const filename = `Invoice_Heraclaus_${String(o.id || "ORDER").replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
+            const res = await HeraStore.apiPost({
+                action: "admin_send_invoice_discord",
+                adminToken: sess.adminToken,
+                content,
+                imageBase64,
+                filename,
+            });
+            if (!res || res.status !== "success") {
+                throw new Error((res && res.message) || t("Failed to send invoice to Discord.", "Gagal mengirim invoice ke Discord."));
+            }
+            window.closeDiscordInvoiceModal();
+            if (typeof showToast === "function") showToast(t("Invoice sent to Discord!", "Invoice berhasil dikirim ke Discord!"));
+        } catch (err) {
+            if (typeof showToast === "function") showToast((err && err.message) || t("Failed to send invoice to Discord.", "Gagal mengirim invoice ke Discord."), true);
+            else alert((err && err.message) || "Failed to send invoice to Discord.");
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    };
+
     window.exportStoreOrderInvoice = async function (encodedOrderId, scope, btnEl) {
         const orderId = decodeURIComponent(String(encodedOrderId || ""));
         const pool = scope === "admin"
@@ -6112,111 +6397,16 @@ select,
             : (Array.isArray(window.__heraMemberOrdersCache) ? window.__heraMemberOrdersCache : []);
         const o = pool.find(item => String(item.id) === orderId);
         if (!o) return;
-        const sess = getLegacySess();
         const originalHtml = btnEl ? btnEl.innerHTML : "";
         if (btnEl) {
             btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${t("Exporting...", "Mengekspor...")}`;
             btnEl.disabled = true;
         }
         try {
-            if (typeof html2canvas !== "function") {
-                throw new Error(t("Invoice renderer is unavailable.", "Modul render invoice tidak tersedia."));
-            }
-            const isEn = document.body.classList.contains("lang-en");
-            const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
-            const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
-
-            const buyerName = o.buyer_gamertag || (sess && sess.gamertag) || "-";
-            const rawEmail = String(o.buyer_email || (sess && sess.email) || "-");
-            let maskedEmail = rawEmail;
-            if (rawEmail.includes("@")) {
-                const parts = rawEmail.split("@");
-                maskedEmail = parts[0].substring(0, 3) + "***@" + parts[1];
-            }
-
-            document.getElementById("ex-ord-subtitle").textContent = isEn ? "Official Order Invoice" : "Faktur Resmi Pesanan";
-            document.getElementById("ex-ord-lbl-id").textContent = isEn ? "Order ID" : "ID Pesanan";
-            document.getElementById("ex-ord-lbl-customer").textContent = isEn ? "Customer" : "Pelanggan";
-            document.getElementById("ex-ord-lbl-date").textContent = isEn ? "Date" : "Tanggal";
-            document.getElementById("ex-ord-lbl-method").textContent = isEn ? "Payment Method" : "Metode Pembayaran";
-            document.getElementById("ex-ord-lbl-status").textContent = "Status";
-            document.getElementById("ex-ord-lbl-items").textContent = isEn ? "Purchased Addons" : "Addon yang Dibeli";
-            document.getElementById("ex-ord-lbl-total").textContent = isEn ? "Total Paid" : "Total Pembayaran";
-            document.getElementById("ex-ord-lbl-receipt").textContent = isEn ? "Payment Receipt" : "Bukti Pembayaran";
-            document.getElementById("ex-ord-footer1").textContent = isEn ? "Generated securely via Heraclaus Studio" : "Dibuat dengan aman melalui Heraclaus Studio";
-            document.getElementById("ex-ord-footer2").textContent = isEn ? "*Email address partially masked for privacy" : "*Alamat email disamarkan sebagian demi privasi";
-
-            document.getElementById("ex-ord-id").textContent = String(o.id || "-");
-            document.getElementById("ex-ord-gamertag").textContent = buyerName;
-            document.getElementById("ex-ord-email").textContent = maskedEmail;
-            document.getElementById("ex-ord-date").textContent = o.created_at
-                ? new Date(o.created_at).toLocaleString(isEn ? "en-US" : "id-ID")
-                : "-";
-            document.getElementById("ex-ord-method").textContent = String(o.payment_method || o.payment_provider || "Manual");
-
-            const stEl = document.getElementById("ex-ord-status");
-            const stUpper = String(o.status || "PENDING").toUpperCase();
-            stEl.textContent = stUpper;
-            stEl.style.color = stUpper === "APPROVED" ? "#10b981" : (stUpper === "PENDING" ? "#fcd34d" : "#f43f5e");
-
-            const itemsBox = document.getElementById("ex-ord-items");
-            const orderItems = Array.isArray(o.items) ? o.items : [];
-            itemsBox.innerHTML = orderItems.length
-                ? orderItems.map(item => {
-                    const title = HeraStore.escapeHtml(String(item.title || item.addon_id || "Addon"));
-                    const amt = Number(orderCurrency === "USD" ? (item.final_price_usd ?? item.price_usd) : (item.final_price_idr ?? item.price_idr)) || 0;
-                    return `<div style="display:flex;justify-content:space-between;gap:12px;"><span>• ${title}</span><strong style="white-space:nowrap;color:#fff;">${money(amt)}</strong></div>`;
-                }).join("")
-                : `<div style="color:#94a3b8;">-</div>`;
-
-            const discRow = document.getElementById("ex-ord-discount-row");
-            const discAmt = Number(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr) || 0;
-            if (o.voucher_code && discAmt > 0) {
-                discRow.style.display = "flex";
-                document.getElementById("ex-ord-discount-lbl").textContent = `${isEn ? "Voucher" : "Voucher"} (${o.voucher_code})`;
-                document.getElementById("ex-ord-discount-val").textContent = `-${money(discAmt)}`;
-            } else {
-                discRow.style.display = "none";
-            }
-
-            const feeRow = document.getElementById("ex-ord-fee-row");
-            const ppFee = orderCurrency === "USD" && o.buyer_meta ? Number(o.buyer_meta.paypalFeeUsd || 0) : 0;
-            if (ppFee > 0) {
-                feeRow.style.display = "flex";
-                document.getElementById("ex-ord-fee-lbl").textContent = isEn ? "PayPal Admin Fee (12%)" : "Biaya Admin PayPal (12%)";
-                document.getElementById("ex-ord-fee-val").textContent = `+${HeraStore.formatUsd(ppFee)}`;
-            } else {
-                feeRow.style.display = "none";
-            }
-
-            document.getElementById("ex-ord-total").textContent = money(orderCurrency === "USD" ? o.total_usd : o.total_idr);
-
-            const receiptWrap = document.getElementById("ex-ord-receipt-wrap");
-            const imgEl = document.getElementById("ex-ord-image");
-            receiptWrap.style.display = "none";
-            imgEl.removeAttribute("src");
-
-            if (scope === "admin" && o.receipt_path && String(o.payment_provider || "").toLowerCase() !== "fintar" && sess && sess.adminToken) {
-                try {
-                    const rRes = await HeraStore.apiPost({ action: "admin_get_order_receipt", adminToken: sess.adminToken, orderId: o.id });
-                    if (rRes && rRes.status === "success" && rRes.url) {
-                        await new Promise((resolve) => {
-                            imgEl.onload = () => { receiptWrap.style.display = "block"; resolve(); };
-                            imgEl.onerror = () => { receiptWrap.style.display = "none"; resolve(); };
-                            imgEl.src = rRes.url;
-                            setTimeout(resolve, 4500);
-                        });
-                    }
-                } catch (_) {
-                    receiptWrap.style.display = "none";
-                }
-            }
-
-            const template = document.getElementById("order-export-template");
-            const canvas = await html2canvas(template, { useCORS: true, backgroundColor: "#050505", scale: 2 });
+            const dataUrl = await window.buildStoreOrderInvoiceDataUrl(o, scope);
             const link = document.createElement("a");
             link.download = `Invoice_Heraclaus_${String(o.id || "ORDER").replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
-            link.href = canvas.toDataURL("image/png");
+            link.href = dataUrl;
             link.click();
             if (typeof showToast === "function") showToast(t("Order invoice exported!", "Invoice order berhasil diekspor!"));
         } catch (err) {
@@ -6256,7 +6446,21 @@ select,
             adminNote
         });
         if (res.status === "success") {
-            if (typeof showToast === "function") showToast(decision === "APPROVED" ? "Order di-ACC! Addon masuk ke Library pembeli." : "Order ditolak.");
+            if (decision === "APPROVED" && !res.alreadyProcessed) {
+                const cachedOrder = (Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : []).find(item => String(item.id) === String(orderId));
+                if (typeof showToast === "function") showToast(t("Order approved! Sending invoice to Discord...", "Order di-ACC! Mengirim invoice ke Discord..."));
+                const sent = cachedOrder ? await window.autoSendOrderInvoiceToDiscord(cachedOrder, sess.adminToken) : false;
+                if (typeof showToast === "function") {
+                    showToast(
+                        sent
+                            ? t("Order approved & invoice sent to Discord!", "Order di-ACC & invoice terkirim ke Discord!")
+                            : t("Order approved, but Discord invoice webhook failed (check DISCORD_TESTIMONY_WEBHOOK).", "Order di-ACC, tapi webhook invoice Discord gagal (cek DISCORD_TESTIMONY_WEBHOOK)."),
+                        !sent
+                    );
+                }
+            } else {
+                if (typeof showToast === "function") showToast(decision === "APPROVED" ? "Order di-ACC! Addon masuk ke Library pembeli." : "Order ditolak.");
+            }
             window.loadAdminOrders();
         } else {
             alert(res.message || "Gagal memproses order.");
