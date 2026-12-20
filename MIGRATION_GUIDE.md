@@ -206,3 +206,7 @@ This migration adds:
 - Server status cache fields on `member_servers` for Bedrock online/offline, player counts, version, MOTD and check timestamps.
 
 Then deploy the updated Supabase Edge Function `api` and upload the website, including the new `servers.html` page. No additional secrets are required. Server status checks use the external mcsrvstat.us Bedrock status endpoint and cache results for five minutes.
+
+## Currency-based checkout routing (2026-12-20)
+
+For the updated checkout rules (IDR → automatic Fintar; USD → PayPal or SociaBuzz), apply `supabase/migrations/20261220_zz_checkout_currency_routing_paypal_sociabuzz.sql` after the existing Fintar and voucher/access-control migrations. Configure the PayPal and SociaBuzz Supabase Edge Function secrets and register PayPal `PAYMENT.CAPTURE.COMPLETED` webhooks at the existing `api` Edge Function URL. Follow `HERACLAUS_CHECKOUT_CURRENCY_ROUTING_SETUP.md` for the full procedure.

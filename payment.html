@@ -95,7 +95,7 @@
         .pay-opt.active { border-color: var(--primary); background: rgba(99,102,241,0.16); color: #fff; }
         .pay-opt:disabled { opacity: .38; cursor: not-allowed; filter: grayscale(1); }
         .provider-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
-        .sandbox-note { background:rgba(16,185,129,.09); border:1px solid rgba(16,185,129,.26); color:#a7f3d0; border-radius:12px; padding:13px 14px; font-size:.83rem; margin-bottom:15px; }
+        .gateway-note { background:rgba(16,185,129,.09); border:1px solid rgba(16,185,129,.26); color:#a7f3d0; border-radius:12px; padding:13px 14px; font-size:.83rem; margin-bottom:15px; }
         .pay-info {
             background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
             padding: 14px; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 16px;
@@ -210,50 +210,38 @@
 </div>
 </div>
 </div>
-<!-- Provider selection: Fintar is Sandbox-only and IDR-only for this integration. -->
+<!-- Gateway routing is automatic for IDR; USD buyers choose PayPal or SociaBuzz. -->
 <div class="field">
-<label><span class="lang-en">Payment Provider *</span><span class="lang-id">Penyedia Pembayaran *</span></label>
+<label><span class="lang-en">Payment Method</span><span class="lang-id">Metode Pembayaran</span></label>
+<div id="idrGatewayInfo" class="gateway-note" style="display:none;">
+<strong><i class="fa-solid fa-shield-halved"></i> Fintar Checkout</strong><br>
+<span class="lang-en">IDR checkout is processed automatically through Fintar Hosted Checkout. Available payment methods appear on Fintar's secure payment page.</span>
+<span class="lang-id">Checkout IDR otomatis diproses melalui Fintar Hosted Checkout. Pilihan metode pembayaran tersedia di halaman pembayaran aman Fintar.</span>
+<div id="fintarDeliveryNotice" style="display:none;margin-top:9px;padding-top:8px;border-top:1px solid rgba(167,243,208,.22);font-weight:600;"></div>
+</div>
+<div id="usdGatewaySelector" style="display:none;">
 <div class="provider-options" id="paymentProviders">
-<button class="pay-opt active" data-provider="manual" type="button"><i class="fa-solid fa-receipt"></i><span class="lang-en">Manual Payment</span><span class="lang-id">Pembayaran Manual</span></button>
-<button class="pay-opt" data-provider="fintar" id="fintarProviderBtn" type="button"><i class="fa-solid fa-shield-halved"></i>Fintar Sandbox</button>
+<button class="pay-opt active" data-provider="paypal" id="paypalProviderBtn" type="button" disabled><i class="fa-brands fa-paypal"></i> PayPal</button>
+<button class="pay-opt" data-provider="sociabuzz" id="sociabuzzProviderBtn" type="button" disabled><i class="fa-solid fa-heart"></i> SociaBuzz</button>
 </div>
-<div class="sandbox-note" id="fintarSandboxInfo" style="display:none;">
-<strong><i class="fa-solid fa-flask"></i> Fintar Sandbox</strong><br>
-<span class="lang-en">Test checkout only. No real money moves. Fintar currently accepts whole IDR amounts in this API integration. Payment is confirmed by a signed webhook, not by the return page.</span>
-<span class="lang-id">Checkout khusus pengujian. Tidak ada uang sungguhan yang berpindah. Integrasi API Fintar ini saat ini hanya menerima nominal Rupiah utuh. Pembayaran dikonfirmasi melalui webhook bertanda tangan, bukan halaman redirect.</span>
+<div id="paypalProviderInfo" class="gateway-note" style="display:none;">
+<span class="lang-en">Pay securely with PayPal. You will be redirected to PayPal to approve the payment, then returned here for server-side payment capture.</span>
+<span class="lang-id">Bayar dengan aman melalui PayPal. Kamu akan diarahkan ke PayPal untuk menyetujui pembayaran, lalu kembali ke sini untuk konfirmasi pembayaran oleh server.</span>
 </div>
-<div id="fintarUsdNotice" style="display:none;color:#fbbf24;font-size:.78rem;margin:0 0 12px;">
-<span class="lang-en">Fintar Sandbox is available for IDR checkout only. Select IDR or use Manual Payment for USD.</span>
-<span class="lang-id">Fintar Sandbox hanya tersedia untuk checkout IDR. Pilih IDR atau gunakan Pembayaran Manual untuk USD.</span>
+<div id="sociabuzzProviderInfo" class="gateway-note" style="display:none;">
+<span class="lang-en">Continue to the Heraclaus SociaBuzz page. Pay the exact USD total and include your Heraclaus order ID in the payment message. An admin will verify it before approving your Library access.</span>
+<span class="lang-id">Lanjutkan ke halaman SociaBuzz Heraclaus. Bayar sesuai total USD dan cantumkan ID order Heraclaus pada pesan pembayaran. Admin akan memverifikasi pembayaran sebelum menyetujui akses Library.</span>
+</div>
+<div id="usdGatewayUnavailable" style="display:none;color:#fbbf24;font-size:.8rem;margin-top:8px;">
+<span class="lang-en">No USD payment gateway is currently configured. Please contact the store administrator.</span>
+<span class="lang-id">Belum ada gateway pembayaran USD yang dikonfigurasi. Silakan hubungi admin toko.</span>
 </div>
 </div>
-<div id="manualPaymentFields">
-<!-- Metode Pembayaran Manual -->
+</div>
+<!-- Legacy receipt controls remain hidden for old/manual orders; new checkouts do not use manual receipts. -->
+<div id="manualPaymentFields" style="display:none;">
 <div class="field">
-<label>Pilih Jenis Metode Pembayaran *</label>
-<div class="pay-methods" id="payMethods">
-<button class="pay-opt active" data-method="QRIS" type="button">
-<i class="fa-solid fa-qrcode"></i> QRIS
-                        </button>
-<button class="pay-opt" data-method="Transfer Bank" type="button">
-<i class="fa-solid fa-building-columns"></i> Transfer Bank
-                        </button>
-<button class="pay-opt" data-method="E-Wallet" type="button">
-<i class="fa-solid fa-wallet"></i> E-Wallet
-                        </button>
-</div>
-<div class="pay-info" id="payInfo">
-                        Scan <strong>QRIS Heraclaus Digital</strong> sesuai nominal total, lalu unggah bukti transfer di bawah ini. (Ubah detail nomor rekening/QRIS di sini sesuai data toko kamu.)
-                    </div>
-</div>
-<!-- Upload Bukti Bayar -->
-<div class="field">
-<label>Upload Bukti Pembayaran (PNG / JPG / WEBP, maks. 3 MB) *</label>
-<label class="upload-box" for="receiptInput">
-<i class="fa-solid fa-cloud-arrow-up fa-2x" style="color:#818cf8; margin-bottom:8px; display:block;"></i>
-<span id="uploadLabel" style="font-size:0.88rem; color:#cbd5e1;">Klik untuk pilih gambar bukti transfer</span>
-<img alt="Preview bukti bayar" class="upload-preview" id="uploadPreview"/>
-</label>
+<label>Legacy Manual Receipt</label>
 <input accept="image/png,image/jpeg,image/webp" id="receiptInput" style="display:none;" type="file"/>
 </div>
 </div>
@@ -261,6 +249,14 @@
 <i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar
                 </button>
 <div class="msg" id="orderMsg"></div>
+<div id="sociabuzzFollowup" class="gateway-note" style="display:none;margin-top:12px;">
+<strong><i class="fa-solid fa-heart"></i> SociaBuzz Payment Instructions</strong>
+<p style="margin-top:8px;" id="sociabuzzFollowupText"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+<button type="button" class="btn btn-ghost" id="copySociaBuzzOrderBtn"><i class="fa-regular fa-copy"></i> <span class="lang-en">Copy Order ID</span><span class="lang-id">Salin ID Order</span></button>
+<a class="btn btn-primary" id="openSociaBuzzBtn" href="#" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i> SociaBuzz</a>
+</div>
+</div>
 </section>
 <!-- Ringkasan Order -->
 <aside class="card">
@@ -271,7 +267,7 @@
 <option value="IDR" data-en="IDR — Indonesian Rupiah (Rp)" data-id="IDR — Rupiah Indonesia (Rp)">IDR — Indonesian Rupiah (Rp)</option>
 <option value="USD" data-en="USD — US Dollar ($)" data-id="USD — Dolar Amerika ($)">USD — US Dollar ($)</option>
 </select>
-<small style="display:block;color:var(--muted);margin-top:5px;font-size:0.75rem;"><span class="lang-en">USD checkout uses each addon's USD price. Fintar Sandbox is currently available for IDR only.</span><span class="lang-id">Checkout USD memakai harga USD masing-masing addon. Fintar Sandbox saat ini hanya tersedia untuk IDR.</span></small>
+<small style="display:block;color:var(--muted);margin-top:5px;font-size:0.75rem;"><span class="lang-en">IDR is automatically routed to Fintar. USD uses each addon's USD price and can be paid through PayPal or SociaBuzz.</span><span class="lang-id">IDR otomatis menggunakan Fintar. USD memakai harga USD masing-masing addon dan dapat dibayar melalui PayPal atau SociaBuzz.</span></small>
 </div>
 <div class="summary-list" id="summaryList"></div>
 <div style="margin:14px 0; padding:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px;">
@@ -297,7 +293,7 @@
 </div>
 <div class="gateway-note">
 <i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i>
-                    Checkout mendukung multi-item, pembayaran manual, dan Fintar Sandbox untuk pengujian transaksi IDR.
+                    Checkout multi-item otomatis menggunakan Fintar untuk IDR serta PayPal atau SociaBuzz untuk USD.
                 </div>
 </aside>
 </div>
@@ -308,13 +304,17 @@
         let allAddons = [];
         let selectedIds = [];
         let selectedMethod = "QRIS";
-        let selectedProvider = "manual";
+        let selectedProvider = "fintar";
         let receiptBase64 = "";
         let appliedVoucher = null;
         let currentSubtotalIdr = 0;
         let currentSubtotalUsd = 0;
         let selectedCurrency = HeraStore.getDisplayCurrency();
         let isLoggedIn = false;
+        let fintarEnabled = false;
+        let paypalEnabled = false;
+        let sociabuzzEnabled = false;
+        let sociabuzzOrderIdForCopy = "";
 
         const $ = (id) => document.getElementById(id);
         const payT = (en, id) => HeraStore.getLang() === "en" ? en : id;
@@ -334,34 +334,72 @@
             }
         };
         function updatePayInfo() {
+            const payInfo = $("payInfo");
+            if (!payInfo) return;
             const lang = HeraStore.getLang();
-            $("payInfo").innerHTML = (PAY_INFO_TEXT[selectedMethod] || PAY_INFO_TEXT.QRIS)[lang];
+            payInfo.innerHTML = (PAY_INFO_TEXT[selectedMethod] || PAY_INFO_TEXT.QRIS)[lang];
         }
 
         function updatePaymentProviderUI() {
-            const fintarButton = document.querySelector('#paymentProviders [data-provider="fintar"]');
-            const canUseFintar = selectedCurrency === "IDR";
-            if (fintarButton) fintarButton.disabled = !canUseFintar;
-            if (!canUseFintar && selectedProvider === "fintar") selectedProvider = "manual";
+            const isIdr = selectedCurrency === "IDR";
+            if (isIdr) {
+                selectedProvider = "fintar";
+            } else if (!['paypal', 'sociabuzz'].includes(selectedProvider) ||
+                (selectedProvider === "paypal" && !paypalEnabled) ||
+                (selectedProvider === "sociabuzz" && !sociabuzzEnabled)) {
+                selectedProvider = paypalEnabled ? "paypal" : sociabuzzEnabled ? "sociabuzz" : "";
+            }
+
+            const paypalButton = document.getElementById("paypalProviderBtn");
+            const sociabuzzButton = document.getElementById("sociabuzzProviderBtn");
+            if (paypalButton) paypalButton.disabled = !paypalEnabled;
+            if (sociabuzzButton) sociabuzzButton.disabled = !sociabuzzEnabled;
 
             document.querySelectorAll("#paymentProviders [data-provider]").forEach(button => {
                 button.classList.toggle("active", button.dataset.provider === selectedProvider);
             });
-            $("manualPaymentFields").style.display = selectedProvider === "manual" ? "block" : "none";
-            $("fintarSandboxInfo").style.display = selectedProvider === "fintar" ? "block" : "none";
-            $("fintarUsdNotice").style.display = selectedCurrency === "USD" ? "block" : "none";
 
-            if (selectedProvider === "fintar") {
-                $("submitBtn").innerHTML = `<i class="fa-solid fa-lock"></i> ${payT("Continue to Fintar Sandbox", "Lanjut ke Fintar Sandbox")}`;
+            $("idrGatewayInfo").style.display = isIdr ? "block" : "none";
+            $("usdGatewaySelector").style.display = isIdr ? "none" : "block";
+            $("paypalProviderInfo").style.display = !isIdr && selectedProvider === "paypal" ? "block" : "none";
+            $("sociabuzzProviderInfo").style.display = !isIdr && selectedProvider === "sociabuzz" ? "block" : "none";
+            $("usdGatewayUnavailable").style.display = !isIdr && !paypalEnabled && !sociabuzzEnabled ? "block" : "none";
+            $("manualPaymentFields").style.display = "none";
+            const ready = isIdr ? fintarEnabled : (selectedProvider === "paypal" ? paypalEnabled : selectedProvider === "sociabuzz" ? sociabuzzEnabled : false);
+            $("submitBtn").disabled = !ready;
+
+            if (isIdr) {
+                $("submitBtn").innerHTML = `<i class="fa-solid fa-lock"></i> ${payT("Continue to Secure Checkout", "Lanjut ke Pembayaran Aman")}`;
+            } else if (selectedProvider === "paypal") {
+                $("submitBtn").innerHTML = `<i class="fa-brands fa-paypal"></i> ${payT("Continue with PayPal", "Lanjutkan dengan PayPal")}`;
+            } else if (selectedProvider === "sociabuzz") {
+                $("submitBtn").innerHTML = `<i class="fa-solid fa-heart"></i> ${payT("Continue with SociaBuzz", "Lanjutkan dengan SociaBuzz")}`;
             } else {
-                $("submitBtn").innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${payT("Submit Order & Receipt", "Kirim Pesanan & Bukti Bayar")}`;
+                $("submitBtn").innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${payT("Payment Unavailable", "Pembayaran Belum Tersedia")}`;
             }
+        }
+
+        function getJakartaDateOffset(days = 1) {
+            const parts = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit"
+            }).formatToParts(new Date());
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+            const date = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day) + days));
+            return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+        }
+
+        function formatJakartaDate(dateText) {
+            const [year, month, day] = String(dateText).split("-").map(Number);
+            const date = new Date(Date.UTC(year, month - 1, day));
+            return new Intl.DateTimeFormat(HeraStore.getLang() === "en" ? "en-US" : "id-ID", {
+                timeZone: "UTC", day: "numeric", month: "long", year: "numeric"
+            }).format(date);
         }
 
         document.querySelectorAll("#paymentProviders [data-provider]").forEach(button => {
             button.addEventListener("click", () => {
-                if (button.disabled) return;
-                selectedProvider = button.dataset.provider === "fintar" ? "fintar" : "manual";
+                if (button.disabled || selectedCurrency !== "USD") return;
+                selectedProvider = button.dataset.provider;
                 updatePaymentProviderUI();
             });
         });
@@ -501,6 +539,19 @@
             $("orderTotal").textContent = selectedCurrency === "USD"
                 ? HeraStore.formatUsd(finalTotal)
                 : HeraStore.formatIdr(finalTotal);
+
+            const deliveryNotice = $("fintarDeliveryNotice");
+            const needsFintarDeliveryDate = selectedProvider === "fintar" && selectedCurrency === "IDR" && finalTotal > 1000000;
+            if (deliveryNotice) {
+                deliveryNotice.style.display = needsFintarDeliveryDate ? "block" : "none";
+                if (needsFintarDeliveryDate) {
+                    const dateLabel = formatJakartaDate(getJakartaDateOffset(1));
+                    deliveryNotice.textContent = payT(
+                        `Target fulfillment date recorded for this order: ${dateLabel} (WIB). Digital access is provided after payment confirmation and admin approval.`,
+                        `Target tanggal pemenuhan yang dicatat untuk order ini: ${dateLabel} (WIB). Akses digital diberikan setelah pembayaran terkonfirmasi dan order disetujui admin.`
+                    );
+                }
+            }
         }
 
 
@@ -556,23 +607,29 @@
 
         async function submitOrder() {
             if (!selectedIds.length) return showMsg(payT("Select at least one addon.", "Pilih minimal 1 addon."), "error");
-            if (selectedProvider === "fintar" && selectedCurrency !== "IDR") {
-                return showMsg(payT("Fintar Sandbox supports IDR checkout only. Select IDR or use Manual Payment.", "Fintar Sandbox hanya mendukung checkout IDR. Pilih IDR atau gunakan Pembayaran Manual."), "error");
+            const paymentProvider = selectedCurrency === "IDR" ? "fintar" : selectedProvider;
+            if (selectedCurrency === "IDR" && !fintarEnabled) {
+                return showMsg(payT("Fintar is not configured yet. Please contact the store administrator.", "Fintar belum dikonfigurasi. Silakan hubungi admin toko."), "error");
             }
-            if (selectedProvider === "manual" && !receiptBase64) {
-                return showMsg(payT("Please upload your payment receipt first.", "Harap unggah bukti pembayaran terlebih dahulu."), "error");
+            if (selectedCurrency === "USD" && paymentProvider === "paypal" && !paypalEnabled) {
+                return showMsg(payT("PayPal is not configured yet.", "PayPal belum dikonfigurasi."), "error");
+            }
+            if (selectedCurrency === "USD" && paymentProvider === "sociabuzz" && !sociabuzzEnabled) {
+                return showMsg(payT("SociaBuzz is not configured yet.", "SociaBuzz belum dikonfigurasi."), "error");
+            }
+            if (selectedCurrency === "USD" && !["paypal", "sociabuzz"].includes(paymentProvider)) {
+                return showMsg(payT("Choose PayPal or SociaBuzz for USD checkout.", "Pilih PayPal atau SociaBuzz untuk checkout USD."), "error");
             }
 
             const payload = {
                 action: "create_addon_order",
                 addonIds: selectedIds,
-                paymentProvider: selectedProvider,
-                paymentMethod: selectedProvider === "fintar" ? "Fintar Checkout (Sandbox)" : selectedMethod,
+                paymentProvider,
+                paymentMethod: paymentProvider === "fintar" ? "Fintar Checkout" : paymentProvider === "paypal" ? "PayPal" : "SociaBuzz",
                 currency: selectedCurrency,
                 language: HeraStore.getLang(),
                 voucherCode: (appliedVoucher && appliedVoucher.valid) ? appliedVoucher.code : ""
             };
-            if (selectedProvider === "manual") payload.fileBase64 = receiptBase64;
 
             if (isLoggedIn) {
                 payload.memberToken = HeraStore.getMemberToken();
@@ -591,37 +648,76 @@
             }
 
             $("submitBtn").disabled = true;
-            $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${payT("Submitting order...", "Mengirim pesanan...")}`;
+            $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${payT("Creating secure checkout...", "Membuat pembayaran aman...")}`;
+            $("sociabuzzFollowup").style.display = "none";
 
             try {
                 const res = await HeraStore.apiPost(payload);
-                if (res.status === "success") {
-                    if (res.paymentProvider === "fintar") {
-                        if (res.fintarLivemode !== false || !res.checkoutUrl) {
-                            throw new Error(payT("Fintar did not return a valid Sandbox checkout URL.", "Fintar tidak mengembalikan URL checkout Sandbox yang valid."));
-                        }
-                        HeraStore.clearCart();
-                        showMsg(payT(`Sandbox payment ${res.orderId} created. Redirecting to Fintar Checkout...`, `Pembayaran Sandbox ${res.orderId} dibuat. Mengalihkan ke Fintar Checkout...`), "success");
-                        $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${payT("Redirecting...", "Mengalihkan...")}`;
-                        window.location.assign(res.checkoutUrl);
-                        return;
-                    }
+                if (res.status !== "success") throw new Error(res.message || payT("Could not create checkout.", "Gagal membuat checkout."));
+
+                if (res.paymentProvider === "fintar") {
+                    if (!res.checkoutUrl) throw new Error(payT("Fintar did not return a checkout URL.", "Fintar tidak mengembalikan URL checkout."));
                     HeraStore.clearCart();
-                    showMsg(payT(`Order ${res.orderId} was submitted successfully! An admin will verify your payment. Once approved, the addons will appear in your Library.`, `Pesanan ${res.orderId} berhasil dikirim! Admin akan segera memverifikasi pembayaran kamu. Setelah di-ACC, addon otomatis masuk ke Library.`), "success");
-                    $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Order Submitted", "Pesanan Terkirim")}`;
-                } else {
-                    showMsg(res.message || payT("Could not submit the order.", "Gagal mengirim pesanan."), "error");
-                    $("submitBtn").disabled = false;
-                    updatePaymentProviderUI();
+                    showMsg(payT(`Order ${res.orderId} created. Redirecting to secure payment...`, `Order ${res.orderId} dibuat. Mengalihkan ke pembayaran aman...`), "success");
+                    $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${payT("Redirecting...", "Mengalihkan...")}`;
+                    window.location.assign(res.checkoutUrl);
+                    return;
                 }
+
+                if (res.paymentProvider === "paypal") {
+                    if (!res.approveUrl || !res.paypalOrderId) throw new Error(payT("PayPal did not return a valid approval URL.", "PayPal tidak mengembalikan URL persetujuan yang valid."));
+                    showMsg(payT(`Order ${res.orderId} created. Continue to PayPal to approve the payment.`, `Order ${res.orderId} dibuat. Lanjutkan ke PayPal untuk menyetujui pembayaran.`), "success");
+                    $("submitBtn").innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${payT("Redirecting to PayPal...", "Mengalihkan ke PayPal...")}`;
+                    window.location.assign(res.approveUrl);
+                    return;
+                }
+
+                if (res.paymentProvider === "sociabuzz") {
+                    if (!res.checkoutUrl) throw new Error(payT("SociaBuzz checkout URL is not configured.", "URL checkout SociaBuzz belum dikonfigurasi."));
+                    HeraStore.clearCart();
+                    sociabuzzOrderIdForCopy = String(res.orderId || "");
+                    const total = Number(res.totalUsd ?? 0);
+                    $("sociabuzzFollowupText").textContent = payT(
+                        `Order ${res.orderId} · Total USD ${total.toFixed(2)}. Open SociaBuzz, pay the exact amount, and write this order ID in the payment message. Your Library access will remain pending until the admin verifies the payment.`,
+                        `Order ${res.orderId} · Total USD ${total.toFixed(2)}. Buka SociaBuzz, bayar dengan nominal yang sama, lalu tulis ID order tersebut pada pesan pembayaran. Akses Library menunggu verifikasi admin.`
+                    );
+                    $("openSociaBuzzBtn").href = res.checkoutUrl;
+                    $("sociabuzzFollowup").style.display = "block";
+                    showMsg(payT(`Order ${res.orderId} created. Complete payment on SociaBuzz using the reference shown below.`, `Order ${res.orderId} dibuat. Selesaikan pembayaran di SociaBuzz menggunakan referensi di bawah.`), "success");
+                    $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Order Created", "Order Dibuat")}`;
+                    return;
+                }
+                throw new Error(payT("Unsupported payment route returned by the server.", "Server mengembalikan jalur pembayaran yang tidak didukung."));
             } catch (error) {
-                showMsg(error && error.message ? error.message : payT("Could not connect to the server. Please try again in a moment.", "Tidak dapat terhubung ke server. Silakan coba lagi beberapa saat lagi."), "error");
-                $("submitBtn").disabled = false;
+                showMsg(error && error.message ? error.message : payT("Could not connect to the server. Please try again.", "Tidak dapat terhubung ke server. Silakan coba lagi."), "error");
                 updatePaymentProviderUI();
             }
         }
 
+        $("copySociaBuzzOrderBtn").addEventListener("click", async () => {
+            if (!sociabuzzOrderIdForCopy) return;
+            try {
+                await navigator.clipboard.writeText(sociabuzzOrderIdForCopy);
+                showMsg(payT("Order ID copied.", "ID order berhasil disalin."), "success");
+            } catch {
+                showMsg(payT(`Copy this order ID: ${sociabuzzOrderIdForCopy}`, `Salin ID order ini: ${sociabuzzOrderIdForCopy}`), "success");
+            }
+        });
+
         async function init() {
+            try {
+                const checkoutConfig = await HeraStore.apiGet("get_checkout_config");
+                fintarEnabled = !!(checkoutConfig?.fintar?.enabled === true);
+                paypalEnabled = !!(checkoutConfig?.paypal?.enabled === true);
+                sociabuzzEnabled = !!(checkoutConfig?.sociabuzz?.enabled === true);
+            } catch (error) {
+                fintarEnabled = false;
+                paypalEnabled = false;
+                sociabuzzEnabled = false;
+                console.warn("Could not load payment gateway configuration:", error);
+            }
+            updatePaymentProviderUI();
+
             const params = new URLSearchParams(window.location.search);
             const fromQuery = (params.get("addons") || "").split(",").map(s => s.trim()).filter(Boolean);
             selectedIds = fromQuery.length ? Array.from(new Set(fromQuery)) : HeraStore.getCart();
@@ -649,6 +745,7 @@
                 return a && a.addon_type !== "FREE" && (HeraStore.getAddonPriceAmount(a, "IDR") > 0 || HeraStore.getAddonPriceAmount(a, "USD") > 0);
             });
             $("checkoutCurrency").value = selectedCurrency;
+            selectedProvider = selectedCurrency === "IDR" ? "fintar" : (paypalEnabled ? "paypal" : sociabuzzEnabled ? "sociabuzz" : "");
             updateCheckoutCurrencyAvailability();
 
             renderSummary();
@@ -656,11 +753,47 @@
                 const returnedOrderId = String(params.get("orderId") || "").trim();
                 showMsg(
                     payT(
-                        `You returned from Fintar for order ${returnedOrderId || "—"}. The order will be updated only after the signed Fintar webhook confirms payment. This page redirect is not payment proof.`,
-                        `Kamu kembali dari Fintar untuk pesanan ${returnedOrderId || "—"}. Status order hanya diperbarui setelah webhook Fintar bertanda tangan mengonfirmasi pembayaran. Redirect halaman ini bukan bukti pembayaran.`,
+                        `You returned from Fintar for order ${returnedOrderId || "—"}. Payment status is verified only by Fintar's signed webhook.`,
+                        `Kamu kembali dari Fintar untuk pesanan ${returnedOrderId || "—"}. Status pembayaran hanya diverifikasi melalui webhook Fintar bertanda tangan.`,
                     ),
                     "success",
                 );
+            }
+
+            if (params.get("paypal_return") === "1") {
+                const returnedOrderId = String(params.get("orderId") || "").trim();
+                const paypalOrderId = String(params.get("token") || params.get("paypalOrderId") || "").trim();
+                const checkoutToken = String(params.get("checkoutToken") || "").trim();
+                if (!returnedOrderId || !paypalOrderId || !checkoutToken) {
+                    showMsg(payT("PayPal returned without the required order reference. Contact the store administrator before retrying.", "PayPal kembali tanpa referensi order yang diperlukan. Hubungi admin toko sebelum mencoba lagi."), "error");
+                } else {
+                    showMsg(payT("PayPal approved the payment. Confirming capture securely...", "PayPal menyetujui pembayaran. Mengonfirmasi capture secara aman..."), "success");
+                    try {
+                        const capture = await HeraStore.apiPost({
+                            action: "capture_paypal_order",
+                            orderId: returnedOrderId,
+                            paypalOrderId,
+                            checkoutToken,
+                        });
+                        if (capture.status !== "success" || capture.paymentStatus !== "COMPLETED") {
+                            throw new Error(capture.message || "PayPal capture has not completed.");
+                        }
+                        HeraStore.clearCart();
+                        showMsg(payT(`Payment completed for order ${returnedOrderId}. Your order is now waiting for admin approval before the addons enter your Library.`, `Pembayaran order ${returnedOrderId} berhasil. Pesanan menunggu ACC admin sebelum addon masuk ke Library.`), "success");
+                    } catch (captureError) {
+                        showMsg(captureError.message || payT("Could not confirm PayPal payment. Do not create a duplicate order; contact the store administrator with your order ID.", "Pembayaran PayPal belum dapat dikonfirmasi. Jangan membuat order duplikat; hubungi admin dengan ID order kamu."), "error");
+                    }
+                }
+            }
+
+            if (params.get("paypal_cancel") === "1") {
+                const returnedOrderId = String(params.get("orderId") || "").trim();
+                const paypalOrderId = String(params.get("token") || params.get("paypalOrderId") || "").trim();
+                const checkoutToken = String(params.get("checkoutToken") || "").trim();
+                if (returnedOrderId && paypalOrderId && checkoutToken) {
+                    await HeraStore.apiPost({ action: "cancel_paypal_order", orderId: returnedOrderId, paypalOrderId, checkoutToken }).catch(() => null);
+                }
+                showMsg(payT("PayPal checkout was cancelled. You can return to the cart and choose PayPal again.", "Checkout PayPal dibatalkan. Kamu bisa kembali ke keranjang dan memilih PayPal lagi."), "error");
             }
         }
 
@@ -715,10 +848,7 @@
             const payLabels = document.querySelectorAll(".card .field > label");
             payLabels.forEach(lbl => {
                 if (lbl.textContent.includes("Metode") || lbl.textContent.includes("Payment Method")) {
-                    lbl.textContent = isEn ? "Select Payment Method *" : "Pilih Jenis Metode Pembayaran *";
-                }
-                if (lbl.textContent.includes("Upload Bukti") || lbl.textContent.includes("Payment Receipt")) {
-                    lbl.textContent = isEn ? "Upload Payment Receipt (PNG / JPG / WEBP, max. 3 MB) *" : "Upload Bukti Pembayaran (PNG / JPG / WEBP, maks. 3 MB) *";
+                    lbl.textContent = isEn ? "Payment Method *" : "Metode Pembayaran *";
                 }
             });
 
@@ -759,8 +889,8 @@
             if (addMore) addMore.innerHTML = isEn ? '<i class="fa-solid fa-plus"></i> Add More Addons' : '<i class="fa-solid fa-plus"></i> Tambah Addon Lain';
             const gwNote = document.querySelector(".gateway-note");
             if (gwNote) gwNote.innerHTML = isEn
-                ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Multi-item checkout with manual payment or Fintar Sandbox for IDR testing. No real money moves in Sandbox.'
-                : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Checkout multi-item mendukung pembayaran manual atau Fintar Sandbox untuk pengujian IDR. Mode Sandbox tidak memindahkan uang sungguhan.';
+                ? '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Currency-based checkout: IDR is routed automatically to Fintar; USD can be paid through PayPal or SociaBuzz. Payment credentials stay on the server.'
+                : '<i class="fa-solid fa-shield-halved" style="color:#818cf8;"></i> Checkout berdasarkan mata uang: IDR otomatis ke Fintar; USD dapat dibayar melalui PayPal atau SociaBuzz. Kredensial pembayaran tetap tersimpan di server.';
         }
         function togglePayLang() {
             if (!window.HeraStore) return;

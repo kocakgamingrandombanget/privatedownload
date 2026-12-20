@@ -4,9 +4,142 @@ import sanitizeHtml from "https://esm.sh/sanitize-html@2.18.2?target=deno";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-// Sandbox-only Fintar credentials. Never expose these values to frontend code.
-const FINTAR_SECRET_KEY = Deno.env.get("FINTAR_SECRET_KEY") ?? "";
-const FINTAR_WEBHOOK_SECRET = Deno.env.get("FINTAR_WEBHOOK_SECRET") ?? "";
+// Fintar credentials are server-only. Keep Sandbox and Live keys/secrets separate.
+// Legacy FINTAR_SECRET_KEY / FINTAR_WEBHOOK_SECRET remain supported as Sandbox fallbacks.
+const FINTAR_LEGACY_SECRET_KEY = Deno.env.get("FINTAR_SECRET_KEY") ?? "";
+const FINTAR_ACTIVE_MODE = (Deno.env.get("FINTAR_ACTIVE_MODE") ?? "sandbox").trim().toLowerCase();
+const FINTAR_SANDBOX_SECRET_KEY =
+  Deno.env.get("FINTAR_SANDBOX_SECRET_KEY") ??
+  (FINTAR_LEGACY_SECRET_KEY.startsWith("ft_test_") ? FINTAR_LEGACY_SECRET_KEY : "");
+const FINTAR_LIVE_SECRET_KEY =
+  Deno.env.get("FINTAR_LIVE_SECRET_KEY") ??
+  (FINTAR_LEGACY_SECRET_KEY.startsWith("ft_live_") ? FINTAR_LEGACY_SECRET_KEY : "");
+const FINTAR_SANDBOX_WEBHOOK_SECRET =
+  Deno.env.get("FINTAR_SANDBOX_WEBHOOK_SECRET") ??
+  Deno.env.get("FINTAR_WEBHOOK_SECRET") ??
+  "";
+const FINTAR_LIVE_WEBHOOK_SECRET = Deno.env.get("FINTAR_LIVE_WEBHOOK_SECRET") ?? "";
+
+// PayPal credentials are isolated by environment. Sandbox remains the safe default.
+const PAYPAL_ACTIVE_MODE = (Deno.env.get("PAYPAL_ACTIVE_MODE") ?? "sandbox").trim().toLowerCase();
+const PAYPAL_SANDBOX_CLIENT_ID = Deno.env.get("PAYPAL_SANDBOX_CLIENT_ID") ?? "";
+const PAYPAL_SANDBOX_CLIENT_SECRET = Deno.env.get("PAYPAL_SANDBOX_CLIENT_SECRET") ?? "";
+const PAYPAL_SANDBOX_WEBHOOK_ID = Deno.env.get("PAYPAL_SANDBOX_WEBHOOK_ID") ?? "";
+const PAYPAL_LIVE_CLIENT_ID = Deno.env.get("PAYPAL_LIVE_CLIENT_ID") ?? "";
+const PAYPAL_LIVE_CLIENT_SECRET = Deno.env.get("PAYPAL_LIVE_CLIENT_SECRET") ?? "";
+const PAYPAL_LIVE_WEBHOOK_ID = Deno.env.get("PAYPAL_LIVE_WEBHOOK_ID") ?? "";
+const SOCIABUZZ_CHECKOUT_URL = Deno.env.get("SOCIABUZZ_CHECKOUT_URL") ?? "";
+
+type PayPalMode = "sandbox" | "live";
+type PayPalConfig = {
+  mode: PayPalMode;
+  clientId: string;
+  clientSecret: string;
+  webhookId: string;
+  apiBase: string;
+};
+
+function getPayPalConfig(mode: string): PayPalConfig | null {
+  if (mode === "sandbox" && PAYPAL_SANDBOX_CLIENT_ID && PAYPAL_SANDBOX_CLIENT_SECRET && PAYPAL_SANDBOX_WEBHOOK_ID) {
+    return {
+      mode: "sandbox",
+      clientId: PAYPAL_SANDBOX_CLIENT_ID,
+      clientSecret: PAYPAL_SANDBOX_CLIENT_SECRET,
+      webhookId: PAYPAL_SANDBOX_WEBHOOK_ID,
+      apiBase: "https://api-m.sandbox.paypal.com",
+    };
+  }
+  if (mode === "live" && PAYPAL_LIVE_CLIENT_ID && PAYPAL_LIVE_CLIENT_SECRET && PAYPAL_LIVE_WEBHOOK_ID) {
+    return {
+      mode: "live",
+      clientId: PAYPAL_LIVE_CLIENT_ID,
+      clientSecret: PAYPAL_LIVE_CLIENT_SECRET,
+      webhookId: PAYPAL_LIVE_WEBHOOK_ID,
+      apiBase: "https://api-m.paypal.com",
+    };
+  }
+  return null;
+}
+
+function getActivePayPalConfig(): PayPalConfig | null {
+  return getPayPalConfig(PAYPAL_ACTIVE_MODE);
+}
+
+function isValidSociaBuzzCheckoutUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" &&
+      (url.hostname === "sociabuzz.com" || url.hostname.endsWith(".sociabuzz.com"));
+  } catch {
+    return false;
+  }
+}
+
+async function getPayPalAccessToken(config: PayPalConfig): Promise<string> {
+  const credentials = btoa(`${config.clientId}:${config.clientSecret}`);
+  const response = await fetch(`${config.apiBase}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body: "grant_type=client_credentials",
+    signal: AbortSignal.timeout(12000),
+  });
+  const raw = await response.text();
+  let result: Record<string, unknown> = {};
+  try { result = raw ? JSON.parse(raw) as Record<string, unknown> : {}; } catch { result = {}; }
+  if (!response.ok || typeof result.access_token !== "string") {
+    throw new Error(`PayPal authentication failed (HTTP ${response.status}). Check the active PayPal ${config.mode} app credentials.`);
+  }
+  return result.access_token;
+}
+
+function getActiveFintarMode(): "sandbox" | "live" | "invalid" {
+  if (FINTAR_ACTIVE_MODE === "sandbox" || FINTAR_ACTIVE_MODE === "live") return FINTAR_ACTIVE_MODE;
+  return "invalid";
+}
+
+function getActiveFintarSecretKey(): string {
+  const mode = getActiveFintarMode();
+  if (mode === "sandbox") return FINTAR_SANDBOX_SECRET_KEY;
+  if (mode === "live") return FINTAR_LIVE_SECRET_KEY;
+  return "";
+}
+
+function isActiveFintarConfigured(): boolean {
+  const mode = getActiveFintarMode();
+  const key = getActiveFintarSecretKey();
+  const activeWebhookSecret = mode === "live"
+    ? FINTAR_LIVE_WEBHOOK_SECRET
+    : mode === "sandbox"
+      ? FINTAR_SANDBOX_WEBHOOK_SECRET
+      : "";
+  const otherWebhookSecret = mode === "live"
+    ? FINTAR_SANDBOX_WEBHOOK_SECRET
+    : FINTAR_LIVE_WEBHOOK_SECRET;
+  const keyIsValid = mode === "live"
+    ? key.startsWith("ft_live_")
+    : mode === "sandbox" && key.startsWith("ft_test_");
+
+  // Do not expose the provider in checkout until its matching webhook is ready.
+  // Sandbox and Live signing secrets must remain separate.
+  return keyIsValid && !!activeWebhookSecret &&
+    (!otherWebhookSecret || activeWebhookSecret !== otherWebhookSecret);
+}
+
+function getJakartaDateOffset(days = 1): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const base = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day) + days));
+  return `${base.getUTCFullYear()}-${String(base.getUTCMonth() + 1).padStart(2, "0")}-${String(base.getUTCDate()).padStart(2, "0")}`;
+}
 
 const GOOGLE_WEB_CLIENT_ID =
   Deno.env.get("GOOGLE_WEB_CLIENT_ID") ??
@@ -1260,7 +1393,7 @@ async function memberLoginResult(member: Record<string, unknown>) {
 }
 
 // =============================================================================
-// Fintar Sandbox Webhook Verification
+// Fintar Webhook Verification (Sandbox + Live)
 // =============================================================================
 function bytesToLowerHex(bytes: Uint8Array): string {
   return Array.from(bytes).map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -1317,16 +1450,31 @@ async function verifyFintarWebhookSignature(
 async function handleFintarWebhook(req: Request): Promise<Response> {
   try {
     if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
-    if (!FINTAR_WEBHOOK_SECRET) {
-      console.error("FINTAR_WEBHOOK_SECRET is not configured.");
+    if (!FINTAR_SANDBOX_WEBHOOK_SECRET && !FINTAR_LIVE_WEBHOOK_SECRET) {
+      console.error("No Fintar webhook signing secret is configured.");
       return new Response("Webhook is not configured", { status: 503 });
     }
+    if (
+      FINTAR_SANDBOX_WEBHOOK_SECRET && FINTAR_LIVE_WEBHOOK_SECRET &&
+      FINTAR_SANDBOX_WEBHOOK_SECRET === FINTAR_LIVE_WEBHOOK_SECRET
+    ) {
+      console.error("Fintar Sandbox and Live webhook secrets must be different.");
+      return new Response("Webhook mode secrets are misconfigured", { status: 503 });
+    }
 
-    // Signature must be checked against the exact raw request body before JSON parsing.
+    // Verify the exact raw payload against both mode-specific secrets before parsing it.
+    // Fintar uses separate webhook endpoints/secrets for Sandbox and Live.
     const rawBody = await req.text();
     const signature = req.headers.get("Fintar-Signature-V1") ?? "";
-    const valid = await verifyFintarWebhookSignature(rawBody, signature, FINTAR_WEBHOOK_SECRET);
-    if (!valid) return new Response("Invalid webhook signature", { status: 400 });
+    const [sandboxValid, liveValid] = await Promise.all([
+      FINTAR_SANDBOX_WEBHOOK_SECRET
+        ? verifyFintarWebhookSignature(rawBody, signature, FINTAR_SANDBOX_WEBHOOK_SECRET)
+        : Promise.resolve(false),
+      FINTAR_LIVE_WEBHOOK_SECRET
+        ? verifyFintarWebhookSignature(rawBody, signature, FINTAR_LIVE_WEBHOOK_SECRET)
+        : Promise.resolve(false),
+    ]);
+    if (!sandboxValid && !liveValid) return new Response("Invalid webhook signature", { status: 400 });
 
     let event: Record<string, unknown>;
     try {
@@ -1335,9 +1483,17 @@ async function handleFintarWebhook(req: Request): Promise<Response> {
       return new Response("Invalid JSON body", { status: 400 });
     }
 
-    if (event.livemode !== false) {
-      // This deployment is deliberately locked to Sandbox. Never fulfil live events here.
-      return new Response("Live-mode events are disabled on this endpoint", { status: 403 });
+    if (typeof event.livemode !== "boolean") {
+      return new Response("Missing or invalid livemode flag", { status: 400 });
+    }
+    const eventIsLive = event.livemode === true;
+    if ((eventIsLive && !liveValid) || (!eventIsLive && !sandboxValid)) {
+      return new Response("Webhook signature does not match payment mode", { status: 403 });
+    }
+
+    const headerEventId = req.headers.get("Fintar-Event-Id");
+    if (headerEventId && headerEventId !== String(event.id ?? "")) {
+      return new Response("Webhook event ID mismatch", { status: 400 });
     }
 
     const eventType = String(event.type ?? "");
@@ -1360,13 +1516,116 @@ async function handleFintarWebhook(req: Request): Promise<Response> {
   }
 }
 
+async function verifyPayPalWebhook(
+  req: Request,
+  event: Record<string, unknown>,
+  config: PayPalConfig,
+): Promise<boolean> {
+  const accessToken = await getPayPalAccessToken(config);
+  const verificationPayload = {
+    auth_algo: req.headers.get("paypal-auth-algo") ?? "",
+    cert_url: req.headers.get("paypal-cert-url") ?? "",
+    transmission_id: req.headers.get("paypal-transmission-id") ?? "",
+    transmission_sig: req.headers.get("paypal-transmission-sig") ?? "",
+    transmission_time: req.headers.get("paypal-transmission-time") ?? "",
+    webhook_id: config.webhookId,
+    webhook_event: event,
+  };
+  if (Object.values(verificationPayload).some((value) => !value)) return false;
+
+  const response = await fetch(`${config.apiBase}/v1/notifications/verify-webhook-signature`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(verificationPayload),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) return false;
+  const result = await response.json();
+  return String(result?.verification_status ?? "").toUpperCase() === "SUCCESS";
+}
+
+async function handlePayPalWebhook(req: Request): Promise<Response> {
+  try {
+    if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    const rawBody = await req.text();
+    let event: Record<string, unknown>;
+    try { event = JSON.parse(rawBody) as Record<string, unknown>; }
+    catch { return new Response("Invalid JSON body", { status: 400 }); }
+
+    const configs = [getPayPalConfig("sandbox"), getPayPalConfig("live")].filter(Boolean) as PayPalConfig[];
+    if (!configs.length) return new Response("PayPal webhook is not configured", { status: 503 });
+
+    let verifiedConfig: PayPalConfig | null = null;
+    for (const config of configs) {
+      try {
+        if (await verifyPayPalWebhook(req, event, config)) {
+          verifiedConfig = config;
+          break;
+        }
+      } catch (verifyError) {
+        console.warn(`PayPal ${config.mode} webhook verification attempt failed:`, verifyError instanceof Error ? verifyError.message : "Unknown error");
+      }
+    }
+    if (!verifiedConfig) return new Response("Invalid PayPal webhook signature", { status: 400 });
+
+    const eventType = String(event.event_type ?? "");
+    if (eventType !== "PAYMENT.CAPTURE.COMPLETED") {
+      return new Response(JSON.stringify({ received: true, ignored: true, eventType }), {
+        status: 200,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
+
+    const resource = (event.resource ?? {}) as Record<string, unknown>;
+    if (String(resource.status ?? "").toUpperCase() !== "COMPLETED") {
+      return new Response("PayPal capture event is not completed", { status: 400 });
+    }
+    const supplementary = (resource.supplementary_data ?? {}) as Record<string, unknown>;
+    const relatedIds = (supplementary.related_ids ?? {}) as Record<string, unknown>;
+    const paypalOrderId = String(relatedIds.order_id ?? "");
+    const captureId = String(resource.id ?? "");
+    const amount = (resource.amount ?? {}) as Record<string, unknown>;
+    const paidAmount = Number(amount.value ?? NaN);
+    const currency = String(amount.currency_code ?? "").toUpperCase();
+    if (!paypalOrderId || !captureId || !Number.isFinite(paidAmount) || currency !== "USD") {
+      return new Response("PayPal capture event is missing order, capture, or USD amount data", { status: 400 });
+    }
+
+    const { data, error } = await supabase.rpc("confirm_paypal_order_payment", {
+      p_paypal_order_id: paypalOrderId,
+      p_capture_id: captureId,
+      p_amount: Number(paidAmount.toFixed(2)),
+      p_currency: currency,
+      p_mode: verifiedConfig.mode,
+      p_event_id: String(event.id ?? ""),
+      p_event: event,
+    });
+    if (error) throw new Error(`Could not process PayPal webhook: ${error.message}`);
+
+    return new Response(JSON.stringify({ received: true, result: data ?? null }), {
+      status: 200,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  } catch (error) {
+    console.error("PayPal webhook error:", error);
+    return new Response("PayPal webhook processing failed", { status: 500 });
+  }
+}
+
 // =============================================================================
 // Main HTTP Router
 // =============================================================================
 serve(async (req: Request) => {
-  // Fintar webhooks are routed by their signed header and use raw-body verification.
+  // Provider webhooks are routed before normal JSON parsing / CORS handling.
   if (req.method === "POST" && req.headers.has("Fintar-Signature-V1")) {
     return await handleFintarWebhook(req);
+  }
+  if (req.method === "POST" && req.headers.has("paypal-transmission-id")) {
+    return await handlePayPalWebhook(req);
   }
 
   const origin = req.headers.get("origin");
@@ -1382,6 +1641,17 @@ serve(async (req: Request) => {
     // -------------------------------------------------------------------------
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
+
+      if (action === "get_checkout_config") {
+        const paypalConfig = getActivePayPalConfig();
+        return jsonResponse({
+          status: "success",
+          fintar: { enabled: isActiveFintarConfigured(), currency: "IDR" },
+          paypal: { enabled: !!paypalConfig, currency: "USD" },
+          sociabuzz: { enabled: isValidSociaBuzzCheckoutUrl(SOCIABUZZ_CHECKOUT_URL), currency: "USD" },
+          checkoutRouting: { IDR: "fintar", USD: ["paypal", "sociabuzz"] },
+        }, origin);
+      }
 
       if (action === "get_free_version") {
         return jsonResponse({ status: "success", data: await getFreeVersion() }, origin);
@@ -2570,6 +2840,147 @@ serve(async (req: Request) => {
       );
     }
 
+    if (action === "capture_paypal_order") {
+      const orderId = String(data.orderId ?? "").trim();
+      const paypalOrderId = String(data.paypalOrderId ?? "").trim();
+      const checkoutToken = String(data.checkoutToken ?? "").trim();
+      if (!orderId || !paypalOrderId || !/^[a-f0-9]{64}$/i.test(checkoutToken)) {
+        throw new Error("PayPal return data is incomplete.");
+      }
+
+      const { data: order, error: orderError } = await supabase
+        .from("addon_orders")
+        .select("*")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (orderError || !order) throw new Error("PayPal order reference was not found.");
+      if (String(order.payment_provider ?? "").toLowerCase() !== "paypal" || String(order.currency ?? "").toUpperCase() !== "USD") {
+        throw new Error("This order is not a PayPal USD checkout.");
+      }
+      if (String(order.paypal_order_id ?? "") !== paypalOrderId) {
+        throw new Error("PayPal order ID does not match this Heraclaus order.");
+      }
+      const buyerMeta = (order.buyer_meta ?? {}) as Record<string, unknown>;
+      const expectedTokenHash = String(buyerMeta.paypalCheckoutTokenHash ?? "");
+      if (!expectedTokenHash || !safeSecretEquals(await sha256Hex(checkoutToken), expectedTokenHash)) {
+        throw new Error("PayPal checkout authorization token is invalid.");
+      }
+      if (String(order.paypal_status ?? "").toUpperCase() === "COMPLETED") {
+        return jsonResponse({ status: "success", paymentStatus: "COMPLETED", alreadyCaptured: true, orderId }, origin);
+      }
+      if (String(order.status ?? "") !== "PENDING") {
+        throw new Error(`Heraclaus order status is ${String(order.status)} and cannot be captured.`);
+      }
+
+      const paypalConfig = getPayPalConfig(String(order.paypal_mode ?? ""));
+      if (!paypalConfig) throw new Error("The PayPal environment used by this order is no longer configured.");
+      const accessToken = await getPayPalAccessToken(paypalConfig);
+      const captureResponse = await fetch(`${paypalConfig.apiBase}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "PayPal-Request-Id": `hera-capture-${orderId}`,
+          Prefer: "return=representation",
+        },
+        body: "{}",
+        signal: AbortSignal.timeout(18000),
+      });
+      let paypalDetails: Record<string, unknown> = {};
+      const captureRaw = await captureResponse.text();
+      try { paypalDetails = captureRaw ? JSON.parse(captureRaw) as Record<string, unknown> : {}; } catch { paypalDetails = {}; }
+
+      if (!captureResponse.ok) {
+        // Idempotent recovery: a previous capture may have completed although its response was lost.
+        const getResponse = await fetch(`${paypalConfig.apiBase}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`, {
+          headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+          signal: AbortSignal.timeout(12000),
+        });
+        if (getResponse.ok) paypalDetails = await getResponse.json();
+        else {
+          const message = String((paypalDetails as any).message ?? `HTTP ${captureResponse.status}`).slice(0, 200);
+          throw new Error(`PayPal capture is not confirmed: ${message}. Do not create another order; use order ${orderId} for reconciliation.`);
+        }
+      }
+
+      const purchaseUnits = Array.isArray(paypalDetails.purchase_units)
+        ? paypalDetails.purchase_units as Array<Record<string, unknown>>
+        : [];
+      const captureRows = purchaseUnits.flatMap((unit) => {
+        const payments = (unit.payments ?? {}) as Record<string, unknown>;
+        return Array.isArray(payments.captures) ? payments.captures as Array<Record<string, unknown>> : [];
+      });
+      const completedCapture = captureRows.find((capture) => String(capture.status ?? "").toUpperCase() === "COMPLETED");
+      const captureAmount = (completedCapture?.amount ?? {}) as Record<string, unknown>;
+      const capturedCurrency = String(captureAmount.currency_code ?? "").toUpperCase();
+      const capturedValue = Number(captureAmount.value ?? NaN);
+      const captureId = String(completedCapture?.id ?? "");
+      const paypalStatus = String(paypalDetails.status ?? "").toUpperCase();
+      const unitOrderRef = purchaseUnits[0] ? String(purchaseUnits[0].custom_id ?? purchaseUnits[0].invoice_id ?? "") : "";
+
+      if (
+        paypalStatus !== "COMPLETED" || !completedCapture || !captureId ||
+        capturedCurrency !== "USD" || !Number.isFinite(capturedValue) ||
+        Number(capturedValue.toFixed(2)) !== Number(Number(order.total_usd ?? 0).toFixed(2)) ||
+        (unitOrderRef && unitOrderRef !== orderId)
+      ) {
+        throw new Error("PayPal capture was not completed for the exact USD amount of this order. The order remains pending and will not enter the Library.");
+      }
+
+      const { data: confirmed, error: confirmError } = await supabase.rpc("confirm_paypal_order_payment", {
+        p_paypal_order_id: paypalOrderId,
+        p_capture_id: captureId,
+        p_amount: Number(capturedValue.toFixed(2)),
+        p_currency: capturedCurrency,
+        p_mode: paypalConfig.mode,
+        p_event_id: "",
+        p_event: {},
+      });
+      if (confirmError) throw new Error(`PayPal payment was captured but local confirmation failed. Keep order ${orderId} for reconciliation: ${confirmError.message}`);
+
+      return jsonResponse({ status: "success", paymentStatus: "COMPLETED", orderId, paypalOrderId, captureId, confirmation: confirmed ?? null }, origin);
+    }
+
+    if (action === "cancel_paypal_order") {
+      const orderId = String(data.orderId ?? "").trim();
+      const paypalOrderId = String(data.paypalOrderId ?? "").trim();
+      const checkoutToken = String(data.checkoutToken ?? "").trim();
+      if (!orderId || !paypalOrderId || !/^[a-f0-9]{64}$/i.test(checkoutToken)) {
+        throw new Error("PayPal cancellation data is incomplete.");
+      }
+      const { data: order, error: orderError } = await supabase.from("addon_orders").select("*").eq("id", orderId).maybeSingle();
+      if (orderError || !order) throw new Error("PayPal order not found.");
+      const meta = (order.buyer_meta ?? {}) as Record<string, unknown>;
+      if (String(order.payment_provider ?? "") !== "paypal" || String(order.paypal_order_id ?? "") !== paypalOrderId ||
+        !safeSecretEquals(await sha256Hex(checkoutToken), String(meta.paypalCheckoutTokenHash ?? ""))) {
+        throw new Error("PayPal cancellation authorization is invalid.");
+      }
+      if (String(order.paypal_status ?? "").toUpperCase() === "COMPLETED") {
+        throw new Error("This PayPal order is already paid and cannot be cancelled.");
+      }
+      const config = getPayPalConfig(String(order.paypal_mode ?? ""));
+      if (!config) throw new Error("PayPal environment configuration for this order is missing.");
+      const accessToken = await getPayPalAccessToken(config);
+      const statusResponse = await fetch(`${config.apiBase}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`, {
+        headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!statusResponse.ok) {
+        throw new Error(`Could not verify PayPal order status (HTTP ${statusResponse.status}). The local order and voucher reservation were left unchanged; retry or contact the administrator.`);
+      }
+      const remote = await statusResponse.json();
+      if (String(remote.status ?? "").toUpperCase() === "COMPLETED") {
+        throw new Error("PayPal already reports this payment as completed. Refresh the order status instead of cancelling it.");
+      }
+      const { data: cancelled, error: cancelError } = await supabase.rpc("cancel_paypal_checkout_order", {
+        p_order_id: orderId,
+        p_paypal_order_id: paypalOrderId,
+      });
+      if (cancelError) throw new Error(`Could not cancel PayPal checkout: ${cancelError.message}`);
+      return jsonResponse({ status: "success", cancelled: Boolean(cancelled), orderId }, origin);
+    }
+
     if (action === "create_addon_order") {
       const member = await getValidMemberLogin(data);
       const requestedIds = Array.isArray(data.addonIds)
@@ -2578,29 +2989,43 @@ serve(async (req: Request) => {
       const uniqueIds = Array.from(new Set(requestedIds));
       if (!uniqueIds.length) throw new Error("Pilih minimal 1 addon untuk checkout.");
 
-      const paymentProvider = String(data.paymentProvider ?? "manual").toLowerCase() === "fintar"
-        ? "fintar"
-        : "manual";
-      const paymentMethod = paymentProvider === "fintar"
-        ? "Fintar Checkout (Sandbox)"
-        : (String(data.paymentMethod ?? "QRIS").trim().slice(0, 40) || "QRIS");
       const currency = String(data.currency ?? "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
-      if (paymentProvider === "fintar") {
-        if (currency !== "IDR") {
-          throw new Error("Fintar Sandbox saat ini hanya menerima nominal IDR. Gunakan metode manual untuk checkout USD.");
-        }
-        if (!FINTAR_SECRET_KEY || !FINTAR_SECRET_KEY.startsWith("ft_test_")) {
-          throw new Error("FINTAR_SECRET_KEY belum dikonfigurasi dengan test key ft_test_ di Supabase Secrets. Mode live tidak diizinkan pada integrasi ini.");
-        }
+      const requestedProvider = String(data.paymentProvider ?? "").trim().toLowerCase();
+      // Currency routing is enforced on the server; the browser cannot select a mismatched gateway.
+      const paymentProvider = currency === "IDR"
+        ? "fintar"
+        : requestedProvider === "paypal" || requestedProvider === "sociabuzz"
+          ? requestedProvider
+          : "";
+      if (!paymentProvider) {
+        throw new Error("Checkout USD harus menggunakan PayPal atau SociaBuzz. Checkout IDR otomatis menggunakan Fintar.");
       }
 
-      const dataUrl = String(data.fileBase64 ?? "");
-      const match = paymentProvider === "manual"
-        ? dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/)
-        : null;
-      if (paymentProvider === "manual" && (!match || match[2].length > 3 * 1024 * 1024)) {
-        throw new Error("Bukti pembayaran harus berupa PNG/JPG/WEBP dan maksimal 3 MB.");
+      const fintarMode = paymentProvider === "fintar" ? getActiveFintarMode() : "invalid";
+      const fintarIsLive = fintarMode === "live";
+      const fintarSecretKey = paymentProvider === "fintar" ? getActiveFintarSecretKey() : "";
+      const paypalConfig = paymentProvider === "paypal" ? getActivePayPalConfig() : null;
+      const sociabuzzEnabled = paymentProvider === "sociabuzz" && isValidSociaBuzzCheckoutUrl(SOCIABUZZ_CHECKOUT_URL);
+      const paymentMethod = paymentProvider === "fintar"
+        ? "Fintar Checkout"
+        : paymentProvider === "paypal"
+          ? "PayPal"
+          : "SociaBuzz";
+
+      if (paymentProvider === "fintar") {
+        if (!isActiveFintarConfigured()) {
+          throw new Error("Fintar belum dikonfigurasi untuk mode aktif. Periksa FINTAR_ACTIVE_MODE, API key, dan webhook secret di Supabase Secrets.");
+        }
+        if (uniqueIds.length > 50) {
+          throw new Error("Fintar Checkout mendukung maksimal 50 baris addon per transaksi.");
+        }
+      } else if (paymentProvider === "paypal" && !paypalConfig) {
+        throw new Error(`PayPal ${PAYPAL_ACTIVE_MODE} belum dikonfigurasi lengkap. Periksa Client ID, Client Secret, dan Webhook ID di Supabase Secrets.`);
+      } else if (paymentProvider === "sociabuzz" && !sociabuzzEnabled) {
+        throw new Error("SociaBuzz belum dikonfigurasi. Masukkan URL halaman SociaBuzz HTTPS milik toko ke SOCIABUZZ_CHECKOUT_URL di Supabase Secrets.");
       }
+
+      // New checkout no longer accepts manual receipt uploads. Legacy manual orders remain readable in the admin panel.
 
       let buyerEmail = "";
       let buyerGamertag = "";
@@ -2723,21 +3148,14 @@ serve(async (req: Request) => {
       const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
       const totalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
 
-      // Manual orders upload a receipt. Fintar orders use a hosted Sandbox checkout instead.
-      let storagePath = "";
-      if (paymentProvider === "manual") {
-        const mimeType = match![1];
-        const ext = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : "png";
-        const safeName = buyerGamertag.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "buyer";
-        storagePath = `receipts/order_${Date.now()}_${safeName}_${randomHex(4)}.${ext}`;
-        const fileBytes = base64ToBytes(match![2]);
-        const { error: uploadErr } = await supabase.storage
-          .from(RECEIPT_BUCKET)
-          .upload(storagePath, fileBytes, { contentType: mimeType, upsert: false });
-        if (uploadErr) throw new Error(`Gagal upload bukti: ${uploadErr.message}`);
-      }
-
+      // Checkout providers are fully external; receipt upload remains only for historical manual orders.
+      const storagePath = "";
       const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${randomHex(2).toUpperCase()}`;
+      let paypalCheckoutToken = "";
+      if (paymentProvider === "paypal") {
+        paypalCheckoutToken = randomHex(32);
+        buyerMeta.paypalCheckoutTokenHash = await sha256Hex(paypalCheckoutToken);
+      }
       const orderRecord = {
         id: orderId,
         member_id: memberId,
@@ -2754,6 +3172,10 @@ serve(async (req: Request) => {
         currency,
         payment_method: paymentMethod,
         payment_provider: paymentProvider,
+        fintar_livemode: paymentProvider === "fintar" ? fintarIsLive : null,
+        paypal_mode: paymentProvider === "paypal" ? paypalConfig!.mode : null,
+        sociabuzz_status: paymentProvider === "sociabuzz" ? "awaiting_manual_verification" : "not_started",
+        sociabuzz_checkout_url: paymentProvider === "sociabuzz" ? SOCIABUZZ_CHECKOUT_URL : "",
         receipt_path: storagePath,
         status: "PENDING",
       };
@@ -2770,8 +3192,10 @@ serve(async (req: Request) => {
           .maybeSingle();
         if (!persistedOrder) {
           if (!verifyError) {
-            const { error: cleanupError } = await supabase.storage.from(RECEIPT_BUCKET).remove([storagePath]);
-            if (cleanupError) console.warn("Could not clean up failed order receipt upload:", cleanupError.message);
+            if (storagePath) {
+              const { error: cleanupError } = await supabase.storage.from(RECEIPT_BUCKET).remove([storagePath]);
+              if (cleanupError) console.warn("Could not clean up failed order receipt upload:", cleanupError.message);
+            }
           } else {
             console.warn("Could not verify order persistence; keeping receipt to avoid a broken order reference:", verifyError.message);
           }
@@ -2791,16 +3215,28 @@ serve(async (req: Request) => {
           throw new Error("Total checkout harus lebih dari Rp 0 untuk menggunakan Fintar.");
         }
 
-        // Fintar's API accepts whole Rupiah (IDR) amounts. Send one aggregate line
-        // so the gateway amount always matches the server-calculated voucher total.
-        const fintarRequestBody = {
-          description: `Heraclaus Studio order ${orderId}`,
+        // Fintar accepts whole Rupiah (IDR) and up to 50 item rows.
+        // Send the exact item prices after sale discounts and per-addon voucher allocation.
+        const fintarOrderItems = items.map((item) => ({
+          name: String(item.title || item.addon_id).slice(0, 120),
+          price: Math.max(0, Math.round(Number(item.final_price_idr ?? item.price_idr ?? 0))),
+          quantity: 1,
+          sku: String(item.addon_id || "").slice(0, 64),
+        }));
+        const fintarItemsTotal = fintarOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        if (fintarItemsTotal !== totalIdr || fintarOrderItems.length !== items.length) {
+          await supabase.rpc("fail_fintar_order_creation", {
+            p_order_id: orderId,
+            p_error: "Fintar itemized amount did not match the stored order total.",
+          });
+          throw new Error("Rincian harga addon tidak cocok dengan total order. Pesanan tidak diteruskan ke Fintar.");
+        }
+
+        const fintarRequestBody: Record<string, unknown> = {
+          description: `Heraclaus Studio digital addon order ${orderId}`.slice(0, 255),
           external_id: orderId,
-          order_items: [{
-            name: `Heraclaus Studio — ${items.length} addon${items.length === 1 ? "" : "s"}`.slice(0, 120),
-            price: totalIdr,
-            quantity: 1,
-          }],
+          merchant_ref: orderId.slice(0, 64),
+          order_items: fintarOrderItems,
           customer: {
             name: buyerGamertag.slice(0, 120),
             email: buyerEmail,
@@ -2808,6 +3244,15 @@ serve(async (req: Request) => {
           return_url: `${SITE_URL}/payment.html?fintar_return=1&orderId=${encodeURIComponent(orderId)}`,
           expires_in_minutes: 60,
         };
+
+        // Fintar requires a visible delivery date for transactions above Rp1,000,000.
+        // payment.html displays the same next-day WIB date before the buyer continues.
+        if (totalIdr > 1_000_000) {
+          const deliveryDate = getJakartaDateOffset(1);
+          fintarRequestBody.description = `Heraclaus digital addons; fulfilment by ${deliveryDate}; order ${orderId}`.slice(0, 255);
+          fintarRequestBody.delivery_date = deliveryDate;
+          fintarRequestBody.delivery_terms_shown = true;
+        }
         const fintarBody = JSON.stringify(fintarRequestBody);
         let fintarResponse: Response | null = null;
         let lastFintarNetworkError: unknown = null;
@@ -2819,7 +3264,7 @@ serve(async (req: Request) => {
             fintarResponse = await fetch("https://api.fintar.id/v1/transactions", {
               method: "POST",
               headers: {
-                Authorization: `Bearer ${FINTAR_SECRET_KEY}`,
+                Authorization: `Bearer ${fintarSecretKey}`,
                 "Content-Type": "application/json",
                 Accept: "application/json",
                 "Idempotency-Key": `hera-${orderId}`,
@@ -2884,23 +3329,23 @@ serve(async (req: Request) => {
         if (
           !fintarPaymentRequestId ||
           !validCheckoutUrl ||
-          fintarResult.livemode !== false ||
+          fintarResult.livemode !== fintarIsLive ||
           !Number.isSafeInteger(responseAmount) ||
           responseAmount !== totalIdr ||
           responseExternalId !== orderId
         ) {
           await supabase.from("addon_orders").update({
             fintar_status: "unknown",
-            fintar_error: "Fintar response failed Sandbox, amount, external_id, or checkout URL validation.",
+            fintar_error: `Fintar response failed ${fintarIsLive ? "Live" : "Sandbox"}, amount, external_id, or checkout URL validation.`,
           }).eq("id", orderId).eq("payment_provider", "fintar");
-          throw new Error("Respons Fintar tidak cocok dengan nominal/order Sandbox. Pesanan ditahan dan tidak akan diproses otomatis.");
+          throw new Error(`Respons Fintar tidak cocok dengan nominal/order ${fintarIsLive ? "Live" : "Sandbox"}. Pesanan ditahan dan tidak akan diproses otomatis.`);
         }
 
         const { error: saveFintarError } = await supabase.from("addon_orders").update({
           fintar_payment_request_id: fintarPaymentRequestId,
           fintar_checkout_url: fintarCheckoutUrl,
           fintar_status: String(fintarResult.status ?? "pending"),
-          fintar_livemode: false,
+          fintar_livemode: fintarIsLive,
           fintar_fee: Math.max(0, Math.round(Number(fintarResult.fee ?? 0))),
           fintar_net: Math.max(0, Math.round(Number(fintarResult.net ?? 0))),
           fintar_expires_at: fintarResult.expires_at ? String(fintarResult.expires_at) : null,
@@ -2913,8 +3358,121 @@ serve(async (req: Request) => {
             fintar_status: "unknown",
             fintar_error: "Payment created at Fintar but its reference could not be saved locally.",
           }).eq("id", orderId);
-          throw new Error(`Pembayaran Sandbox dibuat, tetapi penyimpanan referensi lokal gagal. Nomor pesanan ${orderId}; hubungi admin.`);
+          throw new Error(`Pembayaran Fintar ${fintarIsLive ? "Live" : "Sandbox"} dibuat, tetapi penyimpanan referensi lokal gagal. Nomor pesanan ${orderId}; hubungi admin.`);
         }
+      }
+
+      let paypalOrderId = "";
+      let paypalApproveUrl = "";
+      if (paymentProvider === "paypal") {
+        const config = paypalConfig!;
+        let accessToken = "";
+        try {
+          accessToken = await getPayPalAccessToken(config);
+        } catch (authError) {
+          const message = authError instanceof Error ? authError.message : "PayPal authentication failed.";
+          await supabase.rpc("fail_paypal_order_creation", { p_order_id: orderId, p_error: message });
+          throw authError;
+        }
+
+        const paypalPayload = {
+          intent: "CAPTURE",
+          purchase_units: [{
+            reference_id: orderId,
+            custom_id: orderId,
+            invoice_id: orderId,
+            description: `Heraclaus Studio digital addon order ${orderId}`.slice(0, 127),
+            amount: {
+              currency_code: "USD",
+              value: totalUsd.toFixed(2),
+            },
+          }],
+          application_context: {
+            brand_name: "Heraclaus Studio",
+            user_action: "PAY_NOW",
+            shipping_preference: "NO_SHIPPING",
+            return_url: `${SITE_URL}/payment.html?paypal_return=1&orderId=${encodeURIComponent(orderId)}&checkoutToken=${encodeURIComponent(paypalCheckoutToken)}`,
+            cancel_url: `${SITE_URL}/payment.html?paypal_cancel=1&orderId=${encodeURIComponent(orderId)}&checkoutToken=${encodeURIComponent(paypalCheckoutToken)}`,
+          },
+        };
+
+        let paypalResponse: Response | null = null;
+        let lastPayPalNetworkError: unknown = null;
+        // Same PayPal-Request-Id and identical payload make retries idempotent.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            paypalResponse = await fetch(`${config.apiBase}/v2/checkout/orders`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "PayPal-Request-Id": `hera-create-${orderId}`,
+                Prefer: "return=representation",
+              },
+              body: JSON.stringify(paypalPayload),
+              signal: AbortSignal.timeout(18000),
+            });
+            if (paypalResponse.status < 500) break;
+          } catch (networkError) {
+            lastPayPalNetworkError = networkError;
+          }
+        }
+
+        if (!paypalResponse || paypalResponse.status >= 500) {
+          await supabase.from("addon_orders").update({
+            paypal_status: "unknown",
+            paypal_error: "PayPal create request outcome is unknown; reconcile using the same PayPal-Request-Id before retrying.",
+          }).eq("id", orderId).eq("payment_provider", "paypal");
+          console.error("PayPal create request outcome unknown:", lastPayPalNetworkError);
+          throw new Error(`Status pembuatan PayPal belum dapat dipastikan. Simpan nomor pesanan ${orderId} dan hubungi admin sebelum membuat checkout ulang.`);
+        }
+
+        const paypalRaw = await paypalResponse.text();
+        let paypalResult: Record<string, unknown> = {};
+        try { paypalResult = paypalRaw ? JSON.parse(paypalRaw) as Record<string, unknown> : {}; } catch { paypalResult = {}; }
+
+        if (!paypalResponse.ok) {
+          const message = String((paypalResult as any)?.message ?? (paypalResult as any)?.details?.[0]?.description ?? `HTTP ${paypalResponse.status}`).slice(0, 240);
+          await supabase.rpc("fail_paypal_order_creation", { p_order_id: orderId, p_error: message });
+          throw new Error(`PayPal tidak dapat membuat order: ${message}`);
+        }
+
+        paypalOrderId = String(paypalResult.id ?? "");
+        const links = Array.isArray(paypalResult.links) ? paypalResult.links as Array<Record<string, unknown>> : [];
+        const approveLink = links.find((link) => ["approve", "payer-action"].includes(String(link.rel ?? "").toLowerCase()));
+        paypalApproveUrl = String(approveLink?.href ?? "");
+        let approveUrl: URL | null = null;
+        try { approveUrl = new URL(paypalApproveUrl); } catch { approveUrl = null; }
+        const validApproveUrl = !!approveUrl && approveUrl.protocol === "https:" &&
+          (approveUrl.hostname === "paypal.com" || approveUrl.hostname.endsWith(".paypal.com"));
+        if (!paypalOrderId || !validApproveUrl || String(paypalResult.status ?? "").toUpperCase() !== "CREATED") {
+          await supabase.from("addon_orders").update({
+            paypal_status: "unknown",
+            paypal_error: "PayPal create response failed order ID, approval URL, or status validation.",
+          }).eq("id", orderId).eq("payment_provider", "paypal");
+          throw new Error(`Respons PayPal tidak dapat diverifikasi. Simpan nomor pesanan ${orderId} dan hubungi admin sebelum checkout ulang.`);
+        }
+
+        const { error: savePayPalError } = await supabase.from("addon_orders").update({
+          paypal_order_id: paypalOrderId,
+          paypal_status: "created",
+          paypal_mode: config.mode,
+          paypal_error: "",
+        }).eq("id", orderId).eq("payment_provider", "paypal");
+        if (savePayPalError) {
+          await supabase.from("addon_orders").update({
+            paypal_status: "unknown",
+            paypal_error: "PayPal order was created but its reference could not be saved locally.",
+          }).eq("id", orderId);
+          throw new Error(`PayPal order dibuat tetapi referensinya gagal disimpan. Nomor pesanan ${orderId}; hubungi admin sebelum mencoba lagi.`);
+        }
+      } else if (paymentProvider === "sociabuzz") {
+        const { error: saveSociaBuzzError } = await supabase.from("addon_orders").update({
+          sociabuzz_status: "awaiting_manual_verification",
+          sociabuzz_checkout_url: SOCIABUZZ_CHECKOUT_URL,
+        }).eq("id", orderId).eq("payment_provider", "sociabuzz");
+        if (saveSociaBuzzError) throw new Error(`Order SociaBuzz dibuat tetapi pengaturan checkout gagal disimpan: ${saveSociaBuzzError.message}`);
       }
 
       await postDiscord(DISCORD_WEBHOOK, {
@@ -2930,7 +3488,7 @@ serve(async (req: Request) => {
               value: currency === "USD" ? `$${totalUsd.toFixed(2)}` : `Rp ${totalIdr.toLocaleString("id-ID")}`,
               inline: true,
             },
-            { name: "Status", value: paymentProvider === "fintar" ? "FINTAR SANDBOX — PAYMENT PENDING" : "PENDING REVIEW", inline: true },
+            { name: "Status", value: paymentProvider === "fintar" ? "FINTAR — PAYMENT PENDING" : paymentProvider === "paypal" ? `PAYPAL ${paypalConfig!.mode.toUpperCase()} — PAYMENT PENDING` : "SOCIABUZZ — MANUAL PAYMENT VERIFICATION", inline: true },
           ],
           timestamp: new Date().toISOString(),
         }],
@@ -2944,19 +3502,30 @@ serve(async (req: Request) => {
               totalIdr,
               totalUsd,
               paymentProvider: "fintar",
-              fintarLivemode: false,
+              fintarLivemode: fintarIsLive,
               fintarPaymentRequestId,
               checkoutUrl: fintarCheckoutUrl,
-              message: "Fintar Sandbox checkout created. Payment confirmation will be verified by webhook.",
+              message: "Fintar checkout created. Payment confirmation is verified by the signed webhook.",
             }
-          : {
-              status: "success",
-              orderId,
-              totalIdr,
-              totalUsd,
-              paymentProvider: "manual",
-              message: "Pesanan berhasil dikirim! Menunggu konfirmasi admin.",
-            },
+          : paymentProvider === "paypal"
+            ? {
+                status: "success",
+                orderId,
+                totalUsd,
+                paymentProvider: "paypal",
+                paypalOrderId,
+                approveUrl: paypalApproveUrl,
+                paypalMode: paypalConfig!.mode,
+                message: "PayPal order created. Buyer approval and server-side capture are required before admin approval.",
+              }
+            : {
+                status: "success",
+                orderId,
+                totalUsd,
+                paymentProvider: "sociabuzz",
+                checkoutUrl: SOCIABUZZ_CHECKOUT_URL,
+                message: "SociaBuzz checkout created. Payment must be matched manually by an admin before approval.",
+              },
         origin,
       );
     }
@@ -3266,8 +3835,11 @@ serve(async (req: Request) => {
       if (!order.member_id) throw new Error("Order ini belum terhubung ke akun member.");
 
       if (String(order.payment_provider ?? "").toLowerCase() === "fintar") {
-        if (String(order.fintar_status ?? "").toLowerCase() !== "succeeded" || order.fintar_livemode !== false) {
-          throw new Error("Akses hanya dapat diubah untuk pembayaran Fintar Sandbox yang sudah terkonfirmasi.");
+        if (
+          String(order.fintar_status ?? "").toLowerCase() !== "succeeded" ||
+          typeof order.fintar_livemode !== "boolean"
+        ) {
+          throw new Error("Akses hanya dapat diubah setelah pembayaran Fintar Live/Sandbox terkonfirmasi melalui webhook bertanda tangan.");
         }
       }
 
@@ -3373,13 +3945,35 @@ serve(async (req: Request) => {
         throw new Error(`Order berstatus ${String(order.status)} dan tidak dapat diproses ulang.`);
       }
 
-      if (String(order.payment_provider ?? "manual") === "fintar") {
-        if (decision === "APPROVED" && (String(order.fintar_status ?? "") !== "succeeded" || order.fintar_livemode !== false)) {
-          throw new Error("Pesanan Fintar belum memiliki konfirmasi payment.paid Sandbox yang valid. Jangan ACC berdasarkan redirect browser.");
+      const reviewProvider = String(order.payment_provider ?? "manual").toLowerCase();
+      if (reviewProvider === "fintar") {
+        if (
+          decision === "APPROVED" &&
+          (String(order.fintar_status ?? "") !== "succeeded" || typeof order.fintar_livemode !== "boolean")
+        ) {
+          throw new Error("Pesanan Fintar belum memiliki konfirmasi payment.paid Live/Sandbox yang valid. Jangan ACC berdasarkan redirect browser.");
         }
         if (decision === "REJECTED") {
-          throw new Error("Order Fintar tidak dapat ditolak dari panel ini. Fintar dapat mengirim payment.paid setelah event expired/failed; cocokkan status final di dashboard Sandbox terlebih dahulu.");
+          throw new Error("Order Fintar tidak dapat ditolak dari panel ini karena event expired/failed masih dapat disusul payment.paid. Cocokkan status final di dashboard Fintar terlebih dahulu.");
         }
+      }
+      if (reviewProvider === "paypal") {
+        if (decision === "APPROVED" && String(order.paypal_status ?? "").toUpperCase() !== "COMPLETED") {
+          throw new Error("PayPal order belum berstatus COMPLETED dari server-side capture. Jangan ACC berdasarkan redirect browser.");
+        }
+        if (decision === "REJECTED") {
+          throw new Error("Order PayPal tidak bisa ditolak dari panel ini sebelum status PayPal direkonsiliasi. Batalkan checkout dari alur buyer atau periksa PayPal Dashboard.");
+        }
+      }
+      if (reviewProvider === "sociabuzz" && decision === "APPROVED") {
+        if (adminNote.length < 5) {
+          throw new Error("Masukkan referensi transaksi SociaBuzz yang sudah diverifikasi secara manual sebelum ACC.");
+        }
+        const { error: verificationError } = await supabase.from("addon_orders").update({
+          sociabuzz_status: "verified_manually",
+          sociabuzz_reference: adminNote.slice(0, 180),
+        }).eq("id", orderId).eq("status", "PENDING");
+        if (verificationError) throw new Error(`Could not save SociaBuzz verification reference: ${verificationError.message}`);
       }
 
       if (decision === "APPROVED") {
@@ -3475,14 +4069,17 @@ serve(async (req: Request) => {
           console.error("Order approval email skipped:", mailErr);
         }
       } else {
-        await supabase
-          .from("addon_orders")
-          .update({
-            status: "REJECTED",
-            admin_note: adminNote,
-            reviewed_at: new Date().toISOString(),
-          })
-          .eq("id", orderId);
+        const { data: rejectResult, error: rejectError } = await supabase.rpc(
+          "reject_addon_order_and_release_voucher",
+          {
+            p_order_id: orderId,
+            p_admin_note: adminNote,
+          },
+        );
+        if (rejectError) throw new Error(`Could not reject addon order: ${rejectError.message}`);
+        if (rejectResult && typeof rejectResult === "object" && rejectResult.already_processed === true) {
+          return jsonResponse({ status: "success", decision, alreadyProcessed: true }, origin);
+        }
       }
 
       return jsonResponse({ status: "success", decision }, origin);
