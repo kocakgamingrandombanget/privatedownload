@@ -1541,8 +1541,8 @@ select,
 </div>
 </div>
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-<div class="form-group" style="margin-bottom: 0;"><label>Realms Link</label><input id="e-link-realms" type="url"/></div>
-<div class="form-group" style="margin-bottom: 0;"><label>BDS Link</label><input id="e-link-bds" type="url"/></div>
+<div class="license-guidance"><i class="fa-solid fa-shield-halved"></i><div><span class="lang-en">Direct release links are disabled. Members download personalized BDS and Realms packages from the portal.</span><span class="lang-id">Tautan rilis langsung dinonaktifkan. Member mengunduh paket BDS dan Realms personal melalui portal.</span></div></div>
+<input id="e-link-realms" type="hidden" value=""/><input id="e-link-bds" type="hidden" value=""/>
 </div>
 <div class="form-group suite-thumb-field">
 <div>
@@ -1851,10 +1851,10 @@ select,
 </div>
 <div class="license-overview">
 <div style="flex:1;min-width:180px;">
-<div style="color:#fff;font-weight:750;font-size:.96rem;"><i class="fa-solid fa-key" style="color:#b69aff;margin-right:.4rem;"></i><span class="lang-en">Your in-game license is ready</span><span class="lang-id">Lisensi dalam game sudah siap</span></div>
-<p style="color:var(--text-secondary);font-size:.79rem;margin:.35rem 0 0;"><span class="lang-en">Open Licenses to copy the activation code for Minecraft.</span><span class="lang-id">Buka Lisensi untuk menyalin kode aktivasi Minecraft.</span></p>
+<div style="color:#fff;font-weight:750;font-size:.96rem;"><i class="fa-solid fa-shield-halved" style="color:#b69aff;margin-right:.4rem;"></i><span class="lang-en">Your personal Admin Suite build</span><span class="lang-id">Build Admin Suite personal kamu</span></div>
+<p style="color:var(--text-secondary);font-size:.79rem;margin:.35rem 0 0;"><span class="lang-en">Generate a package automatically bound to your registered gamertag. No license key entry is required.</span><span class="lang-id">Buat paket yang otomatis terikat ke gamertag terdaftar. Tidak perlu memasukkan kunci lisensi.</span></p>
 </div>
-<button class="btn btn-gradient license-overview-action" onclick="openUserLicenses()" type="button"><i class="fa-solid fa-arrow-right"></i> <span class="lang-en">View &amp; Copy License</span><span class="lang-id">Lihat &amp; Salin Lisensi</span></button>
+<button class="btn btn-gradient license-overview-action" onclick="openAddonDownloadModal('heraclaus-suite')" type="button"><i class="fa-solid fa-download"></i> <span class="lang-en">Generate Personal Build</span><span class="lang-id">Buat Build Personal</span></button>
 </div>
 <div class="list-box" style="padding: 1.5rem; border-left: 3px solid var(--accent-primary);">
 <h3 class="font-outfit" style="margin-bottom: 0.5rem; font-size: 1.1rem; color: #fff;">
@@ -1932,14 +1932,12 @@ select,
 <div class="license-card-heading">
 <div>
 <h3 style="color:#fff;font-size:1.15rem;margin:0 0 .35rem;font-family:'Outfit';">Admin Suite Pro</h3>
-<p style="color:var(--text-muted);font-size:.8rem;margin:0;"><span class="lang-en">Permanent license · Minecraft Bedrock</span><span class="lang-id">Lisensi permanen · Minecraft Bedrock</span></p>
+<p style="color:var(--text-muted);font-size:.8rem;margin:0;"><span class="lang-en">Personalized license · Minecraft Bedrock</span><span class="lang-id">Lisensi personal · Minecraft Bedrock</span></p>
 </div>
-<span style="background:rgba(16,185,129,.13);color:#72e9ad;border:1px solid rgba(16,185,129,.3);border-radius:999px;padding:.38rem .72rem;font-size:.72rem;font-weight:750;"><i class="fa-solid fa-circle-check"></i> <span class="lang-en">ACTIVE</span><span class="lang-id">AKTIF</span></span>
+<span style="background:rgba(16,185,129,.13);color:#72e9ad;border:1px solid rgba(16,185,129,.3);border-radius:999px;padding:.38rem .72rem;font-size:.72rem;font-weight:750;"><i class="fa-solid fa-circle-check"></i> <span class="lang-en">PERSONAL BUILD</span><span class="lang-id">BUILD PERSONAL</span></span>
 </div>
-<span class="license-label"><span class="lang-en">Your activation key</span><span class="lang-id">Kunci aktivasi milikmu</span></span>
-<div aria-readonly="true" class="license-key-value" id="display-key" role="textbox" tabindex="0"><span class="lang-en">Loading...</span><span class="lang-id">Memuat...</span></div>
-<button class="btn btn-gradient license-copy-button" id="copy-license-button" onclick="copyLicenseKey()" type="button"><i class="fa-regular fa-copy"></i><span class="lang-en">Copy License Key</span><span class="lang-id">Salin Kunci Lisensi</span></button>
-<div class="license-guidance"><i class="fa-solid fa-circle-info" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Copy the key above, open Minecraft, then enter it when Admin Suite asks for your license. This is <b>not</b> your portal login password. Keep it private.</span><span class="lang-id">Salin kode di atas, buka Minecraft, lalu masukkan saat Admin Suite meminta lisensi. Kode ini <b>berbeda</b> dari kata sandi login portal. Jangan bagikan kepada orang lain.</span></div></div>
+<div class="license-guidance"><i class="fa-solid fa-shield-halved" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Your HERA2 license is embedded automatically into each personal Admin Suite download and bound to your registered Minecraft gamertag. No license key needs to be copied or entered in-game.</span><span class="lang-id">Lisensi HERA2 kamu ditanamkan otomatis ke setiap unduhan Admin Suite personal dan terikat pada gamertag Minecraft yang terdaftar. Kamu tidak perlu menyalin atau memasukkan kunci lisensi di dalam game.</span></div></div>
+<div class="license-guidance"><i class="fa-solid fa-circle-info" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Open Addon Library, choose Heraclaus Admin Suite Pro, then click Download to generate your BDS and Realms packages.</span><span class="lang-id">Buka Library Addon, pilih Heraclaus Admin Suite Pro, lalu tekan Unduh untuk membuat paket BDS dan Realms milikmu.</span></div></div>
 </div>
 </div>
 <div class="tab-content" id="tab-user-guide">
@@ -1966,12 +1964,8 @@ select,
 <h4><span class="lang-en">Install to Minecraft</span><span class="lang-id">Pasang ke
                                         Minecraft</span></h4>
 <p>
-<span class="lang-en">If you downloaded the <b>Realms</b> version, simply
-                                        double-click it. If you downloaded the <b>BDS</b> version for servers, extract
-                                        it into your `behavior_packs` and `resource_packs` folders respectively.</span>
-<span class="lang-id">Jika Anda mengunduh versi <b>Realms</b>, cukup klik ganda file
-                                        tersebut. Jika versi <b>BDS</b> untuk server, ekstrak ke dalam folder
-                                        `behavior_packs` dan `resource_packs`.</span>
+<span class="lang-en">Extract the downloaded ZIP. For <b>Realms</b>, install the included Behavior Pack and Resource Pack in your local Minecraft client first. For <b>BDS</b>, place both pack folders into the server's `behavior_packs` and `resource_packs` directories.</span>
+<span class="lang-id">Ekstrak ZIP yang diunduh. Untuk <b>Realms</b>, pasang Behavior Pack dan Resource Pack yang disertakan ke Minecraft lokal terlebih dahulu. Untuk <b>BDS</b>, tempatkan kedua folder pack ke direktori `behavior_packs` dan `resource_packs` server.</span>
 </p>
 </div>
 </div>
@@ -1981,12 +1975,8 @@ select,
 <h4><span class="lang-en">Apply to World</span><span class="lang-id">Terapkan ke
                                         Dunia</span></h4>
 <p>
-<span class="lang-en">Go to your World Edit menu. Make sure to apply both the
-                                        <b>Behavior Pack</b> and <b>Resource Pack</b> of Admin Suite. Also enable the
-                                        <b>Beta APIs</b> toggle in the Experiments section.</span>
-<span class="lang-id">Masuk ke menu Edit Dunia. Pastikan memasang <b>Behavior
-                                            Pack</b> dan <b>Resource Pack</b> dari Admin Suite. Aktifkan juga opsi
-                                        <b>Beta APIs</b> di bagian Eksperimen.</span>
+<span class="lang-en">In World Settings, apply both the <b>Behavior Pack</b> and <b>Resource Pack</b>. For Realms, upload the prepared world after the packs are enabled locally. Keep any required Script API experiments enabled for the Minecraft version you use.</span>
+<span class="lang-id">Di Pengaturan Dunia, terapkan <b>Behavior Pack</b> dan <b>Resource Pack</b>. Untuk Realms, unggah dunia yang sudah dipasangi pack tersebut. Tetap aktifkan eksperimen Script API yang diperlukan oleh versi Minecraft yang digunakan.</span>
 </p>
 </div>
 </div>
@@ -1997,12 +1987,8 @@ select,
 <h4><span class="lang-en">In-Game Verification</span><span class="lang-id">Verifikasi
                                         Dalam Game</span></h4>
 <p>
-<span class="lang-en">Enter your world. Use the Admin item or type the
-                                        <code>/as:info</code> command. The system will prompt you to enter your
-                                        <b>16-Digit License Key</b> found in the Licenses tab. You're done!</span>
-<span class="lang-id">Masuk ke dunia Anda. Gunakan item Admin atau ketik perintah
-                                        <code>/as:info</code>. Sistem akan meminta Anda memasukkan <b>16 Digit Kunci
-                                            Lisensi</b> yang ada di menu Lisensi. Selesai!</span>
+<span class="lang-en">Enter the world using the registered gamertag bound to your package. Admin Suite verifies its embedded RSA license locally and activates the world automatically. No code or key entry is needed.</span>
+<span class="lang-id">Masuk ke dunia menggunakan gamertag terdaftar yang terikat pada paket. Admin Suite memverifikasi lisensi RSA yang tertanam secara lokal dan mengaktifkan dunia secara otomatis. Tidak perlu memasukkan kode atau kunci.</span>
 </p>
 </div>
 </div>
@@ -2245,8 +2231,8 @@ select,
 <a class="nav-item" onclick="switchTab('admin', 'servers', this)"><i class="fa-solid fa-network-wired"></i> <span class="lang-en">Manage Servers</span><span class="lang-id">Manajemen Server</span></a>
 <a class="nav-item" onclick="switchTab('admin', 'social', this)"><i class="fa-solid fa-comments"></i>
 <span class="lang-en">Global Chat Mod</span><span class="lang-id">Moderasi Obrolan</span></a>
-<a class="nav-item" onclick="switchTab('admin', 'generator', this)"><i class="fa-solid fa-key"></i>
-<span class="lang-en">License Generator</span><span class="lang-id">Generator Lisensi</span></a>
+<a class="nav-item" onclick="switchTab('admin', 'generator', this)"><i class="fa-solid fa-shield-halved"></i>
+<span class="lang-en">License System</span><span class="lang-id">Sistem Lisensi</span></a>
 <a class="nav-item" onclick="switchTab('admin', 'owner', this)"><i class="fa-solid fa-shield-halved"></i>
 <span class="lang-en">Owner Security</span><span class="lang-id">Keamanan Owner</span></a>
 </nav>
@@ -2567,7 +2553,7 @@ select,
 </div>
 <button class="studio-btn" type="button" onclick="loadAdminSuiteProductDetails()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Reload Product Data</span><span class="lang-id">Muat Ulang Data Produk</span></button>
 </div>
-<div class="admin-managed-note" style="margin:16px 0 18px;"><i class="fa-solid fa-link" style="color:#fbbf24;margin-top:2px;"></i><div><span class="lang-en"><b>Connected to the original Library product:</b> <code>heraclaus-suite</code>. Only its localized summary and description are changed; release history, pricing, ownership, and download links remain untouched.</span><span class="lang-id"><b>Terhubung ke produk Library yang asli:</b> <code>heraclaus-suite</code>. Hanya ringkasan dan deskripsi dua bahasa yang diubah; riwayat rilis, harga, kepemilikan, dan tautan unduhan tetap utuh.</span></div></div>
+<div class="admin-managed-note" style="margin:16px 0 18px;"><i class="fa-solid fa-link" style="color:#fbbf24;margin-top:2px;"></i><div><span class="lang-en"><b>Connected to the original Library product:</b> <code>heraclaus-suite</code>. Only its localized summary and description are changed; release history, pricing, and ownership remain intact. Member downloads are delivered only as personalized, gamertag-bound builds.</span><span class="lang-id"><b>Terhubung ke produk Library yang asli:</b> <code>heraclaus-suite</code>. Hanya ringkasan dan deskripsi dua bahasa yang diubah; riwayat rilis, harga, dan kepemilikan tetap utuh. Unduhan member hanya tersedia sebagai build personal yang terikat gamertag.</span></div></div>
 <form id="admin-suite-product-form" class="studio-form-grid">
 <div class="studio-field full">
 <label><span class="lang-en">Short Summary</span><span class="lang-id">Ringkasan Singkat</span></label>
@@ -2624,18 +2610,8 @@ select,
 <div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal
                                             Rilis</span></label><input id="p-date" required="" type="date"/></div>
 </div>
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-<div class="form-group" style="margin-bottom: 0;">
-<label><span class="lang-en">Realms Link</span><span class="lang-id">Link
-                                            Realms</span></label>
-<input id="p-link-realms" placeholder="Direct Link (Discord CDN)" type="url"/>
-</div>
-<div class="form-group" style="margin-bottom: 0;">
-<label><span class="lang-en">BDS Link</span><span class="lang-id">Link
-                                            BDS</span></label>
-<input id="p-link-bds" placeholder="Direct Link (Discord CDN)" type="url"/>
-</div>
-</div>
+<div class="license-guidance" style="margin-bottom:1rem;"><i class="fa-solid fa-shield-halved" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Admin Suite downloads are generated as member-personal BDS and Realms packages from the Library. Direct public release links are disabled.</span><span class="lang-id">Unduhan Admin Suite dibuat sebagai paket BDS dan Realms personal untuk setiap member melalui Library. Tautan rilis publik langsung dinonaktifkan.</span></div></div>
+<input id="p-link-realms" type="hidden" value=""/><input id="p-link-bds" type="hidden" value=""/>
 <div class="form-group suite-thumb-field">
 <div>
 <label for="p-thumbnail-url"><span class="lang-en">Admin Suite Release Thumbnail (Optional)</span><span class="lang-id">Thumbnail Rilis Admin Suite (Opsional)</span></label>
@@ -2894,56 +2870,12 @@ select,
 </div>
 <div class="tab-content" id="tab-admin-generator">
 <h2 class="section-title font-outfit">
-<span class="lang-en">Manual License Generator</span><span class="lang-id">Generator Lisensi
-                            Manual</span>
+<span class="lang-en">Personal License System</span><span class="lang-id">Sistem Lisensi Personal</span>
 </h2>
-<p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
-<span class="lang-en">Generate a license key for a specific gamertag for validation or manual
-                            distribution.</span>
-<span class="lang-id">Buat kunci lisensi untuk gamertag tertentu untuk kebutuhan validasi atau
-                            distribusi manual.</span>
-</p>
-<div class="profile-field" style="max-width: 36rem;">
-<form id="admin-generator-form">
-<div class="form-group">
-<label><span class="lang-en">Target Gamertag</span><span class="lang-id">Gamertag
-                                        Tujuan</span></label>
-<input id="gen-gamertag" placeholder="Enter player gamertag..." required="" type="text"/>
-</div>
-<button class="btn btn-master w-full" id="btn-generate-lic" style="margin-top: 0.5rem;" type="submit">
-<i class="fa-solid fa-gears"></i>
-<span class="lang-en">Generate License</span><span class="lang-id">Generate
-                                    Lisensi</span>
-</button>
-<div class="msg-box" id="gen-msg"></div>
-</form>
-<div id="gen-result-box" style="display:none; margin-top: 1.5rem; border-top: 1px dashed var(--border-light); padding-top: 1.5rem;">
-<label><span class="lang-en">Generated License Key</span><span class="lang-id">Kunci Lisensi
-                                    yang Dihasilkan</span></label>
-<div style="display: flex; gap: 0.4rem; align-items: stretch; width: 100%; margin-top: 0.5rem;">
-<div class="key-text" id="gen-display-key" style="margin: 0; width: 100%;"></div>
-<button class="btn-icon" onclick="copyGeneratedKey()" style="height: auto; width: 3rem;" title="Copy License Key" type="button"><i class="fa-regular fa-copy"></i></button>
-</div>
-</div>
-</div>
-<h3 class="font-outfit" style="margin-top: 2.5rem; margin-bottom: 1rem; font-size: 1.25rem; color: #f43f5e; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem; max-width: 36rem;">
-<i class="fa-solid fa-skull-crossbones mr-1"></i> <span class="lang-en">Global Key Reset
-                            (Nuke)</span><span class="lang-id">Reset Kunci Global (Nuke)</span>
-</h3>
-<div class="profile-field" style="max-width: 36rem; border-color: rgba(244, 63, 94, 0.3); background: rgba(244, 63, 94, 0.05);">
-<p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem;">
-<span class="lang-en">Reissue signed HERA2 licenses for approved members. Old activation keys
-                                will stop working in the new add-on. Configure the RSA private key in Supabase Secrets
-                                before using this action.</span>
-<span class="lang-id">Terbitkan ulang lisensi HERA2 bertanda tangan untuk member APPROVED.
-                                Kunci aktivasi lama tidak berlaku di addon baru. Atur RSA private key di Supabase Secrets
-                                sebelum menjalankan proses ini.</span>
-</p>
-<form id="admin-regen-global-form">
-<button class="btn w-full" id="btn-regen-global" style="background: var(--accent-danger); color: white; margin-top: 0.5rem;" type="submit">
-<i class="fa-solid fa-rotate-right"></i> <span class="lang-en">Reissue Signed Licenses</span><span class="lang-id">Terbitkan Ulang Lisensi Bertanda Tangan</span>
-</button>
-</form>
+<div class="profile-field" style="max-width:48rem;">
+<div class="license-guidance"><i class="fa-solid fa-shield-halved" style="color:#b69aff;margin-top:.18rem;"></i><div><b>RSA-SHA256 / HERA2</b><br><span class="lang-en">The private signing key stays in Supabase Secrets. A fresh owner-bound token is generated privately for each approved member build and embedded by the GitHub Actions builder. Raw license tokens are not displayed or sent to the browser.</span><span class="lang-id">Private key penandatanganan hanya disimpan di Supabase Secrets. Token baru yang terikat pada pemilik dibuat secara privat untuk setiap build member yang disetujui dan ditanamkan oleh GitHub Actions builder. Token lisensi mentah tidak ditampilkan atau dikirim ke browser.</span></div></div>
+<div class="license-guidance"><i class="fa-solid fa-boxes-stacked" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Members generate their own BDS and Realms packages from the Library. The addon validates the embedded signature locally; no manual key entry or runtime HTTP activation is used.</span><span class="lang-id">Member membuat paket BDS dan Realms sendiri melalui Library. Addon memvalidasi tanda tangan yang tertanam secara lokal; tidak ada input kunci manual atau aktivasi HTTP saat runtime.</span></div></div>
+<div class="license-guidance"><i class="fa-solid fa-lock" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Do not paste the RSA private key, callback secret, GitHub token, or Supabase service-role key into this dashboard or any client-side file.</span><span class="lang-id">Jangan tempelkan RSA private key, callback secret, GitHub token, atau Supabase service-role key ke dashboard ini maupun file client-side.</span></div></div>
 </div>
 </div>
 </div>
@@ -2981,7 +2913,7 @@ select,
 <td style="text-align: right; font-weight: 600; color: #fff;"><span class="lang-en">Permanent Pro License</span><span class="lang-id">Lisensi Pro Permanen</span></td>
 </tr>
 <tr>
-<td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">License Key</span><span class="lang-id">Kunci Lisensi</span></td>
+<td style="padding: 8px 0; color: #a1a1aa;"><span class="lang-en">Personal Build</span><span class="lang-id">Paket Personal</span></td>
 <td id="ex-license" style="text-align: right; font-weight: 600; color: var(--accent-primary); font-family: monospace;"></td>
 </tr>
 <tr>
@@ -2999,7 +2931,7 @@ select,
 </div>
 <div style="margin-top: 30px; text-align: center; color: #71717a; font-size: 0.8rem; border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 20px;">
 <p style="margin: 0; font-weight: 500;"><span class="lang-en">Generated securely via Heraclaus Master Panel</span><span class="lang-id">Dibuat dengan aman melalui Panel Master Heraclaus</span></p>
-<p style="margin: 4px 0 0 0; font-style: italic;"><span class="lang-en">*License Key intentionally hidden for privacy</span><span class="lang-id">*Kunci Lisensi sengaja disembunyikan demi privasi</span></p>
+<p style="margin: 4px 0 0 0; font-style: italic;"><span class="lang-en">*Your signed license is embedded automatically in your personal package.</span><span class="lang-id">*Lisensi bertanda tangan ditanamkan otomatis ke paket personal kamu.</span></p>
 </div>
 </div>
 <div id="order-export-template" style="width: 500px; background: #050505; padding: 40px; font-family: 'Inter', sans-serif; color: #fff; box-sizing: border-box; position: relative;">
@@ -3690,7 +3622,7 @@ select,
                 const btn = document.getElementById("btn-publish-release"), msgBox = document.getElementById("publish-msg");
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Publishing...', 'Mengunggah...'); msgBox.style.display = "none";
 
-                const linkObj = { realms: convertDriveLink(document.getElementById("p-link-realms").value.trim()), bds: convertDriveLink(document.getElementById("p-link-bds").value.trim()) };
+                const linkObj = { realms: "", bds: "" };
                 let thumbnailDataUrl = "";
                 try { thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> ' + t('Publish & Update All', 'Terbitkan & Perbarui Semua'); return; }
 
@@ -3758,28 +3690,6 @@ select,
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> ' + t('Send Announcement', 'Kirim Pengumuman'); });
             });
 
-            safelyAttachListener("admin-regen-global-form", "submit", function (e) {
-                e.preventDefault();
-                if (!confirm(t("Reissue signed HERA2 licenses for all approved members? Old keys will stop working in the new addon.", "Terbitkan ulang lisensi HERA2 untuk semua member APPROVED? Kunci lama tidak berlaku di addon baru."))) return;
-
-                    const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-                    const btn = document.getElementById("btn-regen-global");
-                    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Resetting Database...', 'Mereset Database...');
-
-                    fetch(HERA_API_URL, {
-                        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow",
-                        body: JSON.stringify({ action: "admin_regenerate_global_keys", adminToken: session.adminToken })
-                    })
-                        .then(res => res.json()).then(data => {
-                            if (data.status === "success") {
-                                showToast(t("Signed licenses reissued: ", "Lisensi bertanda tangan diterbitkan: ") + data.reissued);
-                                if (window.fetchAdminMembers) fetchAdminMembers();
-                            } else throw new Error(data.message);
-                        })
-                        .catch(err => alert("Error: " + err.message))
-                        .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> ' + t('Reissue Signed Licenses', 'Terbitkan Ulang Lisensi Bertanda Tangan'); });
-            });
-
             safelyAttachListener("admin-free-form", "submit", function (e) {
                 e.preventDefault();
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
@@ -3822,7 +3732,7 @@ select,
                 const btn = document.getElementById("btn-save-edit"), msgBox = document.getElementById("edit-msg");
                 btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Saving...', 'Menyimpan...'); msgBox.style.display = "none";
 
-                const linkObj = { realms: convertDriveLink(document.getElementById("e-link-realms").value.trim()), bds: convertDriveLink(document.getElementById("e-link-bds").value.trim()) };
+                const linkObj = { realms: "", bds: "" };
                 let thumbnailDataUrl = "";
                 try { thumbnailDataUrl = await readOptionalImageDataUrl("e-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Changes', 'Simpan Perubahan'); return; }
 
@@ -3860,43 +3770,6 @@ select,
                     .finally(() => { btn.disabled = false; btn.innerHTML = t('Update Password', 'Perbarui Kata Sandi'); });
             });
 
-            safelyAttachListener("admin-generator-form", "submit", function (e) {
-                e.preventDefault();
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-                if (!session || session.role !== 'admin') return;
-
-                const btn = document.getElementById("btn-generate-lic"), msgBox = document.getElementById("gen-msg");
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Processing...', 'Memproses...');
-                msgBox.style.display = "none";
-
-                const gt = document.getElementById("gen-gamertag").value.trim();
-
-                fetch(HERA_API_URL, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    redirect: "follow",
-                    body: JSON.stringify({
-                        action: "admin_generate_license", adminToken: session.adminToken, gamertag: gt
-                    })
-                })
-                    .then(res => res.json()).then(data => {
-                        if (data.status === "success") {
-                            document.getElementById("gen-result-box").style.display = "block";
-                            document.getElementById("gen-display-key").innerText = data.license;
-                            showToast(t('License generated successfully!', 'Lisensi berhasil dibuat!'));
-                        } else throw new Error(data.message);
-                    })
-                    .catch(err => {
-                        msgBox.className = "msg-box msg-error";
-                        msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message;
-                        msgBox.style.display = "block";
-                    })
-                    .finally(() => {
-                        btn.disabled = false;
-                        btn.innerHTML = '<i class="fa-solid fa-gears"></i> ' + t('Generate License', 'Generate Lisensi');
-                    });
-            });
         });
 
         function autoFillMaintenance(history) {
@@ -3931,55 +3804,6 @@ select,
             if (nav) switchTab('user', 'licenses', nav);
         }
 
-        async function copyLicenseKey() {
-            const keyEl = document.getElementById('display-key');
-            const keyText = String(keyEl.dataset.license || keyEl.textContent || '').trim();
-            if (keyText.length > 2048 || !/^HERA2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(keyText)) {
-                showToast(t('Your license is not available yet.', 'Lisensimu belum tersedia.'), true);
-                return;
-            }
-            try {
-                if (navigator.clipboard && window.isSecureContext) {
-                    await navigator.clipboard.writeText(keyText);
-                } else {
-                    const temp = document.createElement('textarea');
-                    temp.value = keyText;
-                    temp.setAttribute('readonly', '');
-                    temp.style.position = 'fixed'; temp.style.opacity = '0';
-                    document.body.appendChild(temp);
-                    temp.focus(); temp.select(); temp.setSelectionRange(0, temp.value.length);
-                    const copied = document.execCommand('copy');
-                    temp.remove();
-                    if (!copied) throw new Error('Clipboard unavailable');
-                }
-                showToast(t('License key copied! Paste it into Minecraft.', 'Kunci lisensi disalin! Tempelkan di Minecraft.'));
-            } catch (error) {
-                const selection = window.getSelection();
-                const range = document.createRange();
-                range.selectNodeContents(keyEl);
-                selection.removeAllRanges(); selection.addRange(range);
-                showToast(t('Copy was blocked. Select and copy the highlighted code.', 'Penyalinan diblokir. Salin kode yang disorot secara manual.'), true);
-            }
-        }
-
-        window.copyGeneratedKey = function () {
-            const keyText = String(document.getElementById("gen-display-key").textContent || '').trim();
-            if (!/^HERA2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(keyText)) {
-                showToast(t('No valid HERA2 license to copy.', 'Belum ada lisensi HERA2 yang valid untuk disalin.'), true);
-                return;
-            }
-            const copy = navigator.clipboard && window.isSecureContext
-                ? navigator.clipboard.writeText(keyText)
-                : new Promise((resolve, reject) => {
-                    const el = document.createElement('textarea');
-                    el.value = keyText; document.body.appendChild(el); el.select();
-                    const success = document.execCommand('copy'); el.remove();
-                    success ? resolve() : reject(new Error('Clipboard unavailable'));
-                });
-            copy.then(() => showToast(t('License Key copied!', 'Kunci lisensi berhasil disalin!')))
-                .catch(() => showToast(t('Copy failed. Select the key manually.', 'Gagal menyalin. Pilih kode secara manual.'), true));
-        }
-
         function togglePassword(inputId, icon) {
             const input = document.getElementById(inputId);
             if (input.type === 'password') { input.type = 'text'; icon.classList.replace('fa-eye', 'fa-eye-slash'); }
@@ -4011,16 +3835,16 @@ select,
                 const mcBadge = h.mcVersion ? `<span style="font-size: 0.6rem; color: var(--accent-secondary); background: rgba(59, 130, 246, 0.1); padding: 0.1rem 0.3rem; border-radius: 4px; border: 1px solid rgba(59, 130, 246, 0.2); margin-left: 0.3rem;">MC ${h.mcVersion}</span>` : '';
                 let linkData = { realms: '#', bds: '#' }; try { linkData = JSON.parse(h.link); } catch (e) { linkData = { realms: h.link, bds: h.link }; }
 
+                const historyAddonId = String(h.addonId || "heraclaus-suite");
+                const platformButtons = historyAddonId === "heraclaus-suite"
+                    ? `<button onclick="openAddonDownloadModal('heraclaus-suite')" class="btn btn-sm btn-outline" title="${t('Build personal packages', 'Buat paket personal')}" style="padding:0 .5rem;"><i class="fa-solid fa-shield-halved"></i></button>`
+                    : `<button onclick="triggerDownload('${linkData.realms}', '${h.versionName}', '${historyAddonId}', ${Number(h.id) || 0})" class="btn btn-sm btn-outline" title="${t('Download Realms', 'Unduh Realms')}" style="padding:0 .5rem;"><i class="fa-solid fa-cube"></i></button>
+                       <button onclick="triggerDownload('${linkData.bds}', '${h.versionName}', '${historyAddonId}', ${Number(h.id) || 0})" class="btn btn-sm btn-outline" style="color:var(--accent-success);border-color:rgba(16,185,129,.3);padding:0 .5rem;" title="${t('Download BDS', 'Unduh Server BDS')}"><i class="fa-solid fa-server"></i></button>`;
                 tbody.innerHTML += `<tr>
                     <td><span class="version-badge">${h.versionName}</span> ${mcBadge} ${index === 0 ? `<span style="color:var(--accent-success); font-size:0.65rem; margin-left:0.3rem; font-weight:700;">${t('LATEST', 'TERBARU')}</span>` : ''}</td>
                     <td>${new Date(h.date).toLocaleDateString(t('en-US', 'id-ID'), { year: 'numeric', month: 'short', day: 'numeric' })}</td>
                     <td style="font-size: 0.8rem;">${specialBadge}${maintBadge}<span style="opacity:0.8">${noteStr}</span></td>
-                    <td style="text-align:right;">
-                        <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center; height: 100%;">
-                            <button onclick="triggerDownload('${linkData.realms}', '${h.versionName}', '${h.addonId || "heraclaus-suite"}', ${Number(h.id) || 0})" class="btn btn-sm btn-outline" title="${t('Download Realms', 'Unduh Realms')}" style="padding: 0 0.5rem;"><i class="fa-solid fa-cube"></i></button>
-                            <button onclick="triggerDownload('${linkData.bds}', '${h.versionName}', '${h.addonId || "heraclaus-suite"}', ${Number(h.id) || 0})" class="btn btn-sm btn-outline" style="color: var(--accent-success); border-color: rgba(16, 185, 129, 0.3);" title="${t('Download BDS', 'Unduh Server BDS')}" style="padding: 0 0.5rem;"><i class="fa-solid fa-server"></i></button>
-                        </div>
-                    </td>
+                    <td style="text-align:right;"><div style="display:flex;gap:.4rem;justify-content:flex-end;align-items:center;height:100%;">${platformButtons}</div></td>
                 </tr>`;
             });
         }
@@ -4085,11 +3909,6 @@ select,
             fillMemberProfileForm(data);
             updateGoogleLinkDisplay(data);
 
-            const keyEl = document.getElementById("display-key");
-            const signedLicense = typeof data.addonLicense === 'string' ? data.addonLicense.trim() : '';
-            keyEl.dataset.license = /^HERA2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(signedLicense) ? signedLicense : '';
-            if (keyEl.dataset.license) { keyEl.textContent = signedLicense; keyEl.classList.remove("empty"); }
-            else { keyEl.textContent = t("License pending generation...", "Lisensi sedang menunggu dibuat..."); keyEl.classList.add("empty"); }
 
             if (data.addonHistory && data.addonHistory.length > 0) {
                 document.getElementById("latest-ver-text").innerText = data.addonHistory[0].versionName;
@@ -4322,21 +4141,23 @@ select,
         }
 
         function fetchAdminDatabase() {
-            fetch(HERA_API_URL + "?action=get_changelog&addon_id=heraclaus-suite", { redirect: "follow" })
-                .then(res => res.json()).then(data => {
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+            if (!session || session.role !== "admin" || !session.adminToken) return;
+            HeraStore.apiPost({ action: "admin_get_changelog", adminToken: session.adminToken })
+                .then(data => {
                     if (data.status === "success") {
-                        const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-                        if (session) { session.history = data.changelogs; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); }
+                        session.history = data.changelogs;
+                        localStorage.setItem("heraclaus_auth", JSON.stringify(session));
                         renderAdminDatabase(data.changelogs);
                     }
-                });
+                }).catch(error => console.warn("Could not load Admin Suite release history:", error));
         }
 
         function renderAdminDatabase(history) {
             const tbody = document.querySelector("#admin-history-table tbody"); tbody.innerHTML = "";
             if (history.length === 0) return tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; padding: 2rem;'><span style='color: var(--text-muted); font-size: 0.85rem;'>${t("Database is empty.", "Daftar riwayat rilis masih kosong.")}</span></td></tr>`;
             history.forEach(h => {
-                let linkDisplay = h.link; try { let parsed = JSON.parse(h.link); linkDisplay = `R: ${parsed.realms}\nB: ${parsed.bds}`; } catch (e) { }
+                let linkDisplay = t('Per-member BDS and Realms packages are generated by the personal builder.', 'Paket BDS dan Realms dibuat personal untuk setiap member melalui builder.');
                 let dlCount = h.downloads || 0;
                 const mcBadge = h.mcVersion ? `<div style="font-size:0.65rem; color: var(--text-muted); margin-top: 0.2rem;">MC: ${h.mcVersion}</div>` : '';
 
@@ -4441,7 +4262,7 @@ select,
             document.getElementById("e-logid").value = release.id; document.getElementById("e-version").value = release.versionName;
             document.getElementById("e-mcversion").value = release.mcVersion || ""; document.getElementById("e-date").value = release.date;
             let linkData = { realms: '', bds: '' }; try { linkData = JSON.parse(release.link); } catch (e) { linkData = { realms: release.link, bds: release.link }; }
-            document.getElementById("e-link-realms").value = linkData.realms || ""; document.getElementById("e-link-bds").value = linkData.bds || "";
+            document.getElementById("e-link-realms").value = ""; document.getElementById("e-link-bds").value = "";
             document.getElementById("e-thumbnail-url").value = release.thumbnailUrl || "";
             document.getElementById("e-thumbnail-file").value = "";
             updateThumbnailPreview("e-thumbnail-url", "e-thumbnail-file", "e-thumbnail-preview");
@@ -4525,7 +4346,7 @@ select,
 
                 let maskedLicense = m.license || "-";
                 if (m.license && m.license.length > 10) {
-                    maskedLicense = '****-****-****-****';
+                    maskedLicense = 'PERSONAL BUILD';
                 }
 
                 const emailEye = m.email ? `<i class="fa-solid fa-eye mask-toggle" onclick="toggleVisibility('em-${index}', this)"></i>` : '';
@@ -4582,11 +4403,11 @@ select,
 
             let maskedLicense = m.license || "-";
             if (m.license && m.license.length > 10) {
-                maskedLicense = '****-****-****-****';
+                maskedLicense = 'PERSONAL BUILD';
             }
 
             const emailEye = m.email ? `<i class="fa-solid fa-eye mask-toggle" onclick="toggleVisibility('inv-em-${index}', this)" style="margin-left:0.4rem;"></i>` : '';
-            const licEye = (m.license && m.license.length > 10) ? `<i class="fa-solid fa-eye mask-toggle" onclick="toggleVisibility('inv-lc-${index}', this)" style="margin-left:0.4rem;"></i>` : '';
+            const licEye = ''; // The browser receives only a build-status label, never the RSA token.
 
             const modalBody = document.getElementById('invoice-content');
             modalBody.innerHTML = `
@@ -4594,7 +4415,7 @@ select,
                     <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Gamertag', 'Gamertag')}</span><span style="color: #fff; font-weight: 600; font-size: 0.85rem;">${escapeUserContent(m.gamertag)}</span></div>
                     <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Email', 'Email')}</span><span style="color: #fff; font-weight: 500; font-size: 0.85rem; display:flex; align-items:center;"><span id="inv-em-${index}" data-full="${escapeUserContent(m.email)}" data-hidden="${escapeUserContent(maskedEmail)}">${escapeUserContent(maskedEmail)}</span> ${emailEye}</span></div>
                     <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Date Joined', 'Tanggal Bergabung')}</span><span style="color: #fff; font-size: 0.85rem;">${new Date(m.date).toLocaleString(document.documentElement.lang === 'en' ? 'en-US' : 'id-ID')}</span></div>
-                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('License Key', 'Kunci Lisensi')}</span><span style="color: var(--accent-primary); font-family: monospace; font-weight: 600; font-size: 0.85rem; padding: 0.1rem 0.4rem; background: rgba(139,92,246,0.1); border-radius: 4px; display:flex; align-items:center;"><span id="inv-lc-${index}" data-full="${escapeUserContent(m.license || '-')}" data-hidden="${escapeUserContent(maskedLicense)}">${escapeUserContent(maskedLicense)}</span> ${licEye}</span></div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('License Binding', 'Binding Lisensi')}</span><span style="color: var(--accent-primary); font-family: monospace; font-weight: 600; font-size: 0.85rem; padding: 0.1rem 0.4rem; background: rgba(139,92,246,0.1); border-radius: 4px; display:flex; align-items:center;"><span id="inv-lc-${index}" data-full="${escapeUserContent(m.license || '-')}" data-hidden="${escapeUserContent(maskedLicense)}">${escapeUserContent(maskedLicense)}</span> ${licEye}</span></div>
                     <div style="display: flex; justify-content: space-between; align-items: center;"><span style="color: var(--text-muted); font-size: 0.8rem;">${t('Status', 'Status')}</span><span style="color: ${m.status === 'APPROVED' ? 'var(--accent-success)' : (m.status === 'PENDING' ? '#fcd34d' : 'var(--accent-danger)')}; font-weight: 700; font-size: 0.85rem;">${escapeUserContent(m.status)}</span></div>
                 </div>
                 <h4 style="font-family: 'Outfit'; color: #fff; font-size: 1rem; margin-bottom: 0.5rem;"><i class="fa-solid fa-image" style="color: var(--text-muted); margin-right: 0.4rem;"></i> ${t('Payment Receipt', 'Bukti Pembayaran')}</h4>
@@ -4658,7 +4479,7 @@ select,
 
             let maskedLicense = m.license || "-";
             if (m.license && m.license.length > 10) {
-                maskedLicense = '****-****-****-****';
+                maskedLicense = 'PERSONAL BUILD';
             }
 
             document.getElementById('ex-gamertag').innerText = m.gamertag;
@@ -5007,10 +4828,6 @@ select,
                                 <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
                                     <a href="changelog.html?addon=${encodeURIComponent(addonSlug)}" target="_blank" class="studio-btn" style="flex:1;justify-content:center;text-decoration:none;"><i class="fa-solid fa-list-ul"></i> ${t("Changelog", "Riwayat")}</a>
                                     <button type="button" class="studio-btn primary" style="flex:1;" onclick="openAddonDownloadModal('${HeraStore.escapeHtml(entry.addon_id)}')"><i class="fa-solid fa-download"></i> ${t("Download", "Unduh")}</button>
-                                    ${(a.is_suite_legacy || String(entry.addon_id) === "heraclaus-suite") && sess.addonLicense ? `
-                                    <button type="button" class="studio-btn" onclick="copySuiteLicenseFromLibrary()" title="${t("Copy License", "Salin Lisensi")}">
-                                        <i class="fa-solid fa-key"></i> ${t("License", "Lisensi")}
-                                    </button>` : ""}
                                 </div>
                             </div>
                         </div>
@@ -5067,15 +4884,6 @@ select,
         }
     };
 
-
-    window.copySuiteLicenseFromLibrary = function () {
-        const sess = getLegacySess();
-        if (!sess || !sess.addonLicense) return;
-        navigator.clipboard.writeText(sess.addonLicense).then(() => {
-            if (typeof showToast === "function") showToast(t("HERA2 license copied!", "Lisensi HERA2 berhasil disalin!"));
-            else alert(t("License copied!", "Lisensi disalin!"));
-        });
-    };
 
     window.claimFromLibrary = async function (addonId) {
         const sess = getLegacySess();
@@ -5650,6 +5458,24 @@ select,
         subtitle.textContent = title;
         list.innerHTML = `<div class="studio-section-intro"><i class="fa-solid fa-circle-notch fa-spin"></i> ${t("Loading release history...", "Memuat riwayat rilis...")}</div>`;
         modal.classList.add("show");
+        const isAdminSuiteProduct = String(addonId) === "heraclaus-suite" || !!product?.is_suite_legacy;
+        if (isAdminSuiteProduct) {
+            const sess = getLegacySess();
+            const tag = sess?.gamertag || "-";
+            list.innerHTML = `
+                <div class="license-card" style="margin:0;">
+                    <div class="license-card-heading" style="margin-bottom:.8rem;">
+                        <div><h3 style="color:#fff;font-size:1.05rem;margin:0 0 .3rem;">${t("Personalized Admin Suite Build", "Build Admin Suite Personal")}</h3>
+                        <p style="color:var(--text-muted);font-size:.82rem;margin:0;">${t("Bound to registered gamertag", "Terikat ke gamertag terdaftar")}: <b>${HeraStore.escapeHtml(tag)}</b></p></div>
+                        <span class="studio-badge owned">RSA-SHA256</span>
+                    </div>
+                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Generate a fresh protected package containing your signed license. The build includes both BDS and Realms variants. No in-game key entry is required.", "Buat paket terlindungi yang berisi lisensi bertanda tangan milikmu. Build mencakup varian BDS dan Realms. Tidak perlu memasukkan kunci di dalam game.")}</p>
+                    <button type="button" class="studio-btn primary" id="personal-suite-build-button" onclick="createPersonalAdminSuiteBuild()" style="width:100%;justify-content:center;"><i class="fa-solid fa-shield-halved"></i> ${t("Generate Personal Packages", "Buat Paket Personal")}</button>
+                    <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite"></div>
+                    <div id="personal-suite-build-downloads" class="release-platform-links" style="margin-top:12px;"></div>
+                </div>`;
+            return;
+        }
         try {
             // Always refresh so a release published moments ago is immediately available here.
             const res = await HeraStore.apiGet("get_changelog");
@@ -5685,6 +5511,54 @@ select,
             list.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;
         }
     };
+    window.createPersonalAdminSuiteBuild = async function () {
+        const sess = getLegacySess();
+        const button = document.getElementById("personal-suite-build-button");
+        const status = document.getElementById("personal-suite-build-status");
+        const downloads = document.getElementById("personal-suite-build-downloads");
+        if (!sess || sess.role !== "user" || !sess.memberToken) {
+            if (status) status.textContent = t("Please sign in again to generate your personal package.", "Silakan login kembali untuk membuat paket personal.");
+            return;
+        }
+        if (!button || button.disabled) return;
+        button.disabled = true;
+        downloads.replaceChildren();
+        status.textContent = t("Queueing your secure build...", "Memasukkan build aman ke antrean...");
+        try {
+            const queued = await HeraStore.apiPost({
+                action: "create_admin_suite_personal_build",
+                memberToken: sess.memberToken
+            });
+            if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
+
+            let finalResult = null;
+            for (let attempt = 0; attempt < 480; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                const result = await HeraStore.apiPost({
+                    action: "get_admin_suite_personal_build_status",
+                    memberToken: sess.memberToken,
+                    buildId: queued.buildId
+                });
+                if (result.status !== "success") throw new Error(result.message || t("Could not check build status.", "Tidak dapat memeriksa status build."));
+                if (result.buildStatus === "READY") { finalResult = result; break; }
+                if (result.buildStatus === "FAILED") throw new Error(result.errorMessage || t("Personal build failed.", "Build personal gagal."));
+                status.textContent = result.buildStatus === "BUILDING"
+                    ? t("Protection Builder is preparing BDS and Realms packages...", "Protection Builder sedang menyiapkan paket BDS dan Realms...")
+                    : t("Your build is queued. Waiting for the secure builder...", "Build masuk antrean. Menunggu secure builder...");
+            }
+            if (!finalResult) throw new Error(t("The build is taking longer than expected. Reopen Download to check again.", "Build membutuhkan waktu lebih lama. Buka kembali Unduh untuk memeriksa lagi."));
+
+            status.innerHTML = `<span style="color:#72e9ad;"><i class="fa-solid fa-circle-check"></i> ${t("Personal packages are ready for", "Paket personal siap untuk")} <b>${HeraStore.escapeHtml(finalResult.gamertag || sess.gamertag)}</b>.</span>`;
+            downloads.innerHTML = `
+                <a class="studio-btn primary" href="${HeraStore.escapeHtml(finalResult.downloads.bds)}" download><i class="fa-solid fa-server"></i> ${t("Download BDS Package", "Unduh Paket BDS")}</a>
+                <a class="studio-btn" href="${HeraStore.escapeHtml(finalResult.downloads.realms)}" download><i class="fa-solid fa-cloud"></i> ${t("Download Realms Package", "Unduh Paket Realms")}</a>`;
+        } catch (error) {
+            status.innerHTML = `<span style="color:#fda4af;">${HeraStore.escapeHtml(error?.message || String(error))}</span>`;
+        } finally {
+            if (button) button.disabled = false;
+        }
+    };
+
     window.closeAddonDownloadModal = function () { document.getElementById("addon-download-modal").classList.remove("show"); };
 
     // Fill today's date on the release composer.

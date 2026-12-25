@@ -1,0 +1,246 @@
+import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { promises as fs } from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const { zipSync, strToU8, strFromU8 } = require('fflate');
+const { binaryBuild } = require('./protection/binary.cjs');
+
+const API_URL = requiredEnv('HERADIGITAL_API_URL');
+const BUILD_SECRET = requiredEnv('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
+const SUPABASE_URL = requiredEnv('SUPABASE_URL').replace(/\/$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = requiredEnv('SUPABASE_SERVICE_ROLE_KEY');
+const BUILD_ID = requiredEnv('ADMIN_SUITE_BUILD_ID');
+const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
+const STORAGE_BUCKET = 'admin-suite-personal-builds';
+const BUILD_TIMEOUT_MS = 120_000;
+
+function requiredEnv(name) {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  return value;
+}
+
+async function api(action, values = {}) {
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({ action, buildId: BUILD_ID, buildSecret: BUILD_SECRET, ...values }),
+    signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.status !== 'success') {
+    throw new Error(body.message || `${action} failed with HTTP ${response.status}`);
+  }
+  return body;
+}
+
+async function locatePack(relativePath, fallbackName) {
+  if (relativePath) {
+    const candidate = path.resolve(SOURCE_ROOT, relativePath);
+    if (!candidate.startsWith(SOURCE_ROOT + path.sep)) throw new Error(`Invalid pack path: ${relativePath}`);
+    await fs.access(path.join(candidate, 'manifest.json'));
+    return candidate;
+  }
+
+  const candidateRoots = [SOURCE_ROOT, path.join(SOURCE_ROOT, 'addon'), path.join(SOURCE_ROOT, 'packs')];
+  for (const candidateRoot of candidateRoots) {
+    const candidate = path.join(candidateRoot, fallbackName);
+    try { await fs.access(path.join(candidate, 'manifest.json')); return candidate; } catch {}
+  }
+
+  const matches = [];
+  async function walk(directory, depth) {
+    if (depth > 4 || matches.length > 5) return;
+    let entries = [];
+    try { entries = await fs.readdir(directory, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || ['.git', 'node_modules', '.github'].includes(entry.name)) continue;
+      const child = path.join(directory, entry.name);
+      if (entry.name === fallbackName) {
+        try { await fs.access(path.join(child, 'manifest.json')); matches.push(child); } catch {}
+      } else await walk(child, depth + 1);
+    }
+  }
+  await walk(SOURCE_ROOT, 0);
+  if (matches.length !== 1) throw new Error(`Could not uniquely locate ${fallbackName}. Configure the repository variable for its path.`);
+  return matches[0];
+}
+
+async function readPack(directory) {
+  const output = Object.create(null);
+  async function walk(current, relative = '') {
+    const entries = await fs.readdir(current, { withFileTypes: true });
+    for (const entry of entries) {
+      if (['.git', 'node_modules', '.DS_Store', 'Thumbs.db'].includes(entry.name)) continue;
+      const fullPath = path.join(current, entry.name);
+      const relPath = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await walk(fullPath, relPath);
+      else if (entry.isFile()) {
+        if (/\.(?:rar|7z|zip|mcpack|mcaddon)$/i.test(entry.name)) continue;
+        if (relPath.includes('\\') || relPath.split('/').some(part => part === '.' || part === '..')) {
+          throw new Error(`Unsafe path in source pack: ${relPath}`);
+        }
+        output[relPath] = new Uint8Array(await fs.readFile(fullPath));
+      }
+    }
+  }
+  await walk(directory);
+  if (!output['manifest.json']) throw new Error(`manifest.json missing in ${directory}`);
+  if (!output['scripts/.core.js']) throw new Error(`scripts/.core.js missing in ${directory}`);
+  if (!output['scripts/validation.js'] || !output['scripts/license_embedded.js'] ||
+      !output['scripts/main.js'] || !output['scripts/permissions.js']) {
+    throw new Error('Admin Suite source is not prepared for personal builds. Update the private source repo with the full owner-bound personal-license patch first.');
+  }
+  const validation = strFromU8(output['scripts/validation.js']);
+  const core = strFromU8(output['scripts/.core.js']);
+  const main = strFromU8(output['scripts/main.js']);
+  const permissions = strFromU8(output['scripts/permissions.js']);
+  if (!validation.includes('tryAutoActivateEmbeddedLicense') || !core.includes('tryAutoActivateEmbeddedLicense')) {
+    throw new Error('Automatic embedded-license activation is missing from the private source repository.');
+  }
+  if (!validation.includes('LICENSE_OWNER_LOCK_DB') || !main.includes('LICENSE_OWNER_LOCK_DB') ||
+      !permissions.includes('LICENSE_OWNER_LOCK_DB') || !permissions.includes('playerHasPermission')) {
+    throw new Error('Owner-lock and role-independent permission checks are missing from the private source repository. Refusing to publish a package that could rebind a copied world.');
+  }
+  for (const [fileName, bytes] of Object.entries(output)) {
+    if (/\.m?js$/i.test(fileName) && strFromU8(bytes).includes('@minecraft/server-net')) {
+      throw new Error(`Runtime network activation is not allowed in Admin Suite source: ${fileName}`);
+    }
+  }
+  return output;
+}
+
+function injectLicense(files, token, platform, expectedOwner) {
+  if (!/^HERA2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) || token.length > 2048) {
+    throw new Error('The member license token is not a valid HERA2 token.');
+  }
+
+  const [prefix, encodedPayload, encodedSignature] = token.split('.');
+  const publicKeySource = strFromU8(files['scripts/license_public_key.js'] || new Uint8Array());
+  const modulusMatch = publicKeySource.match(/LICENSE_PUBLIC_MODULUS_HEX\s*=\s*["']([a-fA-F0-9]{512})["']/);
+  const exponentMatch = publicKeySource.match(/LICENSE_PUBLIC_EXPONENT\s*=\s*(\d+)/);
+  if (!modulusMatch || Number(exponentMatch?.[1]) !== 65537) {
+    throw new Error('Could not read the expected RSA-2048 public key from the private source repository.');
+  }
+  const modulus = Buffer.from(modulusMatch[1], 'hex').toString('base64url');
+  const publicKey = createPublicKey({
+    key: { kty: 'RSA', n: modulus, e: 'AQAB', alg: 'RS256', ext: true },
+    format: 'jwk',
+  });
+  const signature = Buffer.from(encodedSignature, 'base64url');
+  if (signature.length !== 256 || !verifySignature('RSA-SHA256', Buffer.from(`${prefix}.${encodedPayload}`, 'utf8'), publicKey, signature)) {
+    throw new Error('The HERA2 signature does not match the public key bundled with this Admin Suite source.');
+  }
+
+  let licensePayload;
+  try {
+    licensePayload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
+  } catch {
+    throw new Error('The member license payload could not be decoded.');
+  }
+  if (licensePayload?.v !== 2 ||
+      typeof licensePayload.owner !== 'string' ||
+      !licensePayload.owner.trim() ||
+      licensePayload.owner.length > 32 ||
+      licensePayload.owner.trim().toLowerCase() !== String(expectedOwner || '').trim().toLowerCase() ||
+      !Number.isSafeInteger(licensePayload.issuedAt) ||
+      !Number.isSafeInteger(licensePayload.expiresAt) ||
+      licensePayload.expiresAt <= licensePayload.issuedAt ||
+      licensePayload.expiresAt <= Date.now() ||
+      licensePayload.issuedAt > Date.now() + 300000) {
+    throw new Error('The signed license owner or validity does not match the requested member build.');
+  }
+
+  files['scripts/license_embedded.js'] = strToU8(
+    `// Generated for one approved Heradigital member. Do not commit this file to source.\n` +
+    `export const EMBEDDED_LICENSE_TOKEN = ${JSON.stringify(token)};\n`
+  );
+
+  const manifest = JSON.parse(strFromU8(files['manifest.json']));
+  manifest.dependencies = (manifest.dependencies || []).filter(dep => dep.module_name !== '@minecraft/server-net');
+  if (platform === 'REALMS') {
+    manifest.dependencies = manifest.dependencies.filter(dep => dep.module_name !== '@minecraft/server-admin');
+    manifest.header.description = `${String(manifest.header.description || 'Admin Suite')} | Realms-compatible personal build`;
+  }
+  // The supplied Protection Builder's Hybrid loader uses eval() to reconstruct
+  // the bundled program. Its original UI explicitly requires this capability.
+  manifest.capabilities = [...new Set([...(manifest.capabilities || []), 'script_eval'])];
+  files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
+  return manifest;
+}
+
+async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform) {
+  const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory)]);
+  const manifest = injectLicense(bpFiles, token, platform, expectedOwner);
+  const protectionResult = await binaryBuild(
+    bpFiles,
+    'scripts/.core.js',
+    undefined,
+    manifest.dependencies || [],
+  );
+
+  const archiveEntries = Object.create(null);
+  for (const [name, bytes] of Object.entries(bpFiles)) archiveEntries[`AdminSuiteBP Pro/${name}`] = bytes;
+  for (const [name, bytes] of Object.entries(rpFiles)) archiveEntries[`AdminSuiteRP Pro/${name}`] = bytes;
+  const zip = zipSync(archiveEntries, { level: 6 });
+  return {
+    bytes: zip,
+    protection: protectionResult,
+    sha256: createHash('sha256').update(zip).digest('hex'),
+  };
+}
+
+async function upload(pathname, bytes) {
+  const url = `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${pathname.split('/').map(encodeURIComponent).join('/')}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      'apikey': SUPABASE_SERVICE_ROLE_KEY,
+      'Content-Type': 'application/zip',
+      'x-upsert': 'true',
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Storage upload failed (${response.status}): ${(await response.text()).slice(0, 500)}`);
+}
+
+try {
+  const job = await api('internal_admin_suite_personal_build_get');
+  const token = String(job.licenseToken || '');
+  const bpDirectory = await locatePack(process.env.ADMIN_SUITE_BP_PATH || '', 'AdminSuiteBP Pro');
+  const rpDirectory = await locatePack(process.env.ADMIN_SUITE_RP_PATH || '', 'AdminSuiteRP Pro');
+
+  const [bds, realms] = await Promise.all([
+    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'BDS'),
+    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'REALMS'),
+  ]);
+
+  const bdsPath = `${BUILD_ID}/AdminSuite_BDS_Personal.zip`;
+  const realmsPath = `${BUILD_ID}/AdminSuite_Realms_Personal.zip`;
+  await Promise.all([upload(bdsPath, bds.bytes), upload(realmsPath, realms.bytes)]);
+
+  await api('internal_admin_suite_personal_build_finish', {
+    status: 'READY',
+    bdsPath,
+    realmsPath,
+    bdsSha256: bds.sha256,
+    realmsSha256: realms.sha256,
+    sourceCommit: process.env.ADMIN_SUITE_SOURCE_COMMIT || '',
+    protection: {
+      bds: { payloadParts: bds.protection.payloadParts, sourceBytes: bds.protection.sourceBytes },
+      realms: { payloadParts: realms.protection.payloadParts, sourceBytes: realms.protection.sourceBytes },
+    },
+  });
+  console.log(`Personal build ${BUILD_ID} completed for ${job.gamertag}.`);
+} catch (error) {
+  const message = String(error?.stack || error?.message || error).slice(0, 1500);
+  console.error(message);
+  try { await api('internal_admin_suite_personal_build_fail', { errorMessage: message }); } catch (callbackError) {
+    console.error('Could not report build failure:', callbackError?.message || callbackError);
+  }
+  process.exitCode = 1;
+}

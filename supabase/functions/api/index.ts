@@ -170,6 +170,12 @@ const GOOGLE_WEB_CLIENT_ID =
 const ADMIN_PASSWORD = Deno.env.get("ADMIN_PASSWORD") ?? "";
 const HERA_LICENSE_RSA_PRIVATE_PKCS8_B64 =
   Deno.env.get("HERA_LICENSE_RSA_PRIVATE_PKCS8_B64") ?? "";
+const ADMIN_SUITE_BUILD_CALLBACK_SECRET = Deno.env.get("ADMIN_SUITE_BUILD_CALLBACK_SECRET") ?? "";
+const ADMIN_SUITE_GITHUB_TOKEN = Deno.env.get("ADMIN_SUITE_GITHUB_TOKEN") ?? "";
+const ADMIN_SUITE_GITHUB_REPOSITORY = Deno.env.get("ADMIN_SUITE_GITHUB_REPOSITORY") ?? "";
+const ADMIN_SUITE_GITHUB_WORKFLOW = Deno.env.get("ADMIN_SUITE_GITHUB_WORKFLOW") ?? "build-admin-suite-personal.yml";
+const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
+const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
 
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
@@ -408,6 +414,38 @@ async function archiveLegacyKey(gamertag: string, oldKey: string): Promise<void>
   });
 }
 
+function constantTimeSecretEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let result = 0;
+  for (let i = 0; i < a.length; i++) result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return result === 0;
+}
+
+async function dispatchAdminSuitePersonalBuild(buildId: string): Promise<void> {
+  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
+    throw new Error("Personal build service belum dikonfigurasi. Hubungi administrator Heradigital.");
+  }
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
+    throw new Error("Konfigurasi repository build GitHub tidak valid.");
+  }
+  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(ADMIN_SUITE_GITHUB_WORKFLOW)}/dispatches`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+      "User-Agent": "Heradigital-AdminSuite-PersonalBuilder",
+    },
+    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs: { build_id: buildId } }),
+  });
+  if (response.status !== 204) {
+    const detail = (await response.text()).slice(0, 400);
+    throw new Error(`GitHub Actions tidak dapat dimulai (${response.status}). ${detail}`);
+  }
+}
+
 // =============================================================================
 // Google ID Token Verification
 // =============================================================================
@@ -522,7 +560,7 @@ async function requireAdminLogin(data: Record<string, unknown>) {
 // =============================================================================
 // Data Mappers (menjaga format JSON 100% kompatibel dengan frontend)
 // =============================================================================
-async function getAddonHistory(addonId?: string) {
+async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) {
   let query = supabase
     .from("releases")
     .select("*")
@@ -552,8 +590,11 @@ async function getAddonHistory(addonId?: string) {
     } catch (_) {
       if (r.download_link) legacyLinks = { realms: String(r.download_link), bds: String(r.download_link) };
     }
-    const realms = String(r.download_realms_url || legacyLinks.realms || "");
-    const bds = String(r.download_bds_url || legacyLinks.bds || "");
+    const rawRealms = String(r.download_realms_url || legacyLinks.realms || "");
+    const rawBds = String(r.download_bds_url || legacyLinks.bds || "");
+    const hideLegacySuiteDownloads = addonIdValue === "heraclaus-suite" && !includeSuiteDownloads;
+    const realms = hideLegacySuiteDownloads ? "" : rawRealms;
+    const bds = hideLegacySuiteDownloads ? "" : rawBds;
     return {
       id: r.id,
       addonId: addonIdValue,
@@ -1272,11 +1313,20 @@ async function getActiveAddons() {
     ]),
   );
 
-  return rows.map((addon) => ({
-    ...addon,
-    downloads_count:
-      Math.max(0, Number(addon.downloads_count ?? 0)) + (releaseTotals.get(String(addon.id)) ?? 0),
-  }));
+  return rows.map((addon) => {
+    const isSuite = String(addon.id) === "heraclaus-suite" || addon.is_suite_legacy === true;
+    const safeAddon = isSuite ? {
+      ...addon,
+      download_url: "",
+      download_realms_url: "",
+      download_bds_url: "",
+    } : addon;
+    return {
+      ...safeAddon,
+      downloads_count:
+        Math.max(0, Number(addon.downloads_count ?? 0)) + (releaseTotals.get(String(addon.id)) ?? 0),
+    };
+  });
 }
 
 async function getMemberStats(): Promise<Record<string, unknown>> {
@@ -1478,7 +1528,6 @@ async function memberLoginResult(member: Record<string, unknown>) {
     hasSuiteAccess: isSuiteMember || addonLicense.startsWith("HERA2."),
     ownedAddonIds: ownedIds,
     downloadLink: history.length ? history[0].link : "#",
-    addonLicense: isSuiteMember ? addonLicense : "",
     addonHistory: isSuiteMember ? history : [],
     googleLinked: !!link,
     googleEmail: link ? link.google_email : "",
@@ -1818,6 +1867,100 @@ serve(async (req: Request) => {
     const rawBody = await req.text();
     const data: Record<string, unknown> = rawBody ? JSON.parse(rawBody) : {};
     const action = String(data.action ?? "");
+
+    // Private GitHub Actions callback channel. These actions never accept a member token.
+    if (action.startsWith("internal_admin_suite_personal_build_")) {
+      const suppliedSecret = String(data.buildSecret ?? "");
+      if (!constantTimeSecretEqual(suppliedSecret, ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized build callback." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) {
+        return jsonResponse({ status: "error", message: "Invalid build ID." }, origin, 400);
+      }
+
+      if (action === "internal_admin_suite_personal_build_get") {
+        const { data: job, error } = await supabase
+          .from("admin_suite_personal_builds")
+          .select("id, member_id, gamertag, license_token, status, expires_at")
+          .eq("id", buildId)
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) {
+          throw new Error("Build request is missing, expired, or already processed.");
+        }
+        const { data: member, error: memberError } = await supabase
+          .from("members")
+          .select("id, gamertag, account_tier, status")
+          .eq("id", job.member_id)
+          .maybeSingle();
+        if (memberError) throw new Error(memberError.message);
+        if (!member || member.status !== "APPROVED" || String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
+            String(member.gamertag || "").trim().toLowerCase() !== String(job.gamertag || "").trim().toLowerCase()) {
+          await supabase.from("admin_suite_personal_builds").update({
+            status: "FAILED", error_message: "Member access or registered gamertag changed before build started.",
+            completed_at: new Date().toISOString(), license_token: "[REDACTED]",
+          }).eq("id", buildId).eq("status", "QUEUED");
+          throw new Error("Member access or registered gamertag changed before build started.");
+        }
+        const { data: claimed, error: claimError } = await supabase
+          .from("admin_suite_personal_builds")
+          .update({ status: "BUILDING", started_at: new Date().toISOString() })
+          .eq("id", buildId)
+          .eq("status", "QUEUED")
+          .select("id")
+          .maybeSingle();
+        if (claimError) throw new Error(claimError.message);
+        if (!claimed) throw new Error("Build request was already claimed by another runner.");
+        return jsonResponse({ status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token }, origin);
+      }
+
+      if (action === "internal_admin_suite_personal_build_finish") {
+        const bdsPath = String(data.bdsPath ?? "");
+        const realmsPath = String(data.realmsPath ?? "");
+        const bdsSha256 = String(data.bdsSha256 ?? "");
+        const realmsSha256 = String(data.realmsSha256 ?? "");
+        if (bdsPath !== `${buildId}/AdminSuite_BDS_Personal.zip` ||
+            realmsPath !== `${buildId}/AdminSuite_Realms_Personal.zip` ||
+            !/^[a-f0-9]{64}$/i.test(bdsSha256) || !/^[a-f0-9]{64}$/i.test(realmsSha256)) {
+          throw new Error("Invalid personal build artifact metadata.");
+        }
+        const { data: finished, error } = await supabase.from("admin_suite_personal_builds").update({
+          status: "READY",
+          bds_storage_path: bdsPath,
+          realms_storage_path: realmsPath,
+          bds_sha256: bdsSha256,
+          realms_sha256: realmsSha256,
+          source_commit: String(data.sourceCommit ?? "").slice(0, 64),
+          protection_metadata: data.protection ?? {},
+          completed_at: new Date().toISOString(),
+          license_token: "[REDACTED]",
+          error_message: null,
+        }).eq("id", buildId).eq("status", "BUILDING").select("id").maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!finished) throw new Error("Build job is not in BUILDING state; artifacts were not published.");
+        return jsonResponse({ status: "success" }, origin);
+      }
+
+      if (action === "internal_admin_suite_personal_build_fail") {
+        const { error } = await supabase.from("admin_suite_personal_builds").update({
+          status: "FAILED",
+          error_message: String(data.errorMessage ?? "Build failed.").slice(0, 1500),
+          completed_at: new Date().toISOString(),
+          license_token: "[REDACTED]",
+        }).eq("id", buildId).in("status", ["QUEUED", "BUILDING"]);
+        if (error) throw new Error(error.message);
+        return jsonResponse({ status: "success" }, origin);
+      }
+    }
+
+    if (action === "admin_get_changelog") {
+      await requireAdminLogin(data);
+      return jsonResponse({
+        status: "success",
+        changelogs: await getAddonHistory("heraclaus-suite"),
+      }, origin);
+    }
 
     // ---- Database Login Status & Optional Google Identity ----
     if (action === "member_session_status") {
@@ -2276,27 +2419,6 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", portfolio: await getPortfolio() }, origin);
     }
 
-    // ---- Licenses ----
-    if (action === "admin_generate_license") {
-      const license = await generateAddonLicense(String(data.gamertag ?? ""));
-      return jsonResponse({ status: "success", license }, origin);
-    }
-
-    if (action === "admin_regenerate_global_keys") {
-      const { data: members } = await supabase
-        .from("members")
-        .select("id, gamertag, addon_license")
-        .eq("status", "APPROVED");
-      let changed = 0;
-      for (const m of members ?? []) {
-        const newLic = await generateAddonLicense(m.gamertag);
-        await archiveLegacyKey(m.gamertag, String(m.addon_license ?? ""));
-        await supabase.from("members").update({ addon_license: newLic }).eq("id", m.id);
-        changed++;
-      }
-      return jsonResponse({ status: "success", reissued: changed }, origin);
-    }
-
     // ---- Releases ----
     if (action === "admin_publish_release") {
       await requireAdminLogin(data);
@@ -2309,17 +2431,15 @@ serve(async (req: Request) => {
 
       const id = Date.now();
       const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
-      let suiteLinks: Record<string, string> = {};
-      try { suiteLinks = JSON.parse(String(data.link ?? "{}")); } catch (_) { suiteLinks = {}; }
       const { error: releaseInsertError } = await supabase.from("releases").insert({
         id,
         addon_id: "heraclaus-suite",
         version_name: versionName,
         mc_version: String(data.mcVersion ?? "").trim(),
         release_date: releaseDate,
-        download_link: String(data.link ?? ""),
-        download_realms_url: String(suiteLinks.realms ?? ""),
-        download_bds_url: String(suiteLinks.bds ?? ""),
+        download_link: "{}",
+        download_realms_url: "",
+        download_bds_url: "",
         special: sanitizeBilingualRichText(data.special),
         added: sanitizeBilingualRichText(data.added),
         fixed: sanitizeBilingualRichText(data.fixed),
@@ -2375,16 +2495,14 @@ serve(async (req: Request) => {
       const releaseDate = String(data.date ?? "").trim();
       if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
       const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
-      let suiteLinks: Record<string, string> = {};
-      try { suiteLinks = JSON.parse(String(data.link ?? "{}")); } catch (_) { suiteLinks = {}; }
       const { error: editError } = await supabase.from("releases").update({
         addon_id: "heraclaus-suite",
         version_name: versionName,
         mc_version: String(data.mcVersion ?? ""),
         release_date: releaseDate,
-        download_link: String(data.link ?? ""),
-        download_realms_url: String(suiteLinks.realms ?? ""),
-        download_bds_url: String(suiteLinks.bds ?? ""),
+        download_link: "{}",
+        download_realms_url: "",
+        download_bds_url: "",
         special: sanitizeBilingualRichText(data.special),
         added: sanitizeBilingualRichText(data.added),
         fixed: sanitizeBilingualRichText(data.fixed),
@@ -2548,7 +2666,7 @@ serve(async (req: Request) => {
         email: r.email,
         receipt: r.receipt_path ?? "",
         status: r.status,
-        license: r.addon_license ?? "",
+        license: String(r.addon_license ?? "").startsWith("HERA2.") ? "PERSONAL BUILD" : "",
         accountTier: String(r.account_tier || "FREE").toUpperCase(),
         isLicensed: String(r.account_tier || "FREE").toUpperCase() === "SUITE" || String(r.addon_license || "").trim().length > 0,
         lastActive: r.last_active ?? "Never",
@@ -2917,9 +3035,145 @@ serve(async (req: Request) => {
       return jsonResponse(await memberLoginResult(inserted), origin);
     }
 
+    if (action === "create_admin_suite_personal_build") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") {
+        throw new Error("Akses Admin Suite belum aktif pada akun ini.");
+      }
+      const gamertag = String(member.gamertag ?? "").trim();
+      if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) {
+        throw new Error("Gamertag akun tidak valid. Perbarui profil sebelum mengunduh Admin Suite.");
+      }
+      if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
+        throw new Error("Layanan personal build belum dikonfigurasi. Hubungi administrator Heradigital.");
+      }
+
+      // Release abandoned jobs before checking the per-member active-build lock.
+      const nowIso = new Date().toISOString();
+      const { error: expireError } = await supabase.from("admin_suite_personal_builds").update({
+        status: "FAILED",
+        error_message: "Personal build expired before completion. Start a new build.",
+        completed_at: nowIso,
+        license_token: "[REDACTED]",
+      }).eq("member_id", member.id).in("status", ["QUEUED", "BUILDING"]).lte("expires_at", nowIso);
+      if (expireError) throw new Error(`Could not close expired build jobs: ${expireError.message}`);
+
+      const { data: pendingBuild, error: pendingError } = await supabase
+        .from("admin_suite_personal_builds")
+        .select("id, status")
+        .eq("member_id", member.id)
+        .in("status", ["QUEUED", "BUILDING"])
+        .order("requested_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (pendingError) throw new Error(pendingError.message);
+      if (pendingBuild) {
+        return jsonResponse({ status: "success", buildId: pendingBuild.id, buildStatus: pendingBuild.status, gamertag, reusedQueuedBuild: true }, origin);
+      }
+
+      // Issue a fresh owner-bound HERA2 receipt for this immutable package build.
+      const licenseToken = await generateAddonLicense(gamertag);
+      const { error: licenseUpdateError } = await supabase
+        .from("members")
+        .update({ addon_license: licenseToken })
+        .eq("id", member.id);
+      if (licenseUpdateError) throw new Error(`Could not refresh member license: ${licenseUpdateError.message}`);
+
+      const buildId = crypto.randomUUID();
+      const { error: insertError } = await supabase.from("admin_suite_personal_builds").insert({
+        id: buildId,
+        member_id: member.id,
+        gamertag,
+        license_token: licenseToken,
+        status: "QUEUED",
+        requested_at: new Date().toISOString(),
+      });
+      if (insertError) {
+        // A parallel click may have won the partial unique index. Reuse that job.
+        if (insertError.code === "23505") {
+          const { data: activeJob } = await supabase.from("admin_suite_personal_builds")
+            .select("id, status")
+            .eq("member_id", member.id)
+            .in("status", ["QUEUED", "BUILDING"])
+            .order("requested_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (activeJob) return jsonResponse({ status: "success", buildId: activeJob.id, buildStatus: activeJob.status, gamertag, reusedQueuedBuild: true }, origin);
+        }
+        throw new Error(`Could not queue personalized build: ${insertError.message}`);
+      }
+
+      try {
+        await dispatchAdminSuitePersonalBuild(buildId);
+      } catch (dispatchError) {
+        await supabase.from("admin_suite_personal_builds").update({
+          status: "FAILED",
+          error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1500),
+          completed_at: new Date().toISOString(),
+          license_token: "[REDACTED]",
+        }).eq("id", buildId);
+        throw dispatchError;
+      }
+      return jsonResponse({ status: "success", buildId, buildStatus: "QUEUED", gamertag }, origin);
+    }
+
+    if (action === "get_admin_suite_personal_build_status") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") {
+        throw new Error("Akses Admin Suite pada akun ini sudah tidak aktif.");
+      }
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
+      const { data: job, error } = await supabase
+        .from("admin_suite_personal_builds")
+        .select("id, member_id, gamertag, status, bds_storage_path, realms_storage_path, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
+        .eq("id", buildId)
+        .eq("member_id", member.id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
+      if (String(job.gamertag || "").trim().toLowerCase() !== String(member.gamertag || "").trim().toLowerCase()) {
+        throw new Error("Gamertag akun berubah setelah build dibuat. Buat paket personal baru.");
+      }
+      if (new Date(job.requested_at || 0).getTime() + 24 * 60 * 60 * 1000 <= Date.now()) {
+        throw new Error("Tautan build personal sudah kedaluwarsa. Buat paket baru dari Library.");
+      }
+
+      if (job.status === "READY") {
+        const [bdsResult, realmsResult] = await Promise.all([
+          supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
+          supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
+        ]);
+        if (bdsResult.error || realmsResult.error) throw new Error("Paket siap, tetapi tautan unduhan tidak dapat dibuat. Coba muat ulang.");
+        return jsonResponse({
+          status: "success", buildStatus: "READY", buildId,
+          gamertag: job.gamertag,
+          downloads: { bds: bdsResult.data.signedUrl, realms: realmsResult.data.signedUrl },
+          checksums: { bds: job.bds_sha256, realms: job.realms_sha256 },
+          completedAt: job.completed_at,
+        }, origin);
+      }
+      return jsonResponse({
+        status: "success", buildStatus: job.status,
+        buildId, gamertag: job.gamertag,
+        errorMessage: job.status === "FAILED" ? String(job.error_message ?? "Personal build gagal.") : "",
+      }, origin);
+    }
+
     if (action === "get_my_library") {
       const member = await requireMemberLogin(data);
-      const { library, ownedIds } = await syncMemberLibrary(member);
+      const { library: rawLibrary, ownedIds } = await syncMemberLibrary(member);
+      const library = rawLibrary.map((entry) => {
+        const addon = entry.addon && typeof entry.addon === "object" ? entry.addon as Record<string, unknown> : null;
+        const isSuite = String(entry.addon_id || "") === "heraclaus-suite" || addon?.is_suite_legacy === true;
+        if (!addon || !isSuite) return entry;
+        return { ...entry, addon: {
+          ...addon,
+          download_url: "",
+          download_realms_url: "",
+          download_bds_url: "",
+        } };
+      });
       const { data: orders, error: ordersError } = await supabase
         .from("addon_orders")
         .select("id, items, total_idr, total_usd, currency, payment_method, status, admin_note, created_at, reviewed_at")

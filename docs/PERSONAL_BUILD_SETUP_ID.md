@@ -1,0 +1,51 @@
+# Heradigital – Personal Build Admin Suite (ID)
+
+Target website repository: `kocakgamingrandombanget/privatedownload`, branch `main`.
+Private addon source: `kocakgamingrandombanget/admin-suite-source`, branch `main`.
+
+## Isi paket
+- `client.html`
+- `supabase/functions/api/index.ts`
+- `supabase/migrations/20261224_admin_suite_personal_builds.sql`
+- `.github/workflows/build-admin-suite-personal.yml`
+- `build/admin-suite/` (worker + Protection Builder)
+- `PERSONAL_BUILD_IMPLEMENTATION.md`
+
+## Urutan pemasangan
+1. Jalankan `Prepare-Heradigital-PersonalBuild.ps1` untuk menyiapkan commit lokal di branch `main`.
+2. Jalankan SQL `supabase/migrations/20261224_admin_suite_personal_builds.sql` pada Supabase SQL Editor.
+3. Siapkan Supabase Edge Function Secrets, GitHub Repository Secrets, dan Variables.
+4. Setelah siap, push commit lokal ke `main`. Repository memiliki workflow `supabase-deploy.yml` yang otomatis deploy Edge Function saat file `supabase/**` berubah di `main`. Migration tidak dijalankan otomatis oleh workflow itu.
+
+## Supabase Edge Function Secrets
+Pertahankan secret lama `HERA_LICENSE_RSA_PRIVATE_PKCS8_B64`, `SUPABASE_URL`, dan `SUPABASE_SERVICE_ROLE_KEY`. Tambahkan:
+- `ADMIN_SUITE_BUILD_CALLBACK_SECRET` — random secret minimal 32 byte.
+- `ADMIN_SUITE_GITHUB_TOKEN` — Fine-grained PAT dengan Actions Read and write untuk repo website.
+- `ADMIN_SUITE_GITHUB_REPOSITORY` — `kocakgamingrandombanget/privatedownload`
+- `ADMIN_SUITE_GITHUB_WORKFLOW` — `build-admin-suite-personal.yml`
+- `ADMIN_SUITE_GITHUB_REF` — `main`
+
+## GitHub Actions Repository Secrets (repo website)
+- `HERADIGITAL_API_URL` — `https://rjapsznwuyklxezfufea.supabase.co/functions/v1/api`
+- `ADMIN_SUITE_BUILD_CALLBACK_SECRET` — nilai yang sama dengan Supabase.
+- `SUPABASE_URL` — `https://rjapsznwuyklxezfufea.supabase.co`
+- `SUPABASE_SERVICE_ROLE_KEY` — service-role key project yang sama.
+- `ADMIN_SUITE_SOURCE_TOKEN` — Fine-grained PAT Contents Read-only untuk repo source privat.
+Pertahankan secrets lama `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF`.
+
+## GitHub Actions Repository Variables (repo website)
+- `ADMIN_SUITE_SOURCE_REPOSITORY` = `kocakgamingrandombanget/admin-suite-source`
+- `ADMIN_SUITE_SOURCE_REF` = `main` untuk tahap awal.
+- `ADMIN_SUITE_BP_PATH` = `AdminSuiteBP Pro`
+- `ADMIN_SUITE_RP_PATH` = `AdminSuiteRP Pro`
+
+Gunakan token GitHub yang berbeda untuk workflow dispatch (Actions Read/Write pada repo website) dan checkout source (Contents Read-only pada repo source). Jangan simpan token atau service-role key di source code.
+
+## Catatan
+- Worker memverifikasi token HERA2 dengan public key yang ada pada source; private key Supabase harus cocok. Nilainya tidak dapat diverifikasi dari luar karena secret tidak dibaca.
+- Ikatan memakai `player.name` (gamertag), bukan XUID/perangkat.
+- Realms build menghapus dependency `@minecraft/server-admin`; fitur yang membutuhkan modul itu tidak otomatis tersedia di Realms.
+- Protection Builder memakai `eval()` + capability `script_eval`; kompatibilitas runtime Realm harus diuji pada Realm percobaan.
+- Output build berupa ZIP berisi folder BP/RP, bukan file `.mcaddon` yang otomatis bisa diimpor hanya dengan mengubah ekstensi.
+
+Dokumentasi teknis lengkap ada di `PERSONAL_BUILD_IMPLEMENTATION.md`.
