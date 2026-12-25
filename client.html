@@ -2603,12 +2603,14 @@ select,
 <span class="lang-id">Email untuk rilis dan pengumuman dinonaktifkan sementara. Email hanya dikirim untuk persetujuan pembayaran dan aktivasi akun.</span>
 </div>
 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-<div><label><span class="lang-en">Version Name</span><span class="lang-id">Nama
-                                            Versi</span></label><input id="p-version" placeholder="e.g. v6.2.0" required="" type="text"/></div>
-<div><label><span class="lang-en">MC Version</span><span class="lang-id">Versi
-                                            MC</span></label><input id="p-mcversion" placeholder="e.g. 1.20.70+" required="" type="text"/></div>
-<div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal
-                                            Rilis</span></label><input id="p-date" required="" type="date"/></div>
+<div><label><span class="lang-en">Version Name</span><span class="lang-id">Nama Versi</span></label><input id="p-version" placeholder="e.g. v1.69.14" required="" type="text"/></div>
+<div><label><span class="lang-en">MC Version</span><span class="lang-id">Versi MC</span></label><input id="p-mcversion" placeholder="e.g. 1.21+" required="" type="text"/></div>
+<div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal Rilis</span></label><input id="p-date" required="" type="date"/></div>
+</div>
+<div class="form-group">
+<label><span class="lang-en">Private Source Git Tag / Ref *</span><span class="lang-id">Git Tag / Ref Source Privat *</span></label>
+<input id="p-source-ref" placeholder="e.g. v1.69.14 (must exist in admin-suite-source)" required="" type="text"/>
+<small class="thumbnail-helper"><span class="lang-en">Use the immutable tag for this exact release in admin-suite-source. The personal builder checks out this tag, not the moving main branch.</span><span class="lang-id">Gunakan tag immutable untuk rilis ini di admin-suite-source. Builder mengambil tag tersebut, bukan branch main yang terus berubah.</span></small>
 </div>
 <div class="license-guidance" style="margin-bottom:1rem;"><i class="fa-solid fa-shield-halved" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Admin Suite downloads are generated as member-personal BDS and Realms packages from the Library. Direct public release links are disabled.</span><span class="lang-id">Unduhan Admin Suite dibuat sebagai paket BDS dan Realms personal untuk setiap member melalui Library. Tautan rilis publik langsung dinonaktifkan.</span></div></div>
 <input id="p-link-realms" type="hidden" value=""/><input id="p-link-bds" type="hidden" value=""/>
@@ -3638,7 +3640,7 @@ select,
                     redirect: "follow",
                     body: JSON.stringify({
                         action: "admin_publish_release", adminToken: session.adminToken,
-                        versionName: document.getElementById("p-version").value.trim(), mcVersion: document.getElementById("p-mcversion").value.trim(),
+                        versionName: document.getElementById("p-version").value.trim(), sourceRef: document.getElementById("p-source-ref").value.trim(), mcVersion: document.getElementById("p-mcversion").value.trim(),
                         date: document.getElementById("p-date").value, link: JSON.stringify(linkObj),
                         thumbnailUrl: document.getElementById("p-thumbnail-url").value.trim(),
                         thumbnailDataUrl,
@@ -5465,15 +5467,15 @@ select,
             list.innerHTML = `
                 <div class="license-card" style="margin:0;">
                     <div class="license-card-heading" style="margin-bottom:.8rem;">
-                        <div><h3 style="color:#fff;font-size:1.05rem;margin:0 0 .3rem;">${t("Personalized Admin Suite Build", "Build Admin Suite Personal")}</h3>
+                        <div><h3 style="color:#fff;font-size:1.05rem;margin:0 0 .3rem;">${t("Personal Admin Suite Releases", "Rilis Admin Suite Personal")}</h3>
                         <p style="color:var(--text-muted);font-size:.82rem;margin:0;">${t("Bound to registered gamertag", "Terikat ke gamertag terdaftar")}: <b>${HeraStore.escapeHtml(tag)}</b></p></div>
                         <span class="studio-badge owned">RSA-SHA256</span>
                     </div>
-                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Generate a fresh protected package containing your signed license. The build includes both BDS and Realms variants. No in-game key entry is required.", "Buat paket terlindungi yang berisi lisensi bertanda tangan milikmu. Build mencakup varian BDS dan Realms. Tidak perlu memasukkan kunci di dalam game.")}</p>
-                    <button type="button" class="studio-btn primary" id="personal-suite-build-button" onclick="createPersonalAdminSuiteBuild()" style="width:100%;justify-content:center;"><i class="fa-solid fa-shield-halved"></i> ${t("Generate Personal Packages", "Buat Paket Personal")}</button>
-                    <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite"></div>
-                    <div id="personal-suite-build-downloads" class="release-platform-links" style="margin-top:12px;"></div>
+                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Build each published version once. Completed versions remain available here after reload.", "Setiap versi rilis hanya dapat dibuild satu kali. Versi yang sudah selesai tetap tersedia di sini setelah halaman dimuat ulang.")}</p>
+                    <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
+                    <div id="personal-suite-build-downloads" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
                 </div>`;
+            window.loadPersonalAdminSuiteBuilds();
             return;
         }
         try {
@@ -5511,51 +5513,97 @@ select,
             list.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;
         }
     };
-    window.createPersonalAdminSuiteBuild = async function () {
+    window.loadPersonalAdminSuiteBuilds = async function () {
         const sess = getLegacySess();
-        const button = document.getElementById("personal-suite-build-button");
         const status = document.getElementById("personal-suite-build-status");
         const downloads = document.getElementById("personal-suite-build-downloads");
+        if (!sess || sess.role !== "user" || !sess.memberToken) {
+            if (status) status.textContent = t("Please sign in again.", "Silakan login kembali.");
+            return;
+        }
+        if (!status || !downloads) return;
+        status.textContent = t("Loading release history...", "Memuat riwayat rilis...");
+        downloads.replaceChildren();
+        try {
+            const result = await HeraStore.apiPost({ action: "get_admin_suite_personal_builds", memberToken: sess.memberToken });
+            if (result.status !== "success") throw new Error(result.message || t("Could not load build history.", "Tidak dapat memuat riwayat build."));
+            const rows = Array.isArray(result.builds) ? result.builds : [];
+            if (!rows.length) {
+                status.textContent = t("No Admin Suite release is available yet.", "Belum ada versi Admin Suite yang tersedia.");
+                return;
+            }
+            status.textContent = t("Select a release version. Each version can only be built once.", "Pilih versi rilis. Setiap versi hanya dapat dibuild satu kali.");
+            downloads.innerHTML = rows.map((row) => {
+                const version = HeraStore.escapeHtml(row.versionName || "Unknown");
+                const date = row.releaseDate ? formatReleaseDate(row.releaseDate) : "";
+                const built = row.buildStatus === "READY";
+                const active = ["QUEUED", "BUILDING"].includes(String(row.buildStatus));
+                const failed = row.buildStatus === "FAILED";
+                let actions = "";
+                if (built && row.downloads) {
+                    actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(row.downloads.bds)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a>
+                        <a class="studio-btn" href="${HeraStore.escapeHtml(row.downloads.realms)}" target="_blank" rel="noopener"><i class="fa-solid fa-cloud"></i> Realms</a>`;
+                } else if (built) {
+                    actions = `<span class="studio-section-intro">${t("Package recorded; download link unavailable.", "Paket tercatat, tetapi tautan unduhan tidak tersedia.")}</span>`;
+                } else if (active) {
+                    actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
+                } else {
+                    actions = `<button class="studio-btn primary" type="button" data-build-release="${HeraStore.escapeHtml(String(row.releaseId))}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry failed build", "Ulangi build gagal") : t("Build this version", "Build versi ini")}</button>`;
+                }
+                const badge = built
+                    ? `<span class="studio-badge owned">${t("BUILT", "SUDAH DIBUILD")}</span>`
+                    : active
+                        ? `<span class="studio-badge free">${t("IN PROGRESS", "DIPROSES")}</span>`
+                        : failed
+                            ? `<span class="studio-badge free">${t("FAILED", "GAGAL")}</span>`
+                            : `<span class="studio-badge free">${t("NOT BUILT", "BELUM DIBUILD")}</span>`;
+                const errorText = failed && row.errorMessage ? `<div style="font-size:.75rem;color:#fda4af;margin-top:6px;">${HeraStore.escapeHtml(row.errorMessage)}</div>` : "";
+                return `<div class="release-admin-card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <div style="min-width:140px;flex:1;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="color:#fff;">${version}</strong> ${badge}</div>
+                        <div style="font-size:.75rem;color:#94a3b8;margin-top:4px;">${HeraStore.escapeHtml(date)} ${row.mcVersion ? " · MC " + HeraStore.escapeHtml(row.mcVersion) : ""}</div>
+                        ${errorText}
+                    </div>
+                    <div class="release-platform-links">${actions}</div>
+                </div>`;
+            }).join("");
+        } catch (error) {
+            status.innerHTML = `<span style="color:#fda4af;">${HeraStore.escapeHtml(error?.message || String(error))}</span>`;
+        }
+    };
+
+    window.createPersonalAdminSuiteBuild = async function (releaseId) {
+        const sess = getLegacySess();
+        const status = document.getElementById("personal-suite-build-status");
         if (!sess || sess.role !== "user" || !sess.memberToken) {
             if (status) status.textContent = t("Please sign in again to generate your personal package.", "Silakan login kembali untuk membuat paket personal.");
             return;
         }
+        const button = document.querySelector('[data-build-release="' + Number(releaseId) + '"]');
         if (!button || button.disabled) return;
         button.disabled = true;
-        downloads.replaceChildren();
-        status.textContent = t("Queueing your secure build...", "Memasukkan build aman ke antrean...");
+        button.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${t("Queueing...", "Memasukkan antrean...")}`;
         try {
-            const queued = await HeraStore.apiPost({
-                action: "create_admin_suite_personal_build",
-                memberToken: sess.memberToken
-            });
+            const queued = await HeraStore.apiPost({ action: "create_admin_suite_personal_build", memberToken: sess.memberToken, releaseId: Number(releaseId) });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
-
-            let finalResult = null;
-            for (let attempt = 0; attempt < 480; attempt++) {
-                await new Promise(resolve => setTimeout(resolve, 3000));
-                const result = await HeraStore.apiPost({
-                    action: "get_admin_suite_personal_build_status",
-                    memberToken: sess.memberToken,
-                    buildId: queued.buildId
-                });
-                if (result.status !== "success") throw new Error(result.message || t("Could not check build status.", "Tidak dapat memeriksa status build."));
-                if (result.buildStatus === "READY") { finalResult = result; break; }
-                if (result.buildStatus === "FAILED") throw new Error(result.errorMessage || t("Personal build failed.", "Build personal gagal."));
-                status.textContent = result.buildStatus === "BUILDING"
-                    ? t("Protection Builder is preparing BDS and Realms packages...", "Protection Builder sedang menyiapkan paket BDS dan Realms...")
-                    : t("Your build is queued. Waiting for the secure builder...", "Build masuk antrean. Menunggu secure builder...");
+            if (queued.buildStatus !== "READY") {
+                let finalResult = null;
+                for (let attempt = 0; attempt < 480; attempt++) {
+                    await new Promise(resolve => setTimeout(resolve, 3000));
+                    const result = await HeraStore.apiPost({ action: "get_admin_suite_personal_build_status", memberToken: sess.memberToken, buildId: queued.buildId });
+                    if (result.status !== "success") throw new Error(result.message || t("Could not check build status.", "Tidak dapat memeriksa status build."));
+                    if (result.buildStatus === "READY") { finalResult = result; break; }
+                    if (result.buildStatus === "FAILED") throw new Error(result.errorMessage || t("Personal build failed.", "Build personal gagal."));
+                    if (status) status.textContent = result.buildStatus === "BUILDING"
+                        ? t("Protection Builder is preparing BDS and Realms packages...", "Protection Builder sedang menyiapkan paket BDS dan Realms...")
+                        : t("Your build is queued. Waiting for the secure builder...", "Build masuk antrean. Menunggu secure builder...");
+                }
+                if (!finalResult) throw new Error(t("The build is taking longer than expected. Reopen Download to check again.", "Build membutuhkan waktu lebih lama. Buka kembali Unduh untuk memeriksa lagi."));
             }
-            if (!finalResult) throw new Error(t("The build is taking longer than expected. Reopen Download to check again.", "Build membutuhkan waktu lebih lama. Buka kembali Unduh untuk memeriksa lagi."));
-
-            status.innerHTML = `<span style="color:#72e9ad;"><i class="fa-solid fa-circle-check"></i> ${t("Personal packages are ready for", "Paket personal siap untuk")} <b>${HeraStore.escapeHtml(finalResult.gamertag || sess.gamertag)}</b>.</span>`;
-            downloads.innerHTML = `
-                <a class="studio-btn primary" href="${HeraStore.escapeHtml(finalResult.downloads.bds)}" download><i class="fa-solid fa-server"></i> ${t("Download BDS Package", "Unduh Paket BDS")}</a>
-                <a class="studio-btn" href="${HeraStore.escapeHtml(finalResult.downloads.realms)}" download><i class="fa-solid fa-cloud"></i> ${t("Download Realms Package", "Unduh Paket Realms")}</a>`;
+            await window.loadPersonalAdminSuiteBuilds();
         } catch (error) {
-            status.innerHTML = `<span style="color:#fda4af;">${HeraStore.escapeHtml(error?.message || String(error))}</span>`;
-        } finally {
-            if (button) button.disabled = false;
+            if (status) status.innerHTML = `<span style="color:#fda4af;">${HeraStore.escapeHtml(error?.message || String(error))}</span>`;
+            await window.loadPersonalAdminSuiteBuilds();
         }
     };
 
