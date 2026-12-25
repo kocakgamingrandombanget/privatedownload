@@ -68,7 +68,7 @@ async function locatePack(relativePath, fallbackName) {
   return matches[0];
 }
 
-async function readPack(directory) {
+async function readPack(directory, { requirePersonalScripts = true } = {}) {
   const output = Object.create(null);
   async function walk(current, relative = '') {
     const entries = await fs.readdir(current, { withFileTypes: true });
@@ -88,25 +88,27 @@ async function readPack(directory) {
   }
   await walk(directory);
   if (!output['manifest.json']) throw new Error(`manifest.json missing in ${directory}`);
-  if (!output['scripts/.core.js']) throw new Error(`scripts/.core.js missing in ${directory}`);
-  if (!output['scripts/validation.js'] || !output['scripts/license_embedded.js'] ||
-      !output['scripts/main.js'] || !output['scripts/permissions.js']) {
-    throw new Error('Admin Suite source is not prepared for personal builds. Update the private source repo with the full owner-bound personal-license patch first.');
-  }
-  const validation = strFromU8(output['scripts/validation.js']);
-  const core = strFromU8(output['scripts/.core.js']);
-  const main = strFromU8(output['scripts/main.js']);
-  const permissions = strFromU8(output['scripts/permissions.js']);
-  if (!validation.includes('tryAutoActivateEmbeddedLicense') || !core.includes('tryAutoActivateEmbeddedLicense')) {
-    throw new Error('Automatic embedded-license activation is missing from the private source repository.');
-  }
-  if (!validation.includes('LICENSE_OWNER_LOCK_DB') || !main.includes('LICENSE_OWNER_LOCK_DB') ||
-      !permissions.includes('LICENSE_OWNER_LOCK_DB') || !permissions.includes('playerHasPermission')) {
-    throw new Error('Owner-lock and role-independent permission checks are missing from the private source repository. Refusing to publish a package that could rebind a copied world.');
-  }
-  for (const [fileName, bytes] of Object.entries(output)) {
-    if (/\.m?js$/i.test(fileName) && strFromU8(bytes).includes('@minecraft/server-net')) {
-      throw new Error(`Runtime network activation is not allowed in Admin Suite source: ${fileName}`);
+  if (requirePersonalScripts) {
+    if (!output['scripts/.core.js']) throw new Error(`scripts/.core.js missing in ${directory}`);
+    if (!output['scripts/validation.js'] || !output['scripts/license_embedded.js'] ||
+        !output['scripts/main.js'] || !output['scripts/permissions.js']) {
+      throw new Error('Admin Suite source is not prepared for personal builds. Update the private source repo with the full owner-bound personal-license patch first.');
+    }
+    const validation = strFromU8(output['scripts/validation.js']);
+    const core = strFromU8(output['scripts/.core.js']);
+    const main = strFromU8(output['scripts/main.js']);
+    const permissions = strFromU8(output['scripts/permissions.js']);
+    if (!validation.includes('tryAutoActivateEmbeddedLicense') || !core.includes('tryAutoActivateEmbeddedLicense')) {
+      throw new Error('Automatic embedded-license activation is missing from the private source repository.');
+    }
+    if (!validation.includes('LICENSE_OWNER_LOCK_DB') || !main.includes('LICENSE_OWNER_LOCK_DB') ||
+        !permissions.includes('LICENSE_OWNER_LOCK_DB') || !permissions.includes('playerHasPermission')) {
+      throw new Error('Owner-lock and role-independent permission checks are missing from the private source repository. Refusing to publish a package that could rebind a copied world.');
+    }
+    for (const [fileName, bytes] of Object.entries(output)) {
+      if (/\.m?js$/i.test(fileName) && strFromU8(bytes).includes('@minecraft/server-net')) {
+        throw new Error(`Runtime network activation is not allowed in Admin Suite source: ${fileName}`);
+      }
     }
   }
   return output;
@@ -172,7 +174,7 @@ function injectLicense(files, token, platform, expectedOwner) {
 }
 
 async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform) {
-  const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory)]);
+  const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory, { requirePersonalScripts: false })]);
   const manifest = injectLicense(bpFiles, token, platform, expectedOwner);
   const protectionResult = await binaryBuild(
     bpFiles,
