@@ -2427,6 +2427,7 @@ serve(async (req: Request) => {
       const releaseDate = String(data.date ?? "").trim();
       const sourceRef = String(data.sourceRef ?? "").trim();
       if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
+      if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z, contoh 1.69.14.");
       if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(sourceRef)) throw new Error("Source tag/ref wajib diisi dengan nama Git tag atau branch yang valid.");
       const { data: suiteProduct, error: suiteLookupError } = await supabase
         .from("addons").select("id").eq("id", "heraclaus-suite").maybeSingle();
