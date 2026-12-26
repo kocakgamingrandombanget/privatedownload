@@ -42,21 +42,23 @@ async function resolveStableScriptApis(targetVersion) {
   return { targetVersion, server, serverUi, sourceUrl: documentationUrl, verifiedAt: new Date().toISOString() };
 }
 
-function applyMinecraftCompatibility(files, compatibility) {
+function applyMinecraftCompatibility(files, compatibility, includeScriptDependencies = true) {
   let manifest;
   try { manifest = JSON.parse(strFromU8(files['manifest.json'])); }
   catch { throw new Error('Could not parse manifest.json while applying Minecraft compatibility.'); }
   manifest.header.min_engine_version = compatibility.targetVersion.split('.').map(Number);
-  const dependencies = (manifest.dependencies || []).filter(dep =>
-    dep && (dep.uuid || !['@minecraft/server-net', '@minecraft/server-admin'].includes(dep.module_name))
-  );
-  const retained = dependencies.filter(dep => !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name));
-  manifest.dependencies = [
-    ...retained,
-    { module_name: '@minecraft/server', version: compatibility.server },
-    { module_name: '@minecraft/server-ui', version: compatibility.serverUi },
-  ];
-  for (const dependency of manifest.dependencies) {
+  if (includeScriptDependencies) {
+    const dependencies = (manifest.dependencies || []).filter(dep =>
+      dep && (dep.uuid || !['@minecraft/server-net', '@minecraft/server-admin'].includes(dep.module_name))
+    );
+    const retained = dependencies.filter(dep => !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name));
+    manifest.dependencies = [
+      ...retained,
+      { module_name: '@minecraft/server', version: compatibility.server },
+      { module_name: '@minecraft/server-ui', version: compatibility.serverUi },
+    ];
+  }
+  for (const dependency of manifest.dependencies || []) {
     if (typeof dependency.version === 'string' && /-(?:beta|preview|internal)/i.test(dependency.version)) {
       throw new Error(`Dependensi non-stable ditolak: ${dependency.module_name} ${dependency.version}`);
     }
@@ -289,7 +291,7 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   applyReleaseVersionToManifest(bpFiles, releaseVersion);
   applyReleaseVersionToManifest(rpFiles, releaseVersion);
   applyMinecraftCompatibility(bpFiles, compatibility);
-  applyMinecraftCompatibility(rpFiles, compatibility);
+  applyMinecraftCompatibility(rpFiles, compatibility, false);
   const allScriptSources = Object.entries(bpFiles).filter(([name]) => /\.m?js$/i.test(name)).map(([name, bytes]) => [name, strFromU8(bytes)]);
   if (allScriptSources.some(([name, source]) => /from\s+["']@minecraft\/server-admin["']|import\s*\(["']@minecraft\/server-admin["']/.test(source))) {
     throw new Error('Source Admin Suite masih mengimpor @minecraft/server-admin beta. API ini harus dihapus atau diganti sebelum build stabil.');
