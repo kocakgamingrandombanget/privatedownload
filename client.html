@@ -5574,7 +5574,7 @@ select,
                 return `<div class="release-admin-card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
                     <div style="min-width:140px;flex:1;">
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="color:#fff;">${version}</strong> ${badge}</div>
-                        <div style="font-size:.75rem;color:#94a3b8;margin-top:4px;">${HeraStore.escapeHtml(date)} ${row.mcVersion ? " · MC " + HeraStore.escapeHtml(row.mcVersion) : ""}</div>
+                        <div style="font-size:.75rem;color:#94a3b8;margin-top:4px;">${HeraStore.escapeHtml(date)} ${row.mcVersion ? " · MC " + HeraStore.escapeHtml(row.mcVersion) : ""}${row.targetMinecraftVersion ? " · Target " + HeraStore.escapeHtml(row.targetMinecraftVersion) : ""}${row.scriptServerVersion ? " · Server API " + HeraStore.escapeHtml(row.scriptServerVersion) : ""}${row.scriptServerUiVersion ? " · UI API " + HeraStore.escapeHtml(row.scriptServerUiVersion) : ""}</div>
                         ${errorText}
                     </div>
                     <div class="release-platform-links">${actions}</div>
