@@ -16,6 +16,55 @@ const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
 const STORAGE_BUCKET = 'admin-suite-personal-builds';
 const BUILD_TIMEOUT_MS = 120_000;
 
+const OFFICIAL_BEDROCK_RELEASES = {
+  '1.26.50': 'https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50?view=minecraft-bedrock-stable',
+  '1.26.60': 'https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-60-changelog',
+  '1.26.70': 'https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog',
+};
+
+async function resolveStableScriptApis(targetVersion) {
+  const documentationUrl = OFFICIAL_BEDROCK_RELEASES[targetVersion];
+  if (!documentationUrl) throw new Error(\`Minecraft Bedrock \${targetVersion} belum memiliki catatan rilis resmi untuk verifikasi Script API.\`);
+  const response = await fetch(documentationUrl, {
+    headers: { 'User-Agent': 'Heradigital-AdminSuite-CompatibilityVerifier/1.0' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error(\`Dokumentasi resmi Minecraft gagal diakses (HTTP \${response.status}). Build dihentikan agar kompatibilitas tidak ditebak.\`);
+  const document = await response.text();
+  const serverMatches = [...document.matchAll(/Released\s+@minecraft\/server(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)];
+  const uiMatches = [
+    ...document.matchAll(/Released\s+@minecraft\/server-ui\s+v?(\d+\.\d+\.\d+)/gi),
+    ...document.matchAll(/Released\s+version\s+(\d+\.\d+\.\d+)\s+of\s+@minecraft\/server-ui/gi),
+  ];
+  const server = serverMatches.at(-1)?.[1];
+  const serverUi = uiMatches.at(-1)?.[1];
+  if (!server || !serverUi) throw new Error(\`Dokumentasi resmi Minecraft \${targetVersion} tidak mencantumkan versi stabil server dan server-ui. Build ditolak.\`);
+  return { targetVersion, server, serverUi, sourceUrl: documentationUrl, verifiedAt: new Date().toISOString() };
+}
+
+function applyMinecraftCompatibility(files, compatibility) {
+  let manifest;
+  try { manifest = JSON.parse(strFromU8(files['manifest.json'])); }
+  catch { throw new Error('Could not parse manifest.json while applying Minecraft compatibility.'); }
+  manifest.header.min_engine_version = compatibility.targetVersion.split('.').map(Number);
+  const dependencies = (manifest.dependencies || []).filter(dep =>
+    dep && (dep.uuid || !['@minecraft/server-net', '@minecraft/server-admin'].includes(dep.module_name))
+  );
+  const retained = dependencies.filter(dep => !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name));
+  manifest.dependencies = [
+    ...retained,
+    { module_name: '@minecraft/server', version: compatibility.server },
+    { module_name: '@minecraft/server-ui', version: compatibility.serverUi },
+  ];
+  for (const dependency of manifest.dependencies) {
+    if (typeof dependency.version === 'string' && /-(?:beta|preview|internal)/i.test(dependency.version)) {
+      throw new Error(\`Dependensi non-stable ditolak: \${dependency.module_name} \${dependency.version}\`);
+    }
+  }
+  files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
+  return manifest;
+}
+
 function requiredEnv(name) {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
@@ -235,10 +284,16 @@ function applyReleaseVersionToManifest(files, releaseVersion) {
   return manifest;
 }
 
-async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion) {
+async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion, compatibility) {
   const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory, { requirePersonalScripts: false })]);
   applyReleaseVersionToManifest(bpFiles, releaseVersion);
   applyReleaseVersionToManifest(rpFiles, releaseVersion);
+  applyMinecraftCompatibility(bpFiles, compatibility);
+  applyMinecraftCompatibility(rpFiles, compatibility);
+  const allScriptSources = Object.entries(bpFiles).filter(([name]) => /\.m?js$/i.test(name)).map(([name, bytes]) => [name, strFromU8(bytes)]);
+  if (allScriptSources.some(([name, source]) => /from\s+["']@minecraft\/server-admin["']|import\s*\(["']@minecraft\/server-admin["']/.test(source))) {
+    throw new Error('Source Admin Suite masih mengimpor @minecraft/server-admin beta. API ini harus dihapus atau diganti sebelum build stabil.');
+  }
   const manifest = injectLicense(bpFiles, token, platform, expectedOwner);
   const protectionResult = await binaryBuild(
     bpFiles,
@@ -278,12 +333,14 @@ try {
   const job = await api('internal_admin_suite_personal_build_get');
   const token = String(job.licenseToken || '');
   const releaseVersion = parseReleaseVersion(job.releaseVersion);
+  const targetMinecraftVersion = String(job.targetMinecraftVersion || '').trim();
+  const compatibility = await resolveStableScriptApis(targetMinecraftVersion);
   const bpDirectory = await locatePack(process.env.ADMIN_SUITE_BP_PATH || '', 'AdminSuiteBP Pro');
   const rpDirectory = await locatePack(process.env.ADMIN_SUITE_RP_PATH || '', 'AdminSuiteRP Pro');
 
   const [bds, realms] = await Promise.all([
-    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'BDS', releaseVersion),
-    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'REALMS', releaseVersion),
+    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'BDS', releaseVersion, compatibility),
+    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'REALMS', releaseVersion, compatibility),
   ]);
 
   const bdsPath = `${BUILD_ID}/AdminSuite_BDS_Personal.zip`;
@@ -297,6 +354,7 @@ try {
     bdsSha256: bds.sha256,
     realmsSha256: realms.sha256,
     sourceCommit: process.env.ADMIN_SUITE_SOURCE_COMMIT || '',
+    compatibility: { targetMinecraftVersion, server: compatibility.server, serverUi: compatibility.serverUi, sourceUrl: compatibility.sourceUrl, verifiedAt: compatibility.verifiedAt },
     protection: {
       bds: { payloadParts: bds.protection.payloadParts, sourceBytes: bds.protection.sourceBytes },
       realms: { payloadParts: realms.protection.payloadParts, sourceBytes: realms.protection.sourceBytes },
