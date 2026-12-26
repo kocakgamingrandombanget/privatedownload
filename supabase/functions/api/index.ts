@@ -1942,6 +1942,7 @@ serve(async (req: Request) => {
           script_server_version: String(data.compatibility?.server ?? ""),
           script_server_ui_version: String(data.compatibility?.serverUi ?? ""),
           compatibility_verified_at: data.compatibility?.verifiedAt ?? null,
+          compatibility_source_url: String(data.compatibility?.sourceUrl ?? "").slice(0, 500),
           completed_at: new Date().toISOString(),
           license_token: "[REDACTED]",
           error_message: null,
@@ -3058,7 +3059,7 @@ serve(async (req: Request) => {
       if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
       const [{ data: releases, error: releaseError }, { data: jobs, error: jobsError }] = await Promise.all([
         supabase.from("releases").select("id, version_name, mc_version, release_date, source_ref").eq("addon_id", "heraclaus-suite").order("release_date", { ascending: false }).order("id", { ascending: false }),
-        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at").eq("member_id", member.id).order("requested_at", { ascending: false }),
+        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url").eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (releaseError) throw new Error(releaseError.message);
       if (jobsError) throw new Error(jobsError.message);
@@ -3088,7 +3089,7 @@ serve(async (req: Request) => {
         builds.push({
           releaseId: release.id, versionName: release.version_name, mcVersion: release.mc_version ?? "", releaseDate: release.release_date ?? "",
           buildId: job.id, buildStatus: job.status, errorMessage: job.status === "FAILED" ? String(job.error_message ?? "Build gagal.") : "",
-          requestedAt: job.requested_at, completedAt: job.completed_at, sourceCommit: job.source_commit ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "", scriptServerVersion: job.script_server_version ?? "", scriptServerUiVersion: job.script_server_ui_version ?? "", compatibilityVerifiedAt: job.compatibility_verified_at ?? null,
+          requestedAt: job.requested_at, completedAt: job.completed_at, sourceCommit: job.source_commit ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "", scriptServerVersion: job.script_server_version ?? "", scriptServerUiVersion: job.script_server_ui_version ?? "", compatibilityVerifiedAt: job.compatibility_verified_at ?? null, compatibilitySourceUrl: job.compatibility_source_url ?? "",
           checksums: { bds: job.bds_sha256 ?? "", realms: job.realms_sha256 ?? "" }, downloads,
         });
       }
