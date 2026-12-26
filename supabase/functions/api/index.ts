@@ -176,6 +176,11 @@ const ADMIN_SUITE_GITHUB_REPOSITORY = Deno.env.get("ADMIN_SUITE_GITHUB_REPOSITOR
 const ADMIN_SUITE_GITHUB_WORKFLOW = Deno.env.get("ADMIN_SUITE_GITHUB_WORKFLOW") ?? "build-admin-suite-personal.yml";
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
+const ADMIN_SUITE_COMPATIBILITY_OPTIONS = [
+  { minecraftVersion: "1.26.70", label: "Minecraft Bedrock 1.26.70" },
+  { minecraftVersion: "1.26.60", label: "Minecraft Bedrock 1.26.60" },
+  { minecraftVersion: "1.26.50", label: "Minecraft Bedrock 1.26.50" },
+];
 
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
@@ -1883,7 +1888,7 @@ serve(async (req: Request) => {
       if (action === "internal_admin_suite_personal_build_get") {
         const { data: job, error } = await supabase
           .from("admin_suite_personal_builds")
-          .select("id, member_id, gamertag, license_token, status, expires_at, source_ref, release_version")
+          .select("id, member_id, gamertag, license_token, status, expires_at, source_ref, release_version, target_minecraft_version")
           .eq("id", buildId)
           .maybeSingle();
         if (error) throw new Error(error.message);
@@ -1913,7 +1918,7 @@ serve(async (req: Request) => {
           .maybeSingle();
         if (claimError) throw new Error(claimError.message);
         if (!claimed) throw new Error("Build request was already claimed by another runner.");
-        return jsonResponse({ status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token, sourceRef: job.source_ref ?? "main", releaseVersion: job.release_version ?? "" }, origin);
+        return jsonResponse({ status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token, sourceRef: job.source_ref ?? "main", releaseVersion: job.release_version ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "" }, origin);
       }
 
       if (action === "internal_admin_suite_personal_build_finish") {
@@ -1934,6 +1939,9 @@ serve(async (req: Request) => {
           realms_sha256: realmsSha256,
           source_commit: String(data.sourceCommit ?? "").slice(0, 64),
           protection_metadata: data.protection ?? {},
+          script_server_version: String(data.compatibility?.server ?? ""),
+          script_server_ui_version: String(data.compatibility?.serverUi ?? ""),
+          compatibility_verified_at: data.compatibility?.verifiedAt ?? null,
           completed_at: new Date().toISOString(),
           license_token: "[REDACTED]",
           error_message: null,
@@ -3040,12 +3048,17 @@ serve(async (req: Request) => {
       return jsonResponse(await memberLoginResult(inserted), origin);
     }
 
+    if (action === "get_admin_suite_compatibility_options") {
+      await requireMemberLogin(data);
+      return jsonResponse({ status: "success", options: ADMIN_SUITE_COMPATIBILITY_OPTIONS }, origin);
+    }
+
     if (action === "get_admin_suite_personal_builds") {
       const member = await requireMemberLogin(data);
       if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
       const [{ data: releases, error: releaseError }, { data: jobs, error: jobsError }] = await Promise.all([
         supabase.from("releases").select("id, version_name, mc_version, release_date, source_ref").eq("addon_id", "heraclaus-suite").order("release_date", { ascending: false }).order("id", { ascending: false }),
-        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at").eq("member_id", member.id).order("requested_at", { ascending: false }),
+        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at").eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (releaseError) throw new Error(releaseError.message);
       if (jobsError) throw new Error(jobsError.message);
@@ -3075,7 +3088,7 @@ serve(async (req: Request) => {
         builds.push({
           releaseId: release.id, versionName: release.version_name, mcVersion: release.mc_version ?? "", releaseDate: release.release_date ?? "",
           buildId: job.id, buildStatus: job.status, errorMessage: job.status === "FAILED" ? String(job.error_message ?? "Build gagal.") : "",
-          requestedAt: job.requested_at, completedAt: job.completed_at, sourceCommit: job.source_commit ?? "",
+          requestedAt: job.requested_at, completedAt: job.completed_at, sourceCommit: job.source_commit ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "", scriptServerVersion: job.script_server_version ?? "", scriptServerUiVersion: job.script_server_ui_version ?? "", compatibilityVerifiedAt: job.compatibility_verified_at ?? null,
           checksums: { bds: job.bds_sha256 ?? "", realms: job.realms_sha256 ?? "" }, downloads,
         });
       }
@@ -3099,6 +3112,8 @@ serve(async (req: Request) => {
       const gamertag = String(member.gamertag ?? "").trim();
       if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) throw new Error("Gamertag akun tidak valid. Perbarui profil sebelum mengunduh Admin Suite.");
       if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Layanan personal build belum dikonfigurasi. Hubungi administrator Heradigital.");
+      const targetMinecraftVersion = String(data.targetMinecraftVersion ?? "").trim();
+      if (!ADMIN_SUITE_COMPATIBILITY_OPTIONS.some(option => option.minecraftVersion === targetMinecraftVersion)) throw new Error("Pilih versi Minecraft Bedrock yang sudah memiliki catatan rilis resmi untuk verifikasi.");
       const releaseId = Number(data.releaseId);
       if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih versi Admin Suite yang valid.");
       const { data: release, error: releaseError } = await supabase.from("releases").select("id, version_name, source_ref").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
@@ -3122,7 +3137,7 @@ serve(async (req: Request) => {
       if (memberLicenseError) throw new Error("Could not refresh member license: " + memberLicenseError.message);
       const buildId = existing?.id ? String(existing.id) : crypto.randomUUID();
       const jobPayload = {
-        member_id: member.id, gamertag, release_id: releaseId, release_version: versionName, source_ref: sourceRef,
+        member_id: member.id, gamertag, release_id: releaseId, release_version: versionName, source_ref: sourceRef, target_minecraft_version: targetMinecraftVersion,
         license_token: licenseToken, status: "QUEUED", error_message: null, requested_at: new Date().toISOString(),
         started_at: null, completed_at: null, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         bds_storage_path: null, realms_storage_path: null, bds_sha256: null, realms_sha256: null, source_commit: null,
@@ -3146,7 +3161,7 @@ serve(async (req: Request) => {
         await supabase.from("admin_suite_personal_builds").update({ status: "FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1500), completed_at: new Date().toISOString(), license_token: "[REDACTED]" }).eq("id", buildId);
         throw dispatchError;
       }
-      return jsonResponse({ status: "success", buildId, buildStatus: "QUEUED", versionName, sourceRef }, origin);
+      return jsonResponse({ status: "success", buildId, buildStatus: "QUEUED", versionName, sourceRef, targetMinecraftVersion }, origin);
     }
 
     if (action === "get_admin_suite_personal_build_status") {
