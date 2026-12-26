@@ -24,12 +24,12 @@ const OFFICIAL_BEDROCK_RELEASES = {
 
 async function resolveStableScriptApis(targetVersion) {
   const documentationUrl = OFFICIAL_BEDROCK_RELEASES[targetVersion];
-  if (!documentationUrl) throw new Error(\`Minecraft Bedrock \${targetVersion} belum memiliki catatan rilis resmi untuk verifikasi Script API.\`);
+  if (!documentationUrl) throw new Error(`Minecraft Bedrock ${targetVersion} belum memiliki catatan rilis resmi untuk verifikasi Script API.`);
   const response = await fetch(documentationUrl, {
     headers: { 'User-Agent': 'Heradigital-AdminSuite-CompatibilityVerifier/1.0' },
     signal: AbortSignal.timeout(20000),
   });
-  if (!response.ok) throw new Error(\`Dokumentasi resmi Minecraft gagal diakses (HTTP \${response.status}). Build dihentikan agar kompatibilitas tidak ditebak.\`);
+  if (!response.ok) throw new Error(`Dokumentasi resmi Minecraft gagal diakses (HTTP ${response.status}). Build dihentikan agar kompatibilitas tidak ditebak.`);
   const document = await response.text();
   const serverMatches = [...document.matchAll(/Released\s+@minecraft\/server(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)];
   const uiMatches = [
@@ -38,7 +38,7 @@ async function resolveStableScriptApis(targetVersion) {
   ];
   const server = serverMatches.at(-1)?.[1];
   const serverUi = uiMatches.at(-1)?.[1];
-  if (!server || !serverUi) throw new Error(\`Dokumentasi resmi Minecraft \${targetVersion} tidak mencantumkan versi stabil server dan server-ui. Build ditolak.\`);
+  if (!server || !serverUi) throw new Error(`Dokumentasi resmi Minecraft ${targetVersion} tidak mencantumkan versi stabil server dan server-ui. Build ditolak.`);
   return { targetVersion, server, serverUi, sourceUrl: documentationUrl, verifiedAt: new Date().toISOString() };
 }
 
@@ -58,7 +58,7 @@ function applyMinecraftCompatibility(files, compatibility) {
   ];
   for (const dependency of manifest.dependencies) {
     if (typeof dependency.version === 'string' && /-(?:beta|preview|internal)/i.test(dependency.version)) {
-      throw new Error(\`Dependensi non-stable ditolak: \${dependency.module_name} \${dependency.version}\`);
+      throw new Error(`Dependensi non-stable ditolak: ${dependency.module_name} ${dependency.version}`);
     }
   }
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
