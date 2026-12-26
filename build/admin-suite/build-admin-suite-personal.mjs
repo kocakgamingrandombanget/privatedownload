@@ -17,7 +17,7 @@ const STORAGE_BUCKET = 'admin-suite-personal-builds';
 const BUILD_TIMEOUT_MS = 120_000;
 
 const OFFICIAL_BEDROCK_RELEASES = {
-  '1.26.50': 'https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50?view=minecraft-bedrock-stable',
+  '1.26.50': 'https://raw.githubusercontent.com/MicrosoftDocs/minecraft-creator/main/creator/Documents/Update1.26.50.md',
   '1.26.60': 'https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-60-changelog',
   '1.26.70': 'https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog',
 };
@@ -31,7 +31,8 @@ async function resolveStableScriptApis(targetVersion) {
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) throw new Error(`Dokumentasi resmi Minecraft gagal diakses (HTTP ${response.status}). Build dihentikan agar kompatibilitas tidak ditebak.`);
-  const document = await response.text();
+  const rawDocument = await response.text();
+  const document = rawDocument.replace(/<[^>]*>/g, ' ').replace(/&commat;|&#64;/gi, '@').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\u0040/gi, '@').replace(/\\u002f/gi, '/').replace(/\\s+/g, ' ');
   const serverMatches = [...document.matchAll(/Released\s+@minecraft\/server(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)];
   const uiMatches = [
     ...document.matchAll(/Released\s+@minecraft\/server-ui\s+v?(\d+\.\d+\.\d+)/gi),
