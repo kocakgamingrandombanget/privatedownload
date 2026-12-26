@@ -198,7 +198,7 @@ function applyReleaseVersionToManifest(files, releaseVersion) {
   const replaceVersion = (value, replacement, fallbackSuffix) => {
     const current = String(value ?? '').trim();
     const pattern = /\bv?\d+\.\d+\.\d+\b/gi;
-    return pattern.test(current)
+    return /\bv?\d+\.\d+\.\d+\b/i.test(current)
       ? current.replace(pattern, replacement)
       : (current + (current ? fallbackSuffix : '')).trim();
   };
