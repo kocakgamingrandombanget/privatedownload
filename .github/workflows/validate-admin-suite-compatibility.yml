@@ -47,10 +47,10 @@ jobs:
             const response = await fetch(expected.url);
             if (!response.ok) throw new Error(`Official release notes unavailable for ${minecraftVersion}: HTTP ${response.status}`);
             const html = await response.text();
-            const server = [...html.matchAll(/Released\\s+@minecraft\\/server(?:\\s+version)?\\s+v?(\\d+\\.\\d+\\.\\d+)/gi)].at(-1)?.[1];
+            const server = [...html.matchAll(/Released\s+@minecraft\/server(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)].at(-1)?.[1];
             const ui = [
-              ...html.matchAll(/Released\\s+@minecraft\\/server-ui\\s+v?(\\d+\\.\\d+\\.\\d+)/gi),
-              ...html.matchAll(/Released\\s+version\\s+(\\d+\\.\\d+\\.\\d+)\\s+of\\s+@minecraft\\/server-ui/gi)
+              ...html.matchAll(/Released\s+@minecraft\/server-ui\s+v?(\d+\.\d+\.\d+)/gi),
+              ...html.matchAll(/Released\s+version\s+(\d+\.\d+\.\d+)\s+of\s+@minecraft\/server-ui/gi)
             ].at(-1)?.[1];
             if (server !== expected.server || ui !== expected.serverUi) {
               throw new Error(`Unexpected stable API mapping for ${minecraftVersion}: server=${server}, server-ui=${ui}`);
