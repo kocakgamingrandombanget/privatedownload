@@ -1931,6 +1931,9 @@ serve(async (req: Request) => {
             !/^[a-f0-9]{64}$/i.test(bdsSha256) || !/^[a-f0-9]{64}$/i.test(realmsSha256)) {
           throw new Error("Invalid personal build artifact metadata.");
         }
+        const compatibility = data.compatibility && typeof data.compatibility === "object"
+          ? data.compatibility as Record<string, unknown>
+          : {};
         const { data: finished, error } = await supabase.from("admin_suite_personal_builds").update({
           status: "READY",
           bds_storage_path: bdsPath,
@@ -1939,10 +1942,10 @@ serve(async (req: Request) => {
           realms_sha256: realmsSha256,
           source_commit: String(data.sourceCommit ?? "").slice(0, 64),
           protection_metadata: data.protection ?? {},
-          script_server_version: String(data.compatibility?.server ?? ""),
-          script_server_ui_version: String(data.compatibility?.serverUi ?? ""),
-          compatibility_verified_at: data.compatibility?.verifiedAt ?? null,
-          compatibility_source_url: String(data.compatibility?.sourceUrl ?? "").slice(0, 500),
+          script_server_version: String(compatibility.server ?? ""),
+          script_server_ui_version: String(compatibility.serverUi ?? ""),
+          compatibility_verified_at: compatibility.verifiedAt ?? null,
+          compatibility_source_url: String(compatibility.sourceUrl ?? "").slice(0, 500),
           completed_at: new Date().toISOString(),
           license_token: "[REDACTED]",
           error_message: null,
