@@ -5472,7 +5472,12 @@ select,
                         <span class="studio-badge owned">RSA-SHA256</span>
                     </div>
                     <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Build each published version once. Completed versions remain available here after reload.", "Setiap versi rilis hanya dapat dibuild satu kali. Versi yang sudah selesai tetap tersedia di sini setelah halaman dimuat ulang.")}</p>
-                    <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
+                    <div style="margin-top:14px;padding:12px;border:1px solid var(--border-light);border-radius:10px;">
+                        <label for="personal-suite-mc-version" style="display:block;color:#fff;font-weight:700;font-size:.84rem;margin-bottom:7px;">\${t("Target Minecraft Bedrock version", "Versi Minecraft Bedrock tujuan")}</label>
+                        <select id="personal-suite-mc-version" class="studio-input" style="width:100%;"><option value="">\${t("Loading verified versions...", "Memuat versi terverifikasi...")}</option></select>
+                        <p style="font-size:.74rem;color:var(--text-muted);margin:7px 0 0;">\${t("API versions are resolved from official Minecraft release notes during build.", "Versi API diverifikasi dari catatan rilis resmi Minecraft saat proses build.")}</p>
+                    </div>
+                    <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">\${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
                     <div id="personal-suite-build-downloads" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
                 </div>`;
             window.loadPersonalAdminSuiteBuilds();
@@ -5525,6 +5530,14 @@ select,
         status.textContent = t("Loading release history...", "Memuat riwayat rilis...");
         downloads.replaceChildren();
         try {
+            const compatibility = await HeraStore.apiPost({ action: "get_admin_suite_compatibility_options", memberToken: sess.memberToken });
+            if (compatibility.status !== "success" || !Array.isArray(compatibility.options) || !compatibility.options.length) throw new Error(compatibility.message || t("No verified Minecraft versions are available.", "Belum ada versi Minecraft yang terverifikasi."));
+            const targetSelect = document.getElementById("personal-suite-mc-version");
+            if (targetSelect) {
+                const previousTarget = targetSelect.value;
+                targetSelect.innerHTML = compatibility.options.map(option => `<option value="${HeraStore.escapeHtml(option.minecraftVersion)}">${HeraStore.escapeHtml(option.label)}</option>`).join("");
+                if (compatibility.options.some(option => option.minecraftVersion === previousTarget)) targetSelect.value = previousTarget;
+            }
             const result = await HeraStore.apiPost({ action: "get_admin_suite_personal_builds", memberToken: sess.memberToken });
             if (result.status !== "success") throw new Error(result.message || t("Could not load build history.", "Tidak dapat memuat riwayat build."));
             const rows = Array.isArray(result.builds) ? result.builds : [];
@@ -5584,7 +5597,9 @@ select,
         button.disabled = true;
         button.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${t("Queueing...", "Memasukkan antrean...")}`;
         try {
-            const queued = await HeraStore.apiPost({ action: "create_admin_suite_personal_build", memberToken: sess.memberToken, releaseId: Number(releaseId) });
+            const targetMinecraftVersion = String(document.getElementById("personal-suite-mc-version")?.value || "").trim();
+            if (!targetMinecraftVersion) throw new Error(t("Select a verified Minecraft version first.", "Pilih versi Minecraft terverifikasi terlebih dahulu."));
+            const queued = await HeraStore.apiPost({ action: "create_admin_suite_personal_build", memberToken: sess.memberToken, releaseId: Number(releaseId), targetMinecraftVersion });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
             if (queued.buildStatus !== "READY") {
                 let finalResult = null;
