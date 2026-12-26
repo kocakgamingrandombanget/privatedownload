@@ -28,7 +28,7 @@ jobs:
           node --input-type=module <<'NODE'
           const releases = {
             "1.26.50": {
-              url: "https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50?view=minecraft-bedrock-stable",
+              url: "https://raw.githubusercontent.com/MicrosoftDocs/minecraft-creator/main/creator/Documents/Update1.26.50.md",
               server: "2.10.0",
               serverUi: "2.2.0"
             },
@@ -46,7 +46,8 @@ jobs:
           for (const [minecraftVersion, expected] of Object.entries(releases)) {
             const response = await fetch(expected.url);
             if (!response.ok) throw new Error(`Official release notes unavailable for ${minecraftVersion}: HTTP ${response.status}`);
-            const html = await response.text();
+            const raw = await response.text();
+            const html = raw.replace(/<[^>]*>/g, " ").replace(/&commat;|&#64;/gi, "@").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/\\u0040/gi, "@").replace(/\\u002f/gi, "/").replace(/\\s+/g, " ");
             const server = [...html.matchAll(/Released\s+@minecraft\/server(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)].at(-1)?.[1];
             const ui = [
               ...html.matchAll(/Released\s+@minecraft\/server-ui\s+v?(\d+\.\d+\.\d+)/gi),
