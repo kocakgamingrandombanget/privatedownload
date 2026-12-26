@@ -23,3 +23,38 @@ jobs:
           node-version: "22"
       - name: Validate builder JavaScript syntax
         run: node --check build/admin-suite/build-admin-suite-personal.mjs
+      - name: Verify official stable Script API mappings
+        run: |
+          node --input-type=module <<'NODE'
+          const releases = {
+            "1.26.50": {
+              url: "https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50?view=minecraft-bedrock-stable",
+              server: "2.10.0",
+              serverUi: "2.2.0"
+            },
+            "1.26.60": {
+              url: "https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-60-changelog",
+              server: "2.11.0",
+              serverUi: "2.3.0"
+            },
+            "1.26.70": {
+              url: "https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog",
+              server: "2.12.0",
+              serverUi: "2.4.0"
+            }
+          };
+          for (const [minecraftVersion, expected] of Object.entries(releases)) {
+            const response = await fetch(expected.url);
+            if (!response.ok) throw new Error(`Official release notes unavailable for ${minecraftVersion}: HTTP ${response.status}`);
+            const html = await response.text();
+            const server = [...html.matchAll(/Released\\s+@minecraft\\/server(?:\\s+version)?\\s+v?(\\d+\\.\\d+\\.\\d+)/gi)].at(-1)?.[1];
+            const ui = [
+              ...html.matchAll(/Released\\s+@minecraft\\/server-ui\\s+v?(\\d+\\.\\d+\\.\\d+)/gi),
+              ...html.matchAll(/Released\\s+version\\s+(\\d+\\.\\d+\\.\\d+)\\s+of\\s+@minecraft\\/server-ui/gi)
+            ].at(-1)?.[1];
+            if (server !== expected.server || ui !== expected.serverUi) {
+              throw new Error(`Unexpected stable API mapping for ${minecraftVersion}: server=${server}, server-ui=${ui}`);
+            }
+            console.log(`Verified Bedrock ${minecraftVersion}: @minecraft/server ${server}, @minecraft/server-ui ${ui}`);
+          }
+          NODE
