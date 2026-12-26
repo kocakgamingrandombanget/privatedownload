@@ -5473,11 +5473,11 @@ select,
                     </div>
                     <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Build each published version once. Completed versions remain available here after reload.", "Setiap versi rilis hanya dapat dibuild satu kali. Versi yang sudah selesai tetap tersedia di sini setelah halaman dimuat ulang.")}</p>
                     <div style="margin-top:14px;padding:12px;border:1px solid var(--border-light);border-radius:10px;">
-                        <label for="personal-suite-mc-version" style="display:block;color:#fff;font-weight:700;font-size:.84rem;margin-bottom:7px;">\${t("Target Minecraft Bedrock version", "Versi Minecraft Bedrock tujuan")}</label>
-                        <select id="personal-suite-mc-version" class="studio-input" style="width:100%;"><option value="">\${t("Loading verified versions...", "Memuat versi terverifikasi...")}</option></select>
-                        <p style="font-size:.74rem;color:var(--text-muted);margin:7px 0 0;">\${t("API versions are resolved from official Minecraft release notes during build.", "Versi API diverifikasi dari catatan rilis resmi Minecraft saat proses build.")}</p>
+                        <label for="personal-suite-mc-version" style="display:block;color:#fff;font-weight:700;font-size:.84rem;margin-bottom:7px;">${t("Target Minecraft Bedrock version", "Versi Minecraft Bedrock tujuan")}</label>
+                        <select id="personal-suite-mc-version" class="studio-input" style="width:100%;"><option value="">${t("Loading verified versions...", "Memuat versi terverifikasi...")}</option></select>
+                        <p style="font-size:.74rem;color:var(--text-muted);margin:7px 0 0;">${t("API versions are resolved from official Minecraft release notes during build.", "Versi API diverifikasi dari catatan rilis resmi Minecraft saat proses build.")}</p>
                     </div>
-                    <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">\${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
+                    <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
                     <div id="personal-suite-build-downloads" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
                 </div>`;
             window.loadPersonalAdminSuiteBuilds();
