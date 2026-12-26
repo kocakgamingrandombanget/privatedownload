@@ -173,8 +173,72 @@ function injectLicense(files, token, platform, expectedOwner) {
   return manifest;
 }
 
-async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform) {
+function parseReleaseVersion(value) {
+  const raw = String(value ?? '').trim();
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/i.exec(raw);
+  if (!match) throw new Error('Invalid Admin Suite release version "' + raw + '". Use semantic version X.Y.Z, for example 1.69.14.');
+  const tuple = match.slice(1).map(Number);
+  if (tuple.some(part => !Number.isSafeInteger(part) || part < 0 || part > 65535)) {
+    throw new Error('Admin Suite release version "' + raw + '" contains an out-of-range component.');
+  }
+  return { normalized: tuple.join('.'), tuple };
+}
+
+function applyReleaseVersionToManifest(files, releaseVersion) {
+  let manifest;
+  try {
+    manifest = JSON.parse(strFromU8(files['manifest.json']));
+  } catch {
+    throw new Error('Could not parse manifest.json while applying the published release version.');
+  }
+  if (!manifest.header || typeof manifest.header !== 'object') {
+    throw new Error('manifest.json is missing its header object.');
+  }
+
+  const replaceVersion = (value, replacement, fallbackSuffix) => {
+    const current = String(value ?? '').trim();
+    const pattern = /\bv?\d+\.\d+\.\d+\b/gi;
+    return pattern.test(current)
+      ? current.replace(pattern, replacement)
+      : (current + (current ? fallbackSuffix : '')).trim();
+  };
+
+  manifest.header.name = replaceVersion(
+    manifest.header.name,
+    'v' + releaseVersion.normalized,
+    ' v' + releaseVersion.normalized,
+  );
+  manifest.header.description = replaceVersion(
+    manifest.header.description,
+    releaseVersion.normalized,
+    ' | ' + releaseVersion.normalized,
+  );
+  manifest.header.version = [...releaseVersion.tuple];
+
+  if (!Array.isArray(manifest.modules)) {
+    throw new Error('manifest.json modules must be an array.');
+  }
+  for (const module of manifest.modules) {
+    module.version = [...releaseVersion.tuple];
+  }
+
+  for (const dependency of manifest.dependencies || []) {
+    // UUID dependencies link the BP and RP packs to one another. Keep those
+    // versions in lockstep with this release; module_name dependencies such
+    // as @minecraft/server keep their independent API versions.
+    if (dependency && typeof dependency.uuid === 'string' && dependency.uuid.trim()) {
+      dependency.version = [...releaseVersion.tuple];
+    }
+  }
+
+  files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
+  return manifest;
+}
+
+async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion) {
   const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory, { requirePersonalScripts: false })]);
+  applyReleaseVersionToManifest(bpFiles, releaseVersion);
+  applyReleaseVersionToManifest(rpFiles, releaseVersion);
   const manifest = injectLicense(bpFiles, token, platform, expectedOwner);
   const protectionResult = await binaryBuild(
     bpFiles,
@@ -213,12 +277,13 @@ async function upload(pathname, bytes) {
 try {
   const job = await api('internal_admin_suite_personal_build_get');
   const token = String(job.licenseToken || '');
+  const releaseVersion = parseReleaseVersion(job.releaseVersion);
   const bpDirectory = await locatePack(process.env.ADMIN_SUITE_BP_PATH || '', 'AdminSuiteBP Pro');
   const rpDirectory = await locatePack(process.env.ADMIN_SUITE_RP_PATH || '', 'AdminSuiteRP Pro');
 
   const [bds, realms] = await Promise.all([
-    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'BDS'),
-    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'REALMS'),
+    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'BDS', releaseVersion),
+    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'REALMS', releaseVersion),
   ]);
 
   const bdsPath = `${BUILD_ID}/AdminSuite_BDS_Personal.zip`;
