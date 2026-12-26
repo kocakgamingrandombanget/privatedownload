@@ -22,6 +22,7 @@ const OFFICIAL_BEDROCK_RELEASES = {
   '1.26.70': 'https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog',
 };
 
+// Resolve module versions from Microsoft/Minecraft release notes at build time; never fall back to beta or guessed versions.
 async function resolveStableScriptApis(targetVersion) {
   const documentationUrl = OFFICIAL_BEDROCK_RELEASES[targetVersion];
   if (!documentationUrl) throw new Error(`Minecraft Bedrock ${targetVersion} belum memiliki catatan rilis resmi untuk verifikasi Script API.`);
