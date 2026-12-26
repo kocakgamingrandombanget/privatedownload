@@ -1,0 +1,25 @@
+name: Validate Admin Suite compatibility builder
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "build/admin-suite/build-admin-suite-personal.mjs"
+      - ".github/workflows/validate-admin-suite-compatibility.yml"
+  pull_request:
+    paths:
+      - "build/admin-suite/build-admin-suite-personal.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate builder JavaScript syntax
+        run: node --check build/admin-suite/build-admin-suite-personal.mjs
