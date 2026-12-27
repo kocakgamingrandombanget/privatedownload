@@ -1492,6 +1492,12 @@ select,
     .content-tab { min-width:0; padding:8px 9px; font-size:.76rem; }
 }
 
+.content-tabbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px;margin:0 0 16px;border:1px solid rgba(148,163,184,.16);border-radius:13px;background:rgba(15,23,42,.48)}
+.content-tab{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:8px 13px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--text-secondary);font:inherit;font-size:.82rem;font-weight:650;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.content-tab:hover{background:rgba(148,163,184,.08);color:#fff}
+.content-tab.active{color:#fff;background:rgba(139,92,246,.16);border-color:rgba(167,139,250,.32);box-shadow:inset 0 -2px 0 rgba(167,139,250,.7)}
+.content-tab-panel[hidden]{display:none!important}.content-tab-panel{min-width:0;animation:fadeIn .2s ease}
+@media(max-width:600px){.content-tabbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.content-tab{min-width:0;padding:8px 9px;font-size:.76rem}}
 </style>
 <script src="docs-data/admin-suite.js"></script>
     <link href="mobile-responsive.css?v=20261221-mobile-1" rel="stylesheet" />
@@ -1934,11 +1940,11 @@ select,
 </p>
 </div>
 </div>
-<div class="tab-content" id="tab-user-addons">
+<div class="tab-content" id="tab-user-addons"><div class="content-tabbar" role="tablist" aria-label="Member addon sections"><button type="button" class="content-tab active" role="tab" aria-selected="true" aria-controls="member-addons-product" onclick="switchContentPanel('member-addons','product',this)"><i class="fa-solid fa-cube"></i><span class="lang-en">My Add-ons</span><span class="lang-id">Addon Saya</span></button><button type="button" class="content-tab" role="tab" aria-selected="false" aria-controls="member-addons-history" onclick="switchContentPanel('member-addons','history',this)"><i class="fa-solid fa-clock-rotate-left"></i><span class="lang-en">Release History</span><span class="lang-id">Riwayat Rilis</span></button></div>
 <h2 class="section-title font-outfit">
 <span class="lang-en">My Add-ons</span><span class="lang-id">Add-on Saya</span>
 </h2>
-<div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));">
+<div class="content-tab-panel active" id="member-addons-product" role="tabpanel"><div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));">
 <div class="addon-card">
 <div class="addon-banner"><i class="fa-solid fa-server"></i></div>
 <div class="addon-info">
@@ -1967,11 +1973,11 @@ select,
 </div>
 </div>
 </div>
-</div>
+</div></div>
 <h3 class="font-outfit" style="margin-top: 2.5rem; margin-bottom: 1.25rem; font-size: 1.15rem; color: #fff; letter-spacing: -0.01em;">
 <span class="lang-en">Version History</span><span class="lang-id">Riwayat Rilis Update</span>
 </h3>
-<div class="list-box">
+<div class="content-tab-panel" id="member-addons-history" role="tabpanel" hidden><div class="list-box">
 <div style="overflow-x: auto;">
 <table class="history-table" id="user-history-table">
 <thead>
@@ -1986,7 +1992,7 @@ select,
 <tbody></tbody>
 </table>
 </div>
-</div>
+</div></div>
 </div>
 <div class="tab-content" id="tab-user-licenses">
 <h2 class="section-title font-outfit">
@@ -2058,7 +2064,7 @@ select,
 </div>
 </div>
 </div>
-<div class="tab-content" id="tab-user-server">
+<div class="tab-content" id="tab-user-server"><div class="content-tabbar" role="tablist" aria-label="Member server sections"><button type="button" class="content-tab active" role="tab" aria-selected="true" aria-controls="member-servers-register" onclick="switchContentPanel('member-servers','register',this)"><i class="fa-solid fa-plus"></i><span class="lang-en">Register Server</span><span class="lang-id">Daftarkan Server</span></button><button type="button" class="content-tab" role="tab" aria-selected="false" aria-controls="member-servers-manage" onclick="switchContentPanel('member-servers','manage',this)"><i class="fa-solid fa-server"></i><span class="lang-en">My Servers</span><span class="lang-id">Server Saya</span></button></div>
 <h2 class="section-title font-outfit">
 <span class="lang-en">Promote Server</span><span class="lang-id">Promosikan Server</span>
 </h2>
@@ -2067,7 +2073,7 @@ select,
                             Community Server Directory!</span>
 <span class="lang-id">Daftarkan server Minecraft Bedrock Anda ke direktori komunitas publik!</span>
 </p>
-<div class="profile-field" style="max-width: 48rem; margin-bottom: 2rem;">
+<div class="content-tab-panel active" id="member-servers-register" role="tabpanel"><div class="profile-field" style="max-width: 48rem; margin-bottom: 2rem;">
 <form id="add-server-form">
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
 <div class="form-group">
@@ -2120,14 +2126,14 @@ select,
                                     Server</span>
 </button>
 </form>
-</div>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:1rem;">
+</div></div>
+<div class="content-tab-panel" id="member-servers-manage" role="tabpanel" hidden><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:1rem;">
 <h3 class="font-outfit" style="color: #fff; margin:0; font-size: 1.2rem;"><span class="lang-en">My Servers</span><span class="lang-id">Server Saya</span></h3>
 <a class="btn btn-ghost btn-sm" href="servers.html" target="_blank" rel="noopener"><i class="fa-solid fa-earth-americas"></i><span class="lang-en">View public directory</span><span class="lang-id">Lihat direktori publik</span></a>
 </div>
 <div class="list-box" id="user-server-list">
 <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;"><i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading your server data...</span><span class="lang-id">Memuat data server Anda...</span></div>
-</div>
+</div></div>
 </div>
 <div class="tab-content" id="tab-user-profile">
 <h2 class="section-title font-outfit">
@@ -2518,8 +2524,8 @@ select,
 </div>
 </div></div>
 </div>
-<div class="tab-content" id="tab-admin-addonreleases">
-<div class="panel-card" style="margin-bottom:18px;">
+<div class="tab-content" id="tab-admin-addonreleases"><div class="content-tabbar" role="tablist" aria-label="Addon release sections"><button type="button" class="content-tab active" role="tab" aria-selected="true" aria-controls="admin-addon-release-publish" onclick="switchContentPanel('admin-addon-release','publish',this)"><i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Release</span><span class="lang-id">Terbitkan Rilis</span></button><button type="button" class="content-tab" role="tab" aria-selected="false" aria-controls="admin-addon-release-history" onclick="switchContentPanel('admin-addon-release','history',this)"><i class="fa-solid fa-clock-rotate-left"></i><span class="lang-en">Release History</span><span class="lang-id">Riwayat Rilis</span></button></div>
+<div class="content-tab-panel active" id="admin-addon-release-publish" role="tabpanel"><div class="panel-card" style="margin-bottom:18px;">
 <h2 style="margin:0 0 6px;"><i class="fa-solid fa-code-branch" style="color:#a5b4fc;margin-right:7px;"></i><span class="lang-en">Publish Addon Release</span><span class="lang-id">Terbitkan Rilis Addon</span></h2>
 <p class="studio-section-intro"><span class="lang-en">This form is for regular Library addons only. Admin Suite keeps its dedicated release form and its existing product record.</span><span class="lang-id">Form ini khusus untuk addon biasa di Library. Admin Suite tetap memakai form rilis khusus dan data produk lamanya.</span></p>
 <form class="studio-form-grid" id="admin-addon-release-form">
@@ -2547,11 +2553,11 @@ select,
 <div class="studio-field full" style="display:flex;gap:10px;flex-wrap:wrap;"><button class="studio-btn primary" id="btn-publish-addon-release" type="submit"><i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Addon Release</span><span class="lang-id">Terbitkan Rilis Addon</span></button><button class="studio-btn" type="reset"><span class="lang-en">Reset Form</span><span class="lang-id">Reset Form</span></button></div>
 <div class="studio-field full"><div class="msg-box" id="addon-release-msg"></div></div>
 </form>
-</div>
-<div class="panel-card">
+</div></div>
+<div class="content-tab-panel" id="admin-addon-release-history" role="tabpanel" hidden><div class="panel-card">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><h3 style="margin:0;"><span class="lang-en">Addon Release History</span><span class="lang-id">Riwayat Rilis Addon</span></h3><button class="studio-btn" onclick="loadAdminAddonReleases()" type="button"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button></div>
 <div id="adminAddonReleaseList"><div class="studio-section-intro"><span class="lang-en">Loading releases...</span><span class="lang-id">Memuat riwayat rilis...</span></div></div>
-</div>
+</div></div>
 </div>
 <div class="tab-content" id="tab-admin-orders">
 <div class="panel-card">
@@ -2835,18 +2841,18 @@ select,
 </div>
 </div>
 </div>
-<div class="tab-content" id="tab-admin-servers">
+<div class="tab-content" id="tab-admin-servers"><div class="content-tabbar" role="tablist" aria-label="Admin server sections"><button type="button" class="content-tab active" role="tab" aria-selected="true" aria-controls="admin-servers-overview" onclick="switchContentPanel('admin-servers','overview',this)"><i class="fa-solid fa-chart-simple"></i><span class="lang-en">Status Overview</span><span class="lang-id">Ringkasan Status</span></button><button type="button" class="content-tab" role="tab" aria-selected="false" aria-controls="admin-servers-directory" onclick="switchContentPanel('admin-servers','directory',this)"><i class="fa-solid fa-server"></i><span class="lang-en">Server Directory</span><span class="lang-id">Daftar Server</span></button></div>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
 <h2 class="section-title font-outfit" style="margin:0;"><span class="lang-en">Manage Community Servers</span><span class="lang-id">Moderasi Server Komunitas</span></h2>
 <a class="studio-btn" href="servers.html" target="_blank" rel="noopener" style="text-decoration:none;"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="lang-en">Open public directory</span><span class="lang-id">Buka direktori publik</span></a>
 </div>
-<div class="account-tier-stats" id="admin-server-status-stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:14px 0;">
+<div class="content-tab-panel active" id="admin-servers-overview" role="tabpanel"><div class="account-tier-stats" id="admin-server-status-stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:14px 0;">
   <div class="account-tier-stat"><span><span class="lang-en">Total servers</span><span class="lang-id">Total server</span></span><strong id="admin-server-total">0</strong></div>
   <div class="account-tier-stat"><span><span class="lang-en">Online</span><span class="lang-id">Aktif</span></span><strong id="admin-server-online" style="color:#34d399;">0</strong></div>
   <div class="account-tier-stat"><span><span class="lang-en">Offline</span><span class="lang-id">Tidak aktif</span></span><strong id="admin-server-offline" style="color:#fda4af;">0</strong></div>
   <div class="account-tier-stat"><span><span class="lang-en">Needs checking</span><span class="lang-id">Belum terverifikasi</span></span><strong id="admin-server-pending" style="color:#fcd34d;">0</strong></div>
-</div>
-<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+</div></div>
+<div class="content-tab-panel" id="admin-servers-directory" role="tabpanel" hidden><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
   <select class="hera-select" id="admin-server-filter" style="max-width:220px;" aria-label="Filter server status" onchange="filterAdminServers()">
     <option value="ALL" data-en="All statuses" data-id="Semua status">All statuses</option>
     <option value="ONLINE" data-en="Online only" data-id="Hanya aktif">Online only</option>
@@ -2857,7 +2863,7 @@ select,
 </div>
 <div class="list-box" id="admin-server-list">
 <div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;"><i class="fa-solid fa-circle-notch fa-spin"></i> <span class="lang-en">Loading server data...</span><span class="lang-id">Memuat data server...</span></div>
-</div>
+</div></div>
 </div>
 <div class="tab-content" id="tab-admin-generator">
 <h2 class="section-title font-outfit">
