@@ -1,0 +1,104 @@
+/* Shared responsive popup behavior for every Heraclaus page. */
+@media (max-width: 700px) {
+  .modal-overlay,
+  .modal,
+  [role="dialog"],
+  [class*="modal-overlay"],
+  [class*="popup-overlay"] {
+    box-sizing: border-box;
+  }
+
+  .modal-overlay,
+  [class*="modal-overlay"],
+  [class*="popup-overlay"] {
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    overflow: hidden;
+  }
+
+  .modal-card,
+  .modal-content,
+  [class*="modal-content"],
+  [class*="popup-card"],
+  [role="dialog"] > * {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: min(88dvh, 760px) !important;
+    margin: 0 !important;
+    border-radius: 18px 18px 10px 10px !important;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .modal-header,
+  .modal-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: inherit;
+  }
+
+  .modal-body,
+  .modal-scroll {
+    min-height: 0;
+    max-height: calc(88dvh - 84px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-actionbar {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    background: inherit;
+  }
+
+  .mobile-menu,
+  .drawer {
+    max-width: min(88vw, 360px);
+    width: min(88vw, 360px);
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+  }
+
+  .toast,
+  #toast-container {
+    max-width: calc(100vw - 24px);
+  }
+
+  #toast-container {
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .toast {
+    width: 100%;
+    font-size: .78rem;
+  }
+
+  input, select, textarea, button {
+    scroll-margin-bottom: 24px;
+  }
+}
+
+@media (max-width: 380px) {
+  .modal-card,
+  .modal-content,
+  [class*="modal-content"],
+  [class*="popup-card"] {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
