@@ -1792,6 +1792,68 @@ serve(async (req: Request) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
 
+      if (action === "download_admin_suite_personal_build") {
+        const buildId = String(url.searchParams.get("buildId") ?? "");
+        const platform = String(url.searchParams.get("platform") ?? "").toUpperCase();
+        const expires = Number(url.searchParams.get("expires"));
+        const suppliedSignature = String(url.searchParams.get("sig") ?? "");
+        if (!/^[0-9a-f-]{36}$/i.test(buildId) || !["BDS", "REALMS"].includes(platform) ||
+            !Number.isSafeInteger(expires) || expires <= Math.floor(Date.now() / 1000) ||
+            expires > Math.floor(Date.now() / 1000) + 960 || !/^[A-Za-z0-9_-]{40,60}$/.test(suppliedSignature)) {
+          return new Response("Invalid or expired download link.", { status: 403 });
+        }
+        const expectedSignature = await signAdminSuiteDownload(buildId, platform as "BDS" | "REALMS", expires);
+        if (!constantTimeSecretEqual(suppliedSignature, expectedSignature)) {
+          return new Response("Invalid download signature.", { status: 403 });
+        }
+        if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_ARTIFACTS_REPOSITORY) {
+          return new Response("Private artifact storage is not configured.", { status: 503 });
+        }
+        const { data: job, error: jobError } = await supabase.from("admin_suite_personal_builds")
+          .select("id, member_id, gamertag, status, github_bds_asset_id, github_realms_asset_id")
+          .eq("id", buildId).maybeSingle();
+        if (jobError) throw new Error(jobError.message);
+        if (!job || job.status !== "READY") return new Response("Build artifact not found.", { status: 404 });
+        const { data: member, error: memberError } = await supabase.from("members")
+          .select("id, gamertag, account_tier, status").eq("id", job.member_id).maybeSingle();
+        if (memberError) throw new Error(memberError.message);
+        if (!member || member.status !== "APPROVED" ||
+            String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
+            String(member.gamertag || "").trim().toLowerCase() !== String(job.gamertag || "").trim().toLowerCase()) {
+          return new Response("Member access is no longer active.", { status: 403 });
+        }
+        const assetId = Number(platform === "BDS" ? job.github_bds_asset_id : job.github_realms_asset_id);
+        if (!Number.isSafeInteger(assetId) || assetId <= 0) return new Response("Build asset is missing.", { status: 404 });
+        const assetResponse = await fetch(`https://api.github.com/repos/${ADMIN_SUITE_ARTIFACTS_REPOSITORY}/releases/assets/${assetId}`, {
+          headers: {
+            "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
+            "Accept": "application/octet-stream",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "Heradigital-AdminSuite-PrivateDownload",
+          },
+          signal: AbortSignal.timeout(20000),
+        });
+        if (assetResponse.status === 302) {
+          const location = assetResponse.headers.get("location");
+          if (!location) return new Response("GitHub did not provide a download location.", { status: 502 });
+          return new Response(null, { status: 302, headers: {
+            "Location": location,
+            "Cache-Control": "private, no-store",
+            "Referrer-Policy": "no-referrer",
+          } });
+        }
+        if (!assetResponse.ok) {
+          console.error("GitHub private asset download failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
+          return new Response("Private build download failed.", { status: 502 });
+        }
+        return new Response(assetResponse.body, { status: 200, headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="Heraclaus_AdminSuite_${platform}_Personal.zip"`,
+          "Cache-Control": "private, no-store",
+          "Content-Length": assetResponse.headers.get("content-length") ?? "",
+        } });
+      }
+
       if (action === "get_checkout_config") {
         return jsonResponse({
           status: "success",
