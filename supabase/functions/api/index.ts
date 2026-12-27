@@ -420,6 +420,34 @@ async function archiveLegacyKey(gamertag: string, oldKey: string): Promise<void>
   });
 }
 
+async function signAdminSuiteDownload(buildId: string, platform: "BDS" | "REALMS", expires: number): Promise<string> {
+  if (!ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Download signing is not configured.");
+  const message = `${buildId}|${platform}|${expires}`;
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(ADMIN_SUITE_BUILD_CALLBACK_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return bytesToBase64Url(signature);
+}
+
+async function createAdminSuiteDownloadLinks(baseUrl: string, buildId: string, hasBds: boolean, hasRealms: boolean): Promise<Record<string, string>> {
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  const links: Record<string, string> = {};
+  for (const [platform, enabled] of [["BDS", hasBds], ["REALMS", hasRealms]] as const) {
+    if (!enabled) continue;
+    const sig = await signAdminSuiteDownload(buildId, platform, expires);
+    const link = new URL(baseUrl);
+    link.searchParams.set("action", "download_admin_suite_personal_build");
+    link.searchParams.set("buildId", buildId);
+    link.searchParams.set("platform", platform);
+    link.searchParams.set("expires", String(expires));
+    link.searchParams.set("sig", sig);
+    links[platform.toLowerCase()] = link.toString();
+  }
+  return links;
+}
+
 function constantTimeSecretEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
   let result = 0;
