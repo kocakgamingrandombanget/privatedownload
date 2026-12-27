@@ -187,7 +187,6 @@ function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
 
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
-const DISCORD_WEBHOOK_CHAT = Deno.env.get("DISCORD_WEBHOOK_CHAT") ?? "";
 const DISCORD_TESTIMONY_WEBHOOK = Deno.env.get("DISCORD_TESTIMONY_WEBHOOK") ?? "";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
@@ -726,22 +725,6 @@ async function getPortfolio() {
     descEn: p.desc_en ?? "",
     descId: p.desc_id ?? "",
     tags: Array.isArray(p.tags) ? p.tags : [],
-  }));
-}
-
-async function getGlobalChat() {
-  const { data } = await supabase
-    .from("global_chat")
-    .select("*")
-    .order("created_at", { ascending: true })
-    .limit(200);
-  return (data ?? []).map((c) => ({
-    id: c.id,
-    senderEmail: c.sender_email,
-    senderGamertag: c.sender_gamertag,
-    role: c.role,
-    text: c.message_text,
-    time: c.created_at,
   }));
 }
 
@@ -2775,62 +2758,6 @@ serve(async (req: Request) => {
       const { error: deleteReleaseError } = await supabase.from("releases").delete().eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
       if (deleteReleaseError) throw new Error(deleteReleaseError.message);
       return jsonResponse({ status: "success", history: await getAddonHistory("heraclaus-suite") }, origin);
-    }
-
-    // ---- Global Chat ----
-    if (action === "get_global_chat") {
-      return jsonResponse({ status: "success", chat: await getGlobalChat() }, origin);
-    }
-
-    if (action === "send_global_chat") {
-      let authorized = false;
-      let senderName = "Unknown";
-      let senderEmail = "admin";
-      if (data.role === "admin" && (await isValidAdminLogin(data))) {
-        authorized = true;
-        senderName = "Heraclaus Admin";
-      } else if (data.role === "user") {
-        const m = await getValidMemberLogin(data);
-        if (m) {
-          authorized = true;
-          senderName = String(m.gamertag);
-          senderEmail = String(m.email);
-        }
-      }
-      if (!authorized) return jsonResponse({ status: "error", message: "Unauthorized" }, origin);
-      const text = String(data.msg ?? "").trim();
-      if (!text) return jsonResponse({ status: "error", message: "Empty message" }, origin);
-      await supabase.from("global_chat").insert({
-        id: `${Date.now()}${Math.floor(Math.random() * 1000)}`,
-        sender_email: senderEmail,
-        sender_gamertag: senderName,
-        role: data.role === "admin" ? "admin" : "user",
-        message_text: text,
-      });
-      await postDiscord(DISCORD_WEBHOOK_CHAT, {
-        username: data.role === "admin" ? `${senderName} [ADMIN]` : senderName,
-        content: text,
-      });
-      return jsonResponse({ status: "success", chat: await getGlobalChat() }, origin);
-    }
-
-    if (action === "delete_global_chat") {
-      const { data: msg } = await supabase
-        .from("global_chat")
-        .select("*")
-        .eq("id", String(data.messageId))
-        .maybeSingle();
-      if (!msg) return jsonResponse({ status: "error", message: "Message not found" }, origin);
-      let authorized = false;
-      if (data.role === "admin" && (await isValidAdminLogin(data))) {
-        authorized = true;
-      } else if (data.role === "user") {
-        const m = await getValidMemberLogin(data);
-        if (m && msg.role !== "admin" && msg.sender_email === m.email) authorized = true;
-      }
-      if (!authorized) return jsonResponse({ status: "error", message: "Unauthorized" }, origin);
-      await supabase.from("global_chat").delete().eq("id", msg.id);
-      return jsonResponse({ status: "success", chat: await getGlobalChat() }, origin);
     }
 
     // ---- Member Servers ----
