@@ -113,7 +113,7 @@ select,
 <button class="btn btn-outline" onclick="logout()" style="min-height: 2rem; padding: 0 1rem;"><i class="fa-solid fa-right-from-bracket"></i> <span class="lang-en">Lock Console</span><span class="lang-id">Kunci Konsol</span></button>
 </div>
 <div class="card">
-<h2 class="font-outfit" id="form-title" style="margin-bottom: 1.5rem; color: #fff;"><span class="lang-en">Add New Document</span><span class="lang-id">Tambah Dokumen Baru</span></h2>
+<h2 class="font-outfit" id="form-title" style="margin-bottom: 1.5rem; color: #fff;"><span class="lang-en">New Document</span><span class="lang-id">Dokumen Baru</span></h2>
 <input id="doc-id" type="hidden"/>
 <div class="cat-group">
 <div class="form-group" style="margin-bottom: 1rem;">
@@ -139,7 +139,7 @@ select,
 </div>
 <div style="display: flex; gap: 1rem; margin-top: 1rem;">
 <button class="btn btn-master" onclick="saveDoc()"><i class="fa-solid fa-floppy-disk"></i> <span class="lang-en">Save Document</span><span class="lang-id">Simpan Dokumen</span></button>
-<button class="btn btn-outline" onclick="resetForm()"><span class="lang-en">Cancel / Reset</span><span class="lang-id">Batal / Atur Ulang</span></button>
+<button class="btn btn-outline" onclick="resetForm()"><span class="lang-en">Cancel</span><span class="lang-id">Batal</span></button>
 </div>
 </div>
 <div class="card">
@@ -465,7 +465,7 @@ select,
         }
 
         function resetForm() {
-            document.getElementById('form-title').innerHTML = `<span class="lang-en">Add New Document</span><span class="lang-id">Tambah Dokumen Baru</span>`;
+            document.getElementById('form-title').innerHTML = `<span class="lang-en">New Document</span><span class="lang-id">Dokumen Baru</span>`;
             document.getElementById('doc-id').value = "";
             document.getElementById('existing-cat').value = "";
             document.getElementById('cat-en').value = ""; document.getElementById('cat-id').value = "";
