@@ -945,15 +945,23 @@ async function sendApprovalEmail(emailTarget: string, gamertag: string, loginPas
 }
 
 async function postDiscord(webhookUrl: string, payload: unknown) {
-  if (!webhookUrl) return;
+  if (!webhookUrl) return { ok: false, configured: false, status: 0, error: "Webhook URL belum dikonfigurasi." };
   try {
-    await fetch(webhookUrl, {
+    const response = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    const responseText = await response.text();
+    if (!response.ok) {
+      console.error("Discord webhook rejected request:", response.status, responseText.slice(0, 1000));
+      return { ok: false, configured: true, status: response.status, error: responseText.slice(0, 500) || response.statusText };
+    }
+    return { ok: true, configured: true, status: response.status, error: "" };
   } catch (err) {
-    console.error("Discord webhook failed:", err);
+    const message = String((err as Error)?.message ?? err).slice(0, 500);
+    console.error("Discord webhook request failed:", message);
+    return { ok: false, configured: true, status: 0, error: message };
   }
 }
 
@@ -974,9 +982,22 @@ async function postReleaseAnnouncement(input: {
     { name: "🚧 Maintenance / Beta", value: formatDiscordNotes(input.maintenance ?? "") },
   ].filter((field) => field.value).map((field) => ({ ...field, value: field.value.slice(0, 1024) }));
   const productUrl = releaseProductUrl(input.addonId);
-  await postDiscord(DISCORD_WEBHOOK_RELEASE, {
+  const postTitle = `🚀 ${input.productName} ${input.version}`.slice(0, 100);
+  if (!DISCORD_WEBHOOK_RELEASE) {
+    return { ok: false, configured: false, status: 0, error: "Secret DISCORD_WEBHOOK_RELEASE belum dikonfigurasi." };
+  }
+  let forumWebhookUrl: string;
+  try {
+    const endpoint = new URL(DISCORD_WEBHOOK_RELEASE);
+    endpoint.searchParams.set("thread_name", postTitle);
+    endpoint.searchParams.set("wait", "true");
+    forumWebhookUrl = endpoint.toString();
+  } catch {
+    return { ok: false, configured: true, status: 0, error: "URL webhook Discord tidak valid." };
+  }
+  return await postDiscord(forumWebhookUrl, {
     embeds: [{
-      title: `🚀 ${input.productName} ${input.version}`.slice(0, 256),
+      title: postTitle,
       url: productUrl,
       description: [
         `**Tanggal rilis:** ${input.releaseDate || "-"}`,
@@ -2577,14 +2598,14 @@ serve(async (req: Request) => {
         special: String(data.special ?? ""),
       };
       await setSetting("free_version", freeData);
-      await postReleaseAnnouncement({
+      const releaseAnnouncement = await postReleaseAnnouncement({
         productName: "Admin Suite Free",
         addonId: "heraclaus-suite",
         version: freeData.version,
         releaseDate: new Date().toISOString().slice(0, 10),
         special: freeData.special,
       });
-      return jsonResponse({ status: "success", freeVersion: freeData }, origin);
+      return jsonResponse({ status: "success", freeVersion: freeData, releaseAnnouncement }, origin);
     }
 
     // ---- Global Announcement ----
@@ -2712,7 +2733,7 @@ serve(async (req: Request) => {
         if (imageUpdateError) throw new Error(imageUpdateError.message);
       }
 
-      await postReleaseAnnouncement({
+      const releaseAnnouncement = await postReleaseAnnouncement({
         productName: "Admin Suite Pro",
         addonId: "heraclaus-suite",
         version: versionName,
@@ -2739,6 +2760,7 @@ serve(async (req: Request) => {
         message: "Release published successfully!",
         compatibilityScan,
         compatibilityScanError,
+        releaseAnnouncement,
         history: await getAddonHistory("heraclaus-suite"),
       }, origin);
     }
@@ -4332,7 +4354,7 @@ serve(async (req: Request) => {
       if (thumbnailUrl) addonUpdate.image_url = thumbnailUrl;
       const { error: addonUpdateError } = await supabase.from("addons").update(addonUpdate).eq("id", addonId);
       if (addonUpdateError) throw new Error(addonUpdateError.message);
-      await postReleaseAnnouncement({
+      const releaseAnnouncement = await postReleaseAnnouncement({
         productName: String(addon.title ?? addonId),
         addonId,
         version: versionName,
@@ -4344,7 +4366,7 @@ serve(async (req: Request) => {
         removed: String(data.removed ?? ""),
         maintenance: String(data.maintenance ?? ""),
       });
-      return jsonResponse({ status: "success", history: await getAddonHistory(addonId) }, origin);
+      return jsonResponse({ status: "success", history: await getAddonHistory(addonId), releaseAnnouncement }, origin);
     }
 
     if (action === "admin_delete_addon_release") {
