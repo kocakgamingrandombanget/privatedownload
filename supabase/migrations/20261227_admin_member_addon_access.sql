@@ -7,9 +7,11 @@ ALTER TABLE public.member_library_access_events
 ALTER TABLE public.member_library_access_events
   DROP CONSTRAINT IF EXISTS member_library_access_events_action_check;
 
+-- Keep legacy SANDBOX_CLEARED audit rows readable, but reject new sandbox events.
+-- NOT VALID avoids rewriting/deleting historical audit data; new writes are still checked.
 ALTER TABLE public.member_library_access_events
   ADD CONSTRAINT member_library_access_events_action_check
-  CHECK (action IN ('GRANTED', 'REVOKED', 'RESTORED'));
+  CHECK (action IN ('GRANTED', 'REVOKED', 'RESTORED')) NOT VALID;
 
 CREATE OR REPLACE FUNCTION public.set_member_addon_entitlement(
   p_member_id bigint,
