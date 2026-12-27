@@ -18,6 +18,10 @@ create table if not exists public.admin_suite_release_compatibility (
 create index if not exists idx_admin_suite_release_compatibility_status
   on public.admin_suite_release_compatibility (release_id, status);
 
+alter table public.admin_suite_release_compatibility enable row level security;
+revoke all on public.admin_suite_release_compatibility from anon, authenticated;
+grant all on public.admin_suite_release_compatibility to service_role;
+
 -- The prior migration created standalone unique indexes (not table constraints).
 drop index if exists public.idx_admin_suite_personal_builds_member_release;
 drop index if exists public.idx_admin_suite_personal_builds_member_version;
