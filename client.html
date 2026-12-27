@@ -4679,7 +4679,7 @@ select,
             const ownedIds = new Set((libRes.ownedAddonIds || []).map(String));
             const tier = libRes.accountTier || "FREE";
             if (tierBadge) {
-                tierBadge.textContent = tier === "SUITE" ? (HeraLanguage.get() === "en" ? "LICENSED" : "LISENSI") : (HeraLanguage.get() === "en" ? "FREE" : "GRATIS");
+                tierBadge.textContent = tier === "SUITE" ? (document.body.classList.contains("lang-en") ? "LICENSED" : "LISENSI") : (document.body.classList.contains("lang-en") ? "FREE" : "GRATIS");
                 tierBadge.className = "studio-badge " + (tier === "SUITE" ? "owned" : "free");
             }
             if (tierDesc) {
