@@ -1981,7 +1981,7 @@ serve(async (req: Request) => {
       if (action === "internal_admin_suite_personal_build_get") {
         const { data: job, error } = await supabase
           .from("admin_suite_personal_builds")
-          .select("id, member_id, gamertag, license_token, status, expires_at, source_ref, release_version, target_minecraft_version")
+          .select("id, member_id, gamertag, license_token, status, expires_at, source_ref, release_version, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url")
           .eq("id", buildId)
           .maybeSingle();
         if (error) throw new Error(error.message);
@@ -2011,7 +2011,7 @@ serve(async (req: Request) => {
           .maybeSingle();
         if (claimError) throw new Error(claimError.message);
         if (!claimed) throw new Error("Build request was already claimed by another runner.");
-        return jsonResponse({ status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token, sourceRef: job.source_ref ?? "main", releaseVersion: job.release_version ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "" }, origin);
+        return jsonResponse({ status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token, sourceRef: job.source_ref ?? "main", releaseVersion: job.release_version ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "", scriptServerVersion: job.script_server_version ?? "", scriptServerUiVersion: job.script_server_ui_version ?? "", compatibilitySourceUrl: job.compatibility_source_url ?? "", compatibilityVerifiedAt: job.compatibility_verified_at ?? null }, origin);
       }
 
       if (action === "internal_admin_suite_personal_build_finish") {
@@ -3362,7 +3362,12 @@ serve(async (req: Request) => {
       const buildId = existing?.id ? String(existing.id) : crypto.randomUUID();
       const jobPayload = {
         member_id: member.id, gamertag, release_id: releaseId, release_version: versionName, source_ref: sourceRef, target_minecraft_version: targetMinecraftVersion,
-        license_token: licenseToken, status: "QUEUED", error_message: null, requested_at: new Date().toISOString(),
+        license_token: licenseToken, status: "QUEUED", error_message: null,
+        script_server_version: compatibility.script_server_version,
+        script_server_ui_version: compatibility.script_server_ui_version,
+        compatibility_verified_at: compatibility.scanned_at,
+        compatibility_source_url: compatibility.source_url,
+        requested_at: new Date().toISOString(),
         started_at: null, completed_at: null, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         bds_storage_path: null, realms_storage_path: null, bds_sha256: null, realms_sha256: null, source_commit: null,
       };
