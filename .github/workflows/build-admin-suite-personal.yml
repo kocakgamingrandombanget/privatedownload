@@ -68,8 +68,8 @@ jobs:
           ADMIN_SUITE_RP_PATH: ${{ vars.ADMIN_SUITE_RP_PATH }}
           HERADIGITAL_API_URL: ${{ secrets.HERADIGITAL_API_URL }}
           ADMIN_SUITE_BUILD_CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ADMIN_SUITE_ARTIFACTS_TOKEN: ${{ secrets.ADMIN_SUITE_ARTIFACTS_TOKEN }}
+          ADMIN_SUITE_ARTIFACTS_REPOSITORY: ${{ vars.ADMIN_SUITE_ARTIFACTS_REPOSITORY }}
           ADMIN_SUITE_SOURCE_COMMIT: ${{ steps.source-meta.outputs.source_commit }}
         run: node build-admin-suite-personal.mjs
 
