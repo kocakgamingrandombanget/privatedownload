@@ -2876,6 +2876,7 @@ select,
 <tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-customer">Customer</td><td id="ex-ord-gamertag" style="text-align: right; font-weight: 600; color: #fff;"></td></tr>
 <tr><td style="padding: 7px 0; color: #a1a1aa;">Email</td><td id="ex-ord-email" style="text-align: right; font-weight: 500; color: #fff;"></td></tr>
 <tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-date">Date</td><td id="ex-ord-date" style="text-align: right; font-weight: 500; color: #fff;"></td></tr>
+<tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-updated">Last Updated</td><td id="ex-ord-updated" style="text-align: right; font-weight: 500; color: #fff;"></td></tr>
 <tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-method">Payment Method</td><td id="ex-ord-method" style="text-align: right; font-weight: 600; color: #a5b4fc;"></td></tr>
 <tr><td style="padding: 7px 0; color: #a1a1aa;" id="ex-ord-lbl-status">Status</td><td id="ex-ord-status" style="text-align: right; font-weight: 700;"></td></tr>
 </table>
@@ -6039,6 +6040,7 @@ select,
         document.getElementById("ex-ord-lbl-id").textContent = isEn ? "Order ID" : "ID Pesanan";
         document.getElementById("ex-ord-lbl-customer").textContent = isEn ? "Customer" : "Pelanggan";
         document.getElementById("ex-ord-lbl-date").textContent = isEn ? "Date & Time (WIB)" : "Tanggal & Waktu (WIB)";
+        document.getElementById("ex-ord-lbl-updated").textContent = isEn ? "Last Updated (WIB)" : "Terakhir Diperbarui (WIB)";
         document.getElementById("ex-ord-lbl-method").textContent = isEn ? "Payment Method" : "Metode Pembayaran";
         document.getElementById("ex-ord-lbl-status").textContent = "Status";
         document.getElementById("ex-ord-lbl-items").textContent = isEn ? "Purchased Addons" : "Addon yang Dibeli";
@@ -6051,6 +6053,7 @@ select,
         document.getElementById("ex-ord-gamertag").textContent = buyerName;
         document.getElementById("ex-ord-email").textContent = maskedEmail;
         document.getElementById("ex-ord-date").textContent = formatOrderDateTime(o.created_at, isEn);
+        document.getElementById("ex-ord-updated").textContent = formatOrderDateTime(o.updated_at || o.created_at, isEn);
         document.getElementById("ex-ord-method").textContent = String(o.payment_method || o.payment_provider || "Manual");
 
         const stEl = document.getElementById("ex-ord-status");
