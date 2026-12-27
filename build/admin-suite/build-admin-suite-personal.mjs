@@ -317,7 +317,7 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
 }
 
 async function uploadReleaseAssets(bytesByName) {
-  if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(GITHUB_REPOSITORY)) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(GITHUB_REPOSITORY)) {
     throw new Error('ADMIN_SUITE_ARTIFACTS_REPOSITORY must be owner/repository.');
   }
   const headers = {
@@ -347,7 +347,7 @@ async function uploadReleaseAssets(bytesByName) {
 
   const assets = {};
   for (const [name, bytes] of Object.entries(bytesByName)) {
-    const uploadUrl = String(release.upload_url).replace(/\\{\\?name,label\\}$/, '') + `?name=${encodeURIComponent(name)}`;
+    const uploadUrl = String(release.upload_url).replace(/\{\?name,label\}$/, '') + `?name=${encodeURIComponent(name)}`;
     const response = await fetch(uploadUrl, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/zip' },
