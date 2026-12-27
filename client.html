@@ -1258,6 +1258,12 @@
           #tab-admin-members .section-title{font-size:1.12rem;margin-bottom:.75rem}
         }
         .studio-lib-cover-empty { background:linear-gradient(135deg,#111827,#172554); }
+
+    .studio-lib-body { min-width:0; }
+    .studio-card-actions { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; width:100%; min-width:0; }
+    .studio-card-actions > * { flex:1 1 105px; min-width:0; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; justify-content:center; }
+    .studio-card-actions > button[title] { flex:0 0 40px; }
+    .studio-lib-card, .studio-lib-body { min-width:0; }
 </style>
 <script src="config.js"></script>
 <script src="store-utils.js"></script>
@@ -4725,7 +4731,7 @@ select,
                                     <span>· ${HeraStore.escapeHtml(a.version || "v1.0")}</span>
                                     <span>· MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</span>
                                 </div>
-                                <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
+                                <div class="studio-card-actions" style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
                                     <a href="changelog.html?addon=${encodeURIComponent(addonSlug)}" target="_blank" class="studio-btn" style="flex:1;justify-content:center;text-decoration:none;"><i class="fa-solid fa-list-ul"></i> ${t("Changelog", "Riwayat")}</a>
                                     <button type="button" class="studio-btn primary" style="flex:1;" onclick="openAddonDownloadModal('${HeraStore.escapeHtml(entry.addon_id)}')"><i class="fa-solid fa-download"></i> ${t("Download", "Unduh")}</button>
                                 </div>
@@ -5074,7 +5080,7 @@ select,
                             </div>
                             <h4 class="studio-lib-title">${HeraStore.escapeHtml(studioAddonText(a, "title"))}</h4>
                             <div class="studio-lib-meta">${HeraStore.escapeHtml(studioCategoryLabel(a.category))} · ${HeraStore.escapeHtml(a.version || "v1.0")} · MC ${HeraStore.escapeHtml(a.mc_version || "1.21+")}</div>
-                            <div style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
+                            <div class="studio-card-actions" style="display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;">
                                 <a class="studio-btn" style="flex:1;justify-content:center;text-decoration:none;" href="changelog.html?addon=${encodeURIComponent(a.slug || a.id)}" target="_blank"><i class="fa-solid fa-list-ul"></i> ${t("Changelog", "Riwayat")}</a>
                                 <button class="studio-btn" style="flex:1;" onclick="openAddonDownloadModal('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-download"></i> ${t("Download", "Unduh")}</button>
                                 <button class="studio-btn" style="flex:1;" onclick="editAdminAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-pen"></i> ${t("Edit", "Edit")}</button>
