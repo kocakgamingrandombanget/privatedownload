@@ -32,9 +32,13 @@ jobs:
         env:
           SOURCE_REPOSITORY: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
           SOURCE_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          ARTIFACT_REPOSITORY: ${{ vars.ADMIN_SUITE_ARTIFACTS_REPOSITORY }}
+          ARTIFACT_TOKEN: ${{ secrets.ADMIN_SUITE_ARTIFACTS_TOKEN }}
         run: |
           test -n "$SOURCE_REPOSITORY" || { echo "ADMIN_SUITE_SOURCE_REPOSITORY is not configured"; exit 1; }
           test -n "$SOURCE_TOKEN" || { echo "ADMIN_SUITE_SOURCE_TOKEN is not configured"; exit 1; }
+          test -n "$ARTIFACT_REPOSITORY" || { echo "ADMIN_SUITE_ARTIFACTS_REPOSITORY is not configured"; exit 1; }
+          test -n "$ARTIFACT_TOKEN" || { echo "ADMIN_SUITE_ARTIFACTS_TOKEN is not configured"; exit 1; }
 
       - name: Check out private Admin Suite source
         uses: actions/checkout@v4
