@@ -2807,7 +2807,7 @@ serve(async (req: Request) => {
         .from("members").select("id, gamertag, email").eq("id", memberId).maybeSingle();
       if (memberError || !member) throw new Error("Member account not found.");
       const [{ data: addons, error: addonError }, { data: entitlements, error: entitlementError }] = await Promise.all([
-        supabase.from("addons").select("id, title, title_en, title_id, addon_type, is_suite_legacy").order("title", { ascending: true }),
+        supabase.from("addons").select("id, title, title_en, title_id, addon_type, is_suite_legacy, is_active").or("is_active.eq.true,id.eq.heraclaus-suite").order("title", { ascending: true }),
         supabase.from("member_library")
           .select("addon_id, source, order_id, claimed_at, revoked_at, revoke_reason, addons(title, title_en, title_id, addon_type, is_suite_legacy)")
           .eq("member_id", memberId),
