@@ -4375,6 +4375,7 @@ select,
                     </td>
                     <td style="text-align:right;">
                         <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center; height: 100%;">
+                            <button onclick="adminOpenMemberAddonAccess(${m.row})" class="btn-icon" title="${t('Manage addon access', 'Kelola akses addon')}" style="width:2rem;height:2rem;color:#60a5fa;border-color:rgba(96,165,250,.3);"><i class="fa-solid fa-cubes-stacked" style="font-size:.8rem;"></i></button>
                             <button onclick="viewInvoice(${index})" class="btn-icon" title="View Invoice" style="width: 2rem; height: 2rem; color: var(--accent-primary); border-color: rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.05);"><i class="fa-solid fa-file-invoice-dollar" style="font-size: 0.8rem;"></i></button>
                             <button onclick="adminSetMemberTier(${m.row}, ${m.isLicensed ? 'false' : 'true'})" class="btn-icon" title="${m.isLicensed ? t('Revoke license and set Free Account', 'Cabut lisensi dan jadikan Free Account') : t('Grant Admin Suite license', 'Berikan lisensi Admin Suite')}" style="width:2rem;height:2rem;color:${m.isLicensed ? '#fbbf24' : '#34d399'};border-color:rgba(16,185,129,.28);"><i class="fa-solid ${m.isLicensed ? 'fa-unlock-keyhole' : 'fa-certificate'}" style="font-size:.8rem;"></i></button>
                             ${m.status === 'PENDING' ? `
@@ -4553,6 +4554,47 @@ select,
             renderAdminMembers(filtered, true);
         };
 
+
+        window.adminOpenMemberAddonAccess = async function (memberId) {
+            const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
+            if (!session || session.role !== 'admin') return;
+            const body = document.getElementById('admin-member-addon-access-body');
+            const modal = document.getElementById('admin-member-addon-access-modal');
+            if (!body || !modal) return;
+            modal.style.display = 'flex';
+            body.textContent = t('Loading addon access...', 'Memuat akses addon...');
+            try {
+                const result = await fetch(HERA_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'admin_get_member_addon_access', adminToken: session.adminToken, memberId }) }).then(r => r.json());
+                if (result.status !== 'success') throw new Error(result.message || 'Could not load addon access.');
+                document.getElementById('admin-member-addon-access-title').textContent = t('Addon access · ', 'Akses addon · ') + (result.member.gamertag || '');
+                const items = result.addons || [];
+                body.innerHTML = items.map(addon => {
+                    const title = document.body.classList.contains('lang-en') ? (addon.titleEn || addon.title || addon.addonId) : (addon.titleId || addon.title || addon.addonId);
+                    const mode = addon.hasAccess ? 'REVOKE' : addon.revokedAt ? 'RESTORE' : 'GRANT';
+                    const label = mode === 'REVOKE' ? t('Revoke', 'Cabut') : mode === 'RESTORE' ? t('Restore', 'Pulihkan') : t('Grant', 'Berikan');
+                    const state = addon.hasAccess ? t('ACTIVE', 'AKTIF') : addon.revokedAt ? t('REVOKED', 'DICABUT') : t('NO ACCESS', 'TIDAK ADA AKSES');
+                    const color = mode === 'REVOKE' ? 'danger' : 'success';
+                    const safeId = JSON.stringify(String(addon.addonId));
+                    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-light)"><div style="min-width:0;flex:1"><strong>' + escapeUserContent(title) + '</strong><div style="font-size:.72rem;color:var(--text-muted);margin-top:4px">' + escapeUserContent(addon.addonType || 'ADDON') + ' · ' + escapeUserContent(addon.source || '-') + ' · ' + state + '</div>' + (addon.revokeReason ? '<small style="color:#fda4af">' + escapeUserContent(addon.revokeReason) + '</small>' : '') + '</div><button class="studio-btn ' + color + '" style="padding:6px 10px;font-size:.72rem" onclick="adminChangeMemberAddonAccess(' + Number(memberId) + ',' + safeId + ',\'' + mode + '\')">' + label + '</button></div>';
+                }).join('') || '<p>' + t('No released addons found.', 'Belum ada addon yang dirilis.') + '</p>';
+            } catch (error) { body.textContent = error.message || String(error); }
+        };
+
+        window.adminChangeMemberAddonAccess = async function (memberId, addonId, mode) {
+            const reason = prompt(mode === 'GRANT' ? t('Reason for granting access:', 'Alasan memberikan akses:') : mode === 'RESTORE' ? t('Reason for restoring access:', 'Alasan memulihkan akses:') : t('Reason for revoking access:', 'Alasan mencabut akses:'));
+            if (reason === null) return;
+            if (reason.trim().length < 5) return alert(t('Reason must contain at least 5 characters.', 'Alasan minimal 5 karakter.'));
+            if (!confirm(mode === 'REVOKE' ? t('Revoke addon access? Purchase history remains unchanged.', 'Cabut akses addon? Riwayat pembelian tetap utuh.') : t('Apply this addon access change?', 'Terapkan perubahan akses addon ini?'))) return;
+            const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
+            if (!session || session.role !== 'admin') return;
+            try {
+                const result = await fetch(HERA_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'admin_set_member_addon_access', adminToken: session.adminToken, memberId, addonId, mode, reason: reason.trim() }) }).then(r => r.json());
+                if (result.status !== 'success') throw new Error(result.message || 'Addon access update failed.');
+                showToast(mode === 'GRANT' ? t('Addon access granted.', 'Akses addon diberikan.') : mode === 'RESTORE' ? t('Addon access restored.', 'Akses addon dipulihkan.') : t('Addon access revoked.', 'Akses addon dicabut.'));
+                await adminOpenMemberAddonAccess(memberId);
+            } catch (error) { alert(error.message || String(error)); }
+        };
+        window.closeAdminMemberAddonAccess = function () { const modal = document.getElementById('admin-member-addon-access-modal'); if (modal) modal.style.display = 'none'; };
         window.adminSetMemberTier = async function (row, grantLicense) {
             const member = (window.adminMembersData || []).find(m => Number(m.row) === Number(row));
             if (!member) return;
@@ -6552,5 +6594,6 @@ select,
     }
 })();
 </script>
+<div id="admin-member-addon-access-modal" style="display:none;position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.82);align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)closeAdminMemberAddonAccess()"><div style="width:min(720px,100%);max-height:85vh;overflow:auto;background:var(--card-bg,#111827);border:1px solid var(--border-light);border-radius:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong id="admin-member-addon-access-title">Addon Access</strong><button class="btn-icon" onclick="closeAdminMemberAddonAccess()"><i class="fa-solid fa-xmark"></i></button></div><div id="admin-member-addon-access-body"></div></div></div>
 </body>
 </html>
