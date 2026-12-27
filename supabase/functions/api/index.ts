@@ -177,6 +177,14 @@ const ADMIN_SUITE_ARTIFACTS_REPOSITORY = Deno.env.get("ADMIN_SUITE_ARTIFACTS_REP
 const ADMIN_SUITE_GITHUB_WORKFLOW = Deno.env.get("ADMIN_SUITE_GITHUB_WORKFLOW") ?? "build-admin-suite-personal.yml";
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
+function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
+  const match = String(version ?? "").trim().match(/^v?(\\d+)\\.(\\d+)(?:\\.(\\d+))?$/i);
+  if (!match) return false;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  return major < 1 || (major === 1 && minor <= 66);
+}
+
 const ADMIN_SUITE_COMPATIBILITY_OPTIONS = [
   { minecraftVersion: "1.26.70", label: "Minecraft Bedrock 1.26.70" },
   { minecraftVersion: "1.26.60", label: "Minecraft Bedrock 1.26.60" },
@@ -3174,7 +3182,12 @@ serve(async (req: Request) => {
       }
       const builds: Array<Record<string, unknown>> = [];
       for (const release of releases ?? []) {
+        const unavailable = isAdminSuiteReleaseUnavailable(release.version_name);
         const job = byRelease.get(String(release.id));
+        if (unavailable) {
+          builds.push({ releaseId: release.id, versionName: release.version_name, mcVersion: release.mc_version ?? "", releaseDate: release.release_date ?? "", buildStatus: "NOT_AVAILABLE" });
+          continue;
+        }
         if (!job) {
           builds.push({ releaseId: release.id, versionName: release.version_name, mcVersion: release.mc_version ?? "", releaseDate: release.release_date ?? "", buildStatus: "NOT_BUILT" });
           continue;
@@ -3225,6 +3238,9 @@ serve(async (req: Request) => {
       if (releaseError) throw new Error(releaseError.message);
       if (!release) throw new Error("Versi Admin Suite tidak ditemukan atau sudah dihapus.");
       const versionName = String(release.version_name ?? "").trim();
+      if (isAdminSuiteReleaseUnavailable(versionName)) {
+        throw new Error("Admin Suite versi 1.66.x ke bawah berstatus NOT AVAILABLE dan tidak dapat dibuat menjadi personal build.");
+      }
       const sourceRef = String(release.source_ref || "main").trim();
       if (!versionName || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(sourceRef)) throw new Error("Versi ini belum memiliki Git source tag/ref yang valid.");
 
