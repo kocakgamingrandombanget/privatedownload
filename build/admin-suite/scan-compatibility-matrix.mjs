@@ -112,15 +112,15 @@ async function discoverJaylyArchives() {
   const homepageUrl = 'https://jaylydev.github.io/scriptapi-docs/';
   const html = await getText(homepageUrl, 'text/html');
   const archives = new Map();
-  const anchors = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
   for (const match of anchors) {
     const href = match[1].replace(/&amp;/g, '&');
-    const title = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\\s+/g, ' ').trim();
-    const versionMatch = title.match(/Script API\\s*-\\s*v(\\d+)\\.(\\d+)(?:\\.(\\d+))?/i);
+    const title = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    const versionMatch = title.match(/Script API\s*-\s*v(\d+)\.(\d+)(?:\.(\d+))?/i);
     if (!versionMatch) continue;
-    const version = versionMatch[3]
-      ? `1.${versionMatch[1]}.${versionMatch[2] === '0' ? versionMatch[3] : versionMatch[2]}`
-      : `1.${versionMatch[1]}.${versionMatch[2]}`;
+    const version = versionMatch[3] && versionMatch[1] === '1'
+      ? '1.' + versionMatch[2] + '.' + versionMatch[3]
+      : '1.' + versionMatch[1] + '.' + versionMatch[2];
     const url = new URL(href, homepageUrl).href;
     if (!url.startsWith(homepageUrl) || /preview/i.test(title) || /preview/i.test(url)) continue;
     archives.set(version, { version, url: url.endsWith('/') ? url : url + '/' });
@@ -136,8 +136,8 @@ async function discoverJaylyStableApis(doc) {
     getText(new URL('modules/_minecraft_server-ui.html', base).href, 'text/html'),
   ]);
   const readVersion = (html, moduleName) => {
-    const text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\\s+/g, ' ');
-    const match = text.match(new RegExp('Module\\\\s+' + moduleName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\s+-\\\\s+v(\\\\d+\\\\.\\\\d+\\\\.\\\\d+)', 'i'));
+    const text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+    const match = text.match(new RegExp('Module\\s+' + moduleName + '\\s+-\\s+v(\\d+\\.\\d+\\.\\d+)', 'i'));
     return match?.[1] || null;
   };
   const server = readVersion(serverHtml, '@minecraft/server');
