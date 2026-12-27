@@ -640,6 +640,14 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
     ? await supabase.from("addons").select("id, slug, title, title_en, title_id, category, image_url").in("id", addonIds)
     : { data: [] };
   const addonMap = new Map((addons ?? []).map((a) => [String(a.id), a]));
+  const { data: suiteDownloadRows, error: suiteDownloadError } = await supabase.rpc("get_admin_suite_personal_download_totals");
+  if (suiteDownloadError) throw new Error(`Could not load Admin Suite release download totals: ${suiteDownloadError.message}`);
+  const suiteReleaseDownloads = new Map<string, number>(
+    (suiteDownloadRows ?? []).map((row: Record<string, unknown>) => [
+      String(row.release_id ?? ""),
+      Math.max(0, Number(row.total_downloads ?? 0)),
+    ]),
+  );
 
   return (data ?? []).map((r) => {
     const addonIdValue = String(r.addon_id || "heraclaus-suite");
@@ -677,7 +685,8 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
       removed: r.removed ?? "",
       maintenance: r.maintenance ?? "",
       thumbnailUrl: r.thumbnail_url || addon?.image_url || "",
-      downloads: r.downloads ?? 0,
+      downloads: Math.max(0, Number(r.downloads ?? 0)) +
+        (addonIdValue === "heraclaus-suite" ? (suiteReleaseDownloads.get(String(r.id)) ?? 0) : 0),
       sourceRef: String(r.source_ref ?? ""),
     };
   });
