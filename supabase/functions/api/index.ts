@@ -2577,14 +2577,12 @@ serve(async (req: Request) => {
         special: String(data.special ?? ""),
       };
       await setSetting("free_version", freeData);
-      await postDiscord(DISCORD_WEBHOOK_UPDATE, {
-        content: "📢 @everyone **A new FREE update is available!**",
-        embeds: [{
-          title: `🎉 Admin Suite ${freeData.version}`,
-          description: `Download securely here:\n\n[📥 Download Here](${freeData.link})\n\n*Want all premium features?* [Upgrade to Pro License](${SITE_URL})`,
-          color: 3447003,
-          timestamp: new Date().toISOString(),
-        }],
+      await postReleaseAnnouncement({
+        productName: "Admin Suite Free",
+        addonId: "heraclaus-suite",
+        version: freeData.version,
+        releaseDate: new Date().toISOString().slice(0, 10),
+        special: freeData.special,
       });
       return jsonResponse({ status: "success", freeVersion: freeData }, origin);
     }
