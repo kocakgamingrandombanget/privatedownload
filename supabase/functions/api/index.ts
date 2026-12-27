@@ -1375,6 +1375,11 @@ async function getActiveAddons() {
       Math.max(0, Number(row.total_downloads ?? 0)),
     ]),
   );
+  const { data: suiteDownloadRows, error: suiteDownloadError } = await supabase.rpc("get_admin_suite_personal_download_totals");
+  if (suiteDownloadError) throw new Error(`Could not load Admin Suite download totals: ${suiteDownloadError.message}`);
+  const suiteDownloads = (suiteDownloadRows ?? []).reduce(
+    (sum: number, row: Record<string, unknown>) => sum + Math.max(0, Number(row.total_downloads ?? 0)), 0,
+  );
 
   return rows.map((addon) => {
     const isSuite = String(addon.id) === "heraclaus-suite" || addon.is_suite_legacy === true;
@@ -1387,7 +1392,9 @@ async function getActiveAddons() {
     return {
       ...safeAddon,
       downloads_count:
-        Math.max(0, Number(addon.downloads_count ?? 0)) + (releaseTotals.get(String(addon.id)) ?? 0),
+        Math.max(0, Number(addon.downloads_count ?? 0)) +
+        (releaseTotals.get(String(addon.id)) ?? 0) +
+        (String(addon.id) === "heraclaus-suite" ? suiteDownloads : 0),
     };
   });
 }
@@ -1893,6 +1900,15 @@ serve(async (req: Request) => {
         if (assetResponse.status === 302) {
           const location = assetResponse.headers.get("location");
           if (!location) return new Response("GitHub did not provide a download location.", { status: 502 });
+          const { error: downloadEventError } = await supabase.from("admin_suite_personal_build_download_events").insert({
+            build_id: buildId,
+            member_id: member.id,
+            platform,
+          });
+          if (downloadEventError) {
+            console.error("Admin Suite download tracking failed:", downloadEventError.message);
+            return new Response("Download could not be recorded. Please retry.", { status: 503 });
+          }
           return new Response(null, { status: 302, headers: {
             "Location": location,
             "Cache-Control": "private, no-store",
@@ -3136,6 +3152,10 @@ serve(async (req: Request) => {
         p_history_key: historyKey,
       });
       if (recordError) throw new Error(`Could not record release download: ${recordError.message}`);
+      const { error: counterError } = await supabase.rpc("increment_release_download_counter", {
+        p_release_id: Number(release.id),
+      });
+      if (counterError) throw new Error(`Could not update release download counter: ${counterError.message}`);
       return jsonResponse({ status: "success" }, origin);
     }
 
