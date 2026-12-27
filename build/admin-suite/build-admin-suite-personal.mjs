@@ -326,37 +326,53 @@ async function uploadReleaseAssets(bytesByName) {
     'X-GitHub-Api-Version': '2022-11-28',
     'User-Agent': 'Heradigital-AdminSuite-PersonalBuilder',
   };
-  const tagName = `personal-build-${BUILD_ID}`;
+  let tagName = `personal-build-${BUILD_ID}`;
   const releaseEndpoint = `https://api.github.com/repos/${GITHUB_REPOSITORY}/releases`;
-  const create = await fetch(releaseEndpoint, {
-    method: 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      tag_name: tagName,
-      name: `Admin Suite Personal Build ${BUILD_ID}`,
-      body: 'Private, member-bound Admin Suite build artifact. Managed automatically by Heradigital.',
-      draft: false,
-      prerelease: true,
-      make_latest: 'false',
-    }),
-    signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
-  });
-  let release = await create.json().catch(() => ({}));
+  const createRelease = async (tag) => {
+    const response = await fetch(releaseEndpoint, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tag_name: tag,
+        name: `Admin Suite Personal Build ${BUILD_ID}`,
+        body: 'Private, member-bound Admin Suite build artifact. Managed automatically by Heradigital.',
+        draft: false,
+        prerelease: true,
+        make_latest: 'false',
+      }),
+      signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+    });
+    return { response, body: await response.json().catch(() => ({})) };
+  };
+  let { response: create, body: release } = await createRelease(tagName);
   if (create.status === 422) {
     const existingResponse = await fetch(`${releaseEndpoint}/tags/${encodeURIComponent(tagName)}`, {
       headers, signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
     });
-    release = await existingResponse.json().catch(() => ({}));
-    if (!existingResponse.ok || release.tag_name !== tagName || !release.upload_url) {
-      throw new Error(`GitHub Release tag already exists but could not be safely reused: ${JSON.stringify(release).slice(0, 400)}`);
-    }
-    for (const asset of release.assets || []) {
-      const removed = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset.id}`, {
-        method: 'DELETE', headers, signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
-      });
-      if (!removed.ok && removed.status !== 404) {
-        throw new Error(`Could not clear previous release asset ${asset.name} (${removed.status}).`);
+    const existing = await existingResponse.json().catch(() => ({}));
+    if (existingResponse.ok && existing.tag_name === tagName && existing.upload_url) {
+      release = existing;
+      for (const asset of release.assets || []) {
+        const removed = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset.id}`, {
+          method: 'DELETE', headers, signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+        });
+        if (!removed.ok && removed.status !== 404) {
+          throw new Error(`Could not clear previous release asset ${asset.name} (${removed.status}).`);
+        }
       }
+    } else if (existingResponse.status === 404) {
+      // A stale Git tag can remain even when its GitHub Release was deleted.
+      // Use an attempt-specific tag rather than failing the member's build.
+      const attempt = String(process.env.GITHUB_RUN_ATTEMPT || '1').replace(/[^0-9]/g, '') || '1';
+      tagName = `${tagName}-retry-${attempt}`;
+      const fallback = await createRelease(tagName);
+      create = fallback.response;
+      release = fallback.body;
+      if (!create.ok || !Number.isSafeInteger(release.id) || !release.upload_url) {
+        throw new Error(`GitHub Release creation failed for recovery tag ${tagName} (${create.status}): ${JSON.stringify(release).slice(0, 500)}`);
+      }
+    } else {
+      throw new Error(`Could not inspect existing GitHub Release tag (${existingResponse.status}): ${JSON.stringify(existing).slice(0, 400)}`);
     }
   } else if (!create.ok || !Number.isSafeInteger(release.id) || !release.upload_url) {
     throw new Error(`GitHub Release creation failed (${create.status}): ${JSON.stringify(release).slice(0, 500)}`);
