@@ -327,7 +327,8 @@ async function uploadReleaseAssets(bytesByName) {
     'User-Agent': 'Heradigital-AdminSuite-PersonalBuilder',
   };
   const tagName = `personal-build-${BUILD_ID}`;
-  const create = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/releases`, {
+  const releaseEndpoint = `https://api.github.com/repos/${GITHUB_REPOSITORY}/releases`;
+  const create = await fetch(releaseEndpoint, {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -340,8 +341,24 @@ async function uploadReleaseAssets(bytesByName) {
     }),
     signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
   });
-  const release = await create.json().catch(() => ({}));
-  if (!create.ok || !Number.isSafeInteger(release.id) || !release.upload_url) {
+  let release = await create.json().catch(() => ({}));
+  if (create.status === 422) {
+    const existingResponse = await fetch(`${releaseEndpoint}/tags/${encodeURIComponent(tagName)}`, {
+      headers, signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+    });
+    release = await existingResponse.json().catch(() => ({}));
+    if (!existingResponse.ok || release.tag_name !== tagName || !release.upload_url) {
+      throw new Error(`GitHub Release tag already exists but could not be safely reused: ${JSON.stringify(release).slice(0, 400)}`);
+    }
+    for (const asset of release.assets || []) {
+      const removed = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/${asset.id}`, {
+        method: 'DELETE', headers, signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+      });
+      if (!removed.ok && removed.status !== 404) {
+        throw new Error(`Could not clear previous release asset ${asset.name} (${removed.status}).`);
+      }
+    }
+  } else if (!create.ok || !Number.isSafeInteger(release.id) || !release.upload_url) {
     throw new Error(`GitHub Release creation failed (${create.status}): ${JSON.stringify(release).slice(0, 500)}`);
   }
 
