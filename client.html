@@ -3562,6 +3562,7 @@ select,
                             renderAdminDatabase(data.history);
 
                             showToast(t('Release published successfully!', 'Rilis berhasil diterbitkan!'));
+                            if (data.releaseAnnouncement && !data.releaseAnnouncement.ok) showToast(t('Release saved, but Discord Forum post failed: ', 'Rilis tersimpan, tetapi post Discord Forum gagal: ') + (data.releaseAnnouncement.error || 'Unknown error'));
                         } else throw new Error(data.message);
                     })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
@@ -3622,6 +3623,7 @@ select,
                         if (data.status === "success") {
                             document.getElementById("admin-free-form").reset();
                             showToast(t('Free version updated & published!', 'Versi gratis berhasil diperbarui!'));
+                            if (data.releaseAnnouncement && !data.releaseAnnouncement.ok) showToast(t('Version saved, but Discord Forum post failed: ', 'Versi tersimpan, tetapi post Discord Forum gagal: ') + (data.releaseAnnouncement.error || 'Unknown error'));
                         } else throw new Error(data.message);
                     })
                     .catch(err => {
@@ -5343,6 +5345,9 @@ select,
                 const releaseMessage = document.getElementById("addon-release-msg");
                 if (releaseMessage) { releaseMessage.textContent = ""; releaseMessage.style.display = "none"; }
                 if (typeof showToast === "function") showToast(t("Addon release published.", "Rilis addon berhasil diterbitkan."));
+                if (result.releaseAnnouncement && !result.releaseAnnouncement.ok && typeof showToast === "function") {
+                    showToast(t("Release saved, but Discord Forum post failed: ", "Rilis tersimpan, tetapi post Discord Forum gagal: ") + (result.releaseAnnouncement.error || "Unknown error"));
+                }
                 await window.loadAdminAddonReleases();
             } catch (err) {
                 msg.className = "msg-box msg-error";
