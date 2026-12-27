@@ -1736,3 +1736,17 @@ button,
         gap: 5px;
     }
 }
+
+
+/* Keep action buttons inside every product/library card at all widths. */
+.addon-card, .addon-card .card-body, .studio-lib-card, .studio-lib-body { min-width:0; }
+.addon-card .card-foot { flex-wrap:wrap; min-width:0; }
+.addon-card .card-btns { display:flex; flex:1 1 170px; flex-wrap:wrap; justify-content:flex-end; gap:6px; min-width:0; max-width:100%; }
+.addon-card .card-btns > * { flex:0 1 auto; min-width:0; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; }
+.studio-card-actions { display:flex; flex-wrap:wrap; gap:6px; width:100%; min-width:0; }
+.studio-card-actions > * { flex:1 1 105px; min-width:0; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; justify-content:center; }
+@media (max-width:767px) {
+  body:has(#heroCarousel) .card-foot { grid-template-columns:minmax(0,1fr); }
+  body:has(#heroCarousel) .card-btns { flex-wrap:wrap; justify-content:flex-start; }
+  body:has(#heroCarousel) .card-btns > * { flex:1 1 105px; min-width:0; max-width:100%; white-space:normal; }
+}
