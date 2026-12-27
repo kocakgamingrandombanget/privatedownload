@@ -180,11 +180,11 @@ select,
 <body class="lang-id">
 <header class="navbar">
 <div class="container nav-inner">
-<a class="brand" href="index.html">
+<a class="brand" href="/index">
 <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
 <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
 </a>
-<div style="display:flex;gap:8px;align-items:center;"><button class="btn btn-ghost" id="langToggleBtn" onclick="togglePayLang()" style="padding:8px 12px;font-size:0.78rem;">ID / EN</button><a class="btn btn-ghost" href="index.html" style="padding:8px 14px; font-size:0.84rem;">
+<div style="display:flex;gap:8px;align-items:center;"><button class="btn btn-ghost" id="langToggleBtn" onclick="togglePayLang()" style="padding:8px 12px;font-size:0.78rem;">ID / EN</button><a class="btn btn-ghost" href="/index" style="padding:8px 14px; font-size:0.84rem;">
 <i class="fa-solid fa-arrow-left"></i> Kembali ke Katalog
             </a></div>
 </div>
@@ -212,7 +212,7 @@ select,
 <div id="guestBox">
 <div style="background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.28); border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:0.84rem; color:#cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
 <span>Sudah punya akun?</span>
-<a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>
+<a href="/client" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>
 </div>
 <div class="row-2">
 <div class="field">
@@ -335,7 +335,7 @@ select,
 <strong id="orderTotal">Rp 0</strong>
 </div>
 <div style="margin-top:14px;">
-<a class="btn btn-ghost" href="index.html#katalog" style="width:100%; font-size:0.84rem;">
+<a class="btn btn-ghost" href="/index#katalog" style="width:100%; font-size:0.84rem;">
 <i class="fa-solid fa-plus"></i> Tambah Addon Lain
                     </a>
 </div>
@@ -1107,8 +1107,8 @@ select,
 
             const gtBanner = document.querySelector("#guestBox > div:first-child");
             if (gtBanner) gtBanner.innerHTML = isEn
-                ? '<span>Already have an account?</span><a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Sign in for quick checkout →</a>'
-                : '<span>Sudah punya akun?</span><a href="client.html" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>';
+                ? '<span>Already have an account?</span><a href="/client" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Sign in for quick checkout →</a>'
+                : '<span>Sudah punya akun?</span><a href="/client" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>';
 
             const payLabels = document.querySelectorAll(".card .field > label");
             payLabels.forEach(lbl => {
