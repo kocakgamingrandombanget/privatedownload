@@ -5514,11 +5514,6 @@ select,
                         <span class="studio-badge owned">RSA-SHA256</span>
                     </div>
                     <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Build each published version once. Completed versions remain available here after reload.", "Setiap versi rilis hanya dapat dibuild satu kali. Versi yang sudah selesai tetap tersedia di sini setelah halaman dimuat ulang.")}</p>
-                    <div style="margin-top:14px;padding:12px;border:1px solid var(--border-light);border-radius:10px;">
-                        <label for="personal-suite-mc-version" style="display:block;color:#fff;font-weight:700;font-size:.84rem;margin-bottom:7px;">${t("Target Minecraft Bedrock version", "Versi Minecraft Bedrock tujuan")}</label>
-                        <select id="personal-suite-mc-version" class="studio-input" style="width:100%;"><option value="">${t("Loading verified versions...", "Memuat versi terverifikasi...")}</option></select>
-                        <p style="font-size:.74rem;color:var(--text-muted);margin:7px 0 0;">${t("API versions are resolved from official Minecraft release notes during build.", "Versi API diverifikasi dari catatan rilis resmi Minecraft saat proses build.")}</p>
-                    </div>
                     <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
                     <div id="personal-suite-build-downloads" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
                 </div>`;
@@ -5569,83 +5564,56 @@ select,
             return;
         }
         if (!status || !downloads) return;
-        status.textContent = t("Loading release history...", "Memuat riwayat rilis...");
+        status.textContent = t("Loading release compatibility matrix...", "Memuat matriks kompatibilitas rilis...");
         downloads.replaceChildren();
         try {
-            const compatibility = await HeraStore.apiPost({ action: "get_admin_suite_compatibility_options", memberToken: sess.memberToken });
-            if (compatibility.status !== "success" || !Array.isArray(compatibility.options) || !compatibility.options.length) throw new Error(compatibility.message || t("No verified Minecraft versions are available.", "Belum ada versi Minecraft yang terverifikasi."));
-            const targetSelect = document.getElementById("personal-suite-mc-version");
-            if (targetSelect) {
-                const previousTarget = targetSelect.value;
-                targetSelect.innerHTML = compatibility.options.map(option => `<option value="${HeraStore.escapeHtml(option.minecraftVersion)}">${HeraStore.escapeHtml(option.label)}</option>`).join("");
-                if (compatibility.options.some(option => option.minecraftVersion === previousTarget)) targetSelect.value = previousTarget;
-            }
             const result = await HeraStore.apiPost({ action: "get_admin_suite_personal_builds", memberToken: sess.memberToken });
             if (result.status !== "success") throw new Error(result.message || t("Could not load build history.", "Tidak dapat memuat riwayat build."));
             const rows = Array.isArray(result.builds) ? result.builds : [];
-            if (!rows.length) {
-                status.textContent = t("No Admin Suite release is available yet.", "Belum ada versi Admin Suite yang tersedia.");
-                return;
-            }
-            status.textContent = t("Select a release version. Each version can only be built once.", "Pilih versi rilis. Setiap versi hanya dapat dibuild satu kali.");
-            downloads.innerHTML = rows.map((row) => {
+            if (!rows.length) { status.textContent = t("No Admin Suite release is available yet.", "Belum ada versi Admin Suite yang tersedia."); return; }
+            status.textContent = t("Each release can support multiple Minecraft targets. Every release + target combination can be built once.", "Setiap rilis dapat mendukung beberapa target Minecraft. Setiap kombinasi rilis + target hanya dapat dibuild satu kali.");
+            downloads.innerHTML = rows.map(row => {
                 const version = HeraStore.escapeHtml(row.versionName || "Unknown");
                 const date = row.releaseDate ? formatReleaseDate(row.releaseDate) : "";
-                const built = row.buildStatus === "READY";
-                const active = ["QUEUED", "BUILDING"].includes(String(row.buildStatus));
-                const failed = row.buildStatus === "FAILED";
-                const unavailable = row.buildStatus === "NOT_AVAILABLE";
-                let actions = "";
-                if (built && row.downloads) {
-                    actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(row.downloads.bds)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a>
-                        <a class="studio-btn" href="${HeraStore.escapeHtml(row.downloads.realms)}" target="_blank" rel="noopener"><i class="fa-solid fa-cloud"></i> Realms</a>`;
-                } else if (built) {
-                    actions = `<span class="studio-section-intro">${t("Package recorded; download link unavailable.", "Paket tercatat, tetapi tautan unduhan tidak tersedia.")}</span>`;
-                } else if (active) {
-                    actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
-                } else if (unavailable) {
-                    actions = `<span class="studio-section-intro">${t("This release is no longer available for personal builds.", "Rilis ini tidak tersedia untuk personal build.")}</span>`;
-                } else {
-                    actions = `<button class="studio-btn primary" type="button" data-build-release="${HeraStore.escapeHtml(String(row.releaseId))}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry failed build", "Ulangi build gagal") : t("Build this version", "Build versi ini")}</button>`;
-                }
-                const badge = unavailable
-                    ? `<span class="studio-badge free">${t("NOT AVAILABLE", "TIDAK TERSEDIA")}</span>`
-                    : built
-                    ? `<span class="studio-badge owned">${t("BUILT", "SUDAH DIBUILD")}</span>`
-                    : active
-                        ? `<span class="studio-badge free">${t("IN PROGRESS", "DIPROSES")}</span>`
-                        : failed
-                            ? `<span class="studio-badge free">${t("FAILED", "GAGAL")}</span>`
-                            : `<span class="studio-badge free">${t("NOT BUILT", "BELUM DIBUILD")}</span>`;
-                const errorText = failed && row.errorMessage ? `<div style="font-size:.75rem;color:#fda4af;margin-top:6px;">${HeraStore.escapeHtml(row.errorMessage)}</div>` : "";
-                return `<div class="release-admin-card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                    <div style="min-width:140px;flex:1;">
-                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="color:#fff;">${version}</strong> ${badge}</div>
-                        <div style="font-size:.75rem;color:#94a3b8;margin-top:4px;">${HeraStore.escapeHtml(date)} ${row.mcVersion ? " · MC " + HeraStore.escapeHtml(row.mcVersion) : ""}${row.targetMinecraftVersion ? " · Target " + HeraStore.escapeHtml(row.targetMinecraftVersion) : ""}${row.scriptServerVersion ? " · Server API " + HeraStore.escapeHtml(row.scriptServerVersion) : ""}${row.scriptServerUiVersion ? " · UI API " + HeraStore.escapeHtml(row.scriptServerUiVersion) : ""}</div>
-                        ${errorText}
-                    </div>
-                    <div class="release-platform-links">${actions}</div>
-                </div>`;
+                if (row.buildStatus === "NOT_AVAILABLE") return `<div class="release-admin-card"><strong>Admin Suite ${version}</strong> <span class="studio-badge free">NOT AVAILABLE</span></div>`;
+                const targets = Array.isArray(row.targets) ? row.targets : [];
+                const targetRows = targets.map(target => {
+                    const mc = HeraStore.escapeHtml(target.targetMinecraftVersion || "Unknown");
+                    const built = target.buildStatus === "READY";
+                    const active = ["QUEUED", "BUILDING"].includes(String(target.buildStatus));
+                    const failed = target.buildStatus === "FAILED";
+                    const verified = target.compatibilityStatus === "VERIFIED";
+                    let actions = "";
+                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" target="_blank" rel="noopener"><i class="fa-solid fa-cloud"></i> Realms</a>`;
+                    else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span>`;
+                    else if (active) actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
+                    else if (!verified) actions = `<span class="studio-section-intro">${t("Not verified", "Belum terverifikasi")}</span>`;
+                    else actions = `<button class="studio-btn primary" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry failed build", "Ulangi build gagal") : t("Build", "Build")}</button>`;
+                    const badge = built ? t("BUILT", "SUDAH DIBUILD") : active ? t("IN PROGRESS", "DIPROSES") : failed ? t("FAILED", "GAGAL") : verified ? t("AVAILABLE", "TERSEDIA") : t("NOT AVAILABLE", "TIDAK TERSEDIA");
+                    const errorText = failed && target.errorMessage ? `<div style="font-size:.72rem;color:#fda4af;margin-top:4px;">${HeraStore.escapeHtml(target.errorMessage)}</div>` : "";
+                    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border-light);"><div style="min-width:145px;flex:1;"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><strong style="color:#e2e8f0;">Minecraft ${mc}</strong><span class="studio-badge ${built ? "owned" : "free"}">${badge}</span></div><div style="font-size:.72rem;color:#94a3b8;margin-top:4px;">@minecraft/server ${HeraStore.escapeHtml(target.scriptServerVersion || "—")} · server-ui ${HeraStore.escapeHtml(target.scriptServerUiVersion || "—")}</div>${errorText}</div><div class="release-platform-links">${actions}</div></div>`;
+                }).join("");
+                return `<div class="release-admin-card" style="display:block;margin-bottom:10px;"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><strong style="color:#fff;">Admin Suite ${version}</strong><span style="font-size:.73rem;color:#94a3b8;">${HeraStore.escapeHtml(date)}</span></div>${targetRows || `<div class="studio-section-intro" style="margin-top:10px;">${t("No Minecraft target has passed automatic compatibility verification for this release yet.", "Belum ada target Minecraft yang lolos verifikasi kompatibilitas otomatis untuk rilis ini.")}</div>`}</div>`;
             }).join("");
         } catch (error) {
             status.innerHTML = `<span style="color:#fda4af;">${HeraStore.escapeHtml(error?.message || String(error))}</span>`;
         }
     };
 
-    window.createPersonalAdminSuiteBuild = async function (releaseId) {
+    window.createPersonalAdminSuiteBuild = async function (releaseId, targetMinecraftVersion) {
         const sess = getLegacySess();
         const status = document.getElementById("personal-suite-build-status");
         if (!sess || sess.role !== "user" || !sess.memberToken) {
             if (status) status.textContent = t("Please sign in again to generate your personal package.", "Silakan login kembali untuk membuat paket personal.");
             return;
         }
-        const button = document.querySelector('[data-build-release="' + Number(releaseId) + '"]');
+        const button = document.querySelector('[data-build-release-target="' + Number(releaseId) + '-' + String(targetMinecraftVersion || '').replace(/[^0-9.]/g, '') + '"]');
         if (!button || button.disabled) return;
         button.disabled = true;
         button.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${t("Queueing...", "Memasukkan antrean...")}`;
         try {
-            const targetMinecraftVersion = String(document.getElementById("personal-suite-mc-version")?.value || "").trim();
-            if (!targetMinecraftVersion) throw new Error(t("Select a verified Minecraft version first.", "Pilih versi Minecraft terverifikasi terlebih dahulu."));
+            targetMinecraftVersion = String(targetMinecraftVersion || "").trim();
+            if (!targetMinecraftVersion) throw new Error(t("Select a verified Minecraft target for this release.", "Pilih target Minecraft terverifikasi untuk rilis ini."));
             const queued = await HeraStore.apiPost({ action: "create_admin_suite_personal_build", memberToken: sess.memberToken, releaseId: Number(releaseId), targetMinecraftVersion });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
             if (queued.buildStatus !== "READY") {
