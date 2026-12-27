@@ -1462,6 +1462,131 @@ select,
     -ms-user-select: text !important;
     user-select: text !important;
 }
+
+/* Admin workspace: horizontal tab navigation instead of a long sidebar list. */
+#admin-dashboard.active {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+}
+#admin-dashboard > #admin-sidebar,
+#admin-dashboard .sidebar#admin-sidebar {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0;
+    flex: 0 0 auto;
+    display: flex !important;
+    flex-direction: column;
+    overflow: visible;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(148,163,184,.18);
+    background: rgba(7,11,20,.96);
+    z-index: 30;
+}
+#admin-dashboard .sidebar-header {
+    height: auto;
+    min-height: 52px;
+    padding: 9px clamp(14px,2vw,28px);
+    border-bottom: 1px solid rgba(148,163,184,.12);
+}
+#admin-dashboard .sidebar-header .mobile-toggle { display: none !important; }
+#admin-dashboard .sidebar-nav {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 9px clamp(12px,2vw,26px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148,163,184,.28) transparent;
+    white-space: nowrap;
+}
+#admin-dashboard .sidebar-nav .studio-group-label { display: none !important; }
+#admin-dashboard .sidebar-nav .nav-item {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    font-size: .79rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+#admin-dashboard .sidebar-nav .nav-item:hover {
+    background: rgba(148,163,184,.09);
+    border-color: rgba(148,163,184,.14);
+}
+#admin-dashboard .sidebar-nav .nav-item.active,
+#admin-dashboard .sidebar-nav .nav-item.admin-active {
+    color: #f8fafc;
+    background: rgba(139,92,246,.16);
+    border-color: rgba(167,139,250,.38);
+    box-shadow: inset 0 -2px 0 rgba(167,139,250,.75);
+}
+#admin-dashboard .sidebar-nav .dashboard-home-link {
+    margin: 0 5px 0 0;
+    background: rgba(139,92,246,.10);
+    border-color: rgba(167,139,250,.18);
+}
+#admin-dashboard .sidebar-nav .home-link-arrow { display: none; }
+#admin-dashboard .sidebar-footer {
+    position: absolute;
+    top: 9px;
+    right: clamp(12px,2vw,26px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+#admin-dashboard .sidebar-footer .nav-item {
+    min-height: 34px;
+    padding: 7px 10px;
+    font-size: .75rem;
+}
+#admin-dashboard .content-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    padding: clamp(16px,2.2vw,30px);
+    overflow: auto;
+}
+#admin-dashboard .tab-content {
+    max-width:  min(100%, 86rem);
+}
+#admin-dashboard .sidebar-overlay { display: none !important; }
+@media (max-width: 760px) {
+    #admin-dashboard .sidebar-header { padding: 9px 13px; }
+    #admin-dashboard .sidebar-nav {
+        padding: 8px 12px;
+        gap: 5px;
+        scroll-snap-type: x proximity;
+    }
+    #admin-dashboard .sidebar-nav .nav-item {
+        min-height: 36px;
+        padding: 8px 10px;
+        font-size: .75rem;
+        scroll-snap-align: start;
+    }
+    #admin-dashboard .sidebar-footer {
+        position: static;
+        display: flex;
+        justify-content: flex-end;
+        padding: 0 12px 8px;
+    }
+    #admin-dashboard .content-body { padding: 14px 12px 24px; }
+}
+
 </style>
 <script src="docs-data/admin-suite.js"></script>
     <link href="mobile-responsive.css?v=20261221-mobile-1" rel="stylesheet" />
