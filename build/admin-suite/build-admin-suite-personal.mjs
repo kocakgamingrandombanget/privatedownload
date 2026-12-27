@@ -288,10 +288,70 @@ function applyReleaseVersionToManifest(files, releaseVersion) {
   return manifest;
 }
 
+
+function applyReleaseVersionToJsonUi(files, releaseVersion) {
+  const adminFormPath = 'ui/admin_form.json';
+  if (!files[adminFormPath]) {
+    throw new Error('Admin Suite Resource Pack is missing ui/admin_form.json. JSON UI version update cannot be verified.');
+  }
+
+  const versionLabelPattern = /^(\s*version\s*:?\s*)(v?)(\d+(?:\.\d+){1,2})(\s*)$/i;
+  let updatedTextEntries = 0;
+  let updatedUiFiles = 0;
+  let adminFormUpdatedEntries = 0;
+
+  for (const [fileName, bytes] of Object.entries(files)) {
+    if (!/^ui\/.*\.json$/i.test(fileName)) continue;
+
+    let document;
+    try {
+      document = JSON.parse(strFromU8(bytes));
+    } catch (error) {
+      throw new Error('Could not parse JSON UI file ' + fileName + ': ' + (error?.message || error));
+    }
+
+    let localUpdates = 0;
+    function updateTextLabels(value) {
+      if (Array.isArray(value)) {
+        for (const entry of value) updateTextLabels(entry);
+        return;
+      }
+      if (!value || typeof value !== 'object') return;
+
+      for (const [key, child] of Object.entries(value)) {
+        if (key === 'text' && typeof child === 'string') {
+          const match = versionLabelPattern.exec(child);
+          if (match) {
+            value[key] = match[1] + match[2] + releaseVersion.normalized + match[4];
+            localUpdates++;
+          }
+        } else if (child && typeof child === 'object') {
+          updateTextLabels(child);
+        }
+      }
+    }
+
+    updateTextLabels(document);
+    if (localUpdates > 0) {
+      files[fileName] = strToU8(JSON.stringify(document, null, '\t') + '\n');
+      updatedTextEntries += localUpdates;
+      updatedUiFiles++;
+    }
+    if (fileName === adminFormPath) adminFormUpdatedEntries = localUpdates;
+  }
+
+  if (adminFormUpdatedEntries < 1) {
+    throw new Error('No static Version X.Y label was found in ui/admin_form.json. Refusing to build a package with a stale admin-form version label.');
+  }
+
+  return { updatedTextEntries, updatedUiFiles, adminFormUpdatedEntries };
+}
+
 async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion, compatibility) {
   const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory, { requirePersonalScripts: false })]);
   applyReleaseVersionToManifest(bpFiles, releaseVersion);
   applyReleaseVersionToManifest(rpFiles, releaseVersion);
+  const uiVersionUpdate = applyReleaseVersionToJsonUi(rpFiles, releaseVersion);
   applyMinecraftCompatibility(bpFiles, compatibility);
   applyMinecraftCompatibility(rpFiles, compatibility, false);
   const allScriptSources = Object.entries(bpFiles).filter(([name]) => /\.m?js$/i.test(name)).map(([name, bytes]) => [name, strFromU8(bytes)]);
@@ -310,6 +370,7 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   for (const [name, bytes] of Object.entries(bpFiles)) archiveEntries[`AdminSuiteBP Pro/${name}`] = bytes;
   for (const [name, bytes] of Object.entries(rpFiles)) archiveEntries[`AdminSuiteRP Pro/${name}`] = bytes;
   const zip = zipSync(archiveEntries, { level: 6 });
+  console.log('[' + platform + '] Updated ' + uiVersionUpdate.updatedTextEntries + ' JSON UI version label(s) across ' + uiVersionUpdate.updatedUiFiles + ' file(s), including admin_form.json.');
   return {
     bytes: zip,
     protection: protectionResult,
