@@ -50,8 +50,7 @@ BEGIN
 
   IF v_action = 'GRANT' THEN
     UPDATE public.member_library
-      SET revoked_at = NULL, revoked_by = NULL, revoke_reason = NULL,
-          source = CASE WHEN source = 'PURCHASE' THEN source ELSE 'ADMIN_GRANT' END
+      SET revoked_at = NULL, revoked_by = NULL, revoke_reason = NULL
       WHERE member_id = p_member_id AND addon_id = p_addon_id AND revoked_at IS NOT NULL
       RETURNING * INTO v_library;
 
