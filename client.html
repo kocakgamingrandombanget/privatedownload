@@ -5562,6 +5562,13 @@ select,
     window.__heraAdminOrdersCache = [];
     window.__heraAdminOrderFilter = "ALL";
 
+    function formatOrderDateTime(value, isEn = document.body.classList.contains("lang-en")) {
+        if (!value) return "—";
+        const date = new Date(value);
+        if (!Number.isFinite(date.getTime())) return "—";
+        return new Intl.DateTimeFormat(isEn ? "en-GB" : "id-ID", { dateStyle: "long", timeStyle: "medium", timeZone: "Asia/Jakarta" }).format(date) + " WIB";
+    }
+
     function normalizeOrderStatusBucket(order) {
         const st = String(order?.status || "").trim().toUpperCase();
         if (st === "APPROVED") return "APPROVED";
@@ -5700,8 +5707,10 @@ select,
                         (providerName === "manual" && !o.paypal_order_id && !String(o.paypal_mode || "").trim() && !["completed", "capture_pending"].includes(paypalStatus) && manualPaymentStatus !== "verified")
                     );
                     const lateFintarPaidAfterClear = !!o.unpaid_order_cleared_at && isFintarOrder && fintarStatus === "succeeded";
+                    const orderCreatedAt = formatOrderDateTime(o.created_at);
                     const orderCopyText = [
                         `Order ID: ${o.id || "-"}`,
+                        `Order created: ${orderCreatedAt}`,
                         `Buyer: ${o.buyer_gamertag || "-"}`,
                         `Email: ${o.buyer_email || "-"}`,
                         `Payment provider: ${o.payment_provider || o.payment_method || "-"}`,
@@ -5729,6 +5738,7 @@ select,
                                 <div>
                                     <strong>${HeraStore.escapeHtml(o.id)}</strong>
                                     <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span>
+                                    <div style="font-size:.74rem;color:#94a3b8;margin-top:5px;"><i class="fa-regular fa-calendar"></i> ${t("Created:", "Dibuat:")} ${HeraStore.escapeHtml(orderCreatedAt)}</div>
                                 </div>
                                 <strong style="color:#fcd34d;">${orderCurrency === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</strong>
                             </div>
@@ -6025,7 +6035,7 @@ select,
         document.getElementById("ex-ord-subtitle").textContent = isEn ? "Official Order Invoice" : "Faktur Resmi Pesanan";
         document.getElementById("ex-ord-lbl-id").textContent = isEn ? "Order ID" : "ID Pesanan";
         document.getElementById("ex-ord-lbl-customer").textContent = isEn ? "Customer" : "Pelanggan";
-        document.getElementById("ex-ord-lbl-date").textContent = isEn ? "Date" : "Tanggal";
+        document.getElementById("ex-ord-lbl-date").textContent = isEn ? "Date & Time (WIB)" : "Tanggal & Waktu (WIB)";
         document.getElementById("ex-ord-lbl-method").textContent = isEn ? "Payment Method" : "Metode Pembayaran";
         document.getElementById("ex-ord-lbl-status").textContent = "Status";
         document.getElementById("ex-ord-lbl-items").textContent = isEn ? "Purchased Addons" : "Addon yang Dibeli";
@@ -6037,9 +6047,7 @@ select,
         document.getElementById("ex-ord-id").textContent = String(o.id || "-");
         document.getElementById("ex-ord-gamertag").textContent = buyerName;
         document.getElementById("ex-ord-email").textContent = maskedEmail;
-        document.getElementById("ex-ord-date").textContent = o.created_at
-            ? new Date(o.created_at).toLocaleString(isEn ? "en-US" : "id-ID")
-            : "-";
+        document.getElementById("ex-ord-date").textContent = formatOrderDateTime(o.created_at, isEn);
         document.getElementById("ex-ord-method").textContent = String(o.payment_method || o.payment_provider || "Manual");
 
         const stEl = document.getElementById("ex-ord-status");
@@ -6118,6 +6126,7 @@ select,
             "Transaction completed ✅",
             titles,
             `Cost : ${costText}`,
+            `Date : ${formatOrderDateTime(o.created_at, true)}`,
             `#${o.id}`,
             "",
             "Thank you for your support🙏"
