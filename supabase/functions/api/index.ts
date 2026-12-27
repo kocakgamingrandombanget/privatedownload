@@ -2021,7 +2021,7 @@ serve(async (req: Request) => {
           throw new Error("Compatibility scanner returned an invalid target/status.");
         }
         if (status === "VERIFIED" && (!/^\d+\.\d+\.\d+$/.test(server) || !/^\d+\.\d+\.\d+$/.test(serverUi) ||
-            !/^https:\/\/(learn\.microsoft\.com|raw\.githubusercontent\.com)\//i.test(sourceUrl))) {
+            !/^https:\/\/(learn\.microsoft\.com|raw\.githubusercontent\.com|feedback\.minecraft\.net)\//i.test(sourceUrl))) {
           throw new Error("Compatibility scanner returned incomplete official verification metadata.");
         }
         return {
