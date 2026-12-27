@@ -2903,8 +2903,8 @@ select,
 </div>
 </div>
 <script>
-        // Keep native browser editing shortcuts and context menus available.
-        // Copy, cut, paste, select-all, undo and redo must work in every editable field/editor.
+        // Keep the site's context-menu restriction, but allow native copy/cut/paste shortcuts.
+        document.addEventListener('contextmenu', e => e.preventDefault());
 
         if (window.location.pathname.endsWith('.html')) window.history.replaceState(null, '', window.location.pathname.replace(/index\.html$/, '').replace(/\.html$/, '') + window.location.search + window.location.hash);
         document.querySelectorAll('a').forEach(a => { let h = a.getAttribute('href'); if (h && h.includes('.html')) a.setAttribute('href', h.replace('index.html', '/').replace(/\.html$/, '')); });
