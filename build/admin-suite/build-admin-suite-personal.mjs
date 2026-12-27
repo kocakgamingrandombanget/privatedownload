@@ -9,11 +9,10 @@ const { binaryBuild } = require('./protection/binary.cjs');
 
 const API_URL = requiredEnv('HERADIGITAL_API_URL');
 const BUILD_SECRET = requiredEnv('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
-const SUPABASE_URL = requiredEnv('SUPABASE_URL').replace(/\/$/, '');
-const SUPABASE_SERVICE_ROLE_KEY = requiredEnv('SUPABASE_SERVICE_ROLE_KEY');
+const GITHUB_TOKEN = requiredEnv('ADMIN_SUITE_ARTIFACTS_TOKEN');
+const GITHUB_REPOSITORY = requiredEnv('ADMIN_SUITE_ARTIFACTS_REPOSITORY');
 const BUILD_ID = requiredEnv('ADMIN_SUITE_BUILD_ID');
 const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
-const STORAGE_BUCKET = 'admin-suite-personal-builds';
 const BUILD_TIMEOUT_MS = 120_000;
 
 const OFFICIAL_BEDROCK_RELEASES = {
@@ -317,20 +316,51 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   };
 }
 
-async function upload(pathname, bytes) {
-  const url = `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${pathname.split('/').map(encodeURIComponent).join('/')}`;
-  const response = await fetch(url, {
+async function uploadReleaseAssets(bytesByName) {
+  if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(GITHUB_REPOSITORY)) {
+    throw new Error('ADMIN_SUITE_ARTIFACTS_REPOSITORY must be owner/repository.');
+  }
+  const headers = {
+    'Authorization': `Bearer ${GITHUB_TOKEN}`,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'Heradigital-AdminSuite-PersonalBuilder',
+  };
+  const tagName = `personal-build-${BUILD_ID}`;
+  const create = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/releases`, {
     method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-      'apikey': SUPABASE_SERVICE_ROLE_KEY,
-      'Content-Type': 'application/zip',
-      'x-upsert': 'true',
-    },
-    body: bytes,
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      tag_name: tagName,
+      name: `Admin Suite Personal Build ${BUILD_ID}`,
+      body: 'Private, member-bound Admin Suite build artifact. Managed automatically by Heradigital.',
+      draft: false,
+      prerelease: true,
+      make_latest: 'false',
+    }),
     signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`Storage upload failed (${response.status}): ${(await response.text()).slice(0, 500)}`);
+  const release = await create.json().catch(() => ({}));
+  if (!create.ok || !Number.isSafeInteger(release.id) || !release.upload_url) {
+    throw new Error(`GitHub Release creation failed (${create.status}): ${JSON.stringify(release).slice(0, 500)}`);
+  }
+
+  const assets = {};
+  for (const [name, bytes] of Object.entries(bytesByName)) {
+    const uploadUrl = String(release.upload_url).replace(/\\{\\?name,label\\}$/, '') + `?name=${encodeURIComponent(name)}`;
+    const response = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/zip' },
+      body: bytes,
+      signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+    });
+    const asset = await response.json().catch(() => ({}));
+    if (!response.ok || !Number.isSafeInteger(asset.id)) {
+      throw new Error(`GitHub Release asset upload failed for ${name} (${response.status}): ${JSON.stringify(asset).slice(0, 500)}`);
+    }
+    assets[name] = { id: asset.id, size: asset.size, name: asset.name };
+  }
+  return { releaseId: release.id, tagName, assets };
 }
 
 try {
@@ -347,14 +377,17 @@ try {
     buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'REALMS', releaseVersion, compatibility),
   ]);
 
-  const bdsPath = `${BUILD_ID}/AdminSuite_BDS_Personal.zip`;
-  const realmsPath = `${BUILD_ID}/AdminSuite_Realms_Personal.zip`;
-  await Promise.all([upload(bdsPath, bds.bytes), upload(realmsPath, realms.bytes)]);
+  const artifactRelease = await uploadReleaseAssets({
+    'AdminSuite_BDS_Personal.zip': bds.bytes,
+    'AdminSuite_Realms_Personal.zip': realms.bytes,
+  });
 
   await api('internal_admin_suite_personal_build_finish', {
     status: 'READY',
-    bdsPath,
-    realmsPath,
+    githubReleaseId: artifactRelease.releaseId,
+    githubReleaseTag: artifactRelease.tagName,
+    githubBdsAssetId: artifactRelease.assets['AdminSuite_BDS_Personal.zip'].id,
+    githubRealmsAssetId: artifactRelease.assets['AdminSuite_Realms_Personal.zip'].id,
     bdsSha256: bds.sha256,
     realmsSha256: realms.sha256,
     sourceCommit: process.env.ADMIN_SUITE_SOURCE_COMMIT || '',
