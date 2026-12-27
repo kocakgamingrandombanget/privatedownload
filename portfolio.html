@@ -420,7 +420,8 @@ select,
 </div>
 </div>
 <script>
-        // Preserve native browser context menus and editing shortcuts on all fields.
+        // Keep the site's context-menu restriction, but allow native copy/cut/paste shortcuts.
+        document.addEventListener('contextmenu', e => e.preventDefault());
         if (window.location.protocol.startsWith('http')) {
             if (window.location.pathname.endsWith('.html')) window.history.replaceState(null, '', window.location.pathname.replace(/index\.html$/, '').replace(/\.html$/, '') + window.location.search + window.location.hash);
             document.querySelectorAll('a').forEach(a => { let h = a.getAttribute('href'); if(h && h.includes('.html') && !h.startsWith('http')) a.setAttribute('href', h.replace('index.html', '/').replace(/\.html$/, '')); });
