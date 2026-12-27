@@ -1907,19 +1907,19 @@ select,
     </div>
     <header class="navbar">
         <div class="container nav-inner">
-            <a class="brand" href="index.html">
+            <a class="brand" href="/index">
                 <span class="brand-logo"><i class="fa-solid fa-cubes"></i></span>
                 <span>Heraclaus <span style="color:#818cf8;">Studio</span></span>
             </a>
             <nav class="nav-links">
                 <a class="active" href="#katalog">Katalog Addon</a>
                 <a href="#statistik">Statistik</a>
-                <a href="tools.html">Mini Tools</a>
-                <a href="portfolio.html">Portofolio</a>
-                <a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server
+                <a href="/tools">Mini Tools</a>
+                <a href="/portfolio">Portofolio</a>
+                <a href="/servers"><span class="lang-en">Community Servers</span><span class="lang-id">Server
                         Komunitas</span></a>
-                <a href="changelog.html">Changelog</a>
-                <a href="docs.html">Docs</a>
+                <a href="/changelog">Changelog</a>
+                <a href="/docs">Docs</a>
             </nav>
             <div class="nav-actions">
                 <button class="btn btn-ghost btn-sm" id="langToggleBtn" onclick="toggleIndexLang()"
@@ -1928,7 +1928,7 @@ select,
                     <i class="fa-solid fa-bag-shopping"></i>
                     <span class="cart-badge" id="cartBadge" style="display:none;">0</span>
                 </button>
-                <a class="btn btn-primary btn-sm" href="client.html" id="navAccountBtn">
+                <a class="btn btn-primary btn-sm" href="/client" id="navAccountBtn">
                     <i class="fa-solid fa-user"></i>
                     <span class="btn-label-hide-xs" id="navAccountLabel">Akun</span>
                 </a>
@@ -1941,12 +1941,12 @@ select,
         <div class="mobile-menu" id="mobileMenu">
             <a class="active" href="#katalog">Katalog Addon</a>
             <a href="#statistik">Statistik Kunjungan</a>
-            <a href="tools.html">Mini Tools</a>
-            <a href="portfolio.html">Portofolio</a>
-            <a href="servers.html"><span class="lang-en">Community Servers</span><span class="lang-id">Server
+            <a href="/tools">Mini Tools</a>
+            <a href="/portfolio">Portofolio</a>
+            <a href="/servers"><span class="lang-en">Community Servers</span><span class="lang-id">Server
                     Komunitas</span></a>
-            <a href="changelog.html">Changelog</a>
-            <a href="docs.html">Docs</a>
+            <a href="/changelog">Changelog</a>
+            <a href="/docs">Docs</a>
         </div>
     </header>
     <main class="container">
@@ -2000,7 +2000,7 @@ select,
                     <p>Pilih addon gratis untuk langsung diklaim ke Library, atau masukkan addon premium ke keranjang
                         untuk checkout sekaligus.</p>
                 </div>
-                <a class="btn btn-ghost btn-sm" href="client.html"><i class="fa-solid fa-layer-group"></i> Buka Library
+                <a class="btn btn-ghost btn-sm" href="/client"><i class="fa-solid fa-layer-group"></i> Buka Library
                     Saya</a>
             </div>
             <div aria-label="Addon catalog search and filters" class="catalog-controls">
@@ -2201,7 +2201,7 @@ select,
                 <details class="faq-item">
                     <summary>Di mana Mini Tools seperti Glyph Studio dan Pixel Art?</summary>
                     <p>Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa
-                        membukanya kapan saja melalui menu <a href="tools.html"
+                        membukanya kapan saja melalui menu <a href="/tools"
                             style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.</p>
                 </details>
             </div>
@@ -2211,12 +2211,12 @@ select,
         <div class="container foot-grid">
             <div>© 2026 Heraclaus Digital — Addon Studio &amp; Developer Platform.</div>
             <div class="foot-links">
-                <a href="tools.html">Mini Tools</a>
-                <a href="portfolio.html">Portofolio</a>
-                <a href="changelog.html">Changelog</a>
-                <a href="docs.html">Docs</a>
-                <a href="privacy.html">Privasi</a>
-                <a href="terms.html">Ketentuan</a>
+                <a href="/tools">Mini Tools</a>
+                <a href="/portfolio">Portofolio</a>
+                <a href="/changelog">Changelog</a>
+                <a href="/docs">Docs</a>
+                <a href="/privacy">Privasi</a>
+                <a href="/terms">Ketentuan</a>
             </div>
         </div>
     </footer>
@@ -2503,7 +2503,7 @@ select,
                             <p>${HeraStore.escapeHtml(addonPlainText(a, "subtitle") || addonPlainText(a, "description"))}</p>
                             <div class="slide-cta">
                                 ${isOwned
-                        ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-circle-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
+                        ? `<a href="/client" class="btn btn-owned"><i class="fa-solid fa-circle-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
                         : isFree
                             ? `<button class="btn btn-primary" onclick="claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> ${indexT("Claim Free", "Klaim Gratis")}</button>`
                             : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-cart-shopping"></i> ${indexT("Buy Now", "Beli Sekarang")}</button>`
@@ -2591,7 +2591,7 @@ select,
 
                 let actionBtns = "";
                 if (isOwned) {
-                    actionBtns = `<a href="client.html" class="btn btn-sm btn-owned"><i class="fa-solid fa-check"></i> ${indexT("Owned", "Dimiliki")}</a>`;
+                    actionBtns = `<a href="/client" class="btn btn-sm btn-owned"><i class="fa-solid fa-check"></i> ${indexT("Owned", "Dimiliki")}</a>`;
                 } else if (isPending) {
                     actionBtns = `<span class="btn btn-sm btn-ghost" style="color:#fcd34d; cursor:default;"><i class="fa-solid fa-clock"></i> ${indexT("Pending", "Menunggu")}</span>`;
                 } else if (isFree) {
@@ -2694,7 +2694,7 @@ select,
 
         function buyNow(id) {
             if (ownedIds.has(String(id))) {
-                window.location.href = "client.html";
+                window.location.href = "/client";
                 return;
             }
             HeraStore.addToCart(id);
@@ -2781,7 +2781,7 @@ select,
                 <div class="modal-actionbar">
                     <div class="addon-detail-actions">
                         ${isOwned
-                    ? `<a href="client.html" class="btn btn-owned"><i class="fa-solid fa-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
+                    ? `<a href="/client" class="btn btn-owned"><i class="fa-solid fa-check"></i> ${indexT("Owned — Open Library", "Dimiliki — Buka Library")}</a>`
                     : isFree
                         ? `<button class="btn btn-primary" onclick="closeOverlays(); claimAddon('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-gift"></i> ${indexT("Claim Free to Library", "Klaim Gratis ke Library")}</button>`
                         : `<button class="btn btn-primary" onclick="buyNow('${HeraStore.escapeHtml(a.id)}')"><i class="fa-solid fa-bolt"></i> ${indexT("Buy Now", "Beli Sekarang")}</button>
@@ -3231,7 +3231,7 @@ select,
             if (faqS[2]) faqS[2].textContent = isEn ? "Can I buy multiple addons at once?" : "Apakah bisa membeli lebih dari 1 addon sekaligus?";
             if (faqP[2]) faqP[2].textContent = isEn ? "Yes! Add all desired premium addons to your cart and click Checkout for a single combined payment." : "Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu kali pembayaran dan upload bukti bayar.";
             if (faqS[3]) faqS[3].textContent = isEn ? "Where are Mini Tools like Glyph Studio and Pixel Art?" : "Di mana Mini Tools seperti Glyph Studio dan Pixel Art?";
-            if (faqP[3]) faqP[3].innerHTML = isEn ? 'All mini tools moved to a dedicated page so the storefront stays clean. Open them anytime via <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.' : 'Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa membukanya kapan saja melalui menu <a href="tools.html" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.';
+            if (faqP[3]) faqP[3].innerHTML = isEn ? 'All mini tools moved to a dedicated page so the storefront stays clean. Open them anytime via <a href="/tools" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.' : 'Semua mini tools dipindahkan agar halaman utama tetap fokus pada katalog addon. Kamu bisa membukanya kapan saja melalui menu <a href="/tools" style="color:#a5b4fc; text-decoration:underline;">Mini Tools</a>.';
 
             // Cart Drawer
             const cartHead = document.querySelector("#cartDrawer .drawer-head h3");
