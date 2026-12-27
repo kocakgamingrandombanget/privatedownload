@@ -920,7 +920,9 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
             gap: 10px;
+            min-width: 0;
         }
 
         .price {
@@ -935,8 +937,21 @@
 
         .card-btns {
             display: flex;
+            flex: 1 1 170px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
             gap: 6px;
+            min-width: 0;
+            max-width: 100%;
         }
+
+        .card-btns > * {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .card-foot .price { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 
         .empty-state {
             grid-column: 1 / -1;
