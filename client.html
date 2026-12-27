@@ -1672,8 +1672,8 @@ select,
 </div>
 <button class="btn btn-gradient w-full" id="btn-free-register" style="margin-top:0.5rem;" type="submit">
 <i class="fa-solid fa-user-plus"></i>
-<span class="lang-en">Create Free Account</span>
-<span class="lang-id">Buat Akun Gratis</span>
+<span class="lang-en">Register</span>
+<span class="lang-id">Daftar</span>
 </button>
 <p style="font-size:0.74rem; color:var(--text-muted); text-align:center; line-height:1.5; margin-top:0.85rem;">
 <span class="lang-en">Free accounts activate immediately to claim free addons &amp; purchase addons. Google binding is available inside your Profile after login.</span>
@@ -4446,7 +4446,7 @@ select,
             if (!member) return;
             const message = grantLicense
                 ? t(`Grant an Admin Suite license to ${member.gamertag}?`, `Berikan lisensi Admin Suite kepada ${member.gamertag}?`)
-                : t(`Revoke the Admin Suite license from ${member.gamertag} and return the account to Free?`, `Cabut lisensi Admin Suite dari ${member.gamertag} dan kembalikan ke Free Account?`);
+                : t(`Revoke the Admin Suite license from ${member.gamertag} and return the account to Free?`, `Cabut lisensi Admin Suite dari ${member.gamertag} dan kembalikan ke akun gratis?`);
             if (!confirm(message)) return;
             const session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null');
             if (!session || session.role !== 'admin') return;
@@ -4679,7 +4679,7 @@ select,
             const ownedIds = new Set((libRes.ownedAddonIds || []).map(String));
             const tier = libRes.accountTier || "FREE";
             if (tierBadge) {
-                tierBadge.textContent = tier === "SUITE" ? "SUITE MEMBER" : "FREE ACCOUNT";
+                tierBadge.textContent = tier === "SUITE" ? (HeraLanguage.get() === "en" ? "LICENSED" : "LISENSI") : (HeraLanguage.get() === "en" ? "FREE" : "GRATIS");
                 tierBadge.className = "studio-badge " + (tier === "SUITE" ? "owned" : "free");
             }
             if (tierDesc) {
