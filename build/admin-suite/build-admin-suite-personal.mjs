@@ -15,21 +15,20 @@ const BUILD_ID = requiredEnv('ADMIN_SUITE_BUILD_ID');
 const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
 const BUILD_TIMEOUT_MS = 120_000;
 
-const OFFICIAL_BEDROCK_RELEASES = {
-  '1.26.50': 'https://raw.githubusercontent.com/MicrosoftDocs/minecraft-creator/main/creator/Documents/Update1.26.50.md',
-  '1.26.60': 'https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-60-changelog',
-  '1.26.70': 'https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-70-changelog',
-};
-
-// Resolve module versions from Microsoft/Minecraft release notes at build time; never fall back to beta or guessed versions.
-async function resolveStableScriptApis(targetVersion) {
-  const documentationUrl = OFFICIAL_BEDROCK_RELEASES[targetVersion];
-  if (!documentationUrl) throw new Error(`Minecraft Bedrock ${targetVersion} belum memiliki catatan rilis resmi untuk verifikasi Script API.`);
+// Re-check the exact stable API versions stored by the release compatibility scan.
+// The build never chooses a version independently or falls back to beta/guessed versions.
+async function resolveStableScriptApis(targetVersion, expected) {
+  const documentationUrl = String(expected?.sourceUrl || '').trim();
+  const expectedServer = String(expected?.server || '').trim();
+  const expectedServerUi = String(expected?.serverUi || '').trim();
+  if (!documentationUrl || !expectedServer || !expectedServerUi) {
+    throw new Error('Compatibility matrix metadata is incomplete. Build stopped.');
+  }
   const response = await fetch(documentationUrl, {
     headers: { 'User-Agent': 'Heradigital-AdminSuite-CompatibilityVerifier/1.0' },
     signal: AbortSignal.timeout(20000),
   });
-  if (!response.ok) throw new Error(`Dokumentasi resmi Minecraft gagal diakses (HTTP ${response.status}). Build dihentikan agar kompatibilitas tidak ditebak.`);
+  if (!response.ok) throw new Error(`Dokumentasi resmi Minecraft gagal diakses (HTTP ${response.status}). Build dihentikan.`);
   const rawDocument = await response.text();
   const document = rawDocument.replace(/<[^>]*>/g, ' ').replace(/&commat;|&#64;/gi, '@').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\u0040/gi, '@').replace(/\\u002f/gi, '/').replace(/\s+/g, ' ');
   const serverMatches = [...document.matchAll(/Released\s+\x60?@minecraft\/server\x60?(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)];
@@ -39,8 +38,10 @@ async function resolveStableScriptApis(targetVersion) {
   ];
   const server = serverMatches.at(-1)?.[1];
   const serverUi = uiMatches.at(-1)?.[1];
-  if (!server || !serverUi) throw new Error(`Dokumentasi resmi Minecraft ${targetVersion} tidak mencantumkan versi stabil server dan server-ui. Build ditolak.`);
-  return { targetVersion, server, serverUi, sourceUrl: documentationUrl, verifiedAt: new Date().toISOString() };
+  if (server !== expectedServer || serverUi !== expectedServerUi) {
+    throw new Error(`Stable Script API verification changed for Minecraft ${targetVersion}. Expected ${expectedServer}/${expectedServerUi}, received ${server || 'missing'}/${serverUi || 'missing'}.`);
+  }
+  return { targetVersion, server, serverUi, sourceUrl: documentationUrl, verifiedAt: expected.verifiedAt || new Date().toISOString() };
 }
 
 function applyMinecraftCompatibility(files, compatibility, includeScriptDependencies = true) {
@@ -401,7 +402,12 @@ try {
   const token = String(job.licenseToken || '');
   const releaseVersion = parseReleaseVersion(job.releaseVersion);
   const targetMinecraftVersion = String(job.targetMinecraftVersion || '').trim();
-  const compatibility = await resolveStableScriptApis(targetMinecraftVersion);
+  const compatibility = await resolveStableScriptApis(targetMinecraftVersion, {
+    server: job.scriptServerVersion,
+    serverUi: job.scriptServerUiVersion,
+    sourceUrl: job.compatibilitySourceUrl,
+    verifiedAt: job.compatibilityVerifiedAt,
+  });
   const bpDirectory = await locatePack(process.env.ADMIN_SUITE_BP_PATH || '', 'AdminSuiteBP Pro');
   const rpDirectory = await locatePack(process.env.ADMIN_SUITE_RP_PATH || '', 'AdminSuiteRP Pro');
 
