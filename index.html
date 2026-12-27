@@ -2083,8 +2083,8 @@ select,
             <div class="steps-grid">
                 <div class="step-card">
                     <div class="step-num">1</div>
-                    <h4>Masuk atau Buat Free Account</h4>
-                    <p>Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.
+                    <h4>Masuk / Daftar</h4>
+                    <p>Pengguna lama langsung login. Pengunjung baru bisa daftar gratis dalam 10 detik.
                     </p>
                 </div>
                 <div class="step-card">
@@ -2115,7 +2115,7 @@ select,
                 </details>
                 <details class="faq-item">
                     <summary>Bagaimana cara mendapatkan addon gratis?</summary>
-                    <p>Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim
+                    <p>Cukup daftar gratis atau login dengan akun yang sudah ada, lalu klik tombol Klaim
                         Gratis pada katalog. Addon langsung masuk ke Library akun kamu.</p>
                 </details>
                 <details class="faq-item">
@@ -2642,7 +2642,7 @@ select,
             }
             const token = HeraStore.getMemberToken();
             if (!token) {
-                showToast(indexT("Please sign in or create a free account to claim this addon.", "Silakan login / buat Free Account dulu untuk klaim addon."));
+                showToast(indexT("Please sign in or create a free account to claim this addon.", "Silakan login / daftar gratis dulu untuk klaim addon."));
                 setTimeout(() => { window.location.href = `client.html?claim=${encodeURIComponent(id)}`; }, 850);
                 return;
             }
@@ -3131,8 +3131,8 @@ select,
             // 3-Step Cards
             const stepH4 = document.querySelectorAll(".step-card h4");
             const stepP = document.querySelectorAll(".step-card p");
-            if (stepH4[0]) stepH4[0].textContent = isEn ? "Sign In or Create Free Account" : "Masuk atau Buat Free Account";
-            if (stepP[0]) stepP[0].textContent = isEn ? "Existing users sign in directly. New visitors can register a free account in seconds." : "Pengguna lama langsung login. Pengunjung baru bisa daftar akun gratis dalam 10 detik tanpa biaya.";
+            if (stepH4[0]) stepH4[0].textContent = isEn ? "Sign In / Register" : "Masuk / Daftar";
+            if (stepP[0]) stepP[0].textContent = isEn ? "Existing users sign in directly. New visitors can register a free account in seconds." : "Pengguna lama langsung login. Pengunjung baru bisa daftar gratis dalam 10 detik.";
             if (stepH4[1]) stepH4[1].textContent = isEn ? "Claim Free or Checkout" : "Klaim Gratis atau Checkout";
             if (stepP[1]) stepP[1].textContent = isEn ? "Free addons go straight to your Library. Buy single or multiple premium addons via cart." : "Addon gratis langsung masuk Library. Addon premium bisa dibeli satuan atau banyak sekaligus via keranjang.";
             if (stepH4[2]) stepH4[2].textContent = isEn ? "Download from Your Library" : "Download dari Library Akun";
@@ -3144,7 +3144,7 @@ select,
             if (faqS[0]) faqS[0].textContent = isEn ? "I'm an existing Heraclaus Suite user — do I need a new account?" : "Saya pengguna lama Heraclaus Suite, apakah harus daftar akun baru?";
             if (faqP[0]) faqP[0].textContent = isEn ? "No need. Sign in with your existing email & portal key (or linked Google account). The system automatically marks Heraclaus Admin Suite Pro as Owned in your Library." : "Tidak perlu. Gunakan email & password / portal key lama (atau akun Google yang sudah terhubung). Sistem otomatis mendeteksi lisensi aktif kamu dan menandai Heraclaus Admin Suite Pro sebagai Owned di Library.";
             if (faqS[1]) faqS[1].textContent = isEn ? "How do I get free addons?" : "Bagaimana cara mendapatkan addon gratis?";
-            if (faqP[1]) faqP[1].textContent = isEn ? "Create a Free Account or sign in, then click Claim Free on the catalog. The addon is added to your Library immediately." : "Cukup buat Free Account (gratis) atau login dengan akun yang sudah ada, lalu klik tombol Klaim Gratis pada katalog. Addon langsung masuk ke Library akun kamu.";
+            if (faqP[1]) faqP[1].textContent = isEn ? "Register free or sign in, then click Claim Free on the catalog. The addon is added to your Library immediately." : "Cukup daftar gratis atau login dengan akun yang sudah ada, lalu klik tombol Klaim Gratis pada katalog. Addon langsung masuk ke Library akun kamu.";
             if (faqS[2]) faqS[2].textContent = isEn ? "Can I buy multiple addons at once?" : "Apakah bisa membeli lebih dari 1 addon sekaligus?";
             if (faqP[2]) faqP[2].textContent = isEn ? "Yes! Add all desired premium addons to your cart and click Checkout for a single combined payment." : "Ya! Tambahkan semua addon premium yang kamu inginkan ke keranjang lalu klik Checkout. Cukup satu kali pembayaran dan upload bukti bayar.";
             if (faqS[3]) faqS[3].textContent = isEn ? "Where are Mini Tools like Glyph Studio and Pixel Art?" : "Di mana Mini Tools seperti Glyph Studio dan Pixel Art?";
