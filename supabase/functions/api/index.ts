@@ -1967,6 +1967,57 @@ serve(async (req: Request) => {
     const data: Record<string, unknown> = rawBody ? JSON.parse(rawBody) : {};
     const action = String(data.action ?? "");
 
+    // Private compatibility scanner callback. Only the GitHub Actions scanner knows this secret.
+    if (action === "internal_admin_suite_compatibility_matrix_upsert") {
+      const suppliedSecret = String(data.buildSecret ?? "");
+      if (!constantTimeSecretEqual(suppliedSecret, ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized compatibility scanner callback." }, origin, 401);
+      }
+      const releaseId = Number(data.releaseId);
+      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Invalid compatibility release ID.");
+      const { data: release, error: releaseError } = await supabase.from("releases")
+        .select("id, version_name, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (releaseError || !release) throw new Error("Admin Suite release was not found for compatibility scan.");
+      const scannedAt = new Date().toISOString();
+      const sourceCommit = String(data.sourceCommit ?? "").slice(0, 64);
+      const results = Array.isArray(data.results) ? data.results.slice(0, 100) : [];
+      const { error: staleError } = await supabase.from("admin_suite_release_compatibility")
+        .update({ status: "SCAN_FAILED", scanned_at: scannedAt, source_commit: sourceCommit })
+        .eq("release_id", releaseId);
+      if (staleError) throw new Error(staleError.message);
+      const rows = results.map((item: Record<string, unknown>) => {
+        const target = String(item.targetMinecraftVersion ?? "").trim();
+        const server = String(item.scriptServerVersion ?? "").trim();
+        const serverUi = String(item.scriptServerUiVersion ?? "").trim();
+        const sourceUrl = String(item.sourceUrl ?? "").trim();
+        const status = String(item.status ?? "SCAN_FAILED").toUpperCase();
+        if (!/^\d+\.\d+\.\d+$/.test(target) || !["VERIFIED", "UNAVAILABLE", "SCAN_FAILED"].includes(status)) {
+          throw new Error("Compatibility scanner returned an invalid target/status.");
+        }
+        if (status === "VERIFIED" && (!/^\d+\.\d+\.\d+$/.test(server) || !/^\d+\.\d+\.\d+$/.test(serverUi) ||
+            !/^https:\/\/(learn\.microsoft\.com|raw\.githubusercontent\.com)\//i.test(sourceUrl))) {
+          throw new Error("Compatibility scanner returned incomplete official verification metadata.");
+        }
+        return {
+          release_id: releaseId,
+          target_minecraft_version: target,
+          script_server_version: server || null,
+          script_server_ui_version: serverUi || null,
+          status,
+          source_url: sourceUrl || null,
+          source_commit: sourceCommit || null,
+          verification_details: item.details && typeof item.details === "object" ? item.details : {},
+          scanned_at: scannedAt,
+        };
+      });
+      if (rows.length) {
+        const { error: upsertError } = await supabase.from("admin_suite_release_compatibility")
+          .upsert(rows, { onConflict: "release_id,target_minecraft_version" });
+        if (upsertError) throw new Error(upsertError.message);
+      }
+      return jsonResponse({ status: "success", releaseId, scannedTargets: rows.length, verifiedTargets: rows.filter(row => row.status === "VERIFIED").length }, origin);
+    }
+
     // Private GitHub Actions callback channel. These actions never accept a member token.
     if (action.startsWith("internal_admin_suite_personal_build_")) {
       const suppliedSecret = String(data.buildSecret ?? "");
