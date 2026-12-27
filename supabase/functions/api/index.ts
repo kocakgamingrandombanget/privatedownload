@@ -457,6 +457,32 @@ function constantTimeSecretEqual(a: string, b: string): boolean {
   return result === 0;
 }
 
+async function dispatchAdminSuiteCompatibilityScan(releaseId: number, sourceRef: string): Promise<void> {
+  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
+    throw new Error("Compatibility scanner belum dikonfigurasi.");
+  }
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
+    throw new Error("Konfigurasi repository scanner GitHub tidak valid.");
+  }
+  const workflow = "scan-admin-suite-compatibility.yml";
+  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+      "User-Agent": "Heradigital-AdminSuite-CompatibilityScanner",
+    },
+    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs: { release_id: String(releaseId), source_ref: sourceRef } }),
+  });
+  if (response.status !== 204) {
+    const detail = (await response.text()).slice(0, 400);
+    throw new Error(`GitHub compatibility scan tidak dapat dimulai (${response.status}). ${detail}`);
+  }
+}
+
 async function dispatchAdminSuitePersonalBuild(buildId: string, sourceRef: string): Promise<void> {
   if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
     throw new Error("Personal build service belum dikonfigurasi. Hubungi administrator Heradigital.");
@@ -2651,9 +2677,20 @@ serve(async (req: Request) => {
       });
 
 
+      let compatibilityScan = "QUEUED";
+      let compatibilityScanError = "";
+      try {
+        await dispatchAdminSuiteCompatibilityScan(id, sourceRef);
+      } catch (scanError) {
+        compatibilityScan = "NOT_QUEUED";
+        compatibilityScanError = String(scanError?.message ?? scanError).slice(0, 500);
+        console.error("Admin Suite compatibility scan dispatch failed:", scanError);
+      }
       return jsonResponse({
         status: "success",
         message: "Release published successfully!",
+        compatibilityScan,
+        compatibilityScanError,
         history: await getAddonHistory("heraclaus-suite"),
       }, origin);
     }
