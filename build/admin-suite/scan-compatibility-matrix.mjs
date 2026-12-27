@@ -108,36 +108,42 @@ function isAtLeast(candidate, minimum) {
   return true;
 }
 
-async function discoverOfficialFeedbackChangelogs() {
-  const results = new Map();
-  // Minecraft Feedback may rate-limit GitHub-hosted runners (HTTP 403).
-  // Treat it as an optional discovery source; MicrosoftDocs remains authoritative fallback.
-  for (let page = 1; page <= 3; page++) {
-    const url = 'https://feedback.minecraft.net/hc/en-us/sections/360001186971?page=' + page;
-    let html;
-    try {
-      html = await getText(url, 'text/html');
-    } catch (error) {
-      console.warn('Minecraft Feedback index unavailable; continuing with MicrosoftDocs:', String(error?.message || error));
-      break;
-    }
-    const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
-    for (const match of anchors) {
-      const href = match[1].replace(/&amp;/g, '&');
-      const title = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-      if (!/Bedrock/i.test(title) || !/Changelog/i.test(title)) continue;
-      let version = '';
-      const direct = title.match(/\b(1\.\d+\.\d+)\b/);
-      const modern = title.match(/\b(2\d)\.(\d{1,3})\b/);
-      if (direct) version = direct[1];
-      else if (modern) version = '1.' + modern[1].slice(0, 2) + '.' + modern[2];
-      if (!version) continue;
-      const articleUrl = new URL(href, 'https://feedback.minecraft.net').href;
-      if (!articleUrl.startsWith('https://feedback.minecraft.net/hc/en-us/articles/')) continue;
-      results.set(version, { version, url: articleUrl });
-    }
+async function discoverJaylyArchives() {
+  const homepageUrl = 'https://jaylydev.github.io/scriptapi-docs/';
+  const html = await getText(homepageUrl, 'text/html');
+  const archives = new Map();
+  const anchors = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  for (const match of anchors) {
+    const href = match[1].replace(/&amp;/g, '&');
+    const title = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\\s+/g, ' ').trim();
+    const versionMatch = title.match(/Script API\\s*-\\s*v(\\d+)\\.(\\d+)(?:\\.(\\d+))?/i);
+    if (!versionMatch) continue;
+    const version = versionMatch[3]
+      ? `1.${versionMatch[1]}.${versionMatch[2] === '0' ? versionMatch[3] : versionMatch[2]}`
+      : `1.${versionMatch[1]}.${versionMatch[2]}`;
+    const url = new URL(href, homepageUrl).href;
+    if (!url.startsWith(homepageUrl) || /preview/i.test(title) || /preview/i.test(url)) continue;
+    archives.set(version, { version, url: url.endsWith('/') ? url : url + '/' });
   }
-  return [...results.values()];
+  if (!archives.size) throw new Error('Jayly Script API archive index returned no stable Minecraft version links.');
+  return [...archives.values()];
+}
+
+async function discoverJaylyStableApis(doc) {
+  const base = doc.url;
+  const [serverHtml, uiHtml] = await Promise.all([
+    getText(new URL('modules/_minecraft_server.html', base).href, 'text/html'),
+    getText(new URL('modules/_minecraft_server-ui.html', base).href, 'text/html'),
+  ]);
+  const readVersion = (html, moduleName) => {
+    const text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\\s+/g, ' ');
+    const match = text.match(new RegExp('Module\\\\s+' + moduleName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\s+-\\\\s+v(\\\\d+\\\\.\\\\d+\\\\.\\\\d+)', 'i'));
+    return match?.[1] || null;
+  };
+  const server = readVersion(serverHtml, '@minecraft/server');
+  const serverUi = readVersion(uiHtml, '@minecraft/server-ui');
+  if (!server || !serverUi) throw new Error('Jayly archive does not expose stable server and server-ui manifest versions.');
+  return { server, serverUi, sourceUrl: base };
 }
 
 function parseStableApis(markdown) {
@@ -204,33 +210,18 @@ async function verifyImportedSymbols(source, apiVersions) {
 
 async function scan() {
   const source = await readSource(await locateBp());
-  const listing = await getText(DOCS_API, 'application/vnd.github+json');
-  const entries = JSON.parse(listing);
-  const microsoftDocs = entries
-    .filter(entry => entry.type === 'file' && /^Update\d+\.\d+\.\d+\.md$/i.test(entry.name))
-    .map(entry => ({ version: entry.name.match(/^Update(\d+\.\d+\.\d+)\.md$/i)[1], url: entry.download_url }));
-  const feedbackDocs = await discoverOfficialFeedbackChangelogs();
-  const docsByVersion = new Map(microsoftDocs.map(doc => [doc.version, doc]));
-  for (const doc of feedbackDocs) docsByVersion.set(doc.version, doc);
-  const docs = [...docsByVersion.values()]
-    .sort((a, b) => versionTuple(b.version).reduce((acc, n, i) => acc || n - (versionTuple(a.version)[i] || 0), 0));
-  if (!docs.length) throw new Error('No official Minecraft Bedrock update notes were found in MicrosoftDocs or Minecraft Feedback.');
+  const archives = await discoverJaylyArchives();
   const results = [];
-  for (const doc of docs) {
+  for (const doc of archives) {
     try {
       if (!isAtLeast(doc.version, source.minEngine)) {
         results.push({ targetMinecraftVersion: doc.version, status: 'UNAVAILABLE', sourceUrl: doc.url, details: { reason: 'Below manifest min_engine_version', minEngineVersion: source.minEngine } });
         continue;
       }
-      const markdown = await getText(doc.url);
-      const apis = parseStableApis(markdown);
-      if (!apis.server || !apis.serverUi) {
-        results.push({ targetMinecraftVersion: doc.version, status: 'SCAN_FAILED', sourceUrl: doc.url, details: { reason: 'Stable server/server-ui versions missing from official release notes.' } });
-        continue;
-      }
+      const apis = await discoverJaylyStableApis(doc);
       const symbolFailures = await verifyImportedSymbols(source, apis);
       if (symbolFailures.length) {
-        results.push({ targetMinecraftVersion: doc.version, status: 'UNAVAILABLE', scriptServerVersion: apis.server, scriptServerUiVersion: apis.serverUi, sourceUrl: doc.url, details: { symbolFailures: symbolFailures.slice(0, 100), importedModules: source.modules, minEngineVersion: source.minEngine } });
+        results.push({ targetMinecraftVersion: doc.version, status: 'UNAVAILABLE', scriptServerVersion: apis.server, scriptServerUiVersion: apis.serverUi, sourceUrl: apis.sourceUrl, details: { symbolFailures: symbolFailures.slice(0, 100), importedModules: source.modules, minEngineVersion: source.minEngine } });
         continue;
       }
       results.push({
@@ -238,13 +229,14 @@ async function scan() {
         scriptServerVersion: apis.server,
         scriptServerUiVersion: apis.serverUi,
         status: 'VERIFIED',
-        sourceUrl: doc.url,
-        details: { importedModules: source.modules, minEngineVersion: source.minEngine, sourceManifestChecked: true, stableTypeExportsChecked: true },
+        sourceUrl: apis.sourceUrl,
+        details: { importedModules: source.modules, minEngineVersion: source.minEngine, sourceManifestChecked: true, stableTypeExportsChecked: true, jaylyArchiveChecked: true },
       });
     } catch (error) {
       results.push({ targetMinecraftVersion: doc.version, status: 'SCAN_FAILED', sourceUrl: doc.url, details: { reason: String(error?.message || error).slice(0, 500) } });
     }
   }
+  if (!results.length) throw new Error('Jayly Script API archive index returned no Minecraft targets.');
   return results;
 }
 
