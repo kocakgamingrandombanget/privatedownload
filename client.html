@@ -1605,7 +1605,7 @@ select,
 </div>
 <button class="btn btn-master w-full" id="btn-save-edit" style="margin-top: 0.5rem;" type="submit">
 <i class="fa-solid fa-floppy-disk"></i>
-<span class="lang-en">Save Changes</span><span class="lang-id">Simpan Perubahan</span>
+<span class="lang-en">Save</span><span class="lang-id">Simpan</span>
 </button>
 <div class="msg-box" id="edit-msg"></div>
 </form>
@@ -2751,7 +2751,7 @@ select,
 <div class="account-management-toolbar">
   <div class="account-tier-stats" role="group" aria-label="Filter accounts">
     <button type="button" class="account-tier-stat" data-account-filter="ALL" aria-pressed="true" onclick="filterAdminMembers('ALL')"><span><span class="lang-en">All accounts</span><span class="lang-id">Semua akun</span></span><strong id="admin-account-total">0</strong></button>
-    <button type="button" class="account-tier-stat" data-account-filter="FREE" aria-pressed="false" onclick="filterAdminMembers('FREE')"><span><span class="lang-en">Free accounts</span><span class="lang-id">Akun gratis</span></span><strong id="admin-account-free">0</strong></button>
+    <button type="button" class="account-tier-stat" data-account-filter="FREE" aria-pressed="false" onclick="filterAdminMembers('FREE')"><span><span class="lang-en">Free</span><span class="lang-id">Gratis</span></span><strong id="admin-account-free">0</strong></button>
     <button type="button" class="account-tier-stat" data-account-filter="LICENSED" aria-pressed="false" onclick="filterAdminMembers('LICENSED')"><span><span class="lang-en">Licensed accounts</span><span class="lang-id">Akun berlisensi</span></span><strong id="admin-account-licensed">0</strong></button>
     <button type="button" class="account-tier-stat danger" data-account-filter="SUSPENDED" aria-pressed="false" onclick="filterAdminMembers('SUSPENDED')"><span><span class="lang-en">Suspended</span><span class="lang-id">Disuspend</span></span><strong id="admin-account-suspended">0</strong></button>
   </div>
@@ -3625,7 +3625,7 @@ select,
 
                 const linkObj = { realms: "", bds: "" };
                 let thumbnailDataUrl = "";
-                try { thumbnailDataUrl = await readOptionalImageDataUrl("e-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Changes', 'Simpan Perubahan'); return; }
+                try { thumbnailDataUrl = await readOptionalImageDataUrl("e-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save', 'Simpan'); return; }
 
                 const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("e-special-en") : document.getElementById("e-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-special-id") : document.getElementById("e-special-id").value.trim());
                 const packedAdded = (window.HeraRichText ? HeraRichText.getValue("e-added-en") : document.getElementById("e-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-added-id") : document.getElementById("e-added-id").value.trim());
@@ -3648,7 +3648,7 @@ select,
                 })
                     .then(res => res.json()).then(data => { if (data.status === "success") { window.resetAdminContentForm("edit-release-form", { previewIds: ["e-thumbnail-preview"] }); session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
-                    .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save Changes', 'Simpan Perubahan'); });
+                    .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save', 'Simpan'); });
             });
 
             safelyAttachListener("change-pwd-form", "submit", function (e) {
@@ -4206,7 +4206,7 @@ select,
                     </td>
                     <td>
                         ${statusBadge}
-                        <div style="margin-top:.4rem;"><span class="badge ${m.isLicensed ? 'success' : ''}" style="${m.isLicensed ? '' : 'background:rgba(148,163,184,.12);color:#cbd5e1;border-color:rgba(148,163,184,.22);'}">${m.isLicensed ? t('LICENSED ACCOUNT', 'AKUN BERLISENSI') : t('FREE ACCOUNT', 'AKUN GRATIS')}</span></div>
+                        <div style="margin-top:.4rem;"><span class="badge ${m.isLicensed ? 'success' : ''}" style="${m.isLicensed ? '' : 'background:rgba(148,163,184,.12);color:#cbd5e1;border-color:rgba(148,163,184,.22);'}">${m.isLicensed ? t('LICENSED', 'LISENSI') : t('FREE', 'GRATIS')}</span></div>
                         <div style="font-family: monospace; color: var(--accent-primary); font-size: 0.75rem; margin-top: 0.4rem; display:flex; align-items:center; gap:0.4rem;">
                             <span id="lc-${index}" data-full="${escapeUserContent(m.license || '-')}" data-hidden="${escapeUserContent(maskedLicense)}">${escapeUserContent(maskedLicense)}</span> ${licEye}
                         </div>
@@ -4219,7 +4219,7 @@ select,
                         <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center; height: 100%;">
                             <button onclick="adminOpenMemberAddonAccess(${m.row})" class="btn-icon" title="${t('Manage addon access', 'Kelola akses addon')}" style="width:2rem;height:2rem;color:#60a5fa;border-color:rgba(96,165,250,.3);"><i class="fa-solid fa-cubes-stacked" style="font-size:.8rem;"></i></button>
                             <button onclick="viewInvoice(${index})" class="btn-icon" title="View Invoice" style="width: 2rem; height: 2rem; color: var(--accent-primary); border-color: rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.05);"><i class="fa-solid fa-file-invoice-dollar" style="font-size: 0.8rem;"></i></button>
-                            <button onclick="adminSetMemberTier(${m.row}, ${m.isLicensed ? 'false' : 'true'})" class="btn-icon" title="${m.isLicensed ? t('Revoke license and set Free Account', 'Cabut lisensi dan jadikan Free Account') : t('Grant Admin Suite license', 'Berikan lisensi Admin Suite')}" style="width:2rem;height:2rem;color:${m.isLicensed ? '#fbbf24' : '#34d399'};border-color:rgba(16,185,129,.28);"><i class="fa-solid ${m.isLicensed ? 'fa-unlock-keyhole' : 'fa-certificate'}" style="font-size:.8rem;"></i></button>
+                            <button onclick="adminSetMemberTier(${m.row}, ${m.isLicensed ? 'false' : 'true'})" class="btn-icon" title="${m.isLicensed ? t('Revoke license', 'Cabut lisensi') : t('Grant license', 'Berikan lisensi')}" style="width:2rem;height:2rem;color:${m.isLicensed ? '#fbbf24' : '#34d399'};border-color:rgba(16,185,129,.28);"><i class="fa-solid ${m.isLicensed ? 'fa-unlock-keyhole' : 'fa-certificate'}" style="font-size:.8rem;"></i></button>
                             ${m.status === 'PENDING' ? `
                                 <button onclick="adminReviewPayment(${index}, 'APPROVED')" class="btn-icon" title="Approve payment" style="color:#10b981;border-color:rgba(16,185,129,.4);width:2rem;height:2rem;"><i class="fa-solid fa-check"></i></button>
                                 <button onclick="adminReviewPayment(${index}, 'REJECTED')" class="btn-icon danger" title="Reject payment" style="width:2rem;height:2rem;"><i class="fa-solid fa-xmark"></i></button>
@@ -4616,7 +4616,7 @@ select,
                 msg.style.display = "block";
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Buat Free Account';
+                btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Daftar Gratis';
             }
         });
     }
@@ -4685,7 +4685,7 @@ select,
             if (tierDesc) {
                 tierDesc.textContent = tier === "SUITE"
                     ? t("Suite account active — Heraclaus Admin Suite Pro is automatically available in your Library.", "Akun Suite aktif — Heraclaus Admin Suite Pro otomatis tersedia di Library kamu.")
-                    : t("Free Account active — claim free addons or upgrade/purchase premium addons anytime.", "Free Account aktif — klaim addon gratis atau upgrade/beli addon premium kapan saja.");
+                    : t("Free Account active — claim free addons or upgrade/purchase premium addons anytime.", "Akun gratis aktif — klaim addon gratis atau upgrade/beli addon premium kapan saja.");
             }
 
             HeraStore.saveMemberSession(sess.memberToken, {
