@@ -1,0 +1,65 @@
+name: Scan Admin Suite Minecraft compatibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Supabase Admin Suite release ID
+        required: true
+        type: string
+      source_ref:
+        description: Immutable private source tag/ref
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-suite-compatibility-${{ inputs.release_id }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out compatibility scanner
+        uses: actions/checkout@v4
+
+      - name: Validate private source configuration
+        shell: bash
+        env:
+          SOURCE_REPOSITORY: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
+          SOURCE_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+        run: |
+          test -n "$SOURCE_REPOSITORY" || { echo "ADMIN_SUITE_SOURCE_REPOSITORY is not configured"; exit 1; }
+          test -n "$SOURCE_TOKEN" || { echo "ADMIN_SUITE_SOURCE_TOKEN is not configured"; exit 1; }
+
+      - name: Check out exact Admin Suite release source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          path: private-admin-suite
+          persist-credentials: false
+
+      - name: Capture source revision
+        id: source-meta
+        run: echo "source_commit=$(git -C private-admin-suite rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Scan official stable API compatibility
+        env:
+          HERADIGITAL_API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          ADMIN_SUITE_BUILD_CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          ADMIN_SUITE_RELEASE_ID: ${{ inputs.release_id }}
+          ADMIN_SUITE_SOURCE_DIR: ${{ github.workspace }}/private-admin-suite
+          ADMIN_SUITE_SOURCE_COMMIT: ${{ steps.source-meta.outputs.source_commit }}
+          ADMIN_SUITE_BP_PATH: ${{ vars.ADMIN_SUITE_BP_PATH }}
+        run: node build/admin-suite/scan-compatibility-matrix.mjs
