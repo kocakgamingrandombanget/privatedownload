@@ -187,6 +187,7 @@ function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
 
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
+const DISCORD_WEBHOOK_RELEASE = Deno.env.get("DISCORD_WEBHOOK_RELEASE") ?? "";
 const DISCORD_TESTIMONY_WEBHOOK = Deno.env.get("DISCORD_TESTIMONY_WEBHOOK") ?? "";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
@@ -954,6 +955,40 @@ async function postDiscord(webhookUrl: string, payload: unknown) {
   } catch (err) {
     console.error("Discord webhook failed:", err);
   }
+}
+
+function releaseProductUrl(addonId: string): string {
+  return `${SITE_URL}/?product=${encodeURIComponent(addonId)}`;
+}
+
+async function postReleaseAnnouncement(input: {
+  productName: string; addonId: string; version: string; releaseDate: string;
+  minecraftVersion?: string; special?: string; added?: string; fixed?: string;
+  removed?: string; maintenance?: string;
+}) {
+  const fields = [
+    { name: "⭐ Special Note", value: formatDiscordNotes(input.special ?? "") },
+    { name: "✨ New Features", value: formatDiscordNotes(input.added ?? "") },
+    { name: "🐛 Bug Fixes", value: formatDiscordNotes(input.fixed ?? "") },
+    { name: "🗑️ Removed", value: formatDiscordNotes(input.removed ?? "") },
+    { name: "🚧 Maintenance / Beta", value: formatDiscordNotes(input.maintenance ?? "") },
+  ].filter((field) => field.value).map((field) => ({ ...field, value: field.value.slice(0, 1024) }));
+  const productUrl = releaseProductUrl(input.addonId);
+  await postDiscord(DISCORD_WEBHOOK_RELEASE, {
+    embeds: [{
+      title: `🚀 ${input.productName} ${input.version}`.slice(0, 256),
+      url: productUrl,
+      description: [
+        `**Tanggal rilis:** ${input.releaseDate || "-"}`,
+        `**Minecraft:** ${input.minecraftVersion || "Tidak ditentukan"}`,
+        "",
+        `[Lihat halaman produk](<${productUrl}>)`,
+      ].join("\\n").slice(0, 4096),
+      color: 9133311,
+      fields: fields.slice(0, 25),
+      timestamp: new Date().toISOString(),
+    }],
+  });
 }
 
 function formatDiscordNotes(rawNotes: string): string {
@@ -2679,25 +2714,18 @@ serve(async (req: Request) => {
         if (imageUpdateError) throw new Error(imageUpdateError.message);
       }
 
-      const fields = [
-        { name: "⭐ Special Note", value: formatDiscordNotes(String(data.special ?? "")) },
-        { name: "✨ New Features", value: formatDiscordNotes(String(data.added ?? "")) },
-        { name: "🐛 Bug Fixes", value: formatDiscordNotes(String(data.fixed ?? "")) },
-        { name: "🗑️ Removed", value: formatDiscordNotes(String(data.removed ?? "")) },
-        { name: "🚧 Maintenance / Beta", value: formatDiscordNotes(String(data.maintenance ?? "")) },
-      ].filter((f) => f.value);
-
-      await postDiscord(DISCORD_WEBHOOK_UPDATE, {
-        content: "📢 @everyone **New Update Released!**",
-        embeds: [{
-          title: `🚀 Admin Suite Pro ${data.versionName}`,
-          description: `**Supported Minecraft:** \`${data.mcVersion || "Latest"}\`\n\n[🔑 Download via Client Portal](${CLIENT_PORTAL_URL})`,
-          color: 9133311,
-          fields,
-          timestamp: new Date().toISOString(),
-        }],
+      await postReleaseAnnouncement({
+        productName: "Admin Suite Pro",
+        addonId: "heraclaus-suite",
+        version: versionName,
+        releaseDate,
+        minecraftVersion: String(data.mcVersion ?? ""),
+        special: String(data.special ?? ""),
+        added: String(data.added ?? ""),
+        fixed: String(data.fixed ?? ""),
+        removed: String(data.removed ?? ""),
+        maintenance: String(data.maintenance ?? ""),
       });
-
 
       let compatibilityScan = "QUEUED";
       let compatibilityScanError = "";
@@ -4270,7 +4298,7 @@ serve(async (req: Request) => {
         throw new Error("Pilih addon biasa. Rilis Admin Suite dikelola melalui form Admin Suite tersendiri.");
       }
       const { data: addon, error: addonError } = await supabase
-        .from("addons").select("id").eq("id", addonId).maybeSingle();
+        .from("addons").select("id, title").eq("id", addonId).maybeSingle();
       if (addonError || !addon) throw new Error("Addon yang dipilih tidak ditemukan di Library.");
       const versionName = String(data.versionName ?? "").trim();
       const releaseDate = String(data.date ?? "").trim();
@@ -4306,6 +4334,18 @@ serve(async (req: Request) => {
       if (thumbnailUrl) addonUpdate.image_url = thumbnailUrl;
       const { error: addonUpdateError } = await supabase.from("addons").update(addonUpdate).eq("id", addonId);
       if (addonUpdateError) throw new Error(addonUpdateError.message);
+      await postReleaseAnnouncement({
+        productName: String(addon.title ?? addonId),
+        addonId,
+        version: versionName,
+        releaseDate,
+        minecraftVersion: String(data.mcVersion ?? ""),
+        special: String(data.special ?? ""),
+        added: String(data.added ?? ""),
+        fixed: String(data.fixed ?? ""),
+        removed: String(data.removed ?? ""),
+        maintenance: String(data.maintenance ?? ""),
+      });
       return jsonResponse({ status: "success", history: await getAddonHistory(addonId) }, origin);
     }
 
