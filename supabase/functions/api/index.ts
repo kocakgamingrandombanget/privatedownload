@@ -173,6 +173,7 @@ const HERA_LICENSE_RSA_PRIVATE_PKCS8_B64 =
 const ADMIN_SUITE_BUILD_CALLBACK_SECRET = Deno.env.get("ADMIN_SUITE_BUILD_CALLBACK_SECRET") ?? "";
 const ADMIN_SUITE_GITHUB_TOKEN = Deno.env.get("ADMIN_SUITE_GITHUB_TOKEN") ?? "";
 const ADMIN_SUITE_GITHUB_REPOSITORY = Deno.env.get("ADMIN_SUITE_GITHUB_REPOSITORY") ?? "";
+const ADMIN_SUITE_ARTIFACTS_REPOSITORY = Deno.env.get("ADMIN_SUITE_ARTIFACTS_REPOSITORY") ?? "kocakgamingrandombanget/admin-suite-personal-builds";
 const ADMIN_SUITE_GITHUB_WORKFLOW = Deno.env.get("ADMIN_SUITE_GITHUB_WORKFLOW") ?? "build-admin-suite-personal.yml";
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
@@ -1984,22 +1985,30 @@ serve(async (req: Request) => {
       }
 
       if (action === "internal_admin_suite_personal_build_finish") {
-        const bdsPath = String(data.bdsPath ?? "");
-        const realmsPath = String(data.realmsPath ?? "");
+        const githubReleaseId = Number(data.githubReleaseId);
+        const githubBdsAssetId = Number(data.githubBdsAssetId);
+        const githubRealmsAssetId = Number(data.githubRealmsAssetId);
+        const githubReleaseTag = String(data.githubReleaseTag ?? "");
         const bdsSha256 = String(data.bdsSha256 ?? "");
         const realmsSha256 = String(data.realmsSha256 ?? "");
-        if (bdsPath !== `${buildId}/AdminSuite_BDS_Personal.zip` ||
-            realmsPath !== `${buildId}/AdminSuite_Realms_Personal.zip` ||
+        if (!Number.isSafeInteger(githubReleaseId) || githubReleaseId <= 0 ||
+            !Number.isSafeInteger(githubBdsAssetId) || githubBdsAssetId <= 0 ||
+            !Number.isSafeInteger(githubRealmsAssetId) || githubRealmsAssetId <= 0 ||
+            githubReleaseTag !== `personal-build-${buildId}` ||
             !/^[a-f0-9]{64}$/i.test(bdsSha256) || !/^[a-f0-9]{64}$/i.test(realmsSha256)) {
-          throw new Error("Invalid personal build artifact metadata.");
+          throw new Error("Invalid GitHub Release artifact metadata.");
         }
         const compatibility = data.compatibility && typeof data.compatibility === "object"
           ? data.compatibility as Record<string, unknown>
           : {};
         const { data: finished, error } = await supabase.from("admin_suite_personal_builds").update({
           status: "READY",
-          bds_storage_path: bdsPath,
-          realms_storage_path: realmsPath,
+          bds_storage_path: null,
+          realms_storage_path: null,
+          github_release_id: githubReleaseId,
+          github_release_tag: githubReleaseTag,
+          github_bds_asset_id: githubBdsAssetId,
+          github_realms_asset_id: githubRealmsAssetId,
           bds_sha256: bdsSha256,
           realms_sha256: realmsSha256,
           source_commit: String(data.sourceCommit ?? "").slice(0, 64),
@@ -3124,7 +3133,7 @@ serve(async (req: Request) => {
       if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
       const [{ data: releases, error: releaseError }, { data: jobs, error: jobsError }] = await Promise.all([
         supabase.from("releases").select("id, version_name, mc_version, release_date, source_ref").eq("addon_id", "heraclaus-suite").order("release_date", { ascending: false }).order("id", { ascending: false }),
-        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url").eq("member_id", member.id).order("requested_at", { ascending: false }),
+        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url").eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (releaseError) throw new Error(releaseError.message);
       if (jobsError) throw new Error(jobsError.message);
@@ -3143,7 +3152,9 @@ serve(async (req: Request) => {
           continue;
         }
         let downloads: Record<string, string> | null = null;
-        if (job.status === "READY" && job.bds_storage_path && job.realms_storage_path) {
+        if (job.status === "READY" && job.github_bds_asset_id && job.github_realms_asset_id) {
+          downloads = await createAdminSuiteDownloadLinks(`${url.origin}${url.pathname}`, String(job.id), true, true);
+        } else if (job.status === "READY" && job.bds_storage_path && job.realms_storage_path) {
           const [bds, realms] = await Promise.all([
             supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
             supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
@@ -3236,18 +3247,24 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
       const { data: job, error } = await supabase.from("admin_suite_personal_builds")
-        .select("id, member_id, gamertag, status, bds_storage_path, realms_storage_path, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
+        .select("id, member_id, gamertag, status, bds_storage_path, realms_storage_path, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
         .eq("id", buildId).eq("member_id", member.id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
       if (String(job.gamertag || "").trim().toLowerCase() !== String(member.gamertag || "").trim().toLowerCase()) throw new Error("Gamertag akun berubah setelah build dibuat. Buat paket personal baru.");
       if (job.status === "READY") {
-        const [bds, realms] = await Promise.all([
-          supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
-          supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
-        ]);
-        if (bds.error || realms.error) throw new Error("Paket siap, tetapi tautan unduhan tidak dapat dibuat. Coba muat ulang.");
-        return jsonResponse({ status: "success", buildStatus: "READY", buildId, gamertag: job.gamertag, downloads: { bds: bds.data.signedUrl, realms: realms.data.signedUrl }, checksums: { bds: job.bds_sha256, realms: job.realms_sha256 }, completedAt: job.completed_at }, origin);
+        let downloads: Record<string, string>;
+        if (job.github_bds_asset_id && job.github_realms_asset_id) {
+          downloads = await createAdminSuiteDownloadLinks(`${url.origin}${url.pathname}`, buildId, true, true);
+        } else {
+          const [bds, realms] = await Promise.all([
+            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
+            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
+          ]);
+          if (bds.error || realms.error) throw new Error("Paket siap, tetapi tautan unduhan tidak dapat dibuat. Coba muat ulang.");
+          downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
+        }
+        return jsonResponse({ status: "success", buildStatus: "READY", buildId, gamertag: job.gamertag, downloads, checksums: { bds: job.bds_sha256, realms: job.realms_sha256 }, completedAt: job.completed_at }, origin);
       }
       return jsonResponse({ status: "success", buildStatus: job.status, buildId, gamertag: job.gamertag, errorMessage: job.status === "FAILED" ? String(job.error_message ?? "Personal build gagal.") : "" }, origin);
     }
