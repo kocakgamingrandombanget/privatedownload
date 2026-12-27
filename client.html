@@ -6594,6 +6594,74 @@ select,
     }
 })();
 </script>
+<script>
+(function () {
+  function getAdminAccessSession() {
+    try { return JSON.parse(localStorage.getItem('heraclaus_auth') || 'null'); }
+    catch (_) { return null; }
+  }
+  function accessMessage(message) {
+    if (typeof showToast === 'function') showToast(message, true);
+    else window.alert(message);
+  }
+  window.adminOpenMemberAddonAccess = async function (memberId) {
+    const session = getAdminAccessSession();
+    if (!session || session.role !== 'admin' || !session.adminToken) {
+      accessMessage('Sesi admin tidak valid. Silakan login ulang.');
+      return;
+    }
+    const body = document.getElementById('admin-member-addon-access-body');
+    const modal = document.getElementById('admin-member-addon-access-modal');
+    if (!body || !modal) { accessMessage('Panel pengelolaan akses addon tidak ditemukan. Muat ulang halaman.'); return; }
+    modal.style.display = 'flex';
+    body.textContent = 'Memuat akses addon...';
+    try {
+      const response = await fetch(HERA_API_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'admin_get_member_addon_access', adminToken: session.adminToken, memberId: Number(memberId) })
+      });
+      const result = await response.json();
+      if (!response.ok || result.status !== 'success') throw new Error(result.message || ('HTTP ' + response.status));
+      document.getElementById('admin-member-addon-access-title').textContent = 'Akses addon · ' + (result.member.gamertag || '');
+      body.innerHTML = (result.addons || []).map(addon => {
+        const title = document.body.classList.contains('lang-en') ? (addon.titleEn || addon.title || addon.addonId) : (addon.titleId || addon.title || addon.addonId);
+        const mode = addon.hasAccess ? 'REVOKE' : addon.revokedAt ? 'RESTORE' : 'GRANT';
+        const label = mode === 'REVOKE' ? 'Cabut akses' : mode === 'RESTORE' ? 'Pulihkan' : 'Berikan akses';
+        const status = addon.hasAccess ? 'AKTIF' : addon.revokedAt ? 'DICABUT' : 'TIDAK ADA AKSES';
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-light)"><div style="min-width:0;flex:1"><strong>' + escapeUserContent(title) + '</strong><div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">' + escapeUserContent(addon.addonType || 'ADDON') + ' · ' + status + '</div>' + (addon.revokeReason ? '<small style="color:#fda4af">' + escapeUserContent(addon.revokeReason) + '</small>' : '') + '</div><button class="studio-btn ' + (mode === 'REVOKE' ? 'danger' : 'success') + '" style="padding:6px 10px" onclick="adminChangeMemberAddonAccess(' + Number(memberId) + ',' + JSON.stringify(String(addon.addonId)) + ',\'' + mode + '\')">' + label + '</button></div>';
+      }).join('') || '<p>Belum ada addon yang dirilis.</p>';
+    } catch (error) {
+      body.textContent = 'Gagal memuat akses addon: ' + (error.message || String(error));
+      console.error('adminOpenMemberAddonAccess:', error);
+    }
+  };
+  window.adminChangeMemberAddonAccess = async function (memberId, addonId, mode) {
+    const session = getAdminAccessSession();
+    if (!session || session.role !== 'admin' || !session.adminToken) { accessMessage('Sesi admin tidak valid. Silakan login ulang.'); return; }
+    const reason = window.prompt('Masukkan alasan (minimal 5 karakter):');
+    if (reason === null) return;
+    if (reason.trim().length < 5) { accessMessage('Alasan minimal 5 karakter.'); return; }
+    if (!window.confirm(mode === 'REVOKE' ? 'Cabut akses addon ini? Riwayat pembelian tetap tersimpan.' : 'Terapkan perubahan akses addon?')) return;
+    try {
+      const response = await fetch(HERA_API_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'admin_set_member_addon_access', adminToken: session.adminToken, memberId: Number(memberId), addonId: String(addonId), mode, reason: reason.trim() })
+      });
+      const result = await response.json();
+      if (!response.ok || result.status !== 'success') throw new Error(result.message || ('HTTP ' + response.status));
+      accessMessage(mode === 'GRANT' ? 'Akses addon diberikan.' : mode === 'RESTORE' ? 'Akses addon dipulihkan.' : 'Akses addon dicabut.');
+      await window.adminOpenMemberAddonAccess(memberId);
+    } catch (error) {
+      accessMessage('Gagal mengubah akses addon: ' + (error.message || String(error)));
+      console.error('adminChangeMemberAddonAccess:', error);
+    }
+  };
+  window.closeAdminMemberAddonAccess = function () {
+    const modal = document.getElementById('admin-member-addon-access-modal');
+    if (modal) modal.style.display = 'none';
+  };
+})();
+</script>
 <div id="admin-member-addon-access-modal" style="display:none;position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.82);align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)closeAdminMemberAddonAccess()"><div style="width:min(720px,100%);max-height:85vh;overflow:auto;background:var(--card-bg,#111827);border:1px solid var(--border-light);border-radius:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong id="admin-member-addon-access-title">Addon Access</strong><button class="btn-icon" onclick="closeAdminMemberAddonAccess()"><i class="fa-solid fa-xmark"></i></button></div><div id="admin-member-addon-access-body"></div></div></div>
 </body>
 </html>
