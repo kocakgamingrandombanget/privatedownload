@@ -4766,7 +4766,7 @@ select,
                                 <div>
                                     <div style="font-weight:700; font-size:0.95rem;">${HeraStore.escapeHtml(o.id)} <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span></div>
                                     <div style="font-size:0.84rem; color:#cbd5e1; margin-top:4px;">${HeraStore.escapeHtml(names)}</div>
-                                    <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${new Date(o.created_at).toLocaleString(document.body.classList.contains("lang-en") ? "en-US" : "id-ID")}${voucherInfo}</div>
+                                    <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${formatOrderDateTime(o.created_at)}${voucherInfo}</div>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                                     <div style="font-weight:800;color:#fcd34d;">${String(o.currency || "IDR").toUpperCase() === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</div>
@@ -5708,9 +5708,11 @@ select,
                     );
                     const lateFintarPaidAfterClear = !!o.unpaid_order_cleared_at && isFintarOrder && fintarStatus === "succeeded";
                     const orderCreatedAt = formatOrderDateTime(o.created_at);
+                    const orderUpdatedAt = o.updated_at ? formatOrderDateTime(o.updated_at) : "";
                     const orderCopyText = [
                         `Order ID: ${o.id || "-"}`,
                         `Order created: ${orderCreatedAt}`,
+                        ...(orderUpdatedAt ? [`Last updated: ${orderUpdatedAt}`] : []),
                         `Buyer: ${o.buyer_gamertag || "-"}`,
                         `Email: ${o.buyer_email || "-"}`,
                         `Payment provider: ${o.payment_provider || o.payment_method || "-"}`,
@@ -5739,6 +5741,7 @@ select,
                                     <strong>${HeraStore.escapeHtml(o.id)}</strong>
                                     <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span>
                                     <div style="font-size:.74rem;color:#94a3b8;margin-top:5px;"><i class="fa-regular fa-calendar"></i> ${t("Created:", "Dibuat:")} ${HeraStore.escapeHtml(orderCreatedAt)}</div>
+                                    ${orderUpdatedAt ? `<div style="font-size:.72rem;color:#8792a5;margin-top:2px;">${t("Last updated:", "Diperbarui:")} ${HeraStore.escapeHtml(orderUpdatedAt)}</div>` : ""}
                                 </div>
                                 <strong style="color:#fcd34d;">${orderCurrency === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</strong>
                             </div>
