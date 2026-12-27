@@ -2001,6 +2001,7 @@ select,
                         <option data-en="All categories" data-id="Semua kategori" value="ALL">Semua kategori</option>
                         <option value="Script" data-en="Script" data-id="Script">Script</option>
                         <option value="Addon" data-en="Addon" data-id="Addon">Addon</option>
+                        <option value="Model" data-en="Model" data-id="Model">Model</option>
                         <option data-en="Cosmetic" data-id="Kosmetik" value="Cosmetic">Kosmetik</option>
                         <option data-en="Texture" data-id="Tekstur" value="Texture">Tekstur</option>
                         <option data-en="World" data-id="Dunia" value="World">Dunia</option>
@@ -2266,7 +2267,7 @@ select,
         function addonCategoryText(category) {
             const value = String(category || "Addon");
             const labels = {
-                script: "Script", addon: "Addon", cosmetic: indexT("Cosmetic", "Kosmetik"),
+                script: "Script", addon: "Addon", model: "Model", cosmetic: indexT("Cosmetic", "Kosmetik"),
                 texture: indexT("Texture", "Tekstur"), world: indexT("World", "Dunia"),
                 tool: indexT("Tool", "Alat"), map: indexT("Map", "Peta"),
                 other: indexT("Other", "Lainnya"), "behavior pack": "Behavior Pack",
