@@ -1396,18 +1396,22 @@
     .language-input-label { display:flex; align-items:center; gap:7px; font-size:.68rem; letter-spacing:.07em; text-transform:uppercase; font-weight:800; margin:0 0 7px; color:#a5b4fc; }
     .language-input-label::before { content:""; width:7px; height:7px; border-radius:50%; background:#818cf8; }
     .studio-section-intro { color:#94a3b8; font-size:.82rem; line-height:1.6; margin:0 0 14px; }
-    .release-admin-card { display:grid; grid-template-columns:104px minmax(0,1fr); align-items:start; gap:14px; padding:14px; border:1px solid rgba(148,163,184,.16); border-radius:13px; background:linear-gradient(135deg,rgba(20,29,49,.84),rgba(11,17,31,.72)); min-width:0; }
-    .release-admin-card + .release-admin-card { margin-top:10px; }
-    .release-admin-card > img { width:104px; aspect-ratio:1/1; height:auto; object-fit:cover; border-radius:10px; border:1px solid var(--border-light); }
-    .release-admin-content { display:flex; flex-direction:column; gap:9px; min-width:0; }
-    .release-admin-heading { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
-    .release-admin-title { color:#f8fafc; font-size:.94rem; font-weight:750; line-height:1.35; min-width:0; overflow-wrap:anywhere; }
-    .release-admin-version { font-size:.72rem; font-weight:800; letter-spacing:.02em; }
-    .release-admin-meta { display:flex; align-items:center; gap:7px 14px; flex-wrap:wrap; color:#94a3b8; font-size:.76rem; }
-    .release-admin-downloads { display:inline-flex; align-items:center; gap:6px; color:#6ee7b7; font-size:.76rem; font-weight:700; }
-    .release-platform-links { display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding-top:9px; border-top:1px solid rgba(148,163,184,.12); }
-    .release-platform-links .studio-btn { min-width:90px; justify-content:center; }
-    @media (max-width:720px) { .release-admin-card { grid-template-columns:68px minmax(0,1fr); gap:10px; padding:11px; } .release-admin-card > img { width:68px; } .release-platform-links { grid-column:1 / -1; } .release-platform-links .studio-btn { flex:1; } }
+    #adminAddonReleaseList { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); align-items:stretch; gap:12px; }
+    #adminAddonReleaseList > .studio-section-intro { grid-column:1 / -1; }
+    .release-admin-card { display:grid; grid-template-columns:76px minmax(0,1fr); align-items:start; gap:11px; padding:12px; border:1px solid rgba(148,163,184,.16); border-radius:13px; background:linear-gradient(135deg,rgba(20,29,49,.84),rgba(11,17,31,.72)); min-width:0; height:100%; box-sizing:border-box; }
+    .release-admin-card + .release-admin-card { margin-top:0; }
+    .release-admin-card > img, .release-admin-placeholder { width:76px; aspect-ratio:1/1; height:auto; object-fit:cover; border-radius:10px; border:1px solid var(--border-light); }
+    .release-admin-placeholder { display:grid; place-items:center; color:#94a3b8; background:rgba(148,163,184,.08); font-size:1.35rem; }
+    .release-admin-content { display:flex; flex-direction:column; gap:8px; min-width:0; }
+    .release-admin-heading { display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0; }
+    .release-admin-title { color:#f8fafc; font-size:.9rem; font-weight:750; line-height:1.35; min-width:0; overflow-wrap:anywhere; }
+    .release-admin-version { font-size:.7rem; font-weight:800; letter-spacing:.02em; }
+    .release-admin-meta { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; color:#94a3b8; font-size:.74rem; }
+    .release-admin-downloads { display:inline-flex; align-items:center; gap:6px; color:#6ee7b7; font-size:.74rem; font-weight:700; }
+    .release-platform-links { display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding-top:8px; margin-top:auto; border-top:1px solid rgba(148,163,184,.12); }
+    .release-platform-links .studio-btn { min-width:0; justify-content:center; flex:1 1 auto; }
+    @media (max-width:720px) { #adminAddonReleaseList { grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:10px; } .release-admin-card { grid-template-columns:64px minmax(0,1fr); gap:9px; padding:10px; } .release-admin-card > img, .release-admin-placeholder { width:64px; } }
+    @media (max-width:420px) { #adminAddonReleaseList { grid-template-columns:1fr; } }
     .admin-form-section-title { display:flex; align-items:center; gap:8px; margin:18px 0 10px; padding-bottom:8px; border-bottom:1px solid rgba(148,163,184,.14); color:#e2e8f0; font-weight:750; font-size:.83rem; }
     .admin-managed-note { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border:1px solid rgba(129,140,248,.22); border-radius:12px; background:rgba(99,102,241,.07); color:#cbd5e1; font-size:.8rem; line-height:1.55; margin:0 0 14px; }
     @media (max-width:720px) { .bilingual-input-grid { grid-template-columns:1fr; } .release-admin-card { align-items:flex-start; } .release-platform-links { width:100%; } .release-platform-links .studio-btn { flex:1; } }
@@ -5280,7 +5284,7 @@ select,
             const locale = isEn ? "en-US" : "id-ID";
             const totalReleaseDownloads = releases.reduce((sum, r) => sum + Math.max(0, Number(r.downloads || 0)), 0);
             const summaryHtml = releases.length ? `
-                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 14px;border-radius:10px;background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.22);font-size:.82rem;color:#cbd5e1;">
+                <div style="grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:0;padding:10px 14px;border-radius:10px;background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.22);font-size:.82rem;color:#cbd5e1;">
                     <span><i class="fa-solid fa-layer-group" style="color:#a78bfa;margin-right:6px;"></i>${t("Published Versions", "Versi Dirilis")}: <strong style="color:#fff;">${releases.length}</strong></span>
                     <span><i class="fa-solid fa-download" style="color:#6ee7b7;margin-right:6px;"></i>${t("Total Release Downloads", "Total Unduhan Rilis")}: <strong style="color:#6ee7b7;">${totalReleaseDownloads.toLocaleString(locale)}</strong></span>
                 </div>` : "";
