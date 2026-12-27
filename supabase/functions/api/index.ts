@@ -185,12 +185,6 @@ function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
   return major < 1 || (major === 1 && minor <= 66);
 }
 
-const ADMIN_SUITE_COMPATIBILITY_OPTIONS = [
-  { minecraftVersion: "1.26.70", label: "Minecraft Bedrock 1.26.70" },
-  { minecraftVersion: "1.26.60", label: "Minecraft Bedrock 1.26.60" },
-  { minecraftVersion: "1.26.50", label: "Minecraft Bedrock 1.26.50" },
-];
-
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
 const DISCORD_WEBHOOK_CHAT = Deno.env.get("DISCORD_WEBHOOK_CHAT") ?? "";
@@ -3224,54 +3218,94 @@ serve(async (req: Request) => {
     }
 
     if (action === "get_admin_suite_compatibility_options") {
-      await requireMemberLogin(data);
-      return jsonResponse({ status: "success", options: ADMIN_SUITE_COMPATIBILITY_OPTIONS }, origin);
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
+      const releaseId = Number(data.releaseId);
+      let query = supabase.from("admin_suite_release_compatibility")
+        .select("target_minecraft_version, script_server_version, script_server_ui_version, source_url, scanned_at")
+        .eq("status", "VERIFIED");
+      if (Number.isSafeInteger(releaseId) && releaseId > 0) query = query.eq("release_id", releaseId);
+      const { data: rows, error } = await query.order("target_minecraft_version", { ascending: false });
+      if (error) throw new Error(error.message);
+      const unique = new Map((rows ?? []).map(row => [String(row.target_minecraft_version), row]));
+      return jsonResponse({ status: "success", options: Array.from(unique.values()).map(row => ({
+        minecraftVersion: row.target_minecraft_version,
+        label: "Minecraft Bedrock " + row.target_minecraft_version,
+        serverVersion: row.script_server_version,
+        serverUiVersion: row.script_server_ui_version,
+        sourceUrl: row.source_url,
+        verifiedAt: row.scanned_at,
+      })) }, origin);
     }
 
     if (action === "get_admin_suite_personal_builds") {
       const member = await requireMemberLogin(data);
       if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
-      const [{ data: releases, error: releaseError }, { data: jobs, error: jobsError }] = await Promise.all([
+      const [{ data: releases, error: releaseError }, { data: matrix, error: matrixError }, { data: jobs, error: jobsError }] = await Promise.all([
         supabase.from("releases").select("id, version_name, mc_version, release_date, source_ref").eq("addon_id", "heraclaus-suite").order("release_date", { ascending: false }).order("id", { ascending: false }),
+        supabase.from("admin_suite_release_compatibility").select("release_id, target_minecraft_version, script_server_version, script_server_ui_version, status, source_url, scanned_at").order("target_minecraft_version", { ascending: false }),
         supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url").eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (releaseError) throw new Error(releaseError.message);
+      if (matrixError) throw new Error(matrixError.message);
       if (jobsError) throw new Error(jobsError.message);
-      const byRelease = new Map<string, Record<string, unknown>>();
+      const matrixByRelease = new Map<string, Array<Record<string, unknown>>>();
+      for (const item of matrix ?? []) {
+        const key = String(item.release_id);
+        if (!matrixByRelease.has(key)) matrixByRelease.set(key, []);
+        matrixByRelease.get(key)!.push(item as Record<string, unknown>);
+      }
+      const jobsByReleaseTarget = new Map<string, Record<string, unknown>>();
       const legacy: Array<Record<string, unknown>> = [];
       for (const job of jobs ?? []) {
-        if (job.release_id !== null && job.release_id !== undefined) {
-          if (!byRelease.has(String(job.release_id))) byRelease.set(String(job.release_id), job as Record<string, unknown>);
-        } else if (job.status === "READY") legacy.push(job as Record<string, unknown>);
+        if (job.release_id !== null && job.release_id !== undefined && job.target_minecraft_version) {
+          jobsByReleaseTarget.set(String(job.release_id) + "|" + String(job.target_minecraft_version), job as Record<string, unknown>);
+        } else if (job.status === "READY" && (job.release_id === null || job.release_id === undefined)) {
+          legacy.push(job as Record<string, unknown>);
+        }
       }
       const builds: Array<Record<string, unknown>> = [];
       for (const release of releases ?? []) {
         const unavailable = isAdminSuiteReleaseUnavailable(release.version_name);
-        const job = byRelease.get(String(release.id));
-        if (unavailable) {
-          builds.push({ releaseId: release.id, versionName: release.version_name, mcVersion: release.mc_version ?? "", releaseDate: release.release_date ?? "", buildStatus: "NOT_AVAILABLE" });
-          continue;
-        }
-        if (!job) {
-          builds.push({ releaseId: release.id, versionName: release.version_name, mcVersion: release.mc_version ?? "", releaseDate: release.release_date ?? "", buildStatus: "NOT_BUILT" });
-          continue;
-        }
-        let downloads: Record<string, string> | null = null;
-        if (job.status === "READY" && job.github_bds_asset_id && job.github_realms_asset_id) {
-          downloads = await createAdminSuiteDownloadLinks(`${url.origin}${url.pathname}`, String(job.id), true, true);
-        } else if (job.status === "READY" && job.bds_storage_path && job.realms_storage_path) {
-          const [bds, realms] = await Promise.all([
-            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
-            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
-          ]);
-          if (bds.error || realms.error) throw new Error("Paket versi " + String(release.version_name) + " tersimpan, tetapi tautan unduhan gagal dibuat.");
-          downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
+        const targets: Array<Record<string, unknown>> = [];
+        for (const target of matrixByRelease.get(String(release.id)) ?? []) {
+          const targetVersion = String(target.target_minecraft_version);
+          const job = jobsByReleaseTarget.get(String(release.id) + "|" + targetVersion);
+          let downloads: Record<string, string> | null = null;
+          if (job?.status === "READY" && job.github_bds_asset_id && job.github_realms_asset_id) {
+            downloads = await createAdminSuiteDownloadLinks(`${url.origin}${url.pathname}`, String(job.id), true, true);
+          } else if (job?.status === "READY" && job.bds_storage_path && job.realms_storage_path) {
+            const [bds, realms] = await Promise.all([
+              supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
+              supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
+            ]);
+            if (bds.error || realms.error) throw new Error("Paket versi " + String(release.version_name) + " / MC " + targetVersion + " tersimpan, tetapi tautan unduhan gagal dibuat.");
+            downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
+          }
+          targets.push({
+            targetMinecraftVersion: targetVersion,
+            compatibilityStatus: target.status,
+            scriptServerVersion: target.script_server_version ?? "",
+            scriptServerUiVersion: target.script_server_ui_version ?? "",
+            compatibilitySourceUrl: target.source_url ?? "",
+            compatibilityVerifiedAt: target.scanned_at ?? null,
+            buildId: job?.id ?? null,
+            buildStatus: job?.status ?? (target.status === "VERIFIED" ? "NOT_BUILT" : "NOT_AVAILABLE"),
+            errorMessage: job?.status === "FAILED" ? String(job.error_message ?? "Build gagal.") : "",
+            requestedAt: job?.requested_at ?? null,
+            completedAt: job?.completed_at ?? null,
+            sourceCommit: job?.source_commit ?? "",
+            checksums: { bds: job?.bds_sha256 ?? "", realms: job?.realms_sha256 ?? "" },
+            downloads,
+          });
         }
         builds.push({
-          releaseId: release.id, versionName: release.version_name, mcVersion: release.mc_version ?? "", releaseDate: release.release_date ?? "",
-          buildId: job.id, buildStatus: job.status, errorMessage: job.status === "FAILED" ? String(job.error_message ?? "Build gagal.") : "",
-          requestedAt: job.requested_at, completedAt: job.completed_at, sourceCommit: job.source_commit ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "", scriptServerVersion: job.script_server_version ?? "", scriptServerUiVersion: job.script_server_ui_version ?? "", compatibilityVerifiedAt: job.compatibility_verified_at ?? null, compatibilitySourceUrl: job.compatibility_source_url ?? "",
-          checksums: { bds: job.bds_sha256 ?? "", realms: job.realms_sha256 ?? "" }, downloads,
+          releaseId: release.id,
+          versionName: release.version_name,
+          mcVersion: release.mc_version ?? "",
+          releaseDate: release.release_date ?? "",
+          buildStatus: unavailable ? "NOT_AVAILABLE" : targets.some(t => t.compatibilityStatus === "VERIFIED") ? "AVAILABLE" : "NO_VERIFIED_TARGETS",
+          targets: unavailable ? [] : targets,
         });
       }
       for (const job of legacy) {
@@ -3283,7 +3317,7 @@ serve(async (req: Request) => {
           ]);
           if (!bds.error && !realms.error) downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
         }
-        builds.push({ releaseId: null, versionName: String(job.release_version || "Build sebelumnya"), buildId: job.id, buildStatus: "READY", requestedAt: job.requested_at, completedAt: job.completed_at, downloads, legacy: true });
+        builds.push({ releaseId: null, versionName: String(job.release_version || "Build sebelumnya"), buildStatus: "READY", targets: [{ targetMinecraftVersion: job.target_minecraft_version ?? "Legacy", buildId: job.id, buildStatus: "READY", downloads }], legacy: true });
       }
       return jsonResponse({ status: "success", gamertag: member.gamertag, builds }, origin);
     }
@@ -3295,7 +3329,7 @@ serve(async (req: Request) => {
       if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) throw new Error("Gamertag akun tidak valid. Perbarui profil sebelum mengunduh Admin Suite.");
       if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Layanan personal build belum dikonfigurasi. Hubungi administrator Heradigital.");
       const targetMinecraftVersion = String(data.targetMinecraftVersion ?? "").trim();
-      if (!ADMIN_SUITE_COMPATIBILITY_OPTIONS.some(option => option.minecraftVersion === targetMinecraftVersion)) throw new Error("Pilih versi Minecraft Bedrock yang sudah memiliki catatan rilis resmi untuk verifikasi.");
+      if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) throw new Error("Versi Minecraft Bedrock tujuan tidak valid.");
       const releaseId = Number(data.releaseId);
       if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih versi Admin Suite yang valid.");
       const { data: release, error: releaseError } = await supabase.from("releases").select("id, version_name, source_ref").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
@@ -3308,12 +3342,17 @@ serve(async (req: Request) => {
       const sourceRef = String(release.source_ref || "main").trim();
       if (!versionName || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(sourceRef)) throw new Error("Versi ini belum memiliki Git source tag/ref yang valid.");
 
-      const { data: existing, error: existingError } = await supabase.from("admin_suite_personal_builds").select("id, status").eq("member_id", member.id).eq("release_id", releaseId).maybeSingle();
+      const { data: compatibility, error: compatibilityError } = await supabase.from("admin_suite_release_compatibility")
+        .select("target_minecraft_version, script_server_version, script_server_ui_version, source_url, scanned_at")
+        .eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).eq("status", "VERIFIED").maybeSingle();
+      if (compatibilityError) throw new Error(compatibilityError.message);
+      if (!compatibility) throw new Error("Target Minecraft ini belum terverifikasi kompatibel untuk rilis Admin Suite yang dipilih.");
+      const { data: existing, error: existingError } = await supabase.from("admin_suite_personal_builds").select("id, status").eq("member_id", member.id).eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).maybeSingle();
       if (existingError) throw new Error(existingError.message);
       if (existing?.status === "READY") return jsonResponse({ status: "success", buildId: existing.id, buildStatus: "READY", alreadyBuilt: true, versionName }, origin);
       if (existing && ["QUEUED", "BUILDING"].includes(String(existing.status))) return jsonResponse({ status: "success", buildId: existing.id, buildStatus: existing.status, reusedQueuedBuild: true, versionName }, origin);
 
-      const { data: activeJob, error: activeError } = await supabase.from("admin_suite_personal_builds").select("id, release_id, status").eq("member_id", member.id).in("status", ["QUEUED", "BUILDING"]).limit(1).maybeSingle();
+      const { data: activeJob, error: activeError } = await supabase.from("admin_suite_personal_builds").select("id, release_id, target_minecraft_version, status").eq("member_id", member.id).in("status", ["QUEUED", "BUILDING"]).limit(1).maybeSingle();
       if (activeError) throw new Error(activeError.message);
       if (activeJob) throw new Error("Selesaikan build yang sedang berjalan terlebih dahulu sebelum membuat build versi berikutnya.");
 
@@ -3334,7 +3373,7 @@ serve(async (req: Request) => {
         const { error: insertError } = await supabase.from("admin_suite_personal_builds").insert({ id: buildId, ...jobPayload });
         if (insertError) {
           if (insertError.code === "23505") {
-            const { data: raced } = await supabase.from("admin_suite_personal_builds").select("id, status").eq("member_id", member.id).eq("release_id", releaseId).maybeSingle();
+            const { data: raced } = await supabase.from("admin_suite_personal_builds").select("id, status").eq("member_id", member.id).eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).maybeSingle();
             if (raced) return jsonResponse({ status: "success", buildId: raced.id, buildStatus: raced.status, reusedQueuedBuild: true, versionName }, origin);
           }
           throw new Error("Could not queue personalized build: " + insertError.message);
