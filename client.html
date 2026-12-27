@@ -2297,7 +2297,11 @@ select,
 </div>
 </div>
 <div class="tab-content" id="tab-admin-catalog">
-<div class="panel-card" style="margin-bottom:18px;">
+<div class="content-tabbar" role="tablist" aria-label="Catalog management sections">
+<button type="button" class="content-tab active" role="tab" aria-selected="true" onclick="switchContentPanel('admin-catalog','products',this)"><i class="fa-solid fa-boxes-stacked"></i><span class="lang-en">Addons</span><span class="lang-id">Addon</span></button>
+<button type="button" class="content-tab" role="tab" aria-selected="false" onclick="switchContentPanel('admin-catalog','vouchers',this)"><i class="fa-solid fa-ticket"></i><span class="lang-en">Vouchers</span><span class="lang-id">Voucher</span></button>
+</div>
+<div class="content-tab-panel active" id="admin-catalog-products" role="tabpanel"><div class="panel-card" style="margin-bottom:18px;">
 <h2 style="margin-top:0;"><i class="fa-solid fa-boxes-stacked" style="color:#a5b4fc; margin-right:6px;"></i> <span class="lang-en">Studio Addon Catalog Management</span><span class="lang-id">Manajemen Katalog Addon Studio</span></h2>
 <p style="font-size:0.86rem; color:#94a3b8; margin-bottom:16px;"><span class="lang-en">Create and manage regular Minecraft Bedrock addons. Admin Suite is a separate existing Library product and must be managed through its dedicated panel.</span><span class="lang-id">Buat dan kelola addon Minecraft Bedrock biasa. Admin Suite adalah produk Library lama yang terpisah dan hanya dikelola melalui panel khususnya.</span></p>
 <div class="admin-managed-note"><i class="fa-solid fa-link" style="color:#a5b4fc;margin-top:2px;"></i><div><span class="lang-en"><b>Admin Suite stays connected to its original Library entry.</b> Publishing from the Admin Suite panel only adds a release to that product; it will not create a duplicate addon.</span><span class="lang-id"><b>Admin Suite tetap terhubung ke entri Library aslinya.</b> Penerbitan dari panel Admin Suite hanya menambahkan riwayat rilis ke produk tersebut dan tidak membuat addon duplikat.</span></div></div>
@@ -2429,8 +2433,9 @@ select,
 <div class="studio-lib-grid" id="adminCatalogList">
 <div style="color:#94a3b8;"><span class="lang-en">Loading catalog...</span><span class="lang-id">Memuat katalog...</span></div>
 </div>
+</div></div>
 </div>
-<div class="panel-card" style="margin-top:18px;">
+<div class="content-tab-panel" id="admin-catalog-vouchers" role="tabpanel" hidden><div class="panel-card" style="margin-top:18px;">
 <h3 style="margin-top:0;"><i class="fa-solid fa-ticket" style="color:#f43f5e; margin-right:6px;"></i> <span class="lang-en">Voucher &amp; Promotion Management</span><span class="lang-id">Manajemen Kode Voucher &amp; Promo</span></h3>
 <form class="studio-form-grid" id="admin-voucher-form" style="margin-bottom:14px;">
 <div class="studio-field">
@@ -2512,7 +2517,7 @@ select,
 <div id="adminVoucherList" style="display:flex; flex-direction:column; gap:8px;">
 <div style="color:#94a3b8; font-size:0.86rem;"><span class="lang-en">Loading voucher list...</span><span class="lang-id">Memuat daftar voucher...</span></div>
 </div>
-</div>
+</div></div>
 </div>
 <div class="tab-content" id="tab-admin-addonreleases">
 <div class="panel-card" style="margin-bottom:18px;">
