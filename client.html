@@ -5734,7 +5734,7 @@ select,
                             return `- ${itemTitle} (${itemId}): ${money(itemAmount)}`;
                         }) : ["- None"]),
                     ].join("\n");
-                    window.__heraAdminOrderCopyText.set(String(o.id), orderCopyText);
+                    window.__heraAdminOrderCopyText.set(String(o.id), String(o.id));
                     return `
                         <div style="background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.18); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px;">
                             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
@@ -5756,7 +5756,7 @@ select,
                             ${sandboxCleared ? `<div style="font-size:.76rem;color:#fda4af;">${t("Sandbox test data cleared", "Data uji Sandbox sudah dibersihkan")}${o.fintar_sandbox_cleared_at ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_cleared_at)}` : ""}${o.fintar_sandbox_clear_reason ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_clear_reason)}` : ""}</div>` : ""}
                             ${o.unpaid_order_cleared_at ? `<div style="font-size:.76rem;color:#fda4af;">${t("Unpaid order cleared", "Order belum dibayar dibersihkan")} · ${HeraStore.escapeHtml(o.unpaid_order_cleared_at)} · ${HeraStore.escapeHtml(o.unpaid_order_clear_reason || "")}</div>` : ""}
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                                <button type="button" class="studio-btn" onclick="copyAdminOrderDetails('${encodeURIComponent(String(o.id))}')"><i class="fa-regular fa-copy"></i> ${t("Copy order details", "Salin detail order")}</button>
+                                <button type="button" class="studio-btn" onclick="copyAdminOrderDetails('${encodeURIComponent(String(o.id))}')"><i class="fa-regular fa-copy"></i> ${t("Copy Order ID", "Salin Nomor Order")}</button>
                                 <button type="button" class="studio-btn" onclick="exportStoreOrderInvoice('${encodeURIComponent(String(o.id))}', 'admin', this)"><i class="fa-solid fa-file-export"></i> ${t("Export Invoice", "Ekspor Invoice")}</button>
                                 <button type="button" class="studio-btn" style="border-color:rgba(88,101,242,0.5);color:#a5b4fc;" onclick="openDiscordInvoiceModal('${encodeURIComponent(String(o.id))}')"><i class="fa-brands fa-discord"></i> ${t("Send to Discord", "Kirim ke Discord")}</button>
                                 ${receiptButton}
@@ -5847,7 +5847,7 @@ select,
             ? window.__heraAdminOrderCopyText.get(orderId)
             : "";
         if (!text) {
-            alert(t("Order details are not available. Refresh the order list.", "Detail order tidak tersedia. Muat ulang daftar pesanan."));
+            alert(t("Order ID is not available. Refresh the order list.", "Nomor order tidak tersedia. Muat ulang daftar pesanan."));
             return;
         }
         if (window.HeraFormClipboard?.copyText) {
@@ -5856,7 +5856,7 @@ select,
         }
         try {
             await navigator.clipboard.writeText(text);
-            if (typeof showToast === "function") showToast(t("Order details copied.", "Detail order disalin."));
+            if (typeof showToast === "function") showToast(t("Order ID copied.", "Nomor order disalin."));
         } catch (_) {
             const temp = document.createElement("textarea");
             temp.value = text;
