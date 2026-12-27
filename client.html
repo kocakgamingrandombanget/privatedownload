@@ -5552,6 +5552,7 @@ select,
                 const built = row.buildStatus === "READY";
                 const active = ["QUEUED", "BUILDING"].includes(String(row.buildStatus));
                 const failed = row.buildStatus === "FAILED";
+                const unavailable = row.buildStatus === "NOT_AVAILABLE";
                 let actions = "";
                 if (built && row.downloads) {
                     actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(row.downloads.bds)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a>
@@ -5560,10 +5561,14 @@ select,
                     actions = `<span class="studio-section-intro">${t("Package recorded; download link unavailable.", "Paket tercatat, tetapi tautan unduhan tidak tersedia.")}</span>`;
                 } else if (active) {
                     actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
+                } else if (unavailable) {
+                    actions = `<span class="studio-section-intro">${t("This release is no longer available for personal builds.", "Rilis ini tidak tersedia untuk personal build.")}</span>`;
                 } else {
                     actions = `<button class="studio-btn primary" type="button" data-build-release="${HeraStore.escapeHtml(String(row.releaseId))}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry failed build", "Ulangi build gagal") : t("Build this version", "Build versi ini")}</button>`;
                 }
-                const badge = built
+                const badge = unavailable
+                    ? `<span class="studio-badge free">${t("NOT AVAILABLE", "TIDAK TERSEDIA")}</span>`
+                    : built
                     ? `<span class="studio-badge owned">${t("BUILT", "SUDAH DIBUILD")}</span>`
                     : active
                         ? `<span class="studio-badge free">${t("IN PROGRESS", "DIPROSES")}</span>`
