@@ -2950,6 +2950,12 @@ select,
                 } catch { }
             }
 
+            // Deep-link directly to a product detail popup (used by release announcements).
+            const requestedProductId = new URLSearchParams(window.location.search).get("product");
+            if (requestedProductId && allAddons.some((addon) => String(addon.id) === requestedProductId)) {
+                openDetail(requestedProductId);
+            }
+
             // Member totals are rendered from get_visitor_stats, which now reads
             // the same canonical get_member_stats database function as get_stats.
 
