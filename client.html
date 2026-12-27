@@ -4155,6 +4155,22 @@ select,
                 }).catch(error => console.warn("Could not load Admin Suite release history:", error));
         }
 
+        window.adminScanSuiteCompatibility = async function (releaseId) {
+            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+            if (!session || session.role !== "admin" || !session.adminToken) {
+                showToast(t("Admin session is invalid. Please sign in again.", "Sesi admin tidak valid. Silakan login kembali."), true);
+                return;
+            }
+            if (!confirm(t("Run automatic Minecraft compatibility analysis for this Admin Suite release?", "Jalankan analisis kompatibilitas Minecraft otomatis untuk rilis Admin Suite ini?"))) return;
+            try {
+                const result = await HeraStore.apiPost({ action: "admin_scan_admin_suite_compatibility", adminToken: session.adminToken, releaseId: Number(releaseId) });
+                if (result.status !== "success") throw new Error(result.message || "Could not queue compatibility scan.");
+                showToast(t("Compatibility scan queued. Refresh the member download panel after it finishes.", "Pemindaian kompatibilitas masuk antrean. Muat ulang panel unduhan member setelah selesai."));
+            } catch (error) {
+                showToast(error.message || String(error), true);
+            }
+        };
+
         function renderAdminDatabase(history) {
             const tbody = document.querySelector("#admin-history-table tbody"); tbody.innerHTML = "";
             if (history.length === 0) return tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; padding: 2rem;'><span style='color: var(--text-muted); font-size: 0.85rem;'>${t("Database is empty.", "Daftar riwayat rilis masih kosong.")}</span></td></tr>`;
@@ -4170,6 +4186,7 @@ select,
                     <td style="text-align: center; font-weight: 600; color: #fff;">${dlCount} <span style="font-size: 0.65rem; font-weight: normal; color: var(--text-muted);">x</span></td>
                     <td style="text-align:right;">
                         <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center; height: 100%;">
+                            <button onclick="adminScanSuiteCompatibility(${h.id})" class="btn-icon" title="${t('Scan Minecraft compatibility', 'Pindai kompatibilitas Minecraft')}" style="color:#38bdf8;border-color:rgba(56,189,248,.3);"><i class="fa-solid fa-microchip"></i></button>
                             <button onclick="openEditReleaseModal(${h.id})" class="btn-icon" title="${t('Edit Release', 'Ubah File Rilis')}" style="color: var(--accent-primary); border-color: rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.05);"><i class="fa-solid fa-pen"></i></button>
                             <button onclick="deleteRelease(${h.id})" class="btn-icon danger" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
                         </div>
