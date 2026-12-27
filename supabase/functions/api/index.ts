@@ -2611,6 +2611,20 @@ serve(async (req: Request) => {
     }
 
     // ---- Releases ----
+    if (action === "admin_scan_admin_suite_compatibility") {
+      await requireAdminLogin(data);
+      const releaseId = Number(data.releaseId);
+      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih rilis Admin Suite yang valid.");
+      const { data: release, error } = await supabase.from("releases")
+        .select("id, version_name, source_ref, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (error || !release) throw new Error("Rilis Admin Suite tidak ditemukan.");
+      if (isAdminSuiteReleaseUnavailable(release.version_name)) throw new Error("Admin Suite versi 1.66.x ke bawah tidak dapat dipindai untuk personal build.");
+      const sourceRef = String(release.source_ref || "").trim();
+      if (!sourceRef || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(sourceRef)) throw new Error("Source tag/ref rilis tidak valid.");
+      await dispatchAdminSuiteCompatibilityScan(releaseId, sourceRef);
+      return jsonResponse({ status: "success", message: "Compatibility scan queued.", releaseId }, origin);
+    }
+
     if (action === "admin_publish_release") {
       await requireAdminLogin(data);
       const versionName = String(data.versionName ?? "").trim();
