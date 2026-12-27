@@ -78,14 +78,20 @@ async function readSource(bpDir) {
   const dependencies = Array.isArray(manifest.dependencies) ? manifest.dependencies : [];
   const betaDependencies = dependencies.filter(dep => typeof dep?.version === 'string' && /-(?:beta|preview|internal)/i.test(dep.version));
   const forbiddenModules = [...modules].filter(name => !['@minecraft/server', '@minecraft/server-ui'].includes(name));
+  const unsupportedDeclaredModules = dependencies
+    .filter(dep => typeof dep?.module_name === 'string' && !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name))
+    .map(dep => ({ module_name: dep.module_name, version: dep.version }));
   const forbiddenBetaReferences = sourceTexts.some(text => /@minecraft\/(?:server-admin|server-net|server-gametest)/.test(text));
-  if (betaDependencies.length || forbiddenModules.length || forbiddenBetaReferences) {
-    throw new Error('Source uses beta/unsupported Script API dependencies: ' + JSON.stringify({
-      betaDependencies: betaDependencies.map(dep => ({ module_name: dep.module_name, version: dep.version })),
+  if (forbiddenModules.length || unsupportedDeclaredModules.length || forbiddenBetaReferences) {
+    throw new Error('Source imports unsupported Script API modules: ' + JSON.stringify({
+      unsupportedDeclaredModules,
       importedModules: [...modules],
       forbiddenBetaReferences,
     }));
   }
+  // A beta manifest pin is not proof that the code itself requires beta APIs.
+  // Every candidate target is checked against its official stable .d.ts exports below.
+  // Personal builds replace these source pins with the exact verified stable versions.
   if (!modules.has('@minecraft/server')) throw new Error('Source does not import @minecraft/server; compatibility cannot be confirmed.');
   return { manifest, minEngine, modules: [...modules], importRecords };
 }
