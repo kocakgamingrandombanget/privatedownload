@@ -1237,14 +1237,27 @@
         .top-avatar-photo{width:100%;height:100%;object-fit:cover;border-radius:50%;}
         @media(max-width:640px){.profile-photo-editor{grid-template-columns:1fr;text-align:center;justify-items:center}.profile-form-grid{grid-template-columns:1fr}.profile-form-grid .full{grid-column:auto}.suite-thumb-field{grid-template-columns:1fr}.suite-thumb-preview{width:100%;max-width:260px}}
 
-        .account-management-toolbar { display:flex; align-items:stretch; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin:0 0 1rem; }
-        .account-tier-stats { display:grid; grid-template-columns:repeat(3,minmax(120px,1fr)); gap:.7rem; flex:1; }
-        .account-tier-stat { padding:.85rem 1rem; border:1px solid var(--border-light); border-radius:12px; background:rgba(255,255,255,.025); display:flex; flex-direction:column; gap:.2rem; }
-        .account-tier-stat span { color:var(--text-secondary); font-size:.72rem; }
-        .account-tier-stat strong { color:#fff; font:800 1.35rem 'Outfit',sans-serif; }
-        #admin-account-filter { min-width:220px; align-self:stretch; }
+        .account-management-toolbar{display:block;margin:0 0 .8rem}
+        .account-tier-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;width:100%}
+        .account-tier-stat{appearance:none;width:100%;min-width:0;text-align:left;padding:.65rem .75rem;border:1px solid var(--border-light);border-radius:9px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:.18rem;color:inherit;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+        .account-tier-stat:hover{background:rgba(255,255,255,.055);border-color:var(--border-highlight)}
+        .account-tier-stat:active{transform:scale(.985)}
+        .account-tier-stat[aria-pressed="true"]{border-color:var(--accent-primary);background:rgba(139,92,246,.11);box-shadow:inset 0 0 0 1px rgba(139,92,246,.16)}
+        .account-tier-stat span{color:var(--text-secondary);font-size:.68rem;line-height:1.25}
+        .account-tier-stat strong{color:#fff;font:750 1.15rem 'Outfit',sans-serif;line-height:1.2}
+        .account-tier-stat.danger strong{color:#fda4af}
+        #admin-members-table{min-width:760px}
+        #tab-admin-members .list-box{border-radius:10px;overflow:hidden}
+        #tab-admin-members .list-box>div{overflow-x:auto;-webkit-overflow-scrolling:touch}
+        @media(max-width:640px){
+          .account-tier-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+          .account-tier-stat{padding:.58rem .65rem;border-radius:8px}
+          .account-tier-stat span{font-size:.64rem}
+          .account-tier-stat strong{font-size:1.05rem}
+          #admin-members-table{min-width:720px}
+          #tab-admin-members .section-title{font-size:1.12rem;margin-bottom:.75rem}
+        }
         .studio-lib-cover-empty { background:linear-gradient(135deg,#111827,#172554); }
-        @media(max-width:640px){ .account-tier-stats{grid-template-columns:1fr 1fr;} #admin-account-filter{width:100%;min-width:0;} }
 </style>
 <script src="config.js"></script>
 <script src="store-utils.js"></script>
@@ -2734,18 +2747,12 @@ select,
 <span class="lang-en">Account Management</span><span class="lang-id">Manajemen Akun</span>
 </h2>
 <div class="account-management-toolbar">
-  <div class="account-tier-stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));">
-    <div class="account-tier-stat"><span><span class="lang-en">Total Accounts</span><span class="lang-id">Total Akun</span></span><strong id="admin-account-total">0</strong></div>
-    <div class="account-tier-stat"><span><span class="lang-en">Free Accounts</span><span class="lang-id">Akun Gratis</span></span><strong id="admin-account-free">0</strong></div>
-    <div class="account-tier-stat"><span><span class="lang-en">Licensed Accounts</span><span class="lang-id">Akun Berlisensi</span></span><strong id="admin-account-licensed">0</strong></div>
-    <div class="account-tier-stat" style="border-color:rgba(244,63,94,.28);"><span><span class="lang-en">Suspended Accounts</span><span class="lang-id">Akun Disuspend</span></span><strong id="admin-account-suspended" style="color:#fda4af;">0</strong></div>
+  <div class="account-tier-stats" role="group" aria-label="Filter accounts">
+    <button type="button" class="account-tier-stat" data-account-filter="ALL" aria-pressed="true" onclick="filterAdminMembers('ALL')"><span><span class="lang-en">All accounts</span><span class="lang-id">Semua akun</span></span><strong id="admin-account-total">0</strong></button>
+    <button type="button" class="account-tier-stat" data-account-filter="FREE" aria-pressed="false" onclick="filterAdminMembers('FREE')"><span><span class="lang-en">Free accounts</span><span class="lang-id">Akun gratis</span></span><strong id="admin-account-free">0</strong></button>
+    <button type="button" class="account-tier-stat" data-account-filter="LICENSED" aria-pressed="false" onclick="filterAdminMembers('LICENSED')"><span><span class="lang-en">Licensed accounts</span><span class="lang-id">Akun berlisensi</span></span><strong id="admin-account-licensed">0</strong></button>
+    <button type="button" class="account-tier-stat danger" data-account-filter="SUSPENDED" aria-pressed="false" onclick="filterAdminMembers('SUSPENDED')"><span><span class="lang-en">Suspended</span><span class="lang-id">Disuspend</span></span><strong id="admin-account-suspended">0</strong></button>
   </div>
-  <select id="admin-account-filter" class="hera-select" onchange="filterAdminMembers()" aria-label="Filter account type">
-    <option value="ALL" data-en="All accounts" data-id="Semua akun">All accounts</option>
-    <option value="FREE" data-en="Free Account" data-id="Akun Gratis">Free Account</option>
-    <option value="LICENSED" data-en="Licensed Account" data-id="Akun Berlisensi">Licensed Account</option>
-    <option value="SUSPENDED" data-en="Suspended Accounts" data-id="Akun Disuspend">Suspended Accounts</option>
-  </select>
 </div>
 <div class="list-box">
 <div style="overflow-x: auto;">
@@ -4377,8 +4384,12 @@ select,
                 fetchAdminMembers();
             } catch (error) { showToast(error.message, true); }
         };
-        window.filterAdminMembers = function () {
-            const filter = document.getElementById('admin-account-filter')?.value || 'ALL';
+        window.filterAdminMembers = function (selectedFilter) {
+            const activeButton = document.querySelector('#tab-admin-members [data-account-filter][aria-pressed="true"]');
+            const filter = selectedFilter || activeButton?.dataset.accountFilter || 'ALL';
+            document.querySelectorAll('#tab-admin-members [data-account-filter]').forEach(button => {
+                button.setAttribute('aria-pressed', String(button.dataset.accountFilter === filter));
+            });
             const rows = window.adminMembersData || [];
             const filtered = filter === 'ALL' ? rows
                 : filter === 'SUSPENDED' ? rows.filter(m => m.status === 'SUSPENDED')
