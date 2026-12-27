@@ -2816,7 +2816,7 @@ serve(async (req: Request) => {
       if (entitlementError) throw new Error("Could not load member addon access: " + entitlementError.message);
       const accessMap = new Map((entitlements ?? []).map((row) => [String(row.addon_id), row]));
       const items = (addons ?? [])
-        .filter((addon) => addon.id !== "heraclaus-suite" && addon.is_suite_legacy !== true)
+        .filter((addon) => addon.id !== "heraclaus-suite")
         .map((addon) => {
           const access = accessMap.get(String(addon.id)) as Record<string, unknown> | undefined;
           return {
@@ -2825,6 +2825,7 @@ serve(async (req: Request) => {
             titleEn: addon.title_en,
             titleId: addon.title_id,
             addonType: addon.addon_type,
+            managedSeparately: addon.id === "heraclaus-suite",
             hasAccess: !!access && !access.revoked_at,
             revokedAt: access?.revoked_at ?? null,
             revokeReason: access?.revoke_reason ?? "",
@@ -2848,8 +2849,8 @@ serve(async (req: Request) => {
       const { data: addon, error: addonError } = await supabase
         .from("addons").select("id, addon_type, is_suite_legacy").eq("id", addonId).maybeSingle();
       if (addonError || !addon) throw new Error("Addon not found.");
-      if (addonId === "heraclaus-suite" || addon.is_suite_legacy === true) {
-        throw new Error("Admin Suite and legacy Suite access must be managed through the dedicated license controls.");
+      if (addonId === "heraclaus-suite") {
+        throw new Error("Admin Suite access must be managed through its dedicated license control.");
       }
       const { data: result, error } = await supabase.rpc("set_member_addon_entitlement", {
         p_member_id: memberId,
