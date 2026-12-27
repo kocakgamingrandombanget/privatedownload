@@ -102,6 +102,31 @@ function isAtLeast(candidate, minimum) {
   return true;
 }
 
+async function discoverOfficialFeedbackChangelogs() {
+  const results = new Map();
+  // Dynamically read the official Mojang/Minecraft Feedback changelog index.
+  for (let page = 1; page <= 3; page++) {
+    const url = 'https://feedback.minecraft.net/hc/en-us/sections/360001186971?page=' + page;
+    const html = await getText(url, 'text/html');
+    const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+    for (const match of anchors) {
+      const href = match[1].replace(/&amp;/g, '&');
+      const title = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+      if (!/Bedrock/i.test(title) || !/Changelog/i.test(title)) continue;
+      let version = '';
+      const direct = title.match(/\b(1\.\d+\.\d+)\b/);
+      const modern = title.match(/\b(2\d)\.(\d{1,3})\b/);
+      if (direct) version = direct[1];
+      else if (modern) version = '1.' + modern[1].slice(0, 2) + '.' + modern[2];
+      if (!version) continue;
+      const articleUrl = new URL(href, 'https://feedback.minecraft.net').href;
+      if (!articleUrl.startsWith('https://feedback.minecraft.net/hc/en-us/articles/')) continue;
+      results.set(version, { version, url: articleUrl });
+    }
+  }
+  return [...results.values()];
+}
+
 function parseStableApis(markdown) {
   const document = markdown.replace(/\s+/g, ' ');
   const server = [...document.matchAll(/Released\s+`?@minecraft\/server`?(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)].at(-1)?.[1];
@@ -168,11 +193,15 @@ async function scan() {
   const source = await readSource(await locateBp());
   const listing = await getText(DOCS_API, 'application/vnd.github+json');
   const entries = JSON.parse(listing);
-  const docs = entries
+  const microsoftDocs = entries
     .filter(entry => entry.type === 'file' && /^Update\d+\.\d+\.\d+\.md$/i.test(entry.name))
-    .map(entry => ({ version: entry.name.match(/^Update(\d+\.\d+\.\d+)\.md$/i)[1], url: entry.download_url }))
+    .map(entry => ({ version: entry.name.match(/^Update(\d+\.\d+\.\d+)\.md$/i)[1], url: entry.download_url }));
+  const feedbackDocs = await discoverOfficialFeedbackChangelogs();
+  const docsByVersion = new Map(microsoftDocs.map(doc => [doc.version, doc]));
+  for (const doc of feedbackDocs) docsByVersion.set(doc.version, doc);
+  const docs = [...docsByVersion.values()]
     .sort((a, b) => versionTuple(b.version).reduce((acc, n, i) => acc || n - (versionTuple(a.version)[i] || 0), 0));
-  if (!docs.length) throw new Error('No official Minecraft Bedrock update notes were found in MicrosoftDocs/minecraft-creator.');
+  if (!docs.length) throw new Error('No official Minecraft Bedrock update notes were found in MicrosoftDocs or Minecraft Feedback.');
   const results = [];
   for (const doc of docs) {
     try {
