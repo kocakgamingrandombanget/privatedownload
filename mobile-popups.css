@@ -17,6 +17,11 @@
     overflow: hidden;
   }
 
+  .modal {
+    place-items: end center !important;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) !important;
+  }
+
   .modal-card,
   .modal-content,
   [class*="modal-content"],
