@@ -110,10 +110,17 @@ function isAtLeast(candidate, minimum) {
 
 async function discoverOfficialFeedbackChangelogs() {
   const results = new Map();
-  // Dynamically read the official Mojang/Minecraft Feedback changelog index.
+  // Minecraft Feedback may rate-limit GitHub-hosted runners (HTTP 403).
+  // Treat it as an optional discovery source; MicrosoftDocs remains authoritative fallback.
   for (let page = 1; page <= 3; page++) {
     const url = 'https://feedback.minecraft.net/hc/en-us/sections/360001186971?page=' + page;
-    const html = await getText(url, 'text/html');
+    let html;
+    try {
+      html = await getText(url, 'text/html');
+    } catch (error) {
+      console.warn('Minecraft Feedback index unavailable; continuing with MicrosoftDocs:', String(error?.message || error));
+      break;
+    }
     const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
     for (const match of anchors) {
       const href = match[1].replace(/&amp;/g, '&');
