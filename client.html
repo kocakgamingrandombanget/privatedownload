@@ -3783,15 +3783,17 @@ select,
             }
         }
 
-        function showToast(message, isError = false) {
+        function showToast(message, isError = false, isPending = false) {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
             toast.className = 'toast';
             if (isError) toast.style.background = 'rgba(244, 63, 94, 0.95)';
-            toast.innerHTML = isError ? `<i class="fa-solid fa-circle-exclamation"></i> ${message}` : `<i class="fa-solid fa-circle-check"></i> ${message}`;
+            else if (isPending) toast.style.background = 'rgba(217, 119, 6, 0.96)';
+            const icon = isError ? 'fa-circle-exclamation' : (isPending ? 'fa-clock' : 'fa-circle-check');
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> ${message}`;
             container.appendChild(toast);
             setTimeout(() => { toast.classList.add('show'); }, 10);
-            setTimeout(() => { toast.classList.remove('show'); setTimeout(() => { container.removeChild(toast); }, 300); }, 3000);
+            setTimeout(() => { toast.classList.remove('show'); setTimeout(() => { if (container.contains(toast)) container.removeChild(toast); }, 300); }, 4500);
         }
 
         function openUserLicenses() {
@@ -4158,7 +4160,7 @@ select,
             try {
                 const result = await HeraStore.apiPost({ action: "admin_scan_admin_suite_compatibility", adminToken: session.adminToken, releaseId: Number(releaseId) });
                 if (result.status !== "success") throw new Error(result.message || "Could not queue compatibility scan.");
-                showToast(t("Compatibility scan queued. Refresh the member download panel after it finishes.", "Pemindaian kompatibilitas masuk antrean. Muat ulang panel unduhan member setelah selesai."));
+                showToast(t("Request accepted. The compatibility scan is still running; this is NOT a completion notice. Wait for the GitHub Actions run to finish before checking member downloads.", "Permintaan diterima. Pemindaian kompatibilitas masih berjalan; ini BUKAN notifikasi selesai. Tunggu GitHub Actions benar-benar selesai sebelum memeriksa panel unduhan member."), false, true);
             } catch (error) {
                 showToast(error.message || String(error), true);
             }
