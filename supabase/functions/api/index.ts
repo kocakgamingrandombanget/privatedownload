@@ -2031,8 +2031,8 @@ serve(async (req: Request) => {
           : {};
         const { data: finished, error } = await supabase.from("admin_suite_personal_builds").update({
           status: "READY",
-          bds_storage_path: null,
-          realms_storage_path: null,
+          bds_storage_path: `github-release:${githubReleaseTag}:bds`,
+          realms_storage_path: `github-release:${githubReleaseTag}:realms`,
           github_release_id: githubReleaseId,
           github_release_tag: githubReleaseTag,
           github_bds_asset_id: githubBdsAssetId,
