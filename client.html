@@ -4668,12 +4668,15 @@ select,
             if (role === 'admin' && tabId === 'database') { fetchAdminDatabase(); pollingInterval = setInterval(fetchAdminDatabase, 10000); }
         }
 
-        function triggerDownload(url, versionName, addonId = "heraclaus-suite", releaseId = 0) {
+        async function triggerDownload(url, versionName, addonId = "heraclaus-suite", releaseId = 0) {
             const overlay = document.getElementById('download-overlay');
             const statusText = document.getElementById('dl-status-text');
             overlay.classList.add('show'); statusText.innerText = t("Connecting to secure server...", "Menghubungkan ke server rahasia...");
 
-            if (versionName) recordDownloadStat(versionName, addonId, releaseId);
+            if (versionName) {
+                const tracked = await recordDownloadStat(versionName, addonId, releaseId);
+                if (!tracked) showToast(t("Download started, but the counter could not be synchronized.", "Unduhan dimulai, tetapi counter gagal disinkronkan."), true);
+            }
 
             setTimeout(() => { statusText.innerText = t("Authenticating license key...", "Mengesahkan kunci lisensi game..."); }, 1500);
             setTimeout(() => { statusText.innerText = t("Requesting file from database...", "Meminta file paket dari database pusat..."); }, 3000);
@@ -4684,10 +4687,18 @@ select,
             }, 4500);
         }
 
-        function recordDownloadStat(versionName, addonId = "heraclaus-suite", releaseId = 0) {
-            const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-            if (!session || !versionName) return;
-            fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "record_download", memberToken: session.memberToken, versionName, addonId, releaseId }) });
+        async function recordDownloadStat(versionName, addonId = "heraclaus-suite", releaseId = 0) {
+            let session = null;
+            try { session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null"); } catch (_) {}
+            if (!session || !session.memberToken || !versionName) return false;
+            try {
+                const response = await fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "record_download", memberToken: session.memberToken, versionName, addonId, releaseId }) });
+                const result = await response.json();
+                return response.ok && result.status === "success";
+            } catch (error) {
+                console.error("Download counter sync failed:", error);
+                return false;
+            }
         }
 
         function convertDriveLink(url) { const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/); return (match && match[1]) ? `https://drive.google.com/uc?export=download&confirm=t&id=${match[1]}` : url; }
