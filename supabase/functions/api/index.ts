@@ -178,7 +178,7 @@ const ADMIN_SUITE_GITHUB_WORKFLOW = Deno.env.get("ADMIN_SUITE_GITHUB_WORKFLOW") 
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
 function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
-  const match = String(version ?? "").trim().match(/^v?(\d+)\\.(\d+)(?:\\.(\d+))?$/i);
+  const match = String(version ?? "").trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?$/i);
   if (!match) return false;
   const major = Number(match[1]);
   const minor = Number(match[2]);
