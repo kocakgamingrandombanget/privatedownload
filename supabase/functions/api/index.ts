@@ -2799,6 +2799,69 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", members }, origin);
     }
 
+    if (action === "admin_get_member_addon_access") {
+      await requireAdminLogin(data);
+      const memberId = Number(data.memberId);
+      if (!Number.isSafeInteger(memberId) || memberId <= 0) throw new Error("Invalid member ID.");
+      const { data: member, error: memberError } = await supabase
+        .from("members").select("id, gamertag, email").eq("id", memberId).maybeSingle();
+      if (memberError || !member) throw new Error("Member account not found.");
+      const [{ data: addons, error: addonError }, { data: entitlements, error: entitlementError }] = await Promise.all([
+        supabase.from("addons").select("id, title, title_en, title_id, addon_type, is_suite_legacy").order("title", { ascending: true }),
+        supabase.from("member_library")
+          .select("addon_id, source, order_id, claimed_at, revoked_at, revoke_reason, addons(title, title_en, title_id, addon_type, is_suite_legacy)")
+          .eq("member_id", memberId),
+      ]);
+      if (addonError) throw new Error("Could not load addon catalog: " + addonError.message);
+      if (entitlementError) throw new Error("Could not load member addon access: " + entitlementError.message);
+      const accessMap = new Map((entitlements ?? []).map((row) => [String(row.addon_id), row]));
+      const items = (addons ?? [])
+        .filter((addon) => addon.id !== "heraclaus-suite" && addon.is_suite_legacy !== true)
+        .map((addon) => {
+          const access = accessMap.get(String(addon.id)) as Record<string, unknown> | undefined;
+          return {
+            addonId: addon.id,
+            title: addon.title,
+            titleEn: addon.title_en,
+            titleId: addon.title_id,
+            addonType: addon.addon_type,
+            hasAccess: !!access && !access.revoked_at,
+            revokedAt: access?.revoked_at ?? null,
+            revokeReason: access?.revoke_reason ?? "",
+            source: access?.source ?? "",
+            orderId: access?.order_id ?? null,
+            claimedAt: access?.claimed_at ?? null,
+          };
+        });
+      return jsonResponse({ status: "success", member, addons: items }, origin);
+    }
+
+    if (action === "admin_set_member_addon_access") {
+      await requireAdminLogin(data);
+      const memberId = Number(data.memberId);
+      const addonId = String(data.addonId ?? "").trim();
+      const mode = String(data.mode ?? "").toUpperCase();
+      const reason = String(data.reason ?? "").trim().slice(0, 500);
+      if (!Number.isSafeInteger(memberId) || memberId <= 0) throw new Error("Invalid member ID.");
+      if (!addonId || !["GRANT", "REVOKE", "RESTORE"].includes(mode)) throw new Error("Invalid addon access request.");
+      if (reason.length < 5) throw new Error("Reason must contain at least 5 characters.");
+      const { data: addon, error: addonError } = await supabase
+        .from("addons").select("id, addon_type, is_suite_legacy").eq("id", addonId).maybeSingle();
+      if (addonError || !addon) throw new Error("Addon not found.");
+      if (addonId === "heraclaus-suite" || addon.is_suite_legacy === true) {
+        throw new Error("Admin Suite and legacy Suite access must be managed through the dedicated license controls.");
+      }
+      const { data: result, error } = await supabase.rpc("set_member_addon_entitlement", {
+        p_member_id: memberId,
+        p_addon_id: addonId,
+        p_action: mode,
+        p_reason: reason,
+        p_actor: "admin",
+      });
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success", action: mode, result: result ?? null }, origin);
+    }
+
     if (action === "admin_get_receipt_image") {
       const receiptPath = String(data.receiptUrl ?? "").trim();
       if (!receiptPath) throw new Error("Invalid receipt path");
