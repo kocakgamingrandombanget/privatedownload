@@ -69,7 +69,7 @@ async function readSource(bpDir) {
       else if (entry.isFile() && /\.(?:mjs|cjs|js|ts)$/i.test(entry.name)) {
         const text = await fs.readFile(full, 'utf8');
         sourceTexts.push(text);
-        for (const match of text.matchAll(/(?:from\\s*|import\\s*\\(\\s*)['"](@minecraft\\/[^'"]+)['"]/g)) modules.add(match[1]);
+        for (const match of text.matchAll(/(?:from\s*|import\s*\(\s*)['"](@minecraft\/[^'"]+)['"]/g)) modules.add(match[1]);
         importRecords.push({ file: path.relative(bpDir, full), text });
       }
     }
@@ -130,8 +130,8 @@ function importedNames(record, moduleName) {
   const re = new RegExp(`import\\s+(?:type\\s+)?\\{([^}]+)\\}\\s+from\\s+['"]${escaped}['"]`, 'g');
   for (const match of record.text.matchAll(re)) {
     for (const item of match[1].split(',')) {
-      const cleaned = item.trim().replace(/^type\\s+/, '').split(/\\s+as\\s+/i)[0].trim();
-      if (/^[A-Za-z_$][\\w$]*$/.test(cleaned)) names.add(cleaned);
+      const cleaned = item.trim().replace(/^type\s+/, '').split(/\s+as\s+/i)[0].trim();
+      if (/^[A-Za-z_$][\w$]*$/.test(cleaned)) names.add(cleaned);
     }
   }
   return [...names];
