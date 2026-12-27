@@ -976,29 +976,76 @@
         }
 
         .country-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px 14px;
         }
 
         .country-row {
             display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .country-top {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.88rem;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            padding: 7px 8px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface-2);
         }
 
         .country-name {
             display: flex;
             align-items: center;
             gap: 8px;
+            min-width: 0;
+            flex: 1;
+            font-size: .82rem;
             font-weight: 600;
         }
+
+        .country-name-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .country-percent {
+            flex: 0 0 auto;
+            color: var(--text);
+            font: 700 .78rem 'JetBrains Mono', monospace;
+        }
+
+        .country-more-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 10px;
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            color: var(--text);
+            background: var(--surface-2);
+            font-size: .78rem;
+            font-weight: 650;
+            cursor: pointer;
+        }
+
+        .country-dialog {
+            width: min(560px, calc(100% - 28px));
+            max-height: min( min(680px, 82dvh), 680px);
+            margin: auto;
+            padding: 20px;
+            color: var(--text);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            box-shadow: 0 24px 80px rgba(0,0,0,.42);
+        }
+
+        .country-dialog::backdrop { background: rgba(2,6,23,.72); backdrop-filter: blur(4px); }
+        .country-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+        .country-dialog-head h4 { margin:0; font-size:1rem; }
+        .country-dialog-close { border:0; background:transparent; color:var(--muted); font-size:1.4rem; cursor:pointer; }
+        .country-dialog-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; max-height:60dvh; overflow:auto; padding-right:3px; }
 
         .country-flag-emoji {
             display: inline-flex;
@@ -1011,11 +1058,12 @@
         }
 
         .country-flag-img {
-            width: 24px;
-            height: 17px;
+            width: 30px;
+            height: 30px;
             object-fit: cover;
-            border-radius: 3px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, .28);
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,.18);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .22);
             flex: 0 0 auto;
         }
 
@@ -2035,6 +2083,17 @@ select,
                                         visit data has been recorded yet.</span><span class="lang-id">Belum ada data
                                         kunjungan negara yang tercatat.</span></div>
                             </div>
+                            <button class="country-more-btn" id="countryMoreBtn" type="button" hidden>
+                                <span class="lang-en">View all countries</span><span class="lang-id">Lihat semua negara</span>
+                                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                            <dialog class="country-dialog" id="countryDialog" aria-labelledby="countryDialogTitle">
+                                <div class="country-dialog-head">
+                                    <h4 id="countryDialogTitle"><span class="lang-en">All countries</span><span class="lang-id">Semua negara</span></h4>
+                                    <button class="country-dialog-close" id="countryDialogClose" type="button" aria-label="Close">&times;</button>
+                                </div>
+                                <div class="country-dialog-list" id="countryDialogList"></div>
+                            </dialog>
                         </div>
                     </div>
                 </div>
@@ -2822,38 +2881,46 @@ select,
                 box.innerHTML = `<div style="color:var(--muted);font-size:.86rem;">${indexT("Country flags will appear as reliable location data arrives.", "Bendera negara akan muncul saat data lokasi yang terverifikasi tersedia.")}</div>`;
                 return;
             }
-            const palette = ["#818cf8", "#38bdf8", "#34d399", "#fbbf24", "#f472b6", "#a78bfa", "#2dd4bf", "#fb7185"];
-            const maxCount = Math.max(...countries.map(c => Number(c.count || 0)), 1);
             const totalC = countries.reduce((sum, c) => sum + Number(c.count || 0), 0) || 1;
             const totalVisitsNum = Math.max(0, Number(stats.totalVisits || 0));
             const unknownVisits = Math.max(0, Number(stats.unknownCountryVisits ?? (totalVisitsNum - totalC)));
-            const rowsHtml = countries.map((c, idx) => {
+            const renderCountry = c => {
                 const code = String(c.code).toLowerCase();
                 const count = Number(c.count || 0);
-                const pct = Math.round((count / totalC) * 100);
-                const width = Math.max(5, Math.round((count / maxCount) * 100));
-                const color = palette[idx % palette.length];
+                const pct = (count / totalC * 100).toFixed(1).replace(/\\.0$/, "");
                 const name = HeraStore.countryName(c.code);
                 const flag = HeraStore.countryFlag(c.code);
                 return `
                     <div class="country-row">
-                        <div class="country-top">
-                            <span class="country-name">
-                                <img class="country-flag-img" src="https://flagcdn.com/w40/${code}.png" alt="${HeraStore.escapeHtml(name)}" width="24" height="17" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'country-flag-emoji',textContent:'${flag}'}))">
-                                ${HeraStore.escapeHtml(name)}
-                            </span>
-                            <span style="color:#e2e8f0;font-family:'JetBrains Mono',monospace;font-size:.78rem;">${count.toLocaleString(indexT("en-US", "id-ID"))} (${pct}%)</span>
-                        </div>
-                        <div class="bar-track"><div class="bar-fill" style="width:${width}%;background:${color};"></div></div>
+                        <span class="country-name">
+                            <img class="country-flag-img" src="https://flagcdn.com/w80/${code}.png" alt="${HeraStore.escapeHtml(name)}" width="30" height="30" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'country-flag-emoji',textContent:'${flag}'}))">
+                            <span class="country-name-text">${HeraStore.escapeHtml(name)}</span>
+                        </span>
+                        <span class="country-percent">${pct}%</span>
                     </div>`;
-            }).join("");
+            };
+            const moreBtn = $("countryMoreBtn");
+            const dialog = $("countryDialog");
+            const dialogList = $("countryDialogList");
+            box.innerHTML = countries.slice(0, 6).map(renderCountry).join("");
+            if (moreBtn) moreBtn.hidden = countries.length <= 6;
+            if (dialogList) dialogList.innerHTML = countries.map(renderCountry).join("");
+            if (moreBtn && dialog && !moreBtn.dataset.bound) {
+                moreBtn.addEventListener("click", () => dialog.showModal());
+                moreBtn.dataset.bound = "1";
+            }
+            const closeBtn = $("countryDialogClose");
+            if (closeBtn && dialog && !closeBtn.dataset.bound) {
+                closeBtn.addEventListener("click", () => dialog.close());
+                closeBtn.dataset.bound = "1";
+            }
             const unknownNote = unknownVisits > 0
-                ? `<div style="margin-top:8px;color:var(--muted);font-size:.76rem;line-height:1.4;">${indexT(
-                    `+${unknownVisits.toLocaleString("en-US")} visits recorded without verified country metadata.`,
-                    `+${unknownVisits.toLocaleString("id-ID")} kunjungan tercatat tanpa metadata negara terverifikasi.`
+                ? `<div style="grid-column:1/-1;margin-top:2px;color:var(--muted);font-size:.74rem;line-height:1.4;">${indexT(
+                    `+${unknownVisits.toLocaleString("en-US")} visits without verified country data.`,
+                    `+${unknownVisits.toLocaleString("id-ID")} kunjungan tanpa data negara terverifikasi.`
                 )}</div>`
                 : "";
-            box.innerHTML = rowsHtml + unknownNote;
+            box.insertAdjacentHTML("beforeend", unknownNote);
         }
 
 
