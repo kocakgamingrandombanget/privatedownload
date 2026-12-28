@@ -191,8 +191,12 @@ async function readPack(directory, { requirePersonalScripts = true } = {}) {
     const core = strFromU8(output['scripts/.core.js']);
     const main = strFromU8(output['scripts/main.js']);
     const permissions = strFromU8(output['scripts/permissions.js']);
-    if (!validation.includes('tryAutoActivateEmbeddedLicense') || !core.includes('tryAutoActivateEmbeddedLicense')) {
-      throw new Error('Automatic embedded-license activation is missing from the private source repository.');
+    if (!validation.includes('tryAutoActivateEmbeddedLicense') ||
+        !core.includes('tryAutoActivateEmbeddedLicense') ||
+        !core.includes('async function refreshPersonalLicenseState') ||
+        !core.includes('await refreshPersonalLicenseState(player)') ||
+        !core.includes('world.afterEvents.playerSpawn.subscribe')) {
+      throw new Error('Automatic license activation is not wired into the join and admin-menu flows in this source ref. Update the release source_ref to a commit containing the automatic activation patch.');
     }
     if (!validation.includes('LICENSE_OWNER_LOCK_DB') || !main.includes('LICENSE_OWNER_LOCK_DB') ||
         !permissions.includes('LICENSE_OWNER_LOCK_DB') || !permissions.includes('playerHasPermission')) {
