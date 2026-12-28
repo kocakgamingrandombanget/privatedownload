@@ -1951,7 +1951,7 @@ serve(async (req: Request) => {
           return new Response("Private artifact storage is not configured.", { status: 503 });
         }
         const { data: job, error: jobError } = await supabase.from("admin_suite_personal_builds")
-          .select("id, member_id, gamertag, status, github_bds_asset_id, github_realms_asset_id")
+          .select("id, member_id, gamertag, status, release_version, target_minecraft_version, github_bds_asset_id, github_realms_asset_id")
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
         if (!job || job.status !== "READY") return new Response("Build artifact not found.", { status: 404 });
@@ -1990,10 +1990,29 @@ serve(async (req: Request) => {
             console.error("Admin Suite download tracking failed:", downloadEventError.message);
             return new Response("Download could not be recorded. Please retry.", { status: 503 });
           }
-          return new Response(null, { status: 302, headers: {
-            "Location": location,
+          // Stream the private GitHub asset through this authorized endpoint so
+          // we can provide a useful filename instead of the internal asset name.
+          const fileResponse = await fetch(location, {
+            headers: { "Accept": "application/octet-stream" },
+            signal: AbortSignal.timeout(120000),
+          });
+          if (!fileResponse.ok || !fileResponse.body) {
+            console.error("GitHub asset CDN download failed:", fileResponse.status, buildId, platform);
+            return new Response("The ZIP artifact could not be retrieved from GitHub. Please retry.", { status: 502 });
+          }
+          const addonVersion = String(job.release_version || "").trim().replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 40);
+          const minecraftVersion = String(job.target_minecraft_version || "").trim().replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 40);
+          if (!/^\d+\.\d+\.\d+$/.test(addonVersion) || !/^\d+\.\d+\.\d+$/.test(minecraftVersion)) {
+            console.error("Admin Suite download filename version metadata is invalid:", buildId, addonVersion, minecraftVersion);
+            return new Response("The build is missing valid version metadata. Please contact the administrator.", { status: 500 });
+          }
+          const filename = `Heraclaus_AdminSuite_v${addonVersion}_MC-${minecraftVersion}_${platform}.zip`;
+          return new Response(fileResponse.body, { status: 200, headers: {
+            "Content-Type": "application/zip",
+            "Content-Disposition": `attachment; filename="${filename}"`,
             "Cache-Control": "private, no-store",
             "Referrer-Policy": "no-referrer",
+            ...(fileResponse.headers.get("content-length") ? { "Content-Length": fileResponse.headers.get("content-length")! } : {}),
           } });
         }
         if (!assetResponse.ok) {
