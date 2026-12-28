@@ -3676,8 +3676,15 @@ serve(async (req: Request) => {
         const currentReleaseMatrix = (matrixByRelease.get(String(release.id)) ?? []).filter(item =>
           pinnedSourceCommit && String(item.source_commit ?? "").toLowerCase() === pinnedSourceCommit
         );
-        for (const target of currentReleaseMatrix) {
-          const targetVersion = String(target.target_minecraft_version);
+        const releaseJobs = [...jobsByReleaseTarget.entries()]
+          .filter(([key]) => key.startsWith(String(release.id) + "|"))
+          .map(([key, job]) => ({ targetVersion: key.slice(String(release.id).length + 1), job }));
+        const targetVersions = new Set([
+          ...currentReleaseMatrix.map(item => String(item.target_minecraft_version)),
+          ...releaseJobs.map(item => item.targetVersion),
+        ]);
+        for (const targetVersion of targetVersions) {
+          const target = currentReleaseMatrix.find(item => String(item.target_minecraft_version) === targetVersion) ?? null;
           const job = jobsByReleaseTarget.get(String(release.id) + "|" + targetVersion);
           let downloads: Record<string, string> | null = null;
           if (job?.status === "READY") {
@@ -3711,13 +3718,13 @@ serve(async (req: Request) => {
           }
           targets.push({
             targetMinecraftVersion: targetVersion,
-            compatibilityStatus: target.status,
-            scriptServerVersion: target.script_server_version ?? "",
-            scriptServerUiVersion: target.script_server_ui_version ?? "",
-            compatibilitySourceUrl: target.source_url ?? "",
-            compatibilityVerifiedAt: target.scanned_at ?? null,
+            compatibilityStatus: target?.status ?? (job?.status === "READY" ? "STALE_BUILD" : "NOT_AVAILABLE"),
+            scriptServerVersion: target?.script_server_version ?? job?.script_server_version ?? "",
+            scriptServerUiVersion: target?.script_server_ui_version ?? job?.script_server_ui_version ?? "",
+            compatibilitySourceUrl: target?.source_url ?? job?.compatibility_source_url ?? "",
+            compatibilityVerifiedAt: target?.scanned_at ?? job?.compatibility_verified_at ?? null,
             buildId: job?.id ?? null,
-            buildStatus: job?.status ?? (target.status === "VERIFIED" ? "NOT_BUILT" : "NOT_AVAILABLE"),
+            buildStatus: job?.status ?? (target?.status === "VERIFIED" ? "NOT_BUILT" : "NOT_AVAILABLE"),
             errorMessage: job?.status === "FAILED" ? String(job.error_message ?? "Build gagal.") : "",
             requestedAt: job?.requested_at ?? null,
             completedAt: job?.completed_at ?? null,
