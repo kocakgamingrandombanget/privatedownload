@@ -454,8 +454,11 @@ async function resolveAdminSuiteReleaseAssetIds(tagName: string): Promise<{ bds:
   }
   const release = await response.json().catch(() => ({})) as Record<string, unknown>;
   const assets = Array.isArray(release.assets) ? release.assets as Array<Record<string, unknown>> : [];
-  const bds = assets.find((asset) => asset.name === "AdminSuite_BDS_Personal.zip");
-  const realms = assets.find((asset) => asset.name === "AdminSuite_Realms_Personal.zip");
+  // Prefer the current .mcaddon assets, but retain lookup support for older READY builds.
+  const bds = assets.find((asset) => asset.name === "AdminSuite_BDS.mcaddon")
+    ?? assets.find((asset) => asset.name === "AdminSuite_BDS_Personal.zip");
+  const realms = assets.find((asset) => asset.name === "AdminSuite_Realms.mcaddon")
+    ?? assets.find((asset) => asset.name === "AdminSuite_Realms_Personal.zip");
   const bdsId = Number(bds?.id);
   const realmsId = Number(realms?.id);
   if (!Number.isSafeInteger(bdsId) || bdsId <= 0 || !Number.isSafeInteger(realmsId) || realmsId <= 0) return null;
@@ -2006,7 +2009,7 @@ serve(async (req: Request) => {
             console.error("Admin Suite download filename version metadata is invalid:", buildId, addonVersion, minecraftVersion);
             return new Response("The build is missing valid version metadata. Please contact the administrator.", { status: 500 });
           }
-          const filename = `Admin Suite Pro ${platform} v${addonVersion} MC ${minecraftVersion}.zip`;
+          const filename = `Admin Suite Pro ${platform} v${addonVersion} MC ${minecraftVersion}.mcaddon`;
           return new Response(fileResponse.body, { status: 200, headers: {
             "Content-Type": "application/zip",
             "Content-Disposition": `attachment; filename="${filename}"`,
