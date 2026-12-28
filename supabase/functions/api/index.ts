@@ -2239,7 +2239,14 @@ serve(async (req: Request) => {
           .upsert(rows, { onConflict: "release_id,target_minecraft_version" });
         if (upsertError) throw new Error(upsertError.message);
       }
-      return jsonResponse({ status: "success", releaseId, scannedTargets: rows.length, verifiedTargets: rows.filter(row => row.status === "VERIFIED").length }, origin);
+      const verifiedTargets = rows.filter(row => row.status === "VERIFIED").length;
+      const scanFailed = rows.length === 0 || (verifiedTargets === 0 && rows.some(row => row.status === "SCAN_FAILED"));
+      const { error: releaseScanStatusError } = await supabase.from("releases").update({
+        source_status: scanFailed ? "SCAN_FAILED" : "READY",
+        source_error: scanFailed ? "Compatibility verification failed for the pinned source commit." : null,
+      }).eq("id", releaseId).eq("source_commit", sourceCommit);
+      if (releaseScanStatusError) throw new Error(releaseScanStatusError.message);
+      return jsonResponse({ status: "success", releaseId, scannedTargets: rows.length, verifiedTargets }, origin);
     }
 
     if (action === "internal_admin_suite_source_import_finish") {
@@ -2262,7 +2269,7 @@ serve(async (req: Request) => {
         source_commit: sourceCommit,
         source_ref: sourceCommit,
         source_tag: sourceTag,
-        source_status: "READY",
+        source_status: "SCANNING",
         source_error: null,
       }).eq("id", releaseId).eq("addon_id", "heraclaus-suite");
       if (pinError) throw new Error("Could not persist immutable source commit: " + pinError.message);
@@ -2274,6 +2281,7 @@ serve(async (req: Request) => {
       } catch (scanError) {
         compatibilityScan = "NOT_QUEUED";
         compatibilityError = String(scanError?.message ?? scanError).slice(0, 700);
+        await supabase.from("releases").update({ source_status: "SCAN_FAILED", source_error: compatibilityError }).eq("id", releaseId);
         console.error("Pinned source saved, but compatibility scan dispatch failed:", scanError);
       }
       return jsonResponse({ status: "success", releaseId, sourceCommit, sourceTag, compatibilityScan, compatibilityError }, origin);
@@ -2945,7 +2953,13 @@ serve(async (req: Request) => {
       if (isAdminSuiteReleaseUnavailable(release.version_name)) throw new Error("Admin Suite versi 1.66.x ke bawah tidak dapat dipindai untuk personal build.");
       const sourceRef = String(release.source_commit || "").trim();
       if (!/^[a-f0-9]{40}$/i.test(sourceRef)) throw new Error("Source rilis belum dipatok. Upload ZIP BP/RP terlebih dahulu.");
-      await dispatchAdminSuiteCompatibilityScan(releaseId, sourceRef);
+      await supabase.from("releases").update({ source_status: "SCANNING", source_error: null }).eq("id", releaseId);
+      try {
+        await dispatchAdminSuiteCompatibilityScan(releaseId, sourceRef);
+      } catch (scanError) {
+        await supabase.from("releases").update({ source_status: "SCAN_FAILED", source_error: String(scanError?.message ?? scanError).slice(0, 1000) }).eq("id", releaseId);
+        throw scanError;
+      }
       return jsonResponse({ status: "success", message: "Compatibility scan queued.", releaseId }, origin);
     }
 
@@ -2977,7 +2991,7 @@ serve(async (req: Request) => {
         source_tag: null,
         source_status: "PENDING",
         source_error: null,
-        mc_version: String(data.mcVersion ?? "").trim(),
+        mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
         release_date: releaseDate,
         download_link: "{}",
         download_realms_url: "",
@@ -3698,7 +3712,6 @@ serve(async (req: Request) => {
           targets.push({
             targetMinecraftVersion: targetVersion,
             compatibilityStatus: target.status,
-            sourceCommit: target.source_commit ?? "",
             scriptServerVersion: target.script_server_version ?? "",
             scriptServerUiVersion: target.script_server_ui_version ?? "",
             compatibilitySourceUrl: target.source_url ?? "",
