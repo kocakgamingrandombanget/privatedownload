@@ -3652,7 +3652,8 @@ select,
                         const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
                         const state = String(row.source_status || "NEEDS_PIN");
                         const label = state === "READY" ? "Pinned" : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : "Needs source pin";
-                        return '<option value="' + value + '">' + version + ' · ' + label + '</option>';
+                        const busy = ["PENDING", "UPDATING", "SCANNING"].includes(state);
+                        return '<option value="' + value + '"' + (busy ? " disabled" : "") + '>' + version + ' · ' + label + '</option>';
                     }).join("");
                     if (meta) meta.textContent = t("Choose only the version that should receive this patch.", "Pilih hanya versi yang akan menerima patch ini.");
                 } catch (error) {
@@ -5673,13 +5674,18 @@ function switchTab(role, tabId, element) {
                     if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" rel="noopener" download><i class="fa-solid fa-cloud"></i> Realms</a>` + updateButton;
                     else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span>` + updateButton;
                     else if (active) actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
+                    else if (row.sourceStatus !== "READY") actions = `<span class="studio-section-intro">${t("Waiting for source verification.", "Menunggu verifikasi source.")}</span>`;
                     else if (target.compatibilityStatus === "VERIFIED") actions = `<button class="studio-btn primary" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry build", "Ulangi build") : t("Build", "Build")}</button>`;
                     const state = built
                         ? sourceChanged && row.sourceStatus === "READY" ? t("New source available · update ready", "Source baru tersedia · siap diperbarui")
                           : sourceChanged ? t("Existing package available · source verification pending", "Paket lama tersedia · verifikasi source berlangsung")
+                          : row.sourceStatus === "UPDATING" ? t("Source patch in progress · existing package remains available", "Patch source sedang diproses · paket lama tetap tersedia")
+                          : row.sourceStatus === "SCANNING" ? t("Existing package available · new source is being verified", "Paket lama tersedia · source baru sedang diverifikasi")
+                          : row.sourceStatus === "SCAN_FAILED" ? t("Source verification failed · existing package retained", "Verifikasi source gagal · paket lama tetap tersedia")
                           : t("Already built · source up to date", "Sudah dibuild · source terbaru")
                         : active ? t("Build in progress", "Build sedang berjalan")
                         : failed ? t("Previous build failed", "Build sebelumnya gagal")
+                        : row.sourceStatus !== "READY" ? t("Waiting for source verification.", "Menunggu verifikasi source.")
                         : target.compatibilityStatus === "VERIFIED" ? t("Compatible and ready", "Kompatibel dan siap")
                         : t("Existing package retained; new source is not verified yet.", "Paket lama tetap tersedia; source baru belum terverifikasi.");
                     return `<div data-personal-target-action="${mc}" style="display:${index === 0 ? "flex" : "none"};align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);"><span style="font-size:.72rem;color:#9aa6b8;">${state}</span><div class="release-platform-links" style="display:flex;gap:6px;align-items:center;">${actions}</div></div>`;
