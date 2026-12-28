@@ -434,6 +434,34 @@ async function signAdminSuiteDownload(buildId: string, platform: "BDS" | "REALMS
   return bytesToBase64Url(signature);
 }
 
+async function resolveAdminSuiteReleaseAssetIds(tagName: string): Promise<{ bds: number; realms: number } | null> {
+  if (!tagName || !ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_ARTIFACTS_REPOSITORY) return null;
+  const response = await fetch(
+    `https://api.github.com/repos/${ADMIN_SUITE_ARTIFACTS_REPOSITORY}/releases/tags/${encodeURIComponent(tagName)}`,
+    {
+      headers: {
+        "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Heradigital-AdminSuite-PrivateDownload",
+      },
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+  if (!response.ok) {
+    console.error("Could not resolve Admin Suite release assets:", response.status, tagName);
+    return null;
+  }
+  const release = await response.json().catch(() => ({})) as Record<string, unknown>;
+  const assets = Array.isArray(release.assets) ? release.assets as Array<Record<string, unknown>> : [];
+  const bds = assets.find((asset) => asset.name === "AdminSuite_BDS_Personal.zip");
+  const realms = assets.find((asset) => asset.name === "AdminSuite_Realms_Personal.zip");
+  const bdsId = Number(bds?.id);
+  const realmsId = Number(realms?.id);
+  if (!Number.isSafeInteger(bdsId) || bdsId <= 0 || !Number.isSafeInteger(realmsId) || realmsId <= 0) return null;
+  return { bds: bdsId, realms: realmsId };
+}
+
 async function createAdminSuiteDownloadLinks(baseUrl: string, buildId: string, hasBds: boolean, hasRealms: boolean): Promise<Record<string, string>> {
   const expires = Math.floor(Date.now() / 1000) + 900;
   const links: Record<string, string> = {};
@@ -3360,7 +3388,7 @@ serve(async (req: Request) => {
       const [{ data: releases, error: releaseError }, { data: matrix, error: matrixError }, { data: jobs, error: jobsError }] = await Promise.all([
         supabase.from("releases").select("id, version_name, mc_version, release_date, source_ref").eq("addon_id", "heraclaus-suite").order("release_date", { ascending: false }).order("id", { ascending: false }),
         supabase.from("admin_suite_release_compatibility").select("release_id, target_minecraft_version, script_server_version, script_server_ui_version, status, source_url, scanned_at").order("target_minecraft_version", { ascending: false }),
-        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url").eq("member_id", member.id).order("requested_at", { ascending: false }),
+        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, github_release_tag, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url").eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (releaseError) throw new Error(releaseError.message);
       if (matrixError) throw new Error(matrixError.message);
@@ -3388,15 +3416,34 @@ serve(async (req: Request) => {
           const targetVersion = String(target.target_minecraft_version);
           const job = jobsByReleaseTarget.get(String(release.id) + "|" + targetVersion);
           let downloads: Record<string, string> | null = null;
-          if (job?.status === "READY" && job.github_bds_asset_id && job.github_realms_asset_id) {
-            downloads = await createAdminSuiteDownloadLinks(SUPABASE_API_ENDPOINT, String(job.id), true, true);
-          } else if (job?.status === "READY" && job.bds_storage_path && job.realms_storage_path) {
-            const [bds, realms] = await Promise.all([
-              supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
-              supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
-            ]);
-            if (bds.error || realms.error) throw new Error("Paket versi " + String(release.version_name) + " / MC " + targetVersion + " tersimpan, tetapi tautan unduhan gagal dibuat.");
-            downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
+          if (job?.status === "READY") {
+            let bdsAssetId = Number(job.github_bds_asset_id);
+            let realmsAssetId = Number(job.github_realms_asset_id);
+            if ((!Number.isSafeInteger(bdsAssetId) || bdsAssetId <= 0 || !Number.isSafeInteger(realmsAssetId) || realmsAssetId <= 0) && job.github_release_tag) {
+              const recovered = await resolveAdminSuiteReleaseAssetIds(String(job.github_release_tag));
+              if (recovered) {
+                bdsAssetId = recovered.bds;
+                realmsAssetId = recovered.realms;
+                const { error: repairError } = await supabase.from("admin_suite_personal_builds")
+                  .update({ github_bds_asset_id: bdsAssetId, github_realms_asset_id: realmsAssetId })
+                  .eq("id", job.id);
+                if (repairError) console.error("Could not repair Admin Suite GitHub asset IDs:", repairError.message);
+              }
+            }
+            if (Number.isSafeInteger(bdsAssetId) && bdsAssetId > 0 && Number.isSafeInteger(realmsAssetId) && realmsAssetId > 0) {
+              downloads = await createAdminSuiteDownloadLinks(SUPABASE_API_ENDPOINT, String(job.id), true, true);
+            } else if (job.bds_storage_path && job.realms_storage_path &&
+                !String(job.bds_storage_path).startsWith("github-release:") &&
+                !String(job.realms_storage_path).startsWith("github-release:")) {
+              const [bds, realms] = await Promise.all([
+                supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
+                supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
+              ]);
+              if (bds.error || realms.error) throw new Error("Paket versi " + String(release.version_name) + " / MC " + targetVersion + " tersimpan, tetapi tautan unduhan gagal dibuat.");
+              downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
+            } else {
+              console.error("Admin Suite READY build has no resolvable GitHub assets:", String(job.id), String(job.github_release_tag ?? ""));
+            }
           }
           targets.push({
             targetMinecraftVersion: targetVersion,
