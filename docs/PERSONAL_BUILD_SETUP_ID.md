@@ -4,18 +4,22 @@ Target website repository: `kocakgamingrandombanget/privatedownload`, branch `ma
 Private addon source: `kocakgamingrandombanget/admin-suite-source`, branch `main`.
 
 ## Isi paket
-- `client.html`
+- `client.html` dan `client/index.html` (dashboard admin/member)
 - `supabase/functions/api/index.ts`
 - `supabase/migrations/20261224_admin_suite_personal_builds.sql`
+- `supabase/migrations/20261225_admin_suite_personal_build_history.sql`
+- `supabase/migrations/20261227_admin_suite_compatibility_matrix.sql`
+- `supabase/migrations/20261229_admin_suite_source_commit_pinning.sql`
 - `.github/workflows/build-admin-suite-personal.yml`
-- `build/admin-suite/` (worker + Protection Builder)
-- `PERSONAL_BUILD_IMPLEMENTATION.md`
+- `.github/workflows/scan-admin-suite-compatibility.yml`
+- `.github/workflows/import-admin-suite-source.yml`
+- `build/admin-suite/` (ZIP validator/importer, compatibility scanner, dan Protection Builder)
 
 ## Urutan pemasangan
-1. Jalankan `Prepare-Heradigital-PersonalBuild.ps1` untuk menyiapkan commit lokal di branch `main`.
-2. Jalankan SQL `supabase/migrations/20261224_admin_suite_personal_builds.sql` pada Supabase SQL Editor.
-3. Siapkan Supabase Edge Function Secrets, GitHub Repository Secrets, dan Variables.
-4. Setelah siap, push commit lokal ke `main`. Repository memiliki workflow `supabase-deploy.yml` yang otomatis deploy Edge Function saat file `supabase/**` berubah di `main`. Migration tidak dijalankan otomatis oleh workflow itu.
+1. Jalankan SQL migration yang belum diterapkan di Supabase SQL Editor secara berurutan. Paling penting untuk fitur upload source adalah `20261229_admin_suite_source_commit_pinning.sql`; migration itu menambah kolom commit/status rilis dan private staging bucket. **Workflow `supabase-deploy.yml` hanya deploy Edge Function, bukan menjalankan migration database.**
+2. Siapkan Supabase Edge Function Secrets, GitHub Repository Secrets, dan Variables sesuai bagian di bawah.
+3. Push perubahan ke branch `main`. Perubahan `supabase/**` akan memicu deploy Edge Function otomatis; perubahan `client.html` dan `client/index.html` akan dipublikasikan oleh GitHub Pages.
+4. Setelah migration dan secret write-token siap, dashboard admin dapat dipakai untuk menerbitkan versi baru atau melakukan patch. Tidak perlu membuat Git tag/commit secara manual.
 
 ## Supabase Edge Function Secrets
 Pertahankan secret lama `HERA_LICENSE_RSA_PRIVATE_PKCS8_B64`, `SUPABASE_URL`, dan `SUPABASE_SERVICE_ROLE_KEY`. Tambahkan:
@@ -30,7 +34,8 @@ Pertahankan secret lama `HERA_LICENSE_RSA_PRIVATE_PKCS8_B64`, `SUPABASE_URL`, da
 - `ADMIN_SUITE_BUILD_CALLBACK_SECRET` — nilai yang sama dengan Supabase.
 - `SUPABASE_URL` — `https://rjapsznwuyklxezfufea.supabase.co`
 - `SUPABASE_SERVICE_ROLE_KEY` — service-role key project yang sama.
-- `ADMIN_SUITE_SOURCE_TOKEN` — Fine-grained PAT Contents Read-only untuk repo source privat.
+- `ADMIN_SUITE_SOURCE_TOKEN` — Fine-grained PAT Contents Read-only untuk checkout source oleh builder dan compatibility scanner.
+- `ADMIN_SUITE_SOURCE_WRITE_TOKEN` — Fine-grained PAT terpisah dengan **Contents: Read and write** pada repo `kocakgamingrandombanget/admin-suite-source`. Token ini hanya dipakai workflow upload ZIP untuk membuat commit dan push tag immutable. Token read-only yang lama tidak cukup untuk proses commit.
 Pertahankan secrets lama `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF`.
 
 ## GitHub Actions Repository Variables (repo website)
@@ -39,7 +44,26 @@ Pertahankan secrets lama `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF`.
 - `ADMIN_SUITE_BP_PATH` = `AdminSuiteBP Pro`
 - `ADMIN_SUITE_RP_PATH` = `AdminSuiteRP Pro`
 
-Gunakan token GitHub yang berbeda untuk workflow dispatch (Actions Read/Write pada repo website) dan checkout source (Contents Read-only pada repo source). Jangan simpan token atau service-role key di source code.
+Gunakan token GitHub yang berbeda untuk workflow dispatch (Actions Read/Write pada repo website), checkout source (Contents Read-only pada repo source), dan import source (Contents Read/Write pada repo source). Jangan simpan token atau service-role key di source code.
+
+## Alur upload source ZIP
+- Di form **Publish Global Release**, isi versi/tanggal/changelog lalu upload satu ZIP lengkap yang berisi tepat satu Behavior Pack dan satu Resource Pack.
+- Di panel **Patch an Existing Release**, pilih versi tujuan dan upload ZIP BP + RP lengkap. Patch menggunakan source commit terpatok versi tersebut; untuk rilis lama yang sebelumnya menggunakan `main`, ZIP lengkap dipakai untuk menetapkan snapshot source pertama.
+- Ukuran ZIP maksimal 50 MB. Sistem memvalidasi ZIP dan kedua manifest, menolak path traversal/symlink, memeriksa tipe modul serta UUID dependency BP/RP, lalu mengganti folder pack pada source repo.
+- Workflow commit hanya membuat tag unik dan menyimpan SHA commit pada row rilis. Build personal dan compatibility scan selalu checkout SHA itu, bukan branch bergerak.
+- Patch memperbarui SHA hanya pada release ID yang dipilih. Rilis lain dan artifact lama tidak dihapus. Setelah commit, compatibility scan harus selesai sebelum build/update baru dibuka.
+- Jika import ZIP gagal sebelum commit, rilis baru menjadi FAILED; patch yang gagal mempertahankan source commit sebelumnya. Jika callback setelah commit sempat gagal, workflow mencoba mengirim ulang callback untuk merekonsiliasi SHA yang sudah ter-push.
+
+## Format ZIP
+```text
+AdminSuite-Source.zip
+├── AdminSuiteBP Pro/
+│   ├── manifest.json
+│   └── ...
+└── AdminSuiteRP Pro/
+    ├── manifest.json
+    └── ...
+```
 
 ## Catatan
 - Worker memverifikasi token HERA2 dengan public key yang ada pada source; private key Supabase harus cocok. Nilainya tidak dapat diverifikasi dari luar karena secret tidak dibaca.
