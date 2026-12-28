@@ -1943,9 +1943,13 @@ serve(async (req: Request) => {
             "X-GitHub-Api-Version": "2022-11-28",
             "User-Agent": "Heradigital-AdminSuite-PrivateDownload",
           },
+          // GitHub private release assets respond with a signed redirect. Do not let
+          // the Edge Runtime follow it: the browser must follow the signed URL so
+          // the download is streamed from GitHub's asset CDN, not reinterpreted here.
+          redirect: "manual",
           signal: AbortSignal.timeout(20000),
         });
-        if (assetResponse.status === 302) {
+        if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
           const location = assetResponse.headers.get("location");
           if (!location) return new Response("GitHub did not provide a download location.", { status: 502 });
           const { error: downloadEventError } = await supabase.from("admin_suite_personal_build_download_events").insert({
@@ -1966,6 +1970,11 @@ serve(async (req: Request) => {
         if (!assetResponse.ok) {
           console.error("GitHub private asset download failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
           return new Response("Private build download failed.", { status: 502 });
+        }
+        const assetContentType = String(assetResponse.headers.get("content-type") || "").toLowerCase();
+        if (assetContentType.includes("application/json") || assetContentType.startsWith("text/")) {
+          console.error("GitHub asset endpoint returned non-binary content:", assetResponse.status, assetContentType);
+          return new Response("GitHub did not return a valid ZIP artifact. Please contact the administrator.", { status: 502 });
         }
         return new Response(assetResponse.body, { status: 200, headers: {
           "Content-Type": "application/zip",
