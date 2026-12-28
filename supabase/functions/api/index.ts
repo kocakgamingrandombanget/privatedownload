@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import sanitizeHtml from "https://esm.sh/sanitize-html@2.18.2?target=deno";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_API_ENDPOINT = `${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/api`;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 // Fintar credentials are server-only. Keep Sandbox and Live keys/secrets separate.
 // Legacy FINTAR_SECRET_KEY / FINTAR_WEBHOOK_SECRET remain supported as Sandbox fallbacks.
@@ -3388,7 +3389,7 @@ serve(async (req: Request) => {
           const job = jobsByReleaseTarget.get(String(release.id) + "|" + targetVersion);
           let downloads: Record<string, string> | null = null;
           if (job?.status === "READY" && job.github_bds_asset_id && job.github_realms_asset_id) {
-            downloads = await createAdminSuiteDownloadLinks(`${url.origin}${url.pathname}`, String(job.id), true, true);
+            downloads = await createAdminSuiteDownloadLinks(SUPABASE_API_ENDPOINT, String(job.id), true, true);
           } else if (job?.status === "READY" && job.bds_storage_path && job.realms_storage_path) {
             const [bds, realms] = await Promise.all([
               supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
@@ -3522,7 +3523,7 @@ serve(async (req: Request) => {
       if (job.status === "READY") {
         let downloads: Record<string, string>;
         if (job.github_bds_asset_id && job.github_realms_asset_id) {
-          downloads = await createAdminSuiteDownloadLinks(`${url.origin}${url.pathname}`, buildId, true, true);
+          downloads = await createAdminSuiteDownloadLinks(SUPABASE_API_ENDPOINT, buildId, true, true);
         } else {
           const [bds, realms] = await Promise.all([
             supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
