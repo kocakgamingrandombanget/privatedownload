@@ -2651,10 +2651,10 @@ select,
 <div><label><span class="lang-en">Version Name</span><span class="lang-id">Nama Versi</span></label><input id="p-version" placeholder="e.g. v1.69.14" required="" type="text"/></div>
 <div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal Rilis</span></label><input id="p-date" required="" type="date"/></div>
 </div>
-<div class="form-group">
-<label><span class="lang-en">Private Source Git Tag / Ref *</span><span class="lang-id">Git Tag / Ref Source Privat *</span></label>
-<input id="p-source-ref" placeholder="e.g. v1.69.14 (must exist in admin-suite-source)" required="" type="text"/>
-<small class="thumbnail-helper"><span class="lang-en">Use the immutable tag for this exact release in admin-suite-source. The personal builder checks out this tag, not the moving main branch.</span><span class="lang-id">Gunakan tag immutable untuk rilis ini di admin-suite-source. Builder mengambil tag tersebut, bukan branch main yang terus berubah.</span></small>
+<div class="form-group" style="padding:14px;border:1px solid rgba(139,92,246,.26);border-radius:12px;background:rgba(139,92,246,.055);">
+<label for="p-source-zip"><span class="lang-en">Admin Suite Source ZIP (BP + RP) *</span><span class="lang-id">ZIP Source Admin Suite (BP + RP) *</span></label>
+<input id="p-source-zip" type="file" accept=".zip,application/zip,application/x-zip-compressed" required/>
+<small class="thumbnail-helper"><span class="lang-en">Upload one ZIP containing the complete Behavior Pack and Resource Pack folders. Maximum 50 MB. Heradigital validates it, creates an immutable Git commit/tag, and pins this release to that commit automatically.</span><span class="lang-id">Unggah satu ZIP berisi folder Behavior Pack dan Resource Pack lengkap. Maksimal 50 MB. Heradigital akan memvalidasi, membuat commit/tag Git permanen, lalu mengunci rilis ini ke commit tersebut secara otomatis.</span></small>
 </div>
 <div class="license-guidance" style="margin-bottom:1rem;"><i class="fa-solid fa-shield-halved" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Admin Suite downloads are generated as member-personal BDS and Realms packages from the Library. Direct public release links are disabled.</span><span class="lang-id">Unduhan Admin Suite dibuat sebagai paket BDS dan Realms personal untuk setiap member melalui Library. Tautan rilis publik langsung dinonaktifkan.</span></div></div>
 <input id="p-link-realms" type="hidden" value=""/><input id="p-link-bds" type="hidden" value=""/>
@@ -2716,6 +2716,31 @@ select,
 <div class="msg-box" id="publish-msg"></div>
 </form>
 </div>
+<section class="profile-field" style="max-width:48rem;margin-top:18px;padding:18px;border:1px solid rgba(139,92,246,.22);border-radius:14px;background:rgba(139,92,246,.035);">
+  <h3 class="font-outfit" style="margin:0 0 7px;color:#fff;"><span class="lang-en">Patch an Existing Release</span><span class="lang-id">Patch Rilis yang Sudah Ada</span></h3>
+  <p style="color:var(--text-secondary);font-size:.82rem;line-height:1.6;margin:0 0 14px;">
+    <span class="lang-en">Upload a complete BP + RP ZIP to patch one selected version. The patch starts from that release's pinned commit; it does not use the latest source of another version.</span>
+    <span class="lang-id">Unggah ZIP BP + RP lengkap untuk memperbaiki satu versi yang dipilih. Patch dimulai dari commit versi tersebut, bukan mengambil source terbaru versi lain.</span>
+  </p>
+  <form id="admin-suite-source-patch-form">
+    <div class="form-group">
+      <label for="suite-source-patch-release"><span class="lang-en">Target release</span><span class="lang-id">Versi tujuan patch</span></label>
+      <select id="suite-source-patch-release" required style="width:100%;padding:11px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid rgba(167,139,250,.25);">
+        <option value="">Loading releases...</option>
+      </select>
+      <small id="suite-source-patch-meta" class="thumbnail-helper"></small>
+    </div>
+    <div class="form-group">
+      <label for="suite-source-patch-zip"><span class="lang-en">Complete source ZIP (BP + RP)</span><span class="lang-id">ZIP source lengkap (BP + RP)</span></label>
+      <input id="suite-source-patch-zip" type="file" accept=".zip,application/zip,application/x-zip-compressed" required/>
+      <small class="thumbnail-helper"><span class="lang-en">Maximum 50 MB. Both packs must be included.</span><span class="lang-id">Maksimal 50 MB. Kedua pack wajib disertakan.</span></small>
+    </div>
+    <button class="btn btn-master w-full" id="btn-patch-suite-source" type="submit">
+      <i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>
+    </button>
+    <div class="msg-box" id="suite-source-patch-msg" aria-live="polite"></div>
+  </form>
+</section>
 </div>
 <div class="tab-content" id="tab-admin-announcement">
 <h2 class="section-title font-outfit">
@@ -3582,52 +3607,124 @@ select,
             safelyAttachListener("btn-download-realms", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
             safelyAttachListener("btn-download-bds", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
 
+            async function uploadAdminSuiteSourceZip(file) {
+                if (!file) throw new Error(t("Select a source ZIP first.", "Pilih file ZIP source terlebih dahulu."));
+                if (!/\.zip$/i.test(file.name || "") || file.size < 1 || file.size > 50 * 1024 * 1024) {
+                    throw new Error(t("Source ZIP must be a valid .zip file no larger than 50 MB.", "File source harus berupa .zip yang valid dan maksimal 50 MB."));
+                }
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin" || !session.adminToken) throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
+                const ticket = await HeraStore.apiPost({ action: "admin_create_admin_suite_source_upload", adminToken: session.adminToken, fileSize: file.size });
+                if (ticket.status !== "success" || !ticket.uploadUrl || !ticket.uploadPath) throw new Error(ticket.message || t("Could not prepare secure source upload.", "Tidak dapat menyiapkan upload source yang aman."));
+                const uploaded = await fetch(ticket.uploadUrl, { method: "POST", headers: { "Content-Type": "application/zip", "x-upsert": "false" }, body: file });
+                if (!uploaded.ok) {
+                    const detail = (await uploaded.text()).slice(0, 300);
+                    throw new Error(t("Private source upload failed: ", "Upload source privat gagal: ") + (detail || uploaded.status));
+                }
+                return ticket.uploadPath;
+            }
+
+            window.loadAdminSuiteSourceReleases = async function () {
+                const select = document.getElementById("suite-source-patch-release");
+                const meta = document.getElementById("suite-source-patch-meta");
+                if (!select) return;
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin" || !session.adminToken) { select.innerHTML = '<option value="">Admin sign-in required</option>'; return; }
+                try {
+                    const result = await HeraStore.apiPost({ action: "admin_get_admin_suite_source_releases", adminToken: session.adminToken });
+                    if (result.status !== "success") throw new Error(result.message || "Could not load Admin Suite releases.");
+                    const rows = Array.isArray(result.releases) ? result.releases : [];
+                    select.innerHTML = '<option value="">— Select release —</option>' + rows.map(row => {
+                        const value = HeraStore.escapeHtml(String(row.id));
+                        const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
+                        const state = String(row.source_status || "NEEDS_PIN");
+                        const label = state === "READY" ? "Pinned" : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : "Needs source pin";
+                        return '<option value="' + value + '">' + version + ' · ' + label + '</option>';
+                    }).join("");
+                    if (meta) meta.textContent = t("Choose only the version that should receive this patch.", "Pilih hanya versi yang akan menerima patch ini.");
+                } catch (error) {
+                    select.innerHTML = '<option value="">Could not load releases</option>';
+                    if (meta) meta.textContent = error.message || String(error);
+                }
+            };
+
             safelyAttachListener("admin-publish-form", "submit", async function (e) {
                 e.preventDefault();
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-                if (!session || session.role !== 'admin') return logout();
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin") return logout();
                 const btn = document.getElementById("btn-publish-release"), msgBox = document.getElementById("publish-msg");
-                btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Publishing...', 'Mengunggah...'); msgBox.style.display = "none";
-
-                const linkObj = { realms: "", bds: "" };
-                let thumbnailDataUrl = "";
-                try { thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> ' + t('Publish & Update All', 'Terbitkan & Perbarui Semua'); return; }
-
-                const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("p-special-en") : document.getElementById("p-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-special-id") : document.getElementById("p-special-id").value.trim());
-                const packedAdded = (window.HeraRichText ? HeraRichText.getValue("p-added-en") : document.getElementById("p-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-added-id") : document.getElementById("p-added-id").value.trim());
-                const packedFixed = (window.HeraRichText ? HeraRichText.getValue("p-fixed-en") : document.getElementById("p-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id") : document.getElementById("p-fixed-id").value.trim());
-                const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("p-removed-en") : document.getElementById("p-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-removed-id") : document.getElementById("p-removed-id").value.trim());
-                const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("p-maintenance-en") : document.getElementById("p-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-maintenance-id") : document.getElementById("p-maintenance-id").value.trim());
-
-                fetch(HERA_API_URL, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    redirect: "follow",
-                    body: JSON.stringify({
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Uploading source & publishing...', 'Mengunggah source & menerbitkan...');
+                msgBox.style.display = "none";
+                try {
+                    const sourceUploadPath = await uploadAdminSuiteSourceZip(document.getElementById("p-source-zip")?.files?.[0]);
+                    const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
+                    const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("p-special-en") : document.getElementById("p-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-special-id") : document.getElementById("p-special-id").value.trim());
+                    const packedAdded = (window.HeraRichText ? HeraRichText.getValue("p-added-en") : document.getElementById("p-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-added-id") : document.getElementById("p-added-id").value.trim());
+                    const packedFixed = (window.HeraRichText ? HeraRichText.getValue("p-fixed-en") : document.getElementById("p-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id").value.trim()) : document.getElementById("p-fixed-id").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id") : document.getElementById("p-fixed-id").value.trim());
+                    const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("p-removed-en") : document.getElementById("p-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-removed-id") : document.getElementById("p-removed-id").value.trim());
+                    const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("p-maintenance-en") : document.getElementById("p-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? window.HeraRichText.getValue("p-maintenance-id") : document.getElementById("p-maintenance-id").value.trim());
+                    const result = await HeraStore.apiPost({
                         action: "admin_publish_release", adminToken: session.adminToken,
-                        versionName: document.getElementById("p-version").value.trim(), sourceRef: document.getElementById("p-source-ref").value.trim(),
-                        date: document.getElementById("p-date").value, link: JSON.stringify(linkObj),
+                        versionName: document.getElementById("p-version").value.trim(),
+                        date: document.getElementById("p-date").value,
+                        sourceUploadPath,
                         thumbnailUrl: document.getElementById("p-thumbnail-url").value.trim(),
                         thumbnailDataUrl,
-                        special: packedSpecial,
-                        added: packedAdded, fixed: packedFixed,
+                        special: packedSpecial, added: packedAdded, fixed: packedFixed,
                         removed: packedRemoved, maintenance: packedMaintenance
-                    })
-                })
-                    .then(res => res.json()).then(data => {
-                        if (data.status === "success") {
-                            window.resetAdminContentForm("admin-publish-form", { dateIds: ["p-date"], previewIds: ["p-thumbnail-preview"] });
-                            session.history = data.history;
-                            localStorage.setItem("heraclaus_auth", JSON.stringify(session));
-                            renderAdminDatabase(data.history);
-
-                            showToast(t('Release published successfully!', 'Rilis berhasil diterbitkan!'));
-                            if (data.releaseAnnouncement && !data.releaseAnnouncement.ok) showToast(t('Release saved, but Discord Forum post failed: ', 'Rilis tersimpan, tetapi post Discord Forum gagal: ') + (data.releaseAnnouncement.error || 'Unknown error'));
-                        } else throw new Error(data.message);
-                    })
-                    .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
-                    .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> ' + t('Publish & Update All', 'Terbitkan & Perbarui Semua'); });
+                    });
+                    if (result.status !== "success") throw new Error(result.message || "Could not publish this release.");
+                    window.resetAdminContentForm("admin-publish-form", { dateIds: ["p-date"], previewIds: ["p-thumbnail-preview"] });
+                    session.history = result.history || session.history || [];
+                    localStorage.setItem("heraclaus_auth", JSON.stringify(session));
+                    if (Array.isArray(result.history)) renderAdminDatabase(result.history);
+                    msgBox.className = "msg-box msg-success";
+                    msgBox.textContent = result.sourceImport === "QUEUED"
+                        ? t("Release metadata saved. Source ZIP is being validated and committed; compatibility scanning will start after the commit is pinned.", "Metadata rilis tersimpan. ZIP source sedang divalidasi dan di-commit; pemindaian kompatibilitas dimulai setelah commit dipatok.")
+                        : t("Release metadata saved, but source import could not be queued: ", "Metadata rilis tersimpan, tetapi import source gagal masuk antrean: ") + (result.sourceImportError || "");
+                    msgBox.style.display = "block";
+                    if (result.releaseAnnouncement && !result.releaseAnnouncement.ok) showToast(t('Release saved, but Discord Forum post failed: ', 'Rilis tersimpan, tetapi post Discord Forum gagal: ') + (result.releaseAnnouncement.error || 'Unknown error'));
+                    await window.loadAdminSuiteSourceReleases();
+                } catch (error) {
+                    msgBox.className = "msg-box msg-error";
+                    msgBox.textContent = error.message || String(error);
+                    msgBox.style.display = "block";
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish & Update All</span><span class="lang-id">Terbitkan & Perbarui Semua</span>';
+                }
             });
+
+            safelyAttachListener("admin-suite-source-patch-form", "submit", async function (e) {
+                e.preventDefault();
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin") return logout();
+                const btn = document.getElementById("btn-patch-suite-source"), msg = document.getElementById("suite-source-patch-msg");
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading & committing patch...", "Mengunggah & commit patch...");
+                msg.style.display = "none";
+                try {
+                    const releaseId = Number(document.getElementById("suite-source-patch-release").value);
+                    if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error(t("Choose the release to patch.", "Pilih versi yang akan di-patch."));
+                    const uploadPath = await uploadAdminSuiteSourceZip(document.getElementById("suite-source-patch-zip")?.files?.[0]);
+                    const result = await HeraStore.apiPost({ action: "admin_patch_admin_suite_release_source", adminToken: session.adminToken, releaseId, uploadPath });
+                    if (result.status !== "success") throw new Error(result.message || "Could not queue source patch.");
+                    document.getElementById("admin-suite-source-patch-form").reset();
+                    msg.className = "msg-box msg-success";
+                    msg.textContent = t("Patch queued for ", "Patch masuk antrean untuk ") + result.versionName + t(". Only this release will receive the new source commit. Compatibility will be rescanned before member updates become available.", ". Hanya rilis ini yang menerima source commit baru. Kompatibilitas akan dipindai ulang sebelum update member tersedia.");
+                    msg.style.display = "block";
+                    await window.loadAdminSuiteSourceReleases();
+                } catch (error) {
+                    msg.className = "msg-box msg-error";
+                    msg.textContent = error.message || String(error);
+                    msg.style.display = "block";
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>';
+                }
+            });
+            window.loadAdminSuiteSourceReleases();
 
             safelyAttachListener("admin-announcement-form", "submit", function (e) {
                 e.preventDefault();
