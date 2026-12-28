@@ -329,6 +329,94 @@ function applyReleaseVersionToManifest(files, releaseVersion) {
 }
 
 
+function parseBedrockJsonUi(source, fileName) {
+  // Minecraft Bedrock JSON UI files are JSONC: comments and trailing commas
+  // are commonly used. Strip only syntax outside quoted strings so URLs,
+  // expressions, and text values remain byte-for-byte intact.
+  const input = String(source).replace(/^\uFEFF/, '');
+  let withoutComments = '';
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    const next = input[i + 1];
+
+    if (inString) {
+      withoutComments += char;
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+
+    if (char === '"') {
+      inString = true;
+      withoutComments += char;
+      continue;
+    }
+
+    if (char === '/' && next === '/') {
+      i += 2;
+      while (i < input.length && input[i] !== '\n' && input[i] !== '\r') i++;
+      if (i < input.length) withoutComments += input[i];
+      continue;
+    }
+
+    if (char === '/' && next === '*') {
+      i += 2;
+      let closed = false;
+      while (i < input.length) {
+        if (input[i] === '*' && input[i + 1] === '/') {
+          i++;
+          closed = true;
+          break;
+        }
+        if (input[i] === '\n' || input[i] === '\r') withoutComments += input[i];
+        i++;
+      }
+      if (!closed) throw new Error('Unterminated block comment.');
+      continue;
+    }
+
+    withoutComments += char;
+  }
+
+  if (inString) throw new Error('Unterminated JSON string.');
+
+  // Remove trailing commas before } or ] while respecting quoted strings.
+  let normalized = '';
+  inString = false;
+  escaped = false;
+  for (let i = 0; i < withoutComments.length; i++) {
+    const char = withoutComments[i];
+    if (inString) {
+      normalized += char;
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      normalized += char;
+      continue;
+    }
+    if (char === ',') {
+      let lookahead = i + 1;
+      while (lookahead < withoutComments.length && /\s/.test(withoutComments[lookahead])) lookahead++;
+      if (withoutComments[lookahead] === '}' || withoutComments[lookahead] === ']') continue;
+    }
+    normalized += char;
+  }
+
+  try {
+    return JSON.parse(normalized);
+  } catch (error) {
+    throw new Error('Could not parse JSON UI file ' + fileName + ': ' + (error?.message || error));
+  }
+}
+
 function applyReleaseVersionToJsonUi(files, releaseVersion) {
   const adminFormPath = 'ui/admin_form.json';
   if (!files[adminFormPath]) {
@@ -343,12 +431,7 @@ function applyReleaseVersionToJsonUi(files, releaseVersion) {
   for (const [fileName, bytes] of Object.entries(files)) {
     if (!/^ui\/.*\.json$/i.test(fileName)) continue;
 
-    let document;
-    try {
-      document = JSON.parse(strFromU8(bytes));
-    } catch (error) {
-      throw new Error('Could not parse JSON UI file ' + fileName + ': ' + (error?.message || error));
-    }
+    const document = parseBedrockJsonUi(strFromU8(bytes), fileName);
 
     let localUpdates = 0;
     function updateTextLabels(value) {
