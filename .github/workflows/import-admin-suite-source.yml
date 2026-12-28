@@ -118,10 +118,55 @@ jobs:
           UPLOAD_PATH: ${{ inputs.upload_path }}
         run: |
           node --input-type=module <<'NODE'
-          const response = await fetch(process.env.API_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({
+          const payload = {
+            action: "internal_admin_suite_source_import_finish",
+            buildSecret: process.env.CALLBACK_SECRET,
+            releaseId: process.env.RELEASE_ID,
+            mode: process.env.MODE,
+            sourceCommit: process.env.SOURCE_COMMIT,
+            sourceTag: process.env.SOURCE_TAG,
+            uploadPath: process.env.UPLOAD_PATH
+          };
+          let lastError;
+          for (let attempt = 1; attempt <= 5; attempt++) {
+            try {
+              const response = await fetch(process.env.API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(30000)
+              });
+              const body = await response.text();
+              if (!response.ok) throw new Error("HTTP " + response.status + ": " + body.slice(0, 500));
+              const result = JSON.parse(body);
+              if (result.status !== "success") throw new Error(result.message || "Heradigital rejected the source callback.");
+              console.log("Pinned source commit " + process.env.SOURCE_COMMIT);
+              process.exit(0);
+            } catch (error) {
+              lastError = error;
+              console.error("Source callback attempt " + attempt + " failed:", String(error));
+              if (attempt < 5) await new Promise(resolve => setTimeout(resolve, attempt * 5000));
+            }
+          }
+          throw lastError || new Error("Source callback failed.");
+          NODE
+
+      - name: Report import failure or reconcile a pushed commit
+        if: failure()
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          MODE: ${{ inputs.mode }}
+          SOURCE_COMMIT: ${{ steps.source-meta.outputs.source_commit }}
+          SOURCE_TAG: ${{ steps.source-meta.outputs.source_tag }}
+          UPLOAD_PATH: ${{ inputs.upload_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          try {
+            const committed = /^[a-f0-9]{40}$/i.test(process.env.SOURCE_COMMIT || "") &&
+              /^heradigital\/admin-suite\/release-[0-9]+\/[A-Za-z0-9._/-]+$/.test(process.env.SOURCE_TAG || "");
+            const payload = committed ? {
               action: "internal_admin_suite_source_import_finish",
               buildSecret: process.env.CALLBACK_SECRET,
               releaseId: process.env.RELEASE_ID,
@@ -129,39 +174,23 @@ jobs:
               sourceCommit: process.env.SOURCE_COMMIT,
               sourceTag: process.env.SOURCE_TAG,
               uploadPath: process.env.UPLOAD_PATH
-            })
-          });
-          const body = await response.text();
-          if (!response.ok) throw new Error("Heradigital source callback failed (" + response.status + "): " + body.slice(0, 500));
-          const result = JSON.parse(body);
-          if (result.status !== "success") throw new Error(result.message || "Heradigital rejected the source callback.");
-          console.log("Pinned source commit " + process.env.SOURCE_COMMIT);
-          NODE
-
-      - name: Report import failure to Heradigital
-        if: failure()
-        env:
-          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
-          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
-          RELEASE_ID: ${{ inputs.release_id }}
-          MODE: ${{ inputs.mode }}
-          UPLOAD_PATH: ${{ inputs.upload_path }}
-        run: |
-          node --input-type=module <<'NODE'
-          try {
+            } : {
+              action: "internal_admin_suite_source_import_failed",
+              buildSecret: process.env.CALLBACK_SECRET,
+              releaseId: process.env.RELEASE_ID,
+              mode: process.env.MODE,
+              uploadPath: process.env.UPLOAD_PATH,
+              errorMessage: "Source ZIP import failed before a commit was pinned. Check the GitHub Actions log."
+            };
             const response = await fetch(process.env.API_URL, {
               method: "POST",
               headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({
-                action: "internal_admin_suite_source_import_failed",
-                buildSecret: process.env.CALLBACK_SECRET,
-                releaseId: process.env.RELEASE_ID,
-                mode: process.env.MODE,
-                uploadPath: process.env.UPLOAD_PATH,
-                errorMessage: "Source ZIP import failed. Check the GitHub Actions log for the exact validation or permission error."
-              })
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(30000)
             });
-            if (!response.ok) console.error("Failure callback returned HTTP " + response.status);
+            const body = await response.text();
+            if (!response.ok) console.error("Failure/reconciliation callback returned HTTP " + response.status + ": " + body.slice(0, 500));
+            else console.log(committed ? "Committed source reconciled with Heradigital." : "Source import failure reported.");
           } catch (error) {
             console.error("Failure callback could not reach Heradigital:", String(error));
           }
