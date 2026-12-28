@@ -489,13 +489,17 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     manifest.dependencies || [],
   );
 
-  const archiveEntries = Object.create(null);
-  for (const [name, bytes] of Object.entries(bpFiles)) archiveEntries[`AdminSuiteBP Pro/${name}`] = bytes;
-  for (const [name, bytes] of Object.entries(rpFiles)) archiveEntries[`AdminSuiteRP Pro/${name}`] = bytes;
-  const zip = zipSync(archiveEntries, { level: 6 });
+  // A .mcaddon is a container for individual .mcpack archives.
+  // Keep each pack's manifest.json at the root of its own .mcpack.
+  const bpMcpack = zipSync(bpFiles, { level: 6 });
+  const rpMcpack = zipSync(rpFiles, { level: 6 });
+  const mcaddon = zipSync({
+    'AdminSuiteBP Pro.mcpack': bpMcpack,
+    'AdminSuiteRP Pro.mcpack': rpMcpack,
+  }, { level: 6 });
   console.log('[' + platform + '] Updated ' + uiVersionUpdate.updatedTextEntries + ' JSON UI version label(s) across ' + uiVersionUpdate.updatedUiFiles + ' file(s), including admin_form.json.');
   return {
-    bytes: zip,
+    bytes: mcaddon,
     protection: protectionResult,
     sha256: createHash('sha256').update(zip).digest('hex'),
   };
@@ -601,16 +605,16 @@ try {
   ]);
 
   const artifactRelease = await uploadReleaseAssets({
-    'AdminSuite_BDS_Personal.zip': bds.bytes,
-    'AdminSuite_Realms_Personal.zip': realms.bytes,
+    'AdminSuite_BDS.mcaddon': bds.bytes,
+    'AdminSuite_Realms.mcaddon': realms.bytes,
   });
 
   await api('internal_admin_suite_personal_build_finish', {
     status: 'READY',
     githubReleaseId: artifactRelease.releaseId,
     githubReleaseTag: artifactRelease.tagName,
-    githubBdsAssetId: artifactRelease.assets['AdminSuite_BDS_Personal.zip'].id,
-    githubRealmsAssetId: artifactRelease.assets['AdminSuite_Realms_Personal.zip'].id,
+    githubBdsAssetId: artifactRelease.assets['AdminSuite_BDS.mcaddon'].id,
+    githubRealmsAssetId: artifactRelease.assets['AdminSuite_Realms.mcaddon'].id,
     bdsSha256: bds.sha256,
     realmsSha256: realms.sha256,
     sourceCommit: process.env.ADMIN_SUITE_SOURCE_COMMIT || '',
