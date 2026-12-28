@@ -2309,13 +2309,20 @@ serve(async (req: Request) => {
       }
       let compatibilityScan = "QUEUED";
       let compatibilityError = "";
-      try {
-        await dispatchAdminSuiteCompatibilityScan(releaseId, sourceCommit);
-      } catch (scanError) {
-        compatibilityScan = "NOT_QUEUED";
-        compatibilityError = String(scanError?.message ?? scanError).slice(0, 700);
-        await supabase.from("releases").update({ source_status: "SCAN_FAILED", source_error: compatibilityError }).eq("id", releaseId);
-        console.error("Pinned source saved, but compatibility scan dispatch failed:", scanError);
+      if (alreadyPinned && String(release.source_status ?? "") === "READY") {
+        compatibilityScan = "ALREADY_READY";
+      } else {
+        if (alreadyPinned) {
+          await supabase.from("releases").update({ source_status: "SCANNING", source_error: null }).eq("id", releaseId);
+        }
+        try {
+          await dispatchAdminSuiteCompatibilityScan(releaseId, sourceCommit);
+        } catch (scanError) {
+          compatibilityScan = "NOT_QUEUED";
+          compatibilityError = String(scanError?.message ?? scanError).slice(0, 700);
+          await supabase.from("releases").update({ source_status: "SCAN_FAILED", source_error: compatibilityError }).eq("id", releaseId);
+          console.error("Pinned source saved, but compatibility scan dispatch failed:", scanError);
+        }
       }
       return jsonResponse({ status: "success", releaseId, sourceCommit, sourceTag, compatibilityScan, compatibilityError, releaseAnnouncement }, origin);
     }
@@ -2331,15 +2338,17 @@ serve(async (req: Request) => {
         .select("id, source_commit, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
       if (releaseLookupError || !release) throw new Error("Source import release was not found.");
       const sourceError = String(data.errorMessage ?? "Source import failed.").slice(0, 1000);
+      const failedMode = String(data.mode ?? "NEW").toUpperCase();
+      const restoredStatus = String(release.source_commit ?? "").trim() ? "READY" : failedMode === "PATCH" ? "NEEDS_PIN" : "FAILED";
       const { error: updateError } = await supabase.from("releases").update({
-        source_status: String(release.source_commit ?? "").trim() ? "READY" : "FAILED",
+        source_status: restoredStatus,
         source_error: sourceError,
       }).eq("id", releaseId).eq("addon_id", "heraclaus-suite");
       if (updateError) throw new Error(updateError.message);
       if (/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
         await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
       }
-      return jsonResponse({ status: "success", releaseId, sourceStatus: String(release.source_commit ?? "").trim() ? "READY" : "FAILED" }, origin);
+      return jsonResponse({ status: "success", releaseId, sourceStatus: restoredStatus }, origin);
     }
 
     // Private GitHub Actions callback channel. These actions never accept a member token.
@@ -3739,7 +3748,7 @@ serve(async (req: Request) => {
           }
           targets.push({
             targetMinecraftVersion: targetVersion,
-            compatibilityStatus: target?.status ?? (job?.status === "READY" ? "STALE_BUILD" : "NOT_AVAILABLE"),
+            compatibilityStatus: target?.status === "VERIFIED" ? "VERIFIED" : job?.status === "READY" ? "STALE_BUILD" : target?.status ?? "NOT_AVAILABLE",
             scriptServerVersion: target?.script_server_version ?? job?.script_server_version ?? "",
             scriptServerUiVersion: target?.script_server_ui_version ?? job?.script_server_ui_version ?? "",
             compatibilitySourceUrl: target?.source_url ?? job?.compatibility_source_url ?? "",
