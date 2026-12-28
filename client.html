@@ -5546,8 +5546,8 @@ function switchTab(role, tabId, element) {
                     const active = ["QUEUED", "BUILDING"].includes(String(target.buildStatus));
                     const failed = target.buildStatus === "FAILED";
                     let actions = "";
-                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" rel="noopener" download><i class="fa-solid fa-cloud"></i> Realms</a>`;
-                    else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span>`;
+                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" rel="noopener" download><i class="fa-solid fa-cloud"></i> Realms</a><button class="studio-btn" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}',true)" title="${t("Refresh this package only when the private source has changed.", "Perbarui paket hanya jika source privat sudah berubah.")}"><i class="fa-solid fa-arrows-rotate"></i> ${t("Update", "Perbarui")}</button>`;
+                    else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span><button class="studio-btn" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}',true)"><i class="fa-solid fa-arrows-rotate"></i> ${t("Update package", "Perbarui paket")}</button>`;
                     else if (active) actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
                     else actions = `<button class="studio-btn primary" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry build", "Ulangi build") : t("Build", "Build")}</button>`;
                     const state = built ? t("Already built", "Sudah dibuild") : active ? t("Build in progress", "Build sedang berjalan") : failed ? t("Previous build failed", "Build sebelumnya gagal") : t("Compatible and ready", "Kompatibel dan siap");
@@ -5572,7 +5572,7 @@ function switchTab(role, tabId, element) {
         });
     };
 
-    window.createPersonalAdminSuiteBuild = async function (releaseId, targetMinecraftVersion) {
+    window.createPersonalAdminSuiteBuild = async function (releaseId, targetMinecraftVersion, updateExisting = false) {
         const sess = getLegacySess();
         const status = document.getElementById("personal-suite-build-status");
         if (!sess || sess.role !== "user" || !sess.memberToken) {
@@ -5582,11 +5582,11 @@ function switchTab(role, tabId, element) {
         const button = document.querySelector('[data-build-release-target="' + Number(releaseId) + '-' + String(targetMinecraftVersion || '').replace(/[^0-9.]/g, '') + '"]');
         if (!button || button.disabled) return;
         button.disabled = true;
-        button.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${t("Queueing...", "Memasukkan antrean...")}`;
+        button.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${updateExisting ? t("Updating...", "Memperbarui...") : t("Queueing...", "Memasukkan antrean...")}`;
         try {
             targetMinecraftVersion = String(targetMinecraftVersion || "").trim();
             if (!targetMinecraftVersion) throw new Error(t("Select a verified Minecraft target for this release.", "Pilih target Minecraft terverifikasi untuk rilis ini."));
-            const queued = await HeraStore.apiPost({ action: "create_admin_suite_personal_build", memberToken: sess.memberToken, releaseId: Number(releaseId), targetMinecraftVersion });
+            const queued = await HeraStore.apiPost({ action: "create_admin_suite_personal_build", memberToken: sess.memberToken, releaseId: Number(releaseId), targetMinecraftVersion, updateExisting: updateExisting === true });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
             if (queued.buildStatus !== "READY") {
                 let finalResult = null;
