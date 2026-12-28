@@ -3614,9 +3614,19 @@ select,
                 }
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
                 if (!session || session.role !== "admin" || !session.adminToken) throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
-                const ticket = await HeraStore.apiPost({ action: "admin_create_admin_suite_source_upload", adminToken: session.adminToken, fileSize: file.size });
-                if (ticket.status !== "success" || !ticket.uploadUrl || !ticket.uploadPath) throw new Error(ticket.message || t("Could not prepare secure source upload.", "Tidak dapat menyiapkan upload source yang aman."));
-                const uploaded = await fetch(ticket.uploadUrl, { method: "POST", headers: { "Content-Type": "application/zip", "x-upsert": "false" }, body: file });
+                const ticket = await HeraStore.apiPost({
+                    action: "admin_create_admin_suite_source_upload",
+                    adminToken: session.adminToken,
+                    fileSize: file.size
+                });
+                if (ticket.status !== "success" || !ticket.uploadUrl || !ticket.uploadPath) {
+                    throw new Error(ticket.message || t("Could not prepare secure source upload.", "Tidak dapat menyiapkan upload source yang aman."));
+                }
+                const uploaded = await fetch(ticket.uploadUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/zip", "x-upsert": "false" },
+                    body: file
+                });
                 if (!uploaded.ok) {
                     const detail = (await uploaded.text()).slice(0, 300);
                     throw new Error(t("Private source upload failed: ", "Upload source privat gagal: ") + (detail || uploaded.status));
@@ -3629,7 +3639,10 @@ select,
                 const meta = document.getElementById("suite-source-patch-meta");
                 if (!select) return;
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin" || !session.adminToken) { select.innerHTML = '<option value="">Admin sign-in required</option>'; return; }
+                if (!session || session.role !== "admin" || !session.adminToken) {
+                    select.innerHTML = '<option value="">Admin sign-in required</option>';
+                    return;
+                }
                 try {
                     const result = await HeraStore.apiPost({ action: "admin_get_admin_suite_source_releases", adminToken: session.adminToken });
                     if (result.status !== "success") throw new Error(result.message || "Could not load Admin Suite releases.");
@@ -3657,17 +3670,19 @@ select,
                 btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Uploading source & publishing...', 'Mengunggah source & menerbitkan...');
                 msgBox.style.display = "none";
                 try {
-                    const sourceUploadPath = await uploadAdminSuiteSourceZip(document.getElementById("p-source-zip")?.files?.[0]);
+                    const sourceFile = document.getElementById("p-source-zip")?.files?.[0];
+                    const sourceUploadPath = await uploadAdminSuiteSourceZip(sourceFile);
                     const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
                     const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("p-special-en") : document.getElementById("p-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-special-id") : document.getElementById("p-special-id").value.trim());
                     const packedAdded = (window.HeraRichText ? HeraRichText.getValue("p-added-en") : document.getElementById("p-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-added-id") : document.getElementById("p-added-id").value.trim());
-                    const packedFixed = (window.HeraRichText ? HeraRichText.getValue("p-fixed-en") : document.getElementById("p-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id").value.trim()) : document.getElementById("p-fixed-id").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id") : document.getElementById("p-fixed-id").value.trim());
+                    const packedFixed = (window.HeraRichText ? HeraRichText.getValue("p-fixed-en") : document.getElementById("p-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id") : document.getElementById("p-fixed-id").value.trim());
                     const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("p-removed-en") : document.getElementById("p-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-removed-id") : document.getElementById("p-removed-id").value.trim());
-                    const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("p-maintenance-en") : document.getElementById("p-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? window.HeraRichText.getValue("p-maintenance-id") : document.getElementById("p-maintenance-id").value.trim());
+                    const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("p-maintenance-en") : document.getElementById("p-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-maintenance-id") : document.getElementById("p-maintenance-id").value.trim());
                     const result = await HeraStore.apiPost({
                         action: "admin_publish_release", adminToken: session.adminToken,
                         versionName: document.getElementById("p-version").value.trim(),
                         date: document.getElementById("p-date").value,
+                        mcVersion: document.getElementById("p-mc-version")?.value || "",
                         sourceUploadPath,
                         thumbnailUrl: document.getElementById("p-thumbnail-url").value.trim(),
                         thumbnailDataUrl,
@@ -3700,15 +3715,22 @@ select,
                 e.preventDefault();
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
                 if (!session || session.role !== "admin") return logout();
-                const btn = document.getElementById("btn-patch-suite-source"), msg = document.getElementById("suite-source-patch-msg");
+                const btn = document.getElementById("btn-patch-suite-source");
+                const msg = document.getElementById("suite-source-patch-msg");
                 btn.disabled = true;
                 btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading & committing patch...", "Mengunggah & commit patch...");
                 msg.style.display = "none";
                 try {
                     const releaseId = Number(document.getElementById("suite-source-patch-release").value);
                     if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error(t("Choose the release to patch.", "Pilih versi yang akan di-patch."));
-                    const uploadPath = await uploadAdminSuiteSourceZip(document.getElementById("suite-source-patch-zip")?.files?.[0]);
-                    const result = await HeraStore.apiPost({ action: "admin_patch_admin_suite_release_source", adminToken: session.adminToken, releaseId, uploadPath });
+                    const sourceFile = document.getElementById("suite-source-patch-zip")?.files?.[0];
+                    const uploadPath = await uploadAdminSuiteSourceZip(sourceFile);
+                    const result = await HeraStore.apiPost({
+                        action: "admin_patch_admin_suite_release_source",
+                        adminToken: session.adminToken,
+                        releaseId,
+                        uploadPath
+                    });
                     if (result.status !== "success") throw new Error(result.message || "Could not queue source patch.");
                     document.getElementById("admin-suite-source-patch-form").reset();
                     msg.className = "msg-box msg-success";
