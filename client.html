@@ -5500,10 +5500,10 @@ function switchTab(role, tabId, element) {
                 const realmsUrl = String(r.downloadRealms || legacyLinks.realms || "").trim();
                 const bdsUrl = String(r.downloadBds || legacyLinks.bds || "").trim();
                 if (realmsUrl) {
-                    platforms.push(`<a class="studio-btn primary" href="${HeraStore.escapeHtml(realmsUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-cube"></i> Realms</a>`);
+                    platforms.push(`<a class="studio-btn primary" href="${HeraStore.escapeHtml(realmsUrl)}" rel="noopener" download><i class="fa-solid fa-cube"></i> Realms</a>`);
                 }
                 if (bdsUrl) {
-                    platforms.push(`<a class="studio-btn" href="${HeraStore.escapeHtml(bdsUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a>`);
+                    platforms.push(`<a class="studio-btn" href="${HeraStore.escapeHtml(bdsUrl)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a>`);
                 }
                 const thumbnail = r.thumbnailUrl ? `<img src="${HeraStore.escapeHtml(r.thumbnailUrl)}" alt="${HeraStore.escapeHtml(r.versionName)}" style="width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;border:1px solid var(--border-light);" loading="lazy">` : '';
                 return `<div class="release-admin-card" style="align-items:center;gap:12px;">${thumbnail}<div style="flex:1;min-width:160px;"><strong style="color:#fff;">${HeraStore.escapeHtml(r.versionName)}</strong><div style="color:#94a3b8;font-size:.75rem;margin-top:3px;">${formatReleaseDate(r.date)} · MC ${HeraStore.escapeHtml(r.mcVersion || "—")}</div></div><div class="release-platform-links">${platforms.length ? platforms.join("") : `<span style="font-size:.76rem;color:#94a3b8;">${t("No download link for this release", "Belum ada link unduh untuk rilis ini")}</span>`}</div></div>`;
@@ -5546,7 +5546,7 @@ function switchTab(role, tabId, element) {
                     const active = ["QUEUED", "BUILDING"].includes(String(target.buildStatus));
                     const failed = target.buildStatus === "FAILED";
                     let actions = "";
-                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" target="_blank" rel="noopener"><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" target="_blank" rel="noopener"><i class="fa-solid fa-cloud"></i> Realms</a>`;
+                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" rel="noopener" download><i class="fa-solid fa-cloud"></i> Realms</a>`;
                     else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span>`;
                     else if (active) actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
                     else actions = `<button class="studio-btn primary" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry build", "Ulangi build") : t("Build", "Build")}</button>`;
