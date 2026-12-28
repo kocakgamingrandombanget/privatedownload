@@ -3562,16 +3562,31 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
       const { data: job, error } = await supabase.from("admin_suite_personal_builds")
-        .select("id, member_id, gamertag, status, bds_storage_path, realms_storage_path, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
+        .select("id, member_id, gamertag, status, bds_storage_path, realms_storage_path, github_release_tag, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
         .eq("id", buildId).eq("member_id", member.id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
       if (String(job.gamertag || "").trim().toLowerCase() !== String(member.gamertag || "").trim().toLowerCase()) throw new Error("Gamertag akun berubah setelah build dibuat. Buat paket personal baru.");
       if (job.status === "READY") {
-        let downloads: Record<string, string>;
-        if (job.github_bds_asset_id && job.github_realms_asset_id) {
+        let bdsAssetId = Number(job.github_bds_asset_id);
+        let realmsAssetId = Number(job.github_realms_asset_id);
+        if ((!Number.isSafeInteger(bdsAssetId) || bdsAssetId <= 0 || !Number.isSafeInteger(realmsAssetId) || realmsAssetId <= 0) && job.github_release_tag) {
+          const recovered = await resolveAdminSuiteReleaseAssetIds(String(job.github_release_tag));
+          if (recovered) {
+            bdsAssetId = recovered.bds;
+            realmsAssetId = recovered.realms;
+            const { error: repairError } = await supabase.from("admin_suite_personal_builds")
+              .update({ github_bds_asset_id: bdsAssetId, github_realms_asset_id: realmsAssetId })
+              .eq("id", buildId).eq("member_id", member.id);
+            if (repairError) console.error("Could not repair Admin Suite GitHub asset IDs:", repairError.message);
+          }
+        }
+        let downloads: Record<string, string> | null = null;
+        if (Number.isSafeInteger(bdsAssetId) && bdsAssetId > 0 && Number.isSafeInteger(realmsAssetId) && realmsAssetId > 0) {
           downloads = await createAdminSuiteDownloadLinks(SUPABASE_API_ENDPOINT, buildId, true, true);
-        } else {
+        } else if (job.bds_storage_path && job.realms_storage_path &&
+            !String(job.bds_storage_path).startsWith("github-release:") &&
+            !String(job.realms_storage_path).startsWith("github-release:")) {
           const [bds, realms] = await Promise.all([
             supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
             supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
