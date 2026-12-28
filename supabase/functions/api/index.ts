@@ -2006,7 +2006,7 @@ serve(async (req: Request) => {
             console.error("Admin Suite download filename version metadata is invalid:", buildId, addonVersion, minecraftVersion);
             return new Response("The build is missing valid version metadata. Please contact the administrator.", { status: 500 });
           }
-          const filename = `Heraclaus_AdminSuite_v${addonVersion}_MC-${minecraftVersion}_${platform}.zip`;
+          const filename = `Admin Suite Pro ${platform} v${addonVersion} MC ${minecraftVersion}.zip`;
           return new Response(fileResponse.body, { status: 200, headers: {
             "Content-Type": "application/zip",
             "Content-Disposition": `attachment; filename="${filename}"`,
