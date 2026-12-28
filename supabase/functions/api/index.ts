@@ -515,6 +515,32 @@ async function dispatchAdminSuiteCompatibilityScan(releaseId: number, sourceRef:
   }
 }
 
+async function getAdminSuiteSourceCommit(sourceRef: string): Promise<string> {
+  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY) {
+    throw new Error("Private Admin Suite source repository is not configured.");
+  }
+  const response = await fetch(
+    `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/commits/${encodeURIComponent(sourceRef)}`,
+    {
+      headers: {
+        "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "Heradigital-AdminSuite-SourceVersionCheck",
+      },
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 300);
+    throw new Error(`Could not verify current Admin Suite source ref (${response.status}): ${detail}`);
+  }
+  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+  const sha = String(payload.sha ?? "");
+  if (!/^[a-f0-9]{40}$/i.test(sha)) throw new Error("GitHub returned an invalid source commit SHA.");
+  return sha;
+}
+
 async function dispatchAdminSuitePersonalBuild(buildId: string, sourceRef: string): Promise<void> {
   if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
     throw new Error("Personal build service belum dikonfigurasi. Hubungi administrator Heradigital.");
@@ -3532,10 +3558,27 @@ serve(async (req: Request) => {
         .eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).eq("status", "VERIFIED").maybeSingle();
       if (compatibilityError) throw new Error(compatibilityError.message);
       if (!compatibility) throw new Error("Target Minecraft ini belum terverifikasi kompatibel untuk rilis Admin Suite yang dipilih.");
-      const { data: existing, error: existingError } = await supabase.from("admin_suite_personal_builds").select("id, status").eq("member_id", member.id).eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).maybeSingle();
+      const { data: existing, error: existingError } = await supabase.from("admin_suite_personal_builds")
+        .select("id, status, source_commit")
+        .eq("member_id", member.id).eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).maybeSingle();
       if (existingError) throw new Error(existingError.message);
-      if (existing?.status === "READY") return jsonResponse({ status: "success", buildId: existing.id, buildStatus: "READY", alreadyBuilt: true, versionName }, origin);
-      if (existing && ["QUEUED", "BUILDING"].includes(String(existing.status))) return jsonResponse({ status: "success", buildId: existing.id, buildStatus: existing.status, reusedQueuedBuild: true, versionName }, origin);
+      let allowSourceRefresh = false;
+      if (existing?.status === "READY") {
+        if (data.updateExisting !== true) {
+          return jsonResponse({ status: "success", buildId: existing.id, buildStatus: "READY", alreadyBuilt: true, versionName }, origin);
+        }
+        const latestSourceCommit = await getAdminSuiteSourceCommit(sourceRef);
+        if (String(existing.source_commit || "").toLowerCase() === latestSourceCommit.toLowerCase()) {
+          return jsonResponse({ status: "success", buildId: existing.id, buildStatus: "READY", alreadyBuilt: true, sourceUpToDate: true, versionName }, origin);
+        }
+        allowSourceRefresh = true;
+      }
+      if (existing && ["QUEUED", "BUILDING"].includes(String(existing.status))) {
+        return jsonResponse({ status: "success", buildId: existing.id, buildStatus: existing.status, reusedQueuedBuild: true, versionName }, origin);
+      }
+      if (existing && existing.status !== "FAILED" && !(existing.status === "READY" && allowSourceRefresh)) {
+        throw new Error("Build ini sedang berada pada status yang tidak dapat diperbarui. Hubungi administrator.");
+      }
 
       const { data: activeJob, error: activeError } = await supabase.from("admin_suite_personal_builds").select("id, release_id, target_minecraft_version, status").eq("member_id", member.id).in("status", ["QUEUED", "BUILDING"]).limit(1).maybeSingle();
       if (activeError) throw new Error(activeError.message);
@@ -3555,9 +3598,12 @@ serve(async (req: Request) => {
         requested_at: new Date().toISOString(),
         started_at: null, completed_at: null, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         bds_storage_path: null, realms_storage_path: null, bds_sha256: null, realms_sha256: null, source_commit: null,
+        github_release_id: null, github_release_tag: null,
+        github_bds_asset_id: null, github_realms_asset_id: null,
       };
       if (existing?.id) {
-        const { error: retryError } = await supabase.from("admin_suite_personal_builds").update(jobPayload).eq("id", existing.id).eq("status", "FAILED");
+        const { error: retryError } = await supabase.from("admin_suite_personal_builds")
+          .update(jobPayload).eq("id", existing.id).eq("status", existing.status);
         if (retryError) throw new Error(retryError.message);
       } else {
         const { error: insertError } = await supabase.from("admin_suite_personal_builds").insert({ id: buildId, ...jobPayload });
