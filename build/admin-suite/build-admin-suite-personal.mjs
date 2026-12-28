@@ -505,7 +505,7 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   return {
     bytes: mcaddon,
     protection: protectionResult,
-    sha256: createHash('sha256').update(zip).digest('hex'),
+    sha256: createHash('sha256').update(mcaddon).digest('hex'),
   };
 }
 
