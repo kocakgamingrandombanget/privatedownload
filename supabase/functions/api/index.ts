@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import sanitizeHtml from "https://esm.sh/sanitize-html@2.18.2?target=deno";
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+import sanitizeHtml from "npm:sanitize-html@2.18.2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_API_ENDPOINT = `${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/api`;
