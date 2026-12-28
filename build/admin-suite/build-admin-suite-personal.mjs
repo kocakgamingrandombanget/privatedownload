@@ -16,7 +16,8 @@ const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
 const BUILD_TIMEOUT_MS = 120_000;
 
 // Re-check the exact stable API versions stored by the release compatibility scan.
-// The build never chooses a version independently or falls back to beta/guessed versions.
+// Jayly archive URLs point to a version index, not a changelog. Read the two module
+// reference pages just as the scanner does; this deliberately excludes beta pages.
 async function resolveStableScriptApis(targetVersion, expected) {
   const documentationUrl = String(expected?.sourceUrl || '').trim();
   const expectedServer = String(expected?.server || '').trim();
@@ -24,22 +25,61 @@ async function resolveStableScriptApis(targetVersion, expected) {
   if (!documentationUrl || !expectedServer || !expectedServerUi) {
     throw new Error('Compatibility matrix metadata is incomplete. Build stopped.');
   }
-  const response = await fetch(documentationUrl, {
-    headers: { 'User-Agent': 'Heradigital-AdminSuite-CompatibilityVerifier/1.0' },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!response.ok) throw new Error(`Dokumentasi resmi Minecraft gagal diakses (HTTP ${response.status}). Build dihentikan.`);
-  const rawDocument = await response.text();
-  const document = rawDocument.replace(/<[^>]*>/g, ' ').replace(/&commat;|&#64;/gi, '@').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\u0040/gi, '@').replace(/\\u002f/gi, '/').replace(/\s+/g, ' ');
-  const serverMatches = [...document.matchAll(/Released\s+\x60?@minecraft\/server\x60?(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)];
-  const uiMatches = [
-    ...document.matchAll(/Released\s+\x60?@minecraft\/server-ui\x60?\s+v?(\d+\.\d+\.\d+)/gi),
-    ...document.matchAll(/Released\s+version\s+(\d+\.\d+\.\d+)\s+of\s+@minecraft\/server-ui/gi),
-  ];
-  const server = serverMatches.at(-1)?.[1];
-  const serverUi = uiMatches.at(-1)?.[1];
+
+  const requestText = async (url) => {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'Heradigital-AdminSuite-CompatibilityVerifier/1.0' },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) {
+      throw new Error('Dokumentasi Script API gagal diakses (HTTP ' + response.status + '): ' + url);
+    }
+    return response.text();
+  };
+
+  let server;
+  let serverUi;
+  const source = new URL(documentationUrl);
+  if (source.hostname === 'jaylydev.github.io' && source.pathname.startsWith('/scriptapi-docs/')) {
+    const baseUrl = documentationUrl.endsWith('/') ? documentationUrl : documentationUrl + '/';
+    const [serverHtml, serverUiHtml] = await Promise.all([
+      requestText(new URL('modules/_minecraft_server.html', baseUrl)),
+      requestText(new URL('modules/_minecraft_server-ui.html', baseUrl)),
+    ]);
+    const normalizeHtml = (html) => html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&commat;|&#64;/gi, '@')
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/\s+/g, ' ');
+    const serverText = normalizeHtml(serverHtml);
+    const serverUiText = normalizeHtml(serverUiHtml);
+    server = serverText.match(/Module\s+@minecraft\/server\s+-\s+v(\d+\.\d+\.\d+)(?![\w.-])/i)?.[1];
+    serverUi = serverUiText.match(/Module\s+@minecraft\/server-ui\s+-\s+v(\d+\.\d+\.\d+)(?![\w.-])/i)?.[1];
+  } else {
+    // Keep support for legacy Microsoft changelog URLs already stored by older scans.
+    const rawDocument = await requestText(documentationUrl);
+    const document = rawDocument
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&commat;|&#64;/gi, '@')
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/\\u0040/gi, '@')
+      .replace(/\\u002f/gi, '/')
+      .replace(/\s+/g, ' ');
+    server = [...document.matchAll(/Released\s+\x60?@minecraft\/server\x60?(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)].at(-1)?.[1];
+    serverUi = [
+      ...document.matchAll(/Released\s+\x60?@minecraft\/server-ui\x60?\s+v?(\d+\.\d+\.\d+)/gi),
+      ...document.matchAll(/Released\s+version\s+(\d+\.\d+\.\d+)\s+of\s+@minecraft\/server-ui/gi),
+    ].at(-1)?.[1];
+  }
+
   if (server !== expectedServer || serverUi !== expectedServerUi) {
-    throw new Error(`Stable Script API verification changed for Minecraft ${targetVersion}. Expected ${expectedServer}/${expectedServerUi}, received ${server || 'missing'}/${serverUi || 'missing'}.`);
+    throw new Error('Stable Script API verification changed for Minecraft ' + targetVersion +
+      '. Expected ' + expectedServer + '/' + expectedServerUi +
+      ', received ' + (server || 'missing') + '/' + (serverUi || 'missing') + '.');
   }
   return { targetVersion, server, serverUi, sourceUrl: documentationUrl, verifiedAt: expected.verifiedAt || new Date().toISOString() };
 }
