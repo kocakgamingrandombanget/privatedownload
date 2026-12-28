@@ -3661,7 +3661,7 @@ serve(async (req: Request) => {
       if (releaseError || !release || !/^[a-f0-9]{40}$/i.test(String(release.source_commit ?? ""))) {
         throw new Error("Source versi ini belum dipatok ke commit yang valid.");
       }
-      if (!["READY", "UPDATING"].includes(String(release.source_status || ""))) {
+      if (String(release.source_status || "") !== "READY") {
         throw new Error("Compatibility scan untuk source versi ini belum selesai.");
       }
       const query = supabase.from("admin_suite_release_compatibility")
@@ -3818,8 +3818,8 @@ serve(async (req: Request) => {
       if (!versionName || !/^[a-f0-9]{40}$/.test(sourceRef)) {
         throw new Error("Source versi ini belum dipatok ke commit Git. Admin perlu mengunggah ZIP BP/RP untuk menetapkan source versi ini.");
       }
-      if (!["READY", "UPDATING"].includes(String(release.source_status || ""))) {
-        throw new Error("Source versi ini belum siap. Tunggu proses upload/patch selesai.");
+      if (String(release.source_status || "") !== "READY") {
+        throw new Error("Source versi ini sedang diproses atau verifikasi kompatibilitas belum siap. Build/update baru ditahan sampai status READY.");
       }
 
       const { data: compatibility, error: compatibilityError } = await supabase.from("admin_suite_release_compatibility")
