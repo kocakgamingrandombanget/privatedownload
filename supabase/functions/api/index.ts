@@ -3655,10 +3655,18 @@ serve(async (req: Request) => {
       const member = await requireMemberLogin(data);
       if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
       const releaseId = Number(data.releaseId);
-      let query = supabase.from("admin_suite_release_compatibility")
+      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih versi Admin Suite yang valid.");
+      const { data: release, error: releaseError } = await supabase.from("releases")
+        .select("id, source_commit, source_status").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (releaseError || !release || !/^[a-f0-9]{40}$/i.test(String(release.source_commit ?? ""))) {
+        throw new Error("Source versi ini belum dipatok ke commit yang valid.");
+      }
+      if (!["READY", "UPDATING"].includes(String(release.source_status || ""))) {
+        throw new Error("Compatibility scan untuk source versi ini belum selesai.");
+      }
+      const query = supabase.from("admin_suite_release_compatibility")
         .select("target_minecraft_version, script_server_version, script_server_ui_version, source_url, scanned_at")
-        .eq("status", "VERIFIED");
-      if (Number.isSafeInteger(releaseId) && releaseId > 0) query = query.eq("release_id", releaseId);
+        .eq("release_id", releaseId).eq("source_commit", String(release.source_commit).toLowerCase()).eq("status", "VERIFIED");
       const { data: rows, error } = await query.order("target_minecraft_version", { ascending: false });
       if (error) throw new Error(error.message);
       const unique = new Map((rows ?? []).map(row => [String(row.target_minecraft_version), row]));
