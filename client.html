@@ -5653,7 +5653,7 @@ function switchTab(role, tabId, element) {
                 const date = row.releaseDate ? formatReleaseDate(row.releaseDate) : "";
                 if (row.buildStatus === "NOT_AVAILABLE") return `<div class="release-admin-card"><strong>Admin Suite ${version}</strong> <span class="studio-badge free">NOT AVAILABLE</span></div>`;
                 const targets = Array.isArray(row.targets) ? row.targets : [];
-                const readyTargets = targets.filter(target => target.compatibilityStatus === "VERIFIED");
+                const readyTargets = targets.filter(target => ["VERIFIED", "STALE_BUILD"].includes(target.compatibilityStatus));
                 const builtCount = readyTargets.filter(target => target.buildStatus === "READY").length;
                 const targetOptions = readyTargets.map((target, index) => {
                     const mc = HeraStore.escapeHtml(target.targetMinecraftVersion || "Unknown");
@@ -5665,15 +5665,38 @@ function switchTab(role, tabId, element) {
                     const active = ["QUEUED", "BUILDING"].includes(String(target.buildStatus));
                     const failed = target.buildStatus === "FAILED";
                     let actions = "";
-                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" rel="noopener" download><i class="fa-solid fa-cloud"></i> Realms</a><button class="studio-btn" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}',true)" title="${t("Refresh this package only when the private source has changed.", "Perbarui paket hanya jika source privat sudah berubah.")}"><i class="fa-solid fa-arrows-rotate"></i> ${t("Update", "Perbarui")}</button>`;
-                    else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span><button class="studio-btn" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}',true)"><i class="fa-solid fa-arrows-rotate"></i> ${t("Update package", "Perbarui paket")}</button>`;
+                    const sourceChanged = Boolean(row.sourceCommit && target.sourceCommit && String(target.sourceCommit).toLowerCase() !== String(row.sourceCommit).toLowerCase());
+                    const sourceUpdateAvailable = sourceChanged && row.sourceStatus === "READY";
+                    const updateButton = sourceUpdateAvailable
+                        ? `<button class="studio-btn" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}',true)" title="${t("A newer pinned source commit is available for this release.", "Ada source commit baru yang dipatok untuk rilis ini.")}"><i class="fa-solid fa-arrows-rotate"></i> ${t("Update", "Perbarui")}</button>`
+                        : "";
+                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" rel="noopener" download><i class="fa-solid fa-cloud"></i> Realms</a>` + updateButton;
+                    else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span>` + updateButton;
                     else if (active) actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
-                    else actions = `<button class="studio-btn primary" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry build", "Ulangi build") : t("Build", "Build")}</button>`;
-                    const state = built ? t("Already built", "Sudah dibuild") : active ? t("Build in progress", "Build sedang berjalan") : failed ? t("Previous build failed", "Build sebelumnya gagal") : t("Compatible and ready", "Kompatibel dan siap");
+                    else if (target.compatibilityStatus === "VERIFIED") actions = `<button class="studio-btn primary" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry build", "Ulangi build") : t("Build", "Build")}</button>`;
+                    const state = built
+                        ? sourceChanged && row.sourceStatus === "READY" ? t("New source available · update ready", "Source baru tersedia · siap diperbarui")
+                          : sourceChanged ? t("Existing package available · source verification pending", "Paket lama tersedia · verifikasi source berlangsung")
+                          : t("Already built · source up to date", "Sudah dibuild · source terbaru")
+                        : active ? t("Build in progress", "Build sedang berjalan")
+                        : failed ? t("Previous build failed", "Build sebelumnya gagal")
+                        : target.compatibilityStatus === "VERIFIED" ? t("Compatible and ready", "Kompatibel dan siap")
+                        : t("Existing package retained; new source is not verified yet.", "Paket lama tetap tersedia; source baru belum terverifikasi.");
                     return `<div data-personal-target-action="${mc}" style="display:${index === 0 ? "flex" : "none"};align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);"><span style="font-size:.72rem;color:#9aa6b8;">${state}</span><div class="release-platform-links" style="display:flex;gap:6px;align-items:center;">${actions}</div></div>`;
                 }).join("");
                 const releaseMeta = `${HeraStore.escapeHtml(date)} ${date ? "·" : ""} ${readyTargets.length} ${t("ready targets", "target siap")} ${builtCount ? "· " + builtCount + " " + t("built", "dibuild") : ""}`;
-                const emptyState = `<div style="margin-top:10px;padding:12px;border:1px dashed rgba(255,255,255,.1);border-radius:10px;color:#8792a5;font-size:.76rem;">${t("No Minecraft version is verified and ready for this release yet.", "Belum ada versi Minecraft yang terverifikasi dan siap untuk rilis ini.")}</div>`;
+                const sourceStateMessage = row.sourceStatus === "PENDING"
+                    ? t("Source ZIP is being imported and pinned to this release.", "ZIP source sedang diimpor dan dipatok untuk rilis ini.")
+                    : row.sourceStatus === "SCANNING"
+                    ? t("Source commit is pinned. Compatibility verification is running.", "Source commit sudah dipatok. Verifikasi kompatibilitas sedang berjalan.")
+                    : row.sourceStatus === "SCAN_FAILED"
+                    ? t("Compatibility verification failed. Existing member packages remain available; new builds and updates are paused.", "Verifikasi kompatibilitas gagal. Paket member yang sudah ada tetap tersedia; build dan update baru ditahan.")
+                    : row.sourceStatus === "FAILED"
+                    ? t("Source import failed. The administrator must review the upload and retry.", "Import source gagal. Admin perlu memeriksa upload dan mencoba lagi.")
+                    : row.sourceStatus === "NEEDS_PIN"
+                    ? t("This legacy release needs a source ZIP upload before it can be built or updated.", "Rilis lama ini memerlukan upload ZIP source sebelum bisa di-build atau diperbarui.")
+                    : "";
+                const emptyState = `<div style="margin-top:10px;padding:12px;border:1px dashed rgba(255,255,255,.1);border-radius:10px;color:#8792a5;font-size:.76rem;">${sourceStateMessage || t("No Minecraft version is verified and ready for this release yet.", "Belum ada versi Minecraft yang terverifikasi dan siap untuk rilis ini.")}</div>`;
                 return `<section class="release-admin-card" style="display:block;margin-bottom:9px;padding:13px 14px;border-radius:13px;"><div style="display:flex;align-items:center;gap:10px;"><span style="width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(139,92,246,.14);color:#b69cff;flex:0 0 34px;"><i class="fa-solid fa-cube"></i></span><span style="flex:1;min-width:0;"><strong style="display:block;color:#fff;font-size:.9rem;">Admin Suite ${version}</strong><span style="display:block;color:#8792a5;font-size:.7rem;margin-top:3px;">${releaseMeta}</span></span></div>${readyTargets.length ? `<label style="display:block;margin-top:13px;font-size:.68rem;color:#9aa6b8;">${t("MINECRAFT VERSION", "VERSI MINECRAFT")}</label><select aria-label="${t("Minecraft version", "Versi Minecraft")}" onchange="updatePersonalAdminSuiteTarget(this)" style="width:100%;margin-top:5px;padding:11px 12px;border-radius:9px;border:1px solid rgba(167,139,250,.25);background:#151a2b;color:#f1f5f9;font:inherit;font-size:.82rem;outline:none;">${targetOptions}</select>${targetActions}` : emptyState}</section>`;
             }).join("");
         } catch (error) {
