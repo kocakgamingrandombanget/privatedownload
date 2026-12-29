@@ -6,11 +6,17 @@ on:
     paths:
       - "build/admin-suite/build-admin-suite-personal.mjs"
       - "build/admin-suite/scan-compatibility-matrix.mjs"
+      - "build/admin-suite/import-source-archive.py"
+      - ".github/workflows/import-admin-suite-source.yml"
       - ".github/workflows/validate-admin-suite-compatibility.yml"
+      - "supabase/functions/api/index.ts"
   pull_request:
     paths:
       - "build/admin-suite/build-admin-suite-personal.mjs"
       - "build/admin-suite/scan-compatibility-matrix.mjs"
+      - "build/admin-suite/import-source-archive.py"
+      - ".github/workflows/import-admin-suite-source.yml"
+      - "supabase/functions/api/index.ts"
 
 permissions:
   contents: read
@@ -27,9 +33,60 @@ jobs:
         run: |
           node --check build/admin-suite/build-admin-suite-personal.mjs
           node --check build/admin-suite/scan-compatibility-matrix.mjs
+      - name: Validate ZIP importer Python syntax
+        run: python3 -m py_compile build/admin-suite/import-source-archive.py
+      - name: Test valid BP/RP ZIP and reject path traversal
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+          import sys
+          import tempfile
+          import zipfile
+          from pathlib import Path
+
+          importer = Path("build/admin-suite/import-source-archive.py").resolve()
+          bp_uuid = "b05214ca-bd0f-4264-a70f-c8e7ea4af4c8"
+          rp_uuid = "4fef30f2-0cc9-4c1c-927a-6f2e25788a4b"
+          version = [1, 0, 0]
+          bp_manifest = {
+              "header": {"uuid": bp_uuid, "version": version},
+              "modules": [{"type": "script", "language": "javascript", "entry": "scripts/.core.js", "uuid": "84339fc2-4539-4f56-bc70-19847c29ea32", "version": version}],
+              "dependencies": [{"uuid": rp_uuid, "version": version}],
+          }
+          rp_manifest = {
+              "header": {"uuid": rp_uuid, "version": version},
+              "modules": [{"type": "resources", "uuid": "8842f6e1-bda7-4bb2-930c-06b7d9be996f", "version": version}],
+              "dependencies": [{"uuid": bp_uuid, "version": version}],
+          }
+          with tempfile.TemporaryDirectory() as temp:
+              root = Path(temp)
+              valid_zip = root / "valid.zip"
+              with zipfile.ZipFile(valid_zip, "w", zipfile.ZIP_DEFLATED) as archive:
+                  archive.writestr("upload/BP/manifest.json", json.dumps(bp_manifest))
+                  archive.writestr("upload/BP/scripts/.core.js", "export const fixture = true;")
+                  archive.writestr("upload/RP/manifest.json", json.dumps(rp_manifest))
+                  archive.writestr("upload/RP/textures/fixture.txt", "fixture")
+              source = root / "source"
+              source.mkdir()
+              subprocess.run([sys.executable, str(importer), str(valid_zip), str(source)], check=True)
+              assert (source / "AdminSuiteBP Pro/scripts/.core.js").is_file()
+              assert (source / "AdminSuiteRP Pro/manifest.json").is_file()
+
+              malicious_zip = root / "malicious.zip"
+              with zipfile.ZipFile(malicious_zip, "w", zipfile.ZIP_DEFLATED) as archive:
+                  archive.writestr("../outside.txt", "must not escape")
+              result = subprocess.run([sys.executable, str(importer), str(malicious_zip), str(source)], capture_output=True, text=True)
+              if result.returncode == 0 or "unsafe path" not in (result.stdout + result.stderr).lower():
+                  raise SystemExit("ZIP path traversal fixture was not rejected.")
+              assert not (root / "outside.txt").exists()
+          print("ZIP importer fixtures passed.")
+          PY
       - name: Ensure compatibility is data-driven
         shell: bash
         run: |
           ! grep -q "OFFICIAL_BEDROCK_RELEASES" build/admin-suite/build-admin-suite-personal.mjs
           grep -q "admin_suite_release_compatibility" supabase/functions/api/index.ts
           grep -q "stableTypeExportsChecked" build/admin-suite/scan-compatibility-matrix.mjs
+          grep -q "source_commit" supabase/functions/api/index.ts
