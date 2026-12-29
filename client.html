@@ -3747,15 +3747,50 @@ select,
                         history.innerHTML = rows.length ? rows.map(row => {
                             const status = String(row.status || "UNKNOWN");
                             const current = row.is_current === true;
-                            const stateColor = status === "READY" ? "#86efac" : status === "SCAN_FAILED" || status === "FAILED" ? "#fda4af" : "#fcd34d";
-                            return '<div class="release-admin-card" style="display:block;padding:12px;">' +
+                            const color = status === "READY" ? "#86efac" : ["SCAN_FAILED", "FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
+                            return '<article class="release-admin-card" style="display:block;padding:12px;">' +
                                 '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
-                                    safelyAttachListener("admin-publish-form", "submit", async function (e) {
+                                '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</strong>' +
+                                '<span class="studio-badge">' + (current ? "CURRENT" : "HISTORY") + '</span></div>' +
+                                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:.76rem;color:#a1a1aa;">' +
+                                '<span style="color:' + color + ';">' + HeraStore.escapeHtml(status) + '</span>' +
+                                '<span>' + HeraStore.escapeHtml(String(row.revision_kind || "RELEASE")) + '</span>' +
+                                '<span>' + HeraStore.escapeHtml(String(row.source_commit || "").slice(0,12) || "No commit") + '</span></div>' +
+                                (row.error_message ? '<p style="font-size:.74rem;color:#fda4af;margin:7px 0 0;">' + HeraStore.escapeHtml(String(row.error_message)) + '</p>' : '') +
+                                '</article>';
+                        }).join("") : '<div class="studio-section-intro">No source revisions yet.</div>';
+                    }
+                    window.toggleAdminSuiteV2RevisionMode();
+                } catch (error) {
+                    if (select) select.innerHTML = '<option value="">Could not load active versions</option>';
+                    if (history) history.textContent = error.message || String(error);
+                }
+            };
+
+            window.toggleAdminSuiteV2RevisionMode = function () {
+                const kind = document.getElementById("p-revision-kind");
+                const wrap = document.getElementById("p-supersedes-wrap");
+                const version = document.getElementById("p-version");
+                const parent = document.getElementById("p-supersedes-source");
+                const patchMode = Boolean(kind && kind.value === "PATCH");
+                if (wrap) wrap.style.display = patchMode ? "block" : "none";
+                if (version) {
+                    version.readOnly = patchMode;
+                    if (patchMode && parent && parent.selectedOptions[0] && parent.selectedOptions[0].dataset.version) {
+                        version.value = parent.selectedOptions[0].dataset.version;
+                    }
+                }
+            };
+            safelyAttachListener("p-revision-kind", "change", window.toggleAdminSuiteV2RevisionMode);
+            safelyAttachListener("p-supersedes-source", "change", window.toggleAdminSuiteV2RevisionMode);
+
+            safelyAttachListener("admin-publish-form", "submit", async function (e) {
                 e.preventDefault();
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
                 if (!session || session.role !== "admin" || !session.adminToken) return logout();
                 const btn = document.getElementById("btn-publish-release");
                 const msgBox = document.getElementById("publish-msg");
+                if (!btn || !msgBox) return;
                 btn.disabled = true;
                 btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading source & verifying...", "Mengunggah source & memverifikasi...");
                 msgBox.style.display = "none";
@@ -3763,17 +3798,23 @@ select,
                     const revisionKind = String(document.getElementById("p-revision-kind")?.value || "RELEASE").toUpperCase();
                     const parentSelect = document.getElementById("p-supersedes-source");
                     const supersedesSourceId = revisionKind === "PATCH" ? String(parentSelect?.value || "") : "";
-                    if (revisionKind === "PATCH" && !supersedesSourceId) throw new Error(t("Choose the current release that will receive this patch.", "Pilih rilis aktif yang akan menerima patch ini."));
-                    const versionName = String(document.getElementById("p-version").value || "").trim();
-                    const bpFiles = document.getElementById("p-source-bp")?.files;
-                    const rpFiles = document.getElementById("p-source-rp")?.files;
-                    const uploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
+                    if (revisionKind === "PATCH" && !supersedesSourceId) {
+                        throw new Error(t("Choose the current release that will receive this patch.", "Pilih rilis aktif yang akan menerima patch ini."));
+                    }
+                    const versionName = String(document.getElementById("p-version")?.value || "").trim();
+                    if (!versionName) throw new Error(t("Enter the Admin Suite version.", "Masukkan versi Admin Suite."));
+                    const uploadPath = await uploadAdminSuiteSourceFolders(
+                        document.getElementById("p-source-bp")?.files,
+                        document.getElementById("p-source-rp")?.files
+                    );
                     const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
                     const splitValue = function (id) {
                         const node = document.getElementById(id);
                         return window.HeraRichText ? window.HeraRichText.getValue(id) : (node ? node.value.trim() : "");
                     };
-                    const bilingual = function (enId, idId) { return splitValue(enId) + "|||" + splitValue(idId); };
+                    const bilingual = function (enId, idId) {
+                        return splitValue(enId) + "|||" + splitValue(idId);
+                    };
                     const notesEn = [
                         "Special: " + splitValue("p-special-en"),
                         "Added: " + splitValue("p-added-en"),
@@ -3792,12 +3833,13 @@ select,
                         action: "admin_suite_v2_publish_source",
                         adminToken: session.adminToken,
                         versionName,
-                        releaseDate: document.getElementById("p-date").value,
+                        releaseDate: document.getElementById("p-date")?.value || "",
                         revisionKind,
                         supersedesSourceId,
                         uploadPath,
                         mcVersion: document.getElementById("p-mc-version")?.value || "1.21+",
-                        notesEn, notesId,
+                        notesEn,
+                        notesId,
                         special: bilingual("p-special-en", "p-special-id"),
                         added: bilingual("p-added-en", "p-added-id"),
                         fixed: bilingual("p-fixed-en", "p-fixed-id"),
@@ -3808,10 +3850,10 @@ select,
                     });
                     if (result.status !== "success") throw new Error(result.message || "Could not queue Admin Suite source.");
                     window.resetAdminContentForm("admin-publish-form", { dateIds: ["p-date"], previewIds: ["p-thumbnail-preview"] });
-                    const revLabel = result.versionName + " · r" + Number(result.revisionNumber || 1);
+                    const label = String(result.versionName) + " · r" + Number(result.revisionNumber || 1);
                     msgBox.className = "msg-box msg-success";
-                    msgBox.textContent = t("Source ", "Source ") + revLabel +
-                        t(" is importing. Stable/Beta API and BDS/Realms compatibility will be verified before members can select it.", " sedang diimpor. Kompatibilitas Stable/Beta API dan BDS/Realms diverifikasi sebelum member dapat memilihnya.");
+                    msgBox.textContent = t("Source ", "Source ") + label +
+                        t(" is importing. Stable/Beta and BDS/Realms compatibility will be scanned before it becomes available.", " sedang diimpor. Kompatibilitas Stable/Beta dan BDS/Realms dipindai sebelum tersedia.");
                     msgBox.style.display = "block";
                     await window.loadAdminSuiteSourceReleases();
                 } catch (error) {
@@ -3823,27 +3865,6 @@ select,
                     btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Commit Source & Verify</span><span class="lang-id">Commit Source & Verifikasi</span>';
                 }
             });
-            window.loadAdminSuiteSourceReleases();
-                } catch (error) {
-                    msg.className = "msg-box msg-error";
-                    msg.textContent = error.message || String(error);
-                    msg.style.display = "block";
-                } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>';
-                }
-            });
-            window.loadAdminSuiteSourceReleases();
-                } catch (error) {
-                    msg.className = "msg-box msg-error";
-                    msg.textContent = error.message || String(error);
-                    msg.style.display = "block";
-                } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-lock"></i><span class="lang-en">Disable All Existing Versions</span><span class="lang-id">Nonaktifkan Semua Versi Lama</span>';
-                }
-            });
-
             window.loadAdminSuiteSourceReleases();
 
             safelyAttachListener("admin-announcement-form", "submit", function (e) {
