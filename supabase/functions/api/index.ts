@@ -1903,7 +1903,7 @@ serve(async (req: Request) => {
           return new Response("Private artifact storage is not configured.", { status: 503 });
         }
         const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
-          .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_asset_id,source_id")
+          .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,github_asset_id,source_id")
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
         if (!job) return new Response("Build artifact not found.", { status: 404 });
@@ -1961,10 +1961,9 @@ serve(async (req: Request) => {
         const safe = (value: unknown) => String(value ?? "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 48);
         const version = safe(job.version_name);
         const target = safe(job.target_minecraft_version);
-        const track = safe(job.api_track);
         const platform = safe(job.platform);
         const revision = Math.max(1, Number(source.revision_number) || 1);
-        const filename = "AdminSuite-v" + version + "-r" + revision + "-MC-" + target + "-" + track + "-" + platform + ".mcaddon";
+        const filename = "AdminSuite-v" + version + "-r" + revision + "-MC-" + target + "-" + platform + ".mcaddon";
         return new Response(fileResponse.body, {
           status: 200,
           headers: {
@@ -3007,7 +3006,7 @@ serve(async (req: Request) => {
           .eq("status", "READY").eq("is_current", true)
           .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
         supabase.from("admin_suite_v2_builds")
-          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
+          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
           .eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (sourceError) throw new Error(sourceError.message);
@@ -3045,7 +3044,7 @@ serve(async (req: Request) => {
           buildId: job.id, sourceId: job.source_id, versionName: job.version_name,
           revisionNumber: revisionBySource.get(String(job.source_id)) ?? 1,
           sourceCommit: job.source_commit, targetMinecraftVersion: job.target_minecraft_version,
-          apiTrack: job.api_track, platform: job.platform, status: job.status,
+          platform: job.platform, status: job.status,
           gamertagMatches,
           errorMessage: job.error_message, requestedAt: job.requested_at,
           completedAt: job.completed_at, artifactSha256: job.artifact_sha256,
@@ -3135,7 +3134,7 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
       const { data: job, error } = await supabase.from("admin_suite_v2_builds")
-        .select("id,member_id,gamertag,version_name,target_minecraft_version,api_track,platform,status,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
+        .select("id,member_id,gamertag,version_name,target_minecraft_version,platform,status,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
         .eq("id", buildId).eq("member_id", member.id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
