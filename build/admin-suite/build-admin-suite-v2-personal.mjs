@@ -17,18 +17,93 @@ const BUILD_ID = requiredEnv('ADMIN_SUITE_BUILD_ID');
 const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
 const BUILD_TIMEOUT_MS = 120_000;
 
-// The admin selects one exact Minecraft target for this immutable source revision.
-// Keep every Script API dependency exactly as uploaded in the Behavior Pack manifest.
-function applyMinecraftTargetVersion(files, targetMinecraftVersion) {
+// Minecraft Bedrock remains on Stable. Script API dependencies use Mojang's
+// Beta package versions tagged for that exact Stable client (the suffix ends
+// in "-stable"). Preview/RC package tags are intentionally rejected.
+function parseBedrockStableBetaPackageVersion(value) {
+  const match = String(value || '').trim().match(/^(\d+\.\d+\.\d+)-beta\.\d+\.(\d+\.\d+(?:\.\d+)?)-stable$/i);
+  return match ? { apiVersion: match[1], minecraftVersion: match[2] } : null;
+}
+
+function isValidBedrockVersion(value) {
+  return /^\d+\.\d+(?:\.\d+)?$/.test(String(value || '').trim());
+}
+
+async function fetchLatestBetaPackageVersion(packageName) {
+  const url = 'https://registry.npmjs.org/' + encodeURIComponent(packageName) + '?fields=dist-tags';
+  const response = await fetch(url, {
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error('Could not read npm Beta metadata for ' + packageName + ' (' + response.status + ').');
+  const metadata = await response.json();
+  const version = String(metadata?.['dist-tags']?.beta || '').trim();
+  if (!version) throw new Error('The npm Beta tag is missing for ' + packageName + '.');
+  return version;
+}
+
+async function applyBetaScriptApiDependencies(files, targetMinecraftVersion, pinnedBeta = {}) {
   let manifest;
   try { manifest = JSON.parse(strFromU8(files['manifest.json'])); }
-  catch { throw new Error('Could not parse manifest.json while applying the admin-defined Minecraft target.'); }
-  if (!manifest.header || typeof manifest.header !== 'object') throw new Error('manifest.json header is missing.');
+  catch { throw new Error('Could not parse Behavior Pack manifest.json before updating Script API Beta dependencies.'); }
+  if (!manifest.header || typeof manifest.header !== 'object') throw new Error('Behavior Pack manifest header is missing.');
+  if (!Array.isArray(manifest.dependencies)) throw new Error('Behavior Pack manifest dependencies must be an array.');
   const target = String(targetMinecraftVersion || '').trim();
-  if (!/^\d+\.\d+\.\d+$/.test(target)) throw new Error('The admin-defined Minecraft target must use exact X.Y.Z format.');
-  manifest.header.min_engine_version = target.split('.').map(Number);
+  if (!isValidBedrockVersion(target)) throw new Error('The Bedrock Stable target must use X.Y or X.Y.Z format.');
+
+  const pinnedServer = String(pinnedBeta?.serverVersion || '').trim();
+  const pinnedServerUi = String(pinnedBeta?.serverUiVersion || '').trim();
+  const serverVersion = pinnedServer || await fetchLatestBetaPackageVersion('@minecraft/server');
+  const serverUiVersion = pinnedServerUi || await fetchLatestBetaPackageVersion('@minecraft/server-ui');
+  const parsedServer = parseBedrockStableBetaPackageVersion(serverVersion);
+  const parsedServerUi = parseBedrockStableBetaPackageVersion(serverUiVersion);
+  if (!parsedServer || !parsedServerUi) {
+    throw new Error('Script API dependency tags must be Beta builds for Minecraft Stable; Preview/RC package tags are not accepted.');
+  }
+  if (parsedServer.minecraftVersion !== target || parsedServerUi.minecraftVersion !== target) {
+    throw new Error('The selected Script API Beta packages target Minecraft Stable ' +
+      parsedServer.minecraftVersion + ' / ' + parsedServerUi.minecraftVersion +
+      ', not the assigned target ' + target + '. Patch this Admin Suite version to the latest Stable release first.');
+  }
+
+  const applied = Object.create(null);
+  const betaDependencies = [];
+  for (const dependency of manifest.dependencies) {
+    if (!dependency || typeof dependency !== 'object' || typeof dependency.module_name !== 'string') continue;
+    const moduleName = dependency.module_name.trim();
+    if (!moduleName.startsWith('@minecraft/') || moduleName === '@minecraft/server-net') continue;
+    if (moduleName === '@minecraft/server') {
+      dependency.version = serverVersion;
+      applied[moduleName] = serverVersion;
+      betaDependencies.push(moduleName);
+    } else if (moduleName === '@minecraft/server-ui') {
+      dependency.version = serverUiVersion;
+      applied[moduleName] = serverUiVersion;
+      betaDependencies.push(moduleName);
+    } else if (String(dependency.version || '').toLowerCase().includes('beta')) {
+      const betaVersion = await fetchLatestBetaPackageVersion(moduleName);
+      const parsed = parseBedrockStableBetaPackageVersion(betaVersion);
+      if (!parsed || parsed.minecraftVersion !== target) {
+        throw new Error('Beta dependency ' + moduleName + ' does not publish a matching Minecraft Stable ' + target + ' package. Refusing to mix API targets.');
+      }
+      dependency.version = betaVersion;
+      applied[moduleName] = betaVersion;
+      betaDependencies.push(moduleName);
+    }
+  }
+
+  if (!applied['@minecraft/server']) {
+    throw new Error('Behavior Pack manifest is missing the required @minecraft/server dependency.');
+  }
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
-  return manifest;
+  console.log('[SCRIPT API BETA] Minecraft Stable ' + target + ': ' +
+    betaDependencies.map(name => name + '=' + applied[name]).join(', '));
+  return {
+    server: serverVersion,
+    serverUi: applied['@minecraft/server-ui'] || serverUiVersion,
+    packages: applied,
+    targetMinecraftVersion: target,
+  };
 }
 
 function requiredEnv(name) {
@@ -398,13 +473,11 @@ function applyReleaseVersionToJsonUi(files, releaseVersion) {
   return { updatedTextEntries, updatedUiFiles, adminFormUpdatedEntries };
 }
 
-async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion, targetMinecraftVersion) {
+async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion, targetMinecraftVersion, pinnedBeta = {}) {
   const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory, { requirePersonalScripts: false })]);
   applyReleaseVersionToManifest(bpFiles, releaseVersion);
   applyReleaseVersionToManifest(rpFiles, releaseVersion);
   const uiVersionUpdate = applyReleaseVersionToJsonUi(rpFiles, releaseVersion);
-  applyMinecraftTargetVersion(bpFiles, targetMinecraftVersion);
-  applyMinecraftTargetVersion(rpFiles, targetMinecraftVersion);
   const allScriptSources = Object.entries(bpFiles)
     .filter(([name]) => /\.m?js$/i.test(name))
     .map(([name, bytes]) => [name, strFromU8(bytes)]);
@@ -434,6 +507,10 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     }
   }
 
+  // Only Behavior Pack Script API module dependencies are refreshed. The BP/RP
+  // min_engine_version values remain exactly as supplied in the uploaded source.
+  const scriptApiVersions = await applyBetaScriptApiDependencies(bpFiles, targetMinecraftVersion, pinnedBeta);
+
   // plugin2 is intentionally out of scope for Admin Suite v2 personal packages.
   // Remove the whole directory before static ESM processing so no stale plugin2
   // source file can be shipped or become a required dynamic module.
@@ -460,6 +537,7 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     bytes: mcaddon,
     protection: protectionResult,
     sha256: createHash('sha256').update(mcaddon).digest('hex'),
+    scriptApiVersions,
   };
 }
 
@@ -555,11 +633,11 @@ try {
   const releaseVersion = parseReleaseVersion(job.versionName);
   const targetMinecraftVersion = String(job.targetMinecraftVersion || '').trim();
   const platform = String(job.platform || '').toUpperCase();
-  if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) throw new Error('The source revision does not have an exact admin-defined Minecraft target.');
+  if (!isValidBedrockVersion(targetMinecraftVersion)) throw new Error('The source revision does not have a valid Minecraft Bedrock Stable target.');
   if (!['BDS','REALMS'].includes(platform)) throw new Error('Invalid build platform.');
   const bpDirectory = await locatePack(process.env.ADMIN_SUITE_BP_PATH || '', 'AdminSuiteBP Pro');
   const rpDirectory = await locatePack(process.env.ADMIN_SUITE_RP_PATH || '', 'AdminSuiteRP Pro');
-  const result = await buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, platform, releaseVersion, targetMinecraftVersion);
+  const result = await buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, platform, releaseVersion, targetMinecraftVersion, job.scriptApiBeta || {});
   const assetName = 'AdminSuite-v' + releaseVersion.normalized + '-r' + Number(job.revisionNumber || 1) +
     '-MC-' + targetMinecraftVersion + '-' + platform + '.mcaddon';
   const artifactRelease = await uploadReleaseAssets({ [assetName]: result.bytes });
@@ -569,6 +647,7 @@ try {
     githubReleaseTag: artifactRelease.tagName, assetId: uploaded.id,
     artifactSize: uploaded.size, artifactSha256: result.sha256,
     sourceCommit: process.env.ADMIN_SUITE_SOURCE_COMMIT || '',
+    scriptApiVersions: result.scriptApiVersions,
     protection: {
       securityMode: result.protection.securityMode,
       minifiedFiles: result.protection.minifiedFiles,
@@ -576,6 +655,8 @@ try {
       dynamicModules: result.protection.dynamicModules,
       editableImportRewrites: result.protection.editableImportRewrites,
       platform, targetMinecraftVersion,
+      scriptApiVersions: result.scriptApiVersions,
+      minEngineVersionChanged: false,
     },
   });
   console.log('Admin Suite v2 build ' + BUILD_ID + ' completed: ' + assetName);
