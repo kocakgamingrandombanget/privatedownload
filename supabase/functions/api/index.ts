@@ -2272,8 +2272,11 @@ serve(async (req: Request) => {
             .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
           if (updateExistingError) throw new Error("Could not update existing Admin Suite Library release: " + updateExistingError.message);
         } else {
+          // public.releases.id is a required bigint primary key with no database default.
+          // Match the existing generic Library publisher, which assigns Date.now() explicitly.
+          const releaseRecordId = Date.now();
           const { data: insertedRelease, error: releaseInsertError } = await supabase.from("releases")
-            .insert({ ...releaseFields, thumbnail_url: metadata.thumbnail_url ?? "", downloads: 0 })
+            .insert({ ...releaseFields, id: releaseRecordId, thumbnail_url: metadata.thumbnail_url ?? "", downloads: 0 })
             .select("id").single();
           if (releaseInsertError || !insertedRelease) {
             throw new Error("Could not publish verified Admin Suite release record: " + (releaseInsertError?.message || "database did not return a release ID"));
