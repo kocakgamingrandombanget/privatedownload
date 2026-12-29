@@ -1,0 +1,89 @@
+name: Build Admin Suite v2 personal .mcaddon
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Internal member build UUID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: admin-suite-v2-build-${{ inputs.build_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        name: Check out build pipeline
+      - name: Validate private repositories and secrets
+        env:
+          SOURCE_REPOSITORY: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
+          SOURCE_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          ARTIFACT_REPOSITORY: ${{ vars.ADMIN_SUITE_ARTIFACTS_REPOSITORY }}
+          ARTIFACT_TOKEN: ${{ secrets.ADMIN_SUITE_ARTIFACTS_TOKEN }}
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+        run: |
+          test -n "$SOURCE_REPOSITORY"
+          test -n "$SOURCE_TOKEN"
+          test -n "$ARTIFACT_REPOSITORY"
+          test -n "$ARTIFACT_TOKEN"
+          test -n "$API_URL"
+          test -n "$CALLBACK_SECRET"
+      - name: Read and claim build job
+        id: job
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'internal_admin_suite_v2_build_get',buildSecret:process.env.CALLBACK_SECRET,buildId:process.env.BUILD_ID}),signal:AbortSignal.timeout(30000)});
+          const body=await r.text();if(!r.ok)throw new Error('Build job rejected: '+body.slice(0,500));const j=JSON.parse(body);
+          if(j.status!=='success'||!j.sourceCommit)throw new Error(j.message||'Pinned source commit missing');
+          console.log('::add-mask::'+j.licenseToken);
+          const fs=await import('node:fs');fs.appendFileSync(process.env.GITHUB_OUTPUT,'source_commit='+j.sourceCommit+'\n');
+          NODE
+      - uses: actions/checkout@v4
+        name: Check out exact immutable source
+        with:
+          repository: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
+          ref: ${{ steps.job.outputs.source_commit }}
+          token: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          path: private-admin-suite
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install builder dependencies
+        working-directory: build/admin-suite
+        run: npm install --no-audit --no-fund
+      - name: Build one selected platform .mcaddon
+        working-directory: build/admin-suite
+        env:
+          ADMIN_SUITE_BUILD_ID: ${{ inputs.build_id }}
+          ADMIN_SUITE_SOURCE_DIR: ${{ github.workspace }}/private-admin-suite
+          ADMIN_SUITE_BP_PATH: ${{ vars.ADMIN_SUITE_BP_PATH }}
+          ADMIN_SUITE_RP_PATH: ${{ vars.ADMIN_SUITE_RP_PATH }}
+          HERADIGITAL_API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          ADMIN_SUITE_BUILD_CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          ADMIN_SUITE_ARTIFACTS_TOKEN: ${{ secrets.ADMIN_SUITE_ARTIFACTS_TOKEN }}
+          ADMIN_SUITE_ARTIFACTS_REPOSITORY: ${{ vars.ADMIN_SUITE_ARTIFACTS_REPOSITORY }}
+          ADMIN_SUITE_SOURCE_COMMIT: ${{ steps.job.outputs.source_commit }}
+        run: node build-admin-suite-v2-personal.mjs
+      - name: Report runner failure
+        if: failure()
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          try{const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'internal_admin_suite_v2_build_fail',buildSecret:process.env.CALLBACK_SECRET,buildId:process.env.BUILD_ID,errorMessage:'GitHub runner failed before builder callback; inspect Actions logs.'}),signal:AbortSignal.timeout(30000)});if(!r.ok)console.error((await r.text()).slice(0,500));}catch(e){console.error(String(e));}
+          NODE
