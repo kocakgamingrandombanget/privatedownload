@@ -181,6 +181,10 @@ const ADMIN_SUITE_SOURCE_IMPORT_WORKFLOW = Deno.env.get("ADMIN_SUITE_SOURCE_IMPO
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
 const ADMIN_SUITE_SOURCE_UPLOAD_BUCKET = "admin-suite-source-uploads";
+const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
+const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
+const ADMIN_SUITE_V2_SCAN_WORKFLOW = "scan-admin-suite-v2-compatibility.yml";
+const ADMIN_SUITE_V2_BUILD_WORKFLOW = "build-admin-suite-v2-personal.yml";
 function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
   const match = String(version ?? "").trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?$/i);
   if (!match) return false;
@@ -483,6 +487,53 @@ async function createAdminSuiteDownloadLinks(baseUrl: string, buildId: string, h
     links[platform.toLowerCase()] = link.toString();
   }
   return links;
+}
+
+
+async function dispatchAdminSuiteV2Workflow(workflow: string, inputs: Record<string, string>): Promise<void> {
+  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
+    throw new Error("Admin Suite v2 GitHub Actions belum dikonfigurasi.");
+  }
+  if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
+    throw new Error("Konfigurasi repository GitHub Admin Suite tidak valid.");
+  }
+  const endpoint = "https://api.github.com/repos/" + ADMIN_SUITE_GITHUB_REPOSITORY +
+    "/actions/workflows/" + encodeURIComponent(workflow) + "/dispatches";
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + ADMIN_SUITE_GITHUB_TOKEN,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+      "User-Agent": "Heradigital-AdminSuite-v2",
+    },
+    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (response.status !== 204) {
+    throw new Error("GitHub workflow " + workflow + " gagal dijalankan (" + response.status + "): " + (await response.text()).slice(0, 500));
+  }
+}
+
+async function signAdminSuiteV2Download(buildId: string, expires: number): Promise<string> {
+  if (!ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Download signing is not configured.");
+  const message = "ADMIN_SUITE_V2|" + buildId + "|" + expires;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(ADMIN_SUITE_BUILD_CALLBACK_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return bytesToBase64Url(signature);
+}
+
+async function createAdminSuiteV2DownloadLink(baseUrl: string, buildId: string): Promise<string> {
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  const signature = await signAdminSuiteV2Download(buildId, expires);
+  const link = new URL(baseUrl);
+  link.searchParams.set("action", "download_admin_suite_v2_build");
+  link.searchParams.set("buildId", buildId);
+  link.searchParams.set("expires", String(expires));
+  link.searchParams.set("sig", signature);
+  return link.toString();
 }
 
 function constantTimeSecretEqual(a: string, b: string): boolean {
