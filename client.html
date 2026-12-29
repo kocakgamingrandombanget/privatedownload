@@ -3682,7 +3682,11 @@ select,
                         ).join("");
                     }
                     if (history) {
-                        const rows = window.adminSuiteV2AdminSources;
+                        const activeSource = window.adminSuiteV2AdminSources.find(row => row.is_current === true && row.status === "READY");
+                        const activeVersion = String(activeSource?.version_name || "");
+                        const rows = activeVersion
+                            ? window.adminSuiteV2AdminSources.filter(row => String(row.version_name || "") === activeVersion)
+                            : [];
                         history.innerHTML = rows.length ? rows.map(row => {
                             const status = String(row.status || "UNKNOWN");
                             const current = row.is_current === true;
@@ -5618,7 +5622,11 @@ function switchTab(role, tabId, element) {
             const result = await HeraStore.apiPost({ action: "get_admin_suite_v2_member_catalog", memberToken: sess.memberToken });
             if (result.status !== "success") throw new Error(result.message || t("Could not load the Admin Suite catalogue.", "Tidak dapat memuat katalog Admin Suite."));
             const sources = Array.isArray(result.sources) ? result.sources : [];
-            const history = Array.isArray(result.builds) ? result.builds : [];
+            const allBuilds = Array.isArray(result.builds) ? result.builds : [];
+            const currentVersionName = String(sources[0]?.versionName || "");
+            const history = currentVersionName
+                ? allBuilds.filter(job => String(job.versionName || "") === currentVersionName)
+                : [];
             window.adminSuiteV2MemberSources = Object.fromEntries(sources.map(source => [String(source.id), source]));
             const tag = HeraStore.escapeHtml(result.gamertag || "");
             let html = '<div class="suite-member-intro"><p>' +
@@ -5671,7 +5679,7 @@ function switchTab(role, tabId, element) {
                 }).join("");
                 html += '</div>';
             } else {
-                html += '<div class="studio-section-intro">' + t("Builds you create will remain listed here, including packages from previous source revisions.", "Build yang kamu buat akan tetap tercatat di sini, termasuk paket dari revisi source sebelumnya.") + '</div>';
+                html += '<div class="studio-section-intro">' + t("Personal builds for the current Admin Suite version will appear here.", "Build personal untuk versi Admin Suite aktif akan muncul di sini.") + '</div>';
             }
             html += '</section>';
             downloads.innerHTML = html;
