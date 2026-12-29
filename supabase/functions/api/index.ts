@@ -2224,11 +2224,12 @@ serve(async (req: Request) => {
         ? source.release_metadata as Record<string, unknown> : {};
       const isNewRelease = String(source.revision_kind) === "RELEASE";
       if (isNewRelease && (!Number.isSafeInteger(releaseId) || releaseId <= 0)) {
-        const { data: insertedRelease, error: releaseInsertError } = await supabase.from("releases").insert({
+        const releaseFields = {
           addon_id: "heraclaus-suite",
           version_name: source.version_name,
           mc_version: String(metadata.mc_version ?? "1.21+"),
           release_date: source.release_date,
+          // The v2 member builder owns the downloads. Retire any legacy direct links.
           download_link: "{}",
           download_realms_url: "",
           download_bds_url: "",
@@ -2237,22 +2238,53 @@ serve(async (req: Request) => {
           fixed: metadata.fixed ?? "",
           removed: metadata.removed ?? "",
           maintenance: metadata.maintenance ?? "",
-          thumbnail_url: metadata.thumbnail_url ?? "",
-          downloads: 0,
           sort_order: scannedAt,
-        }).select("id").single();
-        if (releaseInsertError || !insertedRelease) {
-          throw new Error("Could not publish verified Admin Suite release record: " + (releaseInsertError?.message || "database did not return a release ID"));
-        }
-        releaseId = Number(insertedRelease.id);
-        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
-          throw new Error("The Library release table returned an invalid generated ID.");
+          ...(typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url
+            ? { thumbnail_url: metadata.thumbnail_url }
+            : {}),
+        };
+        // Admin Suite may already have this version in the existing Library.
+        // Reuse that row and preserve its historical download counter instead
+        // of creating a second card for the same release version.
+        const { data: matchingReleases, error: matchError } = await supabase.from("releases")
+          .select("id")
+          .eq("addon_id", "heraclaus-suite")
+          .ilike("version_name", source.version_name)
+          .order("release_date", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(1);
+        if (matchError) throw new Error("Could not check existing Admin Suite Library release: " + matchError.message);
+        const existingRelease = (matchingReleases ?? [])[0] ?? null;
+        let createdRelease = false;
+        if (existingRelease) {
+          releaseId = Number(existingRelease.id);
+          if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
+            throw new Error("Existing Admin Suite Library release returned an invalid ID.");
+          }
+          const { error: updateExistingError } = await supabase.from("releases")
+            .update(releaseFields)
+            .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+          if (updateExistingError) throw new Error("Could not update existing Admin Suite Library release: " + updateExistingError.message);
+        } else {
+          const { data: insertedRelease, error: releaseInsertError } = await supabase.from("releases")
+            .insert({ ...releaseFields, thumbnail_url: metadata.thumbnail_url ?? "", downloads: 0 })
+            .select("id").single();
+          if (releaseInsertError || !insertedRelease) {
+            throw new Error("Could not publish verified Admin Suite release record: " + (releaseInsertError?.message || "database did not return a release ID"));
+          }
+          releaseId = Number(insertedRelease.id);
+          if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
+            throw new Error("The Library release table returned an invalid generated ID.");
+          }
+          createdRelease = true;
         }
         const { error: linkError } = await supabase.from("admin_suite_v2_sources")
           .update({ release_id: releaseId, updated_at: scannedAt })
           .eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
         if (linkError) {
-          await supabase.from("releases").delete().eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+          if (createdRelease) {
+            await supabase.from("releases").delete().eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+          }
           throw new Error("Could not link verified release history: " + linkError.message);
         }
       } else if (!isNewRelease) {
