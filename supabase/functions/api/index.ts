@@ -2193,6 +2193,10 @@ serve(async (req: Request) => {
         };
       });
       if (!rows.length) throw new Error("Compatibility scanner returned an empty matrix.");
+      // Replace this immutable source's old scan results rather than retaining stale VERIFIED rows.
+      const { error: clearMatrixError } = await supabase.from("admin_suite_v2_compatibility")
+        .delete().eq("source_id", sourceId).eq("source_commit", sourceCommit);
+      if (clearMatrixError) throw new Error("Could not clear the previous compatibility matrix: " + clearMatrixError.message);
       const { error: upsertError } = await supabase.from("admin_suite_v2_compatibility")
         .upsert(rows, { onConflict: "source_id,target_minecraft_version,api_track,platform" });
       if (upsertError) throw new Error(upsertError.message);
