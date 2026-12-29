@@ -252,7 +252,7 @@ function makeStaticModuleImports(files, entry, arrayName, loaderName) {
   const entries = modules.map(specifier =>
     JSON.stringify(specifier) + ': () => import(' + JSON.stringify(specifier) + ')'
   );
-  const dispatch = '\\nconst ' + loaderName + ' = Object.freeze({' + entries.join(',') + '});';
+  const dispatch = '\nconst ' + loaderName + ' = Object.freeze({' + entries.join(',') + '});';
   let rewritten = original.replace(match[1], match[1] + dispatch);
   const dynamicCall = /\bimport\s*\(\s*modulePath\s*\)/g;
   const callCount = [...rewritten.matchAll(dynamicCall)].length;
