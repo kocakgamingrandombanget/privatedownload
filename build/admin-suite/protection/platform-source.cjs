@@ -100,4 +100,9 @@ function pruneServerAdminFilesForRealms(inputFiles, options = {}) {
   };
 }
 
-module.exports = { pruneServerAdminFilesForRealms };
+function serverAdminPackageTarget(version) {
+  const match = String(version || "").trim().match(/-beta\\.\\d+\\.(\\d+\\.\\d+\\.\\d+)-(?:stable|preview)\\.\\d+$/i);
+  return match ? match[1] : null;
+}
+
+module.exports = { pruneServerAdminFilesForRealms, serverAdminPackageTarget };
