@@ -74,10 +74,11 @@ async function stableTargets(){
     getText(new URL('modules/_minecraft_server-ui.html',candidate.docUrl),'text/html')
    ]);
    const readVersion=(html,moduleName)=>{
-    const text=html.replace(/<script[\\s\\S]*?<\\/script>/gi,' ').replace(/<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' ');
-    const declared=text.match(new RegExp('Module\\\\s+'+moduleName+'\\\\s+-\\\\s+v(\\\\d+\\\\.\\\\d+\\\\.\\\\d+(?:-[A-Za-z0-9.]+)?)','i'))?.[1]||'';
+    const text=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');
+    const escaped=moduleName.replaceAll('/','\\/');
+    const declared=text.match(new RegExp('Module\\s+'+escaped+'\\s+-\\s+v(\\d+\\.\\d+\\.\\d+(?:-[A-Za-z0-9.]+)?)','i'))?.[1]||'';
     // Stable archives must not leak a Beta/Preview module version.
-    return /^\\d+\\.\\d+\\.\\d+$/.test(declared)?declared:null;
+    return /^\d+\.\d+\.\d+$/.test(declared)?declared:null;
    };
    const server=readVersion(serverHtml,'@minecraft/server'),serverUi=readVersion(uiHtml,'@minecraft/server-ui');
    if(!server||!serverUi)throw new Error('Missing stable module versions in Script API archive.');
@@ -90,7 +91,7 @@ async function stableTargets(){
 }
 function compareBetaPackageVersions(a,b){
  const parse=value=>{
-  const m=String(value).match(/^(\\d+)\\.(\\d+)\\.(\\d+)-beta\\.(\\d+)\\.(\\d+)\\.(\\d+)-stable$/);
+  const m=String(value).match(/^(\d+)\.(\d+)\.(\d+)-beta\.(\d+)\.(\d+)\.(\d+)-stable$/);
   return m?m.slice(1).map(Number):null;
  };
  const x=parse(a),y=parse(b);
