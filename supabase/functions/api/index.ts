@@ -2950,6 +2950,15 @@ serve(async (req: Request) => {
         }
         revisionNumber = Number(parent.revision_number) + 1;
         baseSourceCommit = String(parent.source_commit).toLowerCase();
+        const { data: failedPatchRows, error: failedPatchLookupError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,status,source_commit")
+          .eq("version_name", versionName).eq("revision_number", revisionNumber).limit(1);
+        if (failedPatchLookupError) throw new Error(failedPatchLookupError.message);
+        const failedPatch = (failedPatchRows ?? []).find(row => row.status === "FAILED" && !row.source_commit);
+        if (failedPatch) retrySourceId = String(failedPatch.id);
+        else if ((failedPatchRows ?? []).length) {
+          throw new Error("This patch revision already exists. Use Retry Scan if its source commit was pinned.");
+        }
       } else {
         const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_sources")
           .select("id,status,source_commit,revision_number")
@@ -3001,7 +3010,7 @@ serve(async (req: Request) => {
       };
       let source: Record<string, unknown> | null = null;
       let insertError: { message: string } | null = null;
-      if (revisionKind === "RELEASE" && retrySourceId) {
+      if (retrySourceId) {
         const { data: updatedSource, error: updateError } = await supabase.from("admin_suite_v2_sources")
           .update({
             ...payload, source_commit: null, source_tag: null, source_manifest: {},
