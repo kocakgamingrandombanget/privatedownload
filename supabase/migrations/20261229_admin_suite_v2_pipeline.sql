@@ -109,10 +109,14 @@ values('admin-suite-v2-source-uploads','admin-suite-v2-source-uploads',false,524
 on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,
   allowed_mime_types=excluded.allowed_mime_types;
 
--- Retire the previous personal builds and compatibility model; generic release history is retained.
-drop table if exists public.admin_suite_personal_build_download_events cascade;
-drop table if exists public.admin_suite_release_compatibility cascade;
-drop table if exists public.admin_suite_personal_builds cascade;
+-- Archive legacy Admin Suite build history instead of destroying it.
+-- No V2 endpoint reads these tables; they remain available for audit/history only.
+alter table if exists public.admin_suite_personal_builds
+  rename to admin_suite_personal_builds_legacy_archive;
+alter table if exists public.admin_suite_personal_build_download_events
+  rename to admin_suite_personal_build_download_events_legacy_archive;
+alter table if exists public.admin_suite_release_compatibility
+  rename to admin_suite_release_compatibility_legacy_archive;
 alter table public.releases
   drop column if exists source_ref,
   drop column if exists source_commit,
