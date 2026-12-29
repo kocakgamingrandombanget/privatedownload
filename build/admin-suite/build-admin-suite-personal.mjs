@@ -519,7 +519,13 @@ async function uploadReleaseAssets(bytesByName) {
     'X-GitHub-Api-Version': '2022-11-28',
     'User-Agent': 'Heradigital-AdminSuite-PersonalBuilder',
   };
-  let tagName = `personal-build-${BUILD_ID}`;
+  const sourceCommit = String(process.env.ADMIN_SUITE_SOURCE_COMMIT || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{40}$/.test(sourceCommit)) {
+    throw new Error("The builder requires the exact 40-character pinned Admin Suite source commit.");
+  }
+  // Keep artifacts from the previous source revision intact while a newer
+  // personal package is being built or retried.
+  let tagName = `personal-build-${BUILD_ID}-${sourceCommit.slice(0, 12)}`;
   const releaseEndpoint = `https://api.github.com/repos/${GITHUB_REPOSITORY}/releases`;
   const createRelease = async (tag) => {
     const response = await fetch(releaseEndpoint, {
