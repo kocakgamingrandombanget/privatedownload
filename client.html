@@ -2574,8 +2574,8 @@ select,
 </h2>
 <div class="profile-field" style="max-width: 48rem;">
 <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
-<span class="lang-en">Publish a new Admin Suite version to its existing Library product. Realms and BDS links are independent and optional.</span>
-<span class="lang-id">Terbitkan versi Admin Suite ke produk Library yang sudah ada. Link Realms dan BDS diisi terpisah dan keduanya opsional.</span>
+<span class="lang-en">Upload the BP/RP source and assign the exact Minecraft target for this release or patch. Members can build for BDS or Realms.</span>
+<span class="lang-id">Unggah source BP/RP dan tetapkan target Minecraft yang tepat untuk rilis atau patch ini. Member dapat build untuk BDS atau Realms.</span>
 </p>
 <form id="admin-publish-form"><div class="form-group" style="padding:.75rem 1rem;border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.08);border-radius:10px;margin:.75rem 0 1rem;">
 <span class="lang-en">Release and announcement emails are temporarily disabled. Only payment approval and account activation emails are sent.</span>
@@ -2584,6 +2584,11 @@ select,
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
 <div><label><span class="lang-en">Version Name</span><span class="lang-id">Nama Versi</span></label><input id="p-version" placeholder="e.g. v1.69.14" required="" type="text"/></div>
 <div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal Rilis</span></label><input id="p-date" required="" type="date"/></div>
+</div>
+<div class="form-group" style="margin-bottom:1rem;">
+<label for="p-mc-version"><span class="lang-en">Target Minecraft Version *</span><span class="lang-id">Target Versi Minecraft *</span></label>
+<input id="p-mc-version" type="text" inputmode="decimal" pattern="[0-9]+\\.[0-9]+\\.[0-9]+" placeholder="1.21.90" required aria-describedby="p-mc-version-help"/>
+<small class="thumbnail-helper" id="p-mc-version-help"><span class="lang-en">Enter one exact version in X.Y.Z format. This value is assigned to every personal build from this release or patch.</span><span class="lang-id">Masukkan satu versi tepat dengan format X.Y.Z. Nilai ini digunakan untuk seluruh personal build dari rilis atau patch ini.</span></small>
 </div>
 <div class="form-group" style="margin-bottom:1rem;">
 <label for="p-revision-kind"><span class="lang-en">Publication type</span><span class="lang-id">Jenis publikasi</span></label>
@@ -2662,7 +2667,7 @@ select,
 
 <button class="btn btn-master w-full" id="btn-publish-release" style="margin-top: 0.5rem;" type="submit">
 <i class="fa-solid fa-cloud-arrow-up"></i>
-<span class="lang-en">Commit Source &amp; Verify</span><span class="lang-id">Commit Source &amp; Verifikasi</span>
+<span class="lang-en">Commit Source &amp; Publish</span><span class="lang-id">Commit Source &amp; Terbitkan</span>
 </button>
 <div class="msg-box" id="publish-msg"></div>
 </form>
@@ -3680,9 +3685,8 @@ select,
                         const rows = window.adminSuiteV2AdminSources;
                         history.innerHTML = rows.length ? rows.map(row => {
                             const status = String(row.status || "UNKNOWN");
-                            const id = HeraStore.escapeHtml(String(row.id));
                             const current = row.is_current === true;
-                            const color = status === "READY" ? "#86efac" : ["SCAN_FAILED", "FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
+                            const color = status === "READY" ? "#86efac" : status === "FAILED" ? "#fda4af" : "#fcd34d";
                             return '<article class="release-admin-card" style="display:block;padding:12px;">' +
                                 '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
                                 '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</strong>' +
@@ -3690,10 +3694,9 @@ select,
                                 '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:.76rem;color:#a1a1aa;">' +
                                 '<span style="color:' + color + ';">' + HeraStore.escapeHtml(status) + '</span>' +
                                 '<span>' + HeraStore.escapeHtml(String(row.revision_kind || "RELEASE")) + '</span>' +
+                                '<span>MC ' + HeraStore.escapeHtml(String(row.target_minecraft_version || "—")) + '</span>' +
                                 '<span>' + HeraStore.escapeHtml(String(row.source_commit || "").slice(0,12) || "No commit") + '</span></div>' +
                                 (row.error_message ? '<p style="font-size:.74rem;color:#fda4af;margin:7px 0 0;">' + HeraStore.escapeHtml(String(row.error_message)) + '</p>' : '') +
-                                (status === "SCAN_FAILED" && /^[a-f0-9]{40}$/i.test(String(row.source_commit || "")) ?
-                                  '<button type="button" class="studio-btn secondary" onclick="retryAdminSuiteV2Scan(\'' + id + '\')" style="margin-top:9px;"><i class="fa-solid fa-rotate"></i> Retry compatibility scan</button>' : '') +
                                 '</article>';
                         }).join("") : '<div class="studio-section-intro">No source revisions yet.</div>';
                     }
@@ -3701,33 +3704,6 @@ select,
                 } catch (error) {
                     if (select) select.innerHTML = '<option value="">Could not load active versions</option>';
                     if (history) history.textContent = error.message || String(error);
-                }
-            };
-
-            window.retryAdminSuiteV2Scan = async function (sourceId) {
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin" || !session.adminToken) return logout();
-                try {
-                    const result = await HeraStore.apiPost({
-                        action: "admin_suite_v2_retry_scan",
-                        adminToken: session.adminToken,
-                        sourceId: String(sourceId)
-                    });
-                    if (result.status !== "success") throw new Error(result.message || "Could not retry compatibility scan.");
-                    const box = document.getElementById("publish-msg");
-                    if (box) {
-                        box.className = "msg-box msg-success";
-                        box.textContent = "Compatibility scan restarted for source " + String(sourceId).slice(0, 8) + ".";
-                        box.style.display = "block";
-                    }
-                    await window.loadAdminSuiteSourceReleases();
-                } catch (error) {
-                    const box = document.getElementById("publish-msg");
-                    if (box) {
-                        box.className = "msg-box msg-error";
-                        box.textContent = error.message || String(error);
-                        box.style.display = "block";
-                    }
                 }
             };
 
@@ -3756,7 +3732,7 @@ select,
                 const msgBox = document.getElementById("publish-msg");
                 if (!btn || !msgBox) return;
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading source & verifying...", "Mengunggah source & memverifikasi...");
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading source...", "Mengunggah source...");
                 msgBox.style.display = "none";
                 try {
                     const revisionKind = String(document.getElementById("p-revision-kind")?.value || "RELEASE").toUpperCase();
@@ -3767,6 +3743,8 @@ select,
                     }
                     const versionName = String(document.getElementById("p-version")?.value || "").trim();
                     if (!versionName) throw new Error(t("Enter the Admin Suite version.", "Masukkan versi Admin Suite."));
+                    const targetMinecraftVersion = String(document.getElementById("p-mc-version")?.value || "").trim();
+                    if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) throw new Error(t("Enter an exact Minecraft version in X.Y.Z format, such as 1.21.90.", "Masukkan versi Minecraft tepat dengan format X.Y.Z, contoh 1.21.90."));
                     const uploadPath = await uploadAdminSuiteSourceFolders(
                         document.getElementById("p-source-bp")?.files,
                         document.getElementById("p-source-rp")?.files
@@ -3801,7 +3779,7 @@ select,
                         revisionKind,
                         supersedesSourceId,
                         uploadPath,
-                        mcVersion: document.getElementById("p-mc-version")?.value || "1.21+",
+                        targetMinecraftVersion,
                         notesEn,
                         notesId,
                         special: bilingual("p-special-en", "p-special-id"),
@@ -3816,8 +3794,8 @@ select,
                     window.resetAdminContentForm("admin-publish-form", { dateIds: ["p-date"], previewIds: ["p-thumbnail-preview"] });
                     const label = String(result.versionName) + " · r" + Number(result.revisionNumber || 1);
                     msgBox.className = "msg-box msg-success";
-                    msgBox.textContent = t("Source ", "Source ") + label +
-                        t(" is importing. Stable/Beta and BDS/Realms compatibility will be scanned before it becomes available.", " sedang diimpor. Kompatibilitas Stable/Beta dan BDS/Realms dipindai sebelum tersedia.");
+                    msgBox.textContent = t("Source ", "Source ") + label + " · MC " + targetMinecraftVersion +
+                        t(" is being committed. It will be available after the source commit is saved.", " sedang di-commit. Source akan tersedia setelah commit tersimpan.");
                     msgBox.style.display = "block";
                     await window.loadAdminSuiteSourceReleases();
                 } catch (error) {
@@ -3826,7 +3804,7 @@ select,
                     msgBox.style.display = "block";
                 } finally {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Commit Source & Verify</span><span class="lang-id">Commit Source & Verifikasi</span>';
+                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Commit Source & Publish</span><span class="lang-id">Commit Source & Terbitkan</span>';
                 }
             });
             window.loadAdminSuiteSourceReleases();
@@ -5582,7 +5560,7 @@ function switchTab(role, tabId, element) {
                         <p style="color:var(--text-muted);font-size:.82rem;margin:0;">${t("Bound to registered gamertag", "Terikat ke gamertag terdaftar")}: <b>${HeraStore.escapeHtml(tag)}</b></p></div>
                         <span class="studio-badge owned">RSA-SHA256</span>
                     </div>
-                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Choose one of the five newest Stable-compatible Minecraft versions, then choose BDS or Realms.", "Pilih satu dari maksimal lima versi Minecraft Stable terbaru yang kompatibel, lalu pilih BDS atau Realms.")}</p>
+                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Minecraft target is assigned by the admin for each published source revision. Choose BDS or Realms.", "Target Minecraft ditetapkan admin untuk setiap revisi source yang diterbitkan. Pilih BDS atau Realms.")}</p>
                     <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
                     <div id="personal-suite-build-downloads" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
                 </div>`;
@@ -5634,7 +5612,7 @@ function switchTab(role, tabId, element) {
             return;
         }
         if (!status || !downloads) return;
-        status.textContent = t("Loading Stable Minecraft versions and platform availability...", "Memuat versi Minecraft Stable dan ketersediaan platform...");
+        status.textContent = t("Loading your published Admin Suite revisions...", "Memuat revisi Admin Suite yang diterbitkan...");
         downloads.replaceChildren();
         try {
             const result = await HeraStore.apiPost({ action: "get_admin_suite_v2_member_catalog", memberToken: sess.memberToken });
@@ -5644,48 +5622,32 @@ function switchTab(role, tabId, element) {
             window.adminSuiteV2MemberSources = Object.fromEntries(sources.map(source => [String(source.id), source]));
             const tag = HeraStore.escapeHtml(result.gamertag || "");
             let html = '<div class="suite-member-intro"><p>' +
-                t("Choose a verified revision, Minecraft version and destination platform.", "Pilih revisi terverifikasi, versi Minecraft, dan platform tujuan.") +
+                t("Minecraft version is assigned by the admin for each release or patch. Choose BDS or Realms to create your personal package.", "Versi Minecraft ditetapkan admin pada setiap rilis atau patch. Pilih BDS atau Realms untuk membuat paket personal.") +
                 '</p><p>' + t("Bound to", "Terikat ke") + ' <b>' + tag + '</b></p></div>';
             if (sources.length) {
                 html += '<div class="suite-source-grid">';
                 html += sources.map(source => {
                     const id = HeraStore.escapeHtml(String(source.id));
-                    const opts = Array.isArray(source.compatibility) ? source.compatibility.filter(option =>
-                        String(option.apiTrack || "stable") === "stable" && /^\d+\.\d+\.\d+$/.test(String(option.minecraftVersion || ""))) : [];
-                    const mcValues = [...new Set(opts.map(option => String(option.minecraftVersion)))].sort((a,b) => b.localeCompare(a,undefined,{numeric:true}));
-                    const firstMc = mcValues[0] || "";
-                    const availableInitialPlatforms = [...new Set(opts.filter(option => String(option.minecraftVersion) === firstMc).map(option => String(option.platform).toUpperCase()))];
-                    const mcHtml = mcValues.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + HeraStore.escapeHtml(value) + '</option>').join("");
-                    const platformHtml = ["BDS", "REALMS"].map(value =>
-                        '<option value="' + value + '"' + (availableInitialPlatforms.includes(value) ? "" : " disabled") + '>' +
-                        (value === "BDS" ? "BDS" : "Realms") +
-                        (availableInitialPlatforms.includes(value) ? "" : " · " + t("not verified", "belum terverifikasi")) +
-                        '</option>'
-                    ).join("");
+                    const target = HeraStore.escapeHtml(String(source.targetMinecraftVersion || "—"));
                     const kind = String(source.revisionKind || "RELEASE") === "PATCH" ? "PATCH" : "RELEASE";
-                    return '<article class="release-admin-card suite-source-card" style="min-width:0;">' +
+                    return '<article class="release-admin-card suite-source-card" data-suite-v2-source="' + id + '" style="min-width:0;">' +
                         '<div class="suite-source-head"><div class="suite-source-title"><strong>Admin Suite ' + HeraStore.escapeHtml(String(source.versionName || "Unknown")) + '</strong>' +
                         '<div class="suite-source-meta">r' + Number(source.revisionNumber || 1) + ' · ' + HeraStore.escapeHtml(formatReleaseDate(source.releaseDate || "")) + '</div></div>' +
                         '<span class="studio-badge">' + kind + '</span></div>' +
-                        (opts.length ? (
-                          '<div class="suite-source-fields">' +
-                          '<label>' + t("Minecraft version", "Versi Minecraft") +
-                          '<select data-suite-v2-minecraft="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')">' + mcHtml + '</select></label>' +
-                          '<label>' + t("Platform", "Platform") +
-                          '<select data-suite-v2-platform="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')">' + platformHtml + '</select></label>' +
-                          '</div><div data-suite-v2-combination="' + id + '" class="suite-source-info"></div>' +
-                          '<div class="suite-source-actions"><button class="studio-btn primary" type="button" data-suite-v2-build="' + id + '" onclick="createAdminSuiteV2Build(\'' + id + '\')">' +
-                          '<i class="fa-solid fa-shield-halved"></i> ' + t("Build .mcaddon", "Build .mcaddon") + '</button>' +
-                          '<div data-suite-v2-status="' + id + '" class="suite-source-status" aria-live="polite"></div></div>'
-                        ) : '<div class="studio-section-intro">' +
-                            t("No Stable Minecraft/platform combination passed verification for this source revision.", "Tidak ada kombinasi Minecraft/platform Stable yang lolos verifikasi untuk revisi source ini.") +
-                          '</div>') +
+                        '<div class="suite-source-info">' + t("Minecraft target", "Target Minecraft") + ' <strong> ' + target + '</strong> · ' +
+                        t("assigned by admin", "ditetapkan admin") + '</div>' +
+                        '<div class="suite-source-actions">' +
+                        '<button class="studio-btn primary" type="button" data-suite-v2-build="BDS" onclick="createAdminSuiteV2Build(\'' + id + '\',\'BDS\')">' +
+                        '<i class="fa-solid fa-server"></i> BDS</button>' +
+                        '<button class="studio-btn" type="button" data-suite-v2-build="REALMS" onclick="createAdminSuiteV2Build(\'' + id + '\',\'REALMS\')">' +
+                        '<i class="fa-solid fa-cube"></i> Realms</button>' +
+                        '<div data-suite-v2-status class="suite-source-status" aria-live="polite"></div></div>' +
                         '</article>';
                 }).join("");
                 html += '</div>';
             } else {
                 html += '<div class="studio-section-intro">' +
-                    t("No verified Admin Suite source revision is currently available. New releases appear here after import and compatibility scanning finish.", "Belum ada revisi source Admin Suite yang terverifikasi. Rilis baru akan muncul setelah proses import dan pemindaian kompatibilitas selesai.") +
+                    t("No published Admin Suite revision with an exact Minecraft target is currently available.", "Belum ada revisi Admin Suite terbit dengan target Minecraft tepat.") +
                     '</div>';
             }
             html += '<section style="margin-top:18px;"><h4 style="margin:0 0 10px;color:#fff;">' +
@@ -5713,75 +5675,30 @@ function switchTab(role, tabId, element) {
             }
             html += '</section>';
             downloads.innerHTML = html;
-            for (const source of sources) window.updateAdminSuiteV2Selectors(String(source.id));
-            status.textContent = t("Only the five newest Stable Minecraft versions are listed for each source. BDS and Realms availability is checked separately.", "Setiap source hanya menampilkan maksimal lima versi Minecraft Stable terbaru. Ketersediaan BDS dan Realms diperiksa secara terpisah.");
+            status.textContent = t("Each revision uses the exact Minecraft version assigned by the admin. Both BDS and Realms build options are available.", "Setiap revisi menggunakan versi Minecraft tepat yang ditetapkan admin. Pilihan build BDS dan Realms tersedia.");
         } catch (error) {
             status.innerHTML = '<span style="color:#fda4af;">' + HeraStore.escapeHtml(error.message || String(error)) + '</span>';
         }
     };
 
-    window.updateAdminSuiteV2Selectors = function (sourceId) {
-        const source = window.adminSuiteV2MemberSources[String(sourceId)];
-        if (!source) return;
-        const card = document.querySelector('[data-suite-v2-minecraft="' + sourceId + '"]')?.closest(".release-admin-card");
-        if (!card) return;
-        const mc = card.querySelector('[data-suite-v2-minecraft]');
-        const platform = card.querySelector('[data-suite-v2-platform]');
-        const info = card.querySelector('[data-suite-v2-combination]');
-        const build = card.querySelector('[data-suite-v2-build]');
-        const all = (Array.isArray(source.compatibility) ? source.compatibility : []).filter(row =>
-            String(row.apiTrack || "stable") === "stable" && /^\d+\.\d+\.\d+$/.test(String(row.minecraftVersion || "")));
-        const mcValues = [...new Set(all.map(row => String(row.minecraftVersion)))].sort((a,b) => b.localeCompare(a,undefined,{numeric:true}));
-        const target = mcValues.includes(String(mc?.value || "")) ? String(mc.value) : (mcValues[0] || "");
-        if (mc) mc.value = target;
-        const targetRows = all.filter(row => String(row.minecraftVersion) === target);
-        const availablePlatforms = [...new Set(targetRows.map(row => String(row.platform).toUpperCase()))];
-        const platformOptions = ["BDS", "REALMS"];
-        if (platform) {
-            platform.innerHTML = platformOptions.map(value =>
-                '<option value="' + value + '"' + (availablePlatforms.includes(value) ? "" : " disabled") + '>' +
-                (value === "BDS" ? "BDS" : "Realms") +
-                (availablePlatforms.includes(value) ? "" : " · " + t("not verified", "belum terverifikasi")) +
-                '</option>'
-            ).join("");
-            const selectedPlatform = availablePlatforms.includes(String(platform.value).toUpperCase())
-                ? String(platform.value).toUpperCase()
-                : (availablePlatforms[0] || "");
-            platform.value = selectedPlatform;
-        }
-        const selectedPlatform = String(platform?.value || "").toUpperCase();
-        const combination = targetRows.find(row => String(row.platform).toUpperCase() === selectedPlatform);
-        if (info) info.textContent = combination
-            ? "Stable · @" + String(combination.serverVersion || "API") + " · UI " + String(combination.serverUiVersion || "API")
-            : t("No Stable-compatible platform is available for this Minecraft version.", "Tidak ada platform yang kompatibel dengan Stable untuk versi Minecraft ini.");
-        if (build) build.disabled = !combination;
-    };
-
-    window.createAdminSuiteV2Build = async function (sourceId) {
+    window.createAdminSuiteV2Build = async function (sourceId, platform) {
         const sess = getLegacySess();
-        const card = document.querySelector('[data-suite-v2-minecraft="' + sourceId + '"]')?.closest(".release-admin-card");
+        const card = document.querySelector('[data-suite-v2-source="' + sourceId + '"]');
         if (!sess || sess.role !== "user" || !sess.memberToken || !card) return;
+        platform = String(platform || "").toUpperCase();
+        if (!["BDS", "REALMS"].includes(platform)) return;
         const status = card.querySelector('[data-suite-v2-status]');
-        const button = card.querySelector('[data-suite-v2-build]');
-        const target = card.querySelector('[data-suite-v2-minecraft]')?.value || "";
-        const platform = card.querySelector('[data-suite-v2-platform]')?.value || "";
-        const source = window.adminSuiteV2MemberSources[String(sourceId)];
-        const selected = (source?.compatibility || []).find(row =>
-            String(row.minecraftVersion) === target && String(row.apiTrack || "stable") === "stable" &&
-            String(row.platform).toUpperCase() === String(platform).toUpperCase());
-        if (!selected) {
-            if (status) status.textContent = t("This combination is not verified.", "Kombinasi ini belum terverifikasi.");
-            return;
-        }
+        const button = card.querySelector('[data-suite-v2-build="' + platform + '"]');
+        if (!button) return;
         button.disabled = true;
-        button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Queueing build...", "Memasukkan build...");
+        const original = platform === "BDS" ? '<i class="fa-solid fa-server"></i> BDS' : '<i class="fa-solid fa-cube"></i> Realms';
+        button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Queueing...", "Mengantre...");
         if (status) status.textContent = t("Creating a personal package for your registered gamertag...", "Membuat paket personal untuk gamertag terdaftar...");
         try {
             const queued = await HeraStore.apiPost({
                 action: "create_admin_suite_v2_personal_build",
                 memberToken: sess.memberToken,
                 sourceId: String(sourceId),
-                targetMinecraftVersion: target,
                 platform,
             });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
@@ -5813,11 +5730,10 @@ function switchTab(role, tabId, element) {
         } finally {
             if (button) {
                 button.disabled = false;
-                button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + t("Build personal .mcaddon", "Build .mcaddon personal");
+                button.innerHTML = original;
             }
         }
     };
-
     window.createPersonalAdminSuiteBuild = function () {
         return window.createAdminSuiteV2Build.apply(null, arguments);
     };
