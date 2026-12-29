@@ -3009,7 +3009,7 @@ serve(async (req: Request) => {
         });
       } catch (dispatchError) {
         await supabase.from("admin_suite_v2_sources").update({
-          status: "SCAN_FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1000),
+          status: "SCAN_FAILED", error_message: String(dispatchError).slice(0, 1000),
         }).eq("id", sourceId);
         throw dispatchError;
       }
@@ -3185,7 +3185,7 @@ serve(async (req: Request) => {
         await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_BUILD_WORKFLOW, { build_id: buildId });
       } catch (dispatchError) {
         await supabase.from("admin_suite_v2_builds").update({
-          status: "FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1500),
+          status: "FAILED", error_message: String(dispatchError).slice(0, 1500),
           license_token: "[REDACTED]", completed_at: new Date().toISOString(),
         }).eq("id", buildId).eq("status", "QUEUED");
         throw dispatchError;
