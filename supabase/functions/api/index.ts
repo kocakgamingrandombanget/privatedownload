@@ -2963,6 +2963,9 @@ serve(async (req: Request) => {
           .select("release_id").eq("id", supersedesSourceId).maybeSingle();
         releaseId = Number(parent?.release_id);
         if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Patch parent is not linked to an Admin Suite Library release.");
+        if (String(data.thumbnailDataUrl ?? "").trim() || String(data.thumbnailUrl ?? "").trim()) {
+          thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
+        }
       }
       const payload = {
         release_id: releaseId,
