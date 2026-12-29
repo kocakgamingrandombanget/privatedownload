@@ -131,7 +131,7 @@ returns table (release_id bigint, total_downloads bigint)
 language sql
 security definer
 set search_path = public
-as $
+as $admin_suite_download_totals$
   select totals.release_id, sum(totals.total_downloads)::bigint
   from (
     select source.release_id, count(event.id)::bigint as total_downloads
@@ -150,7 +150,7 @@ as $
     group by legacy.release_id
   ) totals
   group by totals.release_id;
-$;
+$admin_suite_download_totals$;
 revoke all on function public.get_admin_suite_personal_download_totals() from public, anon, authenticated;
 grant execute on function public.get_admin_suite_personal_download_totals() to service_role;
 
