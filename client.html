@@ -5677,6 +5677,9 @@ function switchTab(role, tabId, element) {
                           '<div class="suite-source-actions"><button class="studio-btn primary" type="button" data-suite-v2-build="' + id + '" onclick="createAdminSuiteV2Build(\\'' + id + '\\')">' +
                           '<i class="fa-solid fa-shield-halved"></i> ' + t("Build .mcaddon", "Build .mcaddon") + '</button>' +
                           '<div data-suite-v2-status="' + id + '" class="suite-source-status" aria-live="polite"></div></div>'
+                        ) : '<div class="studio-section-intro">' +
+                            t("No Stable Minecraft/platform combination passed verification for this source revision.", "Tidak ada kombinasi Minecraft/platform Stable yang lolos verifikasi untuk revisi source ini.") +
+                          '</div>') +
                         '</article>';
                 }).join("");
                 html += '</div>';
