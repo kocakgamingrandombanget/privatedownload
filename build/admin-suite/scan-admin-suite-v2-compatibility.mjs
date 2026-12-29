@@ -33,7 +33,7 @@ async function stableTargets(){
  const url='https://jaylydev.github.io/scriptapi-docs/',html=await getText(url,'text/html'),index=new Map();
  for(const m of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   const title=m[2].replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
-  const parsed=title.match(/Script API\s*-\s*v(\d+)\.(\d+)(?:\.(\d+))?/i);
+  const parsed=title.match(/Script API\s*-\s*(?:Latest\s*)?\(?v(\d+)\.(\d+)(?:\.(\d+))?/i);
   if(!parsed||/preview|beta/i.test(title+m[1]))continue;
   const major=Number(parsed[1]),minor=Number(parsed[2]),patch=parsed[3]===undefined?null:Number(parsed[3]);
   // Archive labels use modern Minecraft numbering (26.70) and legacy
