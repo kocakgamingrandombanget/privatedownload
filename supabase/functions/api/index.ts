@@ -179,7 +179,6 @@ const ADMIN_SUITE_ARTIFACTS_REPOSITORY = Deno.env.get("ADMIN_SUITE_ARTIFACTS_REP
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
 const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
-const ADMIN_SUITE_V2_SCAN_WORKFLOW = "scan-admin-suite-v2-compatibility.yml";
 const ADMIN_SUITE_V2_BUILD_WORKFLOW = "build-admin-suite-v2-personal.yml";
 function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
   const match = String(version ?? "").trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?$/i);
@@ -189,19 +188,7 @@ function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
   return major < 1 || (major === 1 && minor <= 66);
 }
 
-// Member downloads are restricted to the five newest Minecraft versions that
-// have a VERIFIED Stable Script API row for the selected immutable source.
-function latestFiveStableMinecraftTargets(rows: Array<Record<string, unknown>>): string[] {
-  const versions = [...new Set(rows
-    .filter((row) => String(row.api_track ?? "").toLowerCase() === "stable" &&
-      /^\d+\.\d+\.\d+$/.test(String(row.target_minecraft_version ?? "")))
-    .map((row) => String(row.target_minecraft_version)))];
-  return versions.sort((left, right) => {
-    const a = left.split(".").map(Number);
-    const b = right.split(".").map(Number);
-    return (b[0] - a[0]) || (b[1] - a[1]) || (b[2] - a[2]);
-  }).slice(0, 5);
-}
+
 
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
@@ -2110,28 +2097,131 @@ serve(async (req: Request) => {
           !/^heradigital\/admin-suite\/v2\/[0-9a-f-]{36}\/r[0-9]+-[0-9]+-[0-9]+$/.test(sourceTag) ||
           !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Invalid source import completion metadata.");
       const { data: source, error } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,upload_path,source_commit,version_name,revision_number").eq("id", sourceId).maybeSingle();
+        .select("id,status,upload_path,source_commit,version_name,revision_number,revision_kind,release_id,release_date,release_metadata,target_minecraft_version")
+        .eq("id", sourceId).maybeSingle();
       if (error || !source) throw new Error("Admin Suite v2 source record not found.");
+      if (source.status === "READY" && String(source.source_commit ?? "").toLowerCase() === sourceCommit) {
+        return jsonResponse({ status: "success", sourceId, sourceCommit, sourceStatus: "READY", alreadyPublished: true }, origin);
+      }
       if (source.status !== "IMPORTING" || source.upload_path !== uploadPath) {
         return jsonResponse({ status: "success", staleImport: true, sourceId }, origin);
       }
-      const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
-        source_commit: sourceCommit,
-        source_tag: sourceTag,
-        status: "SCANNING",
-        error_message: null,
-        updated_at: new Date().toISOString(),
-      }).eq("id", sourceId).eq("status", "IMPORTING");
-      if (updateError) throw new Error(updateError.message);
-      await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-      try {
-        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_SCAN_WORKFLOW, { source_id: sourceId, source_commit: sourceCommit });
-      } catch (scanError) {
-        const message = String(scanError).slice(0, 1000);
-        await supabase.from("admin_suite_v2_sources").update({ status: "SCAN_FAILED", error_message: message, updated_at: new Date().toISOString() }).eq("id", sourceId).eq("source_commit", sourceCommit);
-        throw scanError;
+      const targetMinecraftVersion = String(source.target_minecraft_version ?? "").trim();
+      if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) {
+        throw new Error("Admin must assign an exact Minecraft version X.Y.Z before publishing this source.");
       }
-      return jsonResponse({ status: "success", sourceId, sourceCommit, sourceStatus: "SCANNING" }, origin);
+      const publishedAt = new Date().toISOString();
+      const metadata = source.release_metadata && typeof source.release_metadata === "object"
+        ? source.release_metadata as Record<string, unknown> : {};
+      const revisionKind = String(source.revision_kind ?? "RELEASE").toUpperCase();
+      let releaseId = Number(source.release_id);
+      const releaseFields = {
+        addon_id: "heraclaus-suite",
+        version_name: source.version_name,
+        mc_version: targetMinecraftVersion,
+        release_date: source.release_date,
+        download_link: "{}",
+        download_realms_url: "",
+        download_bds_url: "",
+        special: metadata.special ?? "",
+        added: metadata.added ?? "",
+        fixed: metadata.fixed ?? "",
+        removed: metadata.removed ?? "",
+        maintenance: metadata.maintenance ?? "",
+        sort_order: publishedAt,
+        ...(typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url
+          ? { thumbnail_url: metadata.thumbnail_url }
+          : {}),
+      };
+      if (revisionKind === "RELEASE") {
+        const { data: suiteProduct, error: suiteLookupError } = await supabase.from("addons")
+          .select("id").eq("id", "heraclaus-suite").maybeSingle();
+        if (suiteLookupError || !suiteProduct) throw new Error("Existing Admin Suite Library product was not found.");
+        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
+          const { data: matchingReleases, error: matchError } = await supabase.from("releases")
+            .select("id").eq("addon_id", "heraclaus-suite")
+            .ilike("version_name", String(source.version_name))
+            .order("release_date", { ascending: false }).order("id", { ascending: false }).limit(1);
+          if (matchError) throw new Error("Could not check existing Admin Suite Library release: " + matchError.message);
+          const existingRelease = (matchingReleases ?? [])[0] ?? null;
+          if (existingRelease) {
+            releaseId = Number(existingRelease.id);
+            if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Existing Admin Suite Library release returned an invalid ID.");
+            const { error: updateExistingError } = await supabase.from("releases").update(releaseFields)
+              .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+            if (updateExistingError) throw new Error("Could not update existing Admin Suite Library release: " + updateExistingError.message);
+          } else {
+            const releaseRecordId = Date.now();
+            const { data: insertedRelease, error: releaseInsertError } = await supabase.from("releases")
+              .insert({ ...releaseFields, id: releaseRecordId, thumbnail_url: metadata.thumbnail_url ?? "", downloads: 0 })
+              .select("id").single();
+            if (releaseInsertError || !insertedRelease) {
+              throw new Error("Could not publish Admin Suite release record: " + (releaseInsertError?.message || "database did not return a release ID"));
+            }
+            releaseId = Number(insertedRelease.id);
+          }
+        } else {
+          const { error: updateExistingError } = await supabase.from("releases").update(releaseFields)
+            .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+          if (updateExistingError) throw new Error("Could not update existing Admin Suite Library release: " + updateExistingError.message);
+        }
+      } else if (revisionKind === "PATCH") {
+        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Patch source is not linked to an existing Admin Suite Library release.");
+        const { error: patchReleaseError } = await supabase.from("releases").update(releaseFields)
+          .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+        if (patchReleaseError) throw new Error("Could not update Admin Suite patch changelog: " + patchReleaseError.message);
+      } else {
+        throw new Error("Invalid Admin Suite publication type.");
+      }
+
+      const { data: release, error: releaseError } = await supabase.from("releases")
+        .select("id,addon_id,version_name,mc_version,release_date,special,added,fixed,removed,maintenance,thumbnail_url")
+        .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (releaseError || !release) throw new Error("Admin Suite Library release record is missing.");
+
+      const { error: productError } = await supabase.from("addons").update({
+        version: source.version_name,
+        mc_version: targetMinecraftVersion,
+        updated_at: publishedAt,
+        ...(release.thumbnail_url ? { image_url: release.thumbnail_url } : {}),
+      }).eq("id", "heraclaus-suite");
+      if (productError) throw new Error("Could not update Admin Suite Library product: " + productError.message);
+
+      const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
+        .update({ is_current: false, updated_at: publishedAt })
+        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+      if (oldCurrentError) throw new Error(oldCurrentError.message);
+      const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
+        source_commit: sourceCommit, source_tag: sourceTag, release_id: releaseId,
+        status: "READY", is_current: true, error_message: null, updated_at: publishedAt,
+      }).eq("id", sourceId).eq("status", "IMPORTING");
+      if (readyError) throw new Error(readyError.message);
+      await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+
+      // Every RELEASE and PATCH is announced after its source commit is published.
+      try {
+        const announcement = await postReleaseAnnouncement({
+          productName: "Admin Suite Pro",
+          addonId: "heraclaus-suite",
+          version: String(release.version_name),
+          releaseDate: String(release.release_date),
+          minecraftVersion: targetMinecraftVersion,
+          special: String(release.special ?? ""),
+          added: String(release.added ?? ""),
+          fixed: String(release.fixed ?? ""),
+          removed: String(release.removed ?? ""),
+          maintenance: String(release.maintenance ?? ""),
+          revisionKind,
+          revisionNumber: Number(source.revision_number ?? 1),
+        });
+        if (!announcement.ok) console.error("Admin Suite v2 release/patch announcement was not delivered:", announcement.error);
+      } catch (announcementError) {
+        console.error("Admin Suite v2 release/patch announcement failed:", String(announcementError));
+      }
+      return jsonResponse({
+        status: "success", sourceId, sourceCommit, sourceStatus: "READY",
+        targetMinecraftVersion, revisionKind, revisionNumber: Number(source.revision_number ?? 1),
+      }, origin);
     }
 
     if (action === "internal_admin_suite_v2_source_import_failed") {
@@ -2148,270 +2238,6 @@ serve(async (req: Request) => {
       if (error) throw new Error(error.message);
       if (/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
       return jsonResponse({ status: "success", sourceId, sourceStatus: "FAILED" }, origin);
-    }
-
-    if (action === "internal_admin_suite_v2_compatibility_scan_start") {
-      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility scan start." }, origin, 401);
-      }
-      const sourceId = String(data.sourceId ?? "");
-      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
-      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) {
-        throw new Error("Invalid v2 scan start metadata.");
-      }
-      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
-      if (sourceError || !source) throw new Error("Admin Suite v2 source not found.");
-      if (String(source.source_commit ?? "").toLowerCase() !== sourceCommit) {
-        return jsonResponse({ status: "success", staleScan: true, sourceId, message: "Source commit has changed." }, origin);
-      }
-      const currentStatus = String(source.status);
-      if (currentStatus === "READY" || currentStatus === "DISABLED") {
-        return jsonResponse({ status: "success", staleScan: true, sourceId, sourceStatus: currentStatus }, origin);
-      }
-      if (!["SCAN_FAILED", "SCANNING"].includes(currentStatus)) {
-        throw new Error("Source is not eligible for a compatibility scan retry.");
-      }
-      if (currentStatus === "SCAN_FAILED") {
-        const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
-          status: "SCANNING", error_message: null, updated_at: new Date().toISOString(),
-        }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCAN_FAILED");
-        if (updateError) throw new Error("Could not reactivate source for compatibility scan: " + updateError.message);
-      }
-      return jsonResponse({ status: "success", sourceId, sourceCommit, sourceStatus: "SCANNING" }, origin);
-    }
-
-    if (action === "internal_admin_suite_v2_compatibility_scan_failed") {
-      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility callback." }, origin, 401);
-      }
-      const sourceId = String(data.sourceId ?? "");
-      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
-      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 scan failure metadata.");
-      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
-      if (error || !source) throw new Error("Admin Suite v2 source not found.");
-      if (source.source_commit !== sourceCommit || source.status !== "SCANNING") {
-        return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
-      }
-      const message = String(data.errorMessage ?? "Compatibility scan failed.").slice(0, 1000);
-      const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
-        status: "SCAN_FAILED", error_message: message, updated_at: new Date().toISOString(),
-      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
-      if (updateError) throw new Error(updateError.message);
-      return jsonResponse({ status: "success", sourceId, sourceStatus: "SCAN_FAILED" }, origin);
-    }
-
-    if (action === "internal_admin_suite_v2_compatibility_matrix_upsert") {
-      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility scanner callback." }, origin, 401);
-      }
-      const sourceId = String(data.sourceId ?? "");
-      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
-      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 compatibility metadata.");
-      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit,version_name,revision_number,release_id,revision_kind,release_date,release_metadata").eq("id", sourceId).maybeSingle();
-      if (sourceError || !source) throw new Error("Admin Suite v2 source not found.");
-      if (source.status !== "SCANNING" || String(source.source_commit).toLowerCase() !== sourceCommit) {
-        return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
-      }
-      const results = Array.isArray(data.results) ? data.results.slice(0, 2000) : [];
-      const scannedAt = new Date().toISOString();
-      const scanErrors = Array.isArray(data.scanErrors) ? data.scanErrors.map((item: unknown) => String(item).slice(0, 700)).slice(0, 10) : [];
-      const sourceManifest = data.sourceManifest && typeof data.sourceManifest === "object" ? data.sourceManifest : {};
-      const rows = results.map((item: Record<string, unknown>) => {
-        const target = String(item.targetMinecraftVersion ?? "").trim();
-        const apiTrack = String(item.apiTrack ?? "").toLowerCase();
-        const platform = String(item.platform ?? "").toUpperCase();
-        const server = String(item.scriptServerVersion ?? "").trim();
-        const serverUi = String(item.scriptServerUiVersion ?? "").trim();
-        const status = String(item.status ?? "SCAN_FAILED").toUpperCase();
-        const sourceUrl = String(item.sourceUrl ?? "").trim();
-        if (!/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) || !["stable", "beta"].includes(apiTrack) ||
-            !["BDS", "REALMS"].includes(platform) || !["VERIFIED", "UNAVAILABLE", "SCAN_FAILED"].includes(status)) {
-          throw new Error("Scanner returned an invalid target, API track, platform, or status.");
-        }
-        if (status === "VERIFIED" && platform === "REALMS" && apiTrack !== "stable") {
-          throw new Error("Realms compatibility rows can only be VERIFIED on the Stable Script API track.");
-        }
-        if (status === "VERIFIED" && (!server || !serverUi || !/^https:\/\/(jaylydev\.github\.io|registry\.npmjs\.org|unpkg\.com)\//i.test(sourceUrl))) {
-          throw new Error("Verified scanner row is missing exact API versions or trusted source metadata.");
-        }
-        return {
-          source_id: sourceId, source_commit: sourceCommit, target_minecraft_version: target,
-          api_track: apiTrack, platform, script_server_version: server || "unknown",
-          script_server_ui_version: serverUi || "unknown",
-          min_engine_version: String((item.details as Record<string, unknown> | undefined)?.minEngineVersion ?? ""),
-          status, source_url: sourceUrl || null,
-          verification_details: item.details && typeof item.details === "object" ? item.details : {},
-          scanned_at: scannedAt,
-        };
-      });
-      if (!rows.length) throw new Error("Compatibility scanner returned an empty matrix.");
-      // Replace this immutable source's old scan results rather than retaining stale VERIFIED rows.
-      const { error: clearMatrixError } = await supabase.from("admin_suite_v2_compatibility")
-        .delete().eq("source_id", sourceId).eq("source_commit", sourceCommit);
-      if (clearMatrixError) throw new Error("Could not clear the previous compatibility matrix: " + clearMatrixError.message);
-      const { error: upsertError } = await supabase.from("admin_suite_v2_compatibility")
-        .upsert(rows, { onConflict: "source_id,target_minecraft_version,api_track,platform" });
-      if (upsertError) throw new Error(upsertError.message);
-      const verifiedTargets = rows.filter(row => row.status === "VERIFIED").length;
-      if (!verifiedTargets) {
-        const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
-          status: "SCAN_FAILED", source_manifest: sourceManifest,
-          error_message: "No Minecraft/API/platform combination passed compatibility verification. " + scanErrors.join(" | "),
-          updated_at: scannedAt,
-        }).eq("id", sourceId).eq("source_commit", sourceCommit);
-        if (updateError) throw new Error(updateError.message);
-        return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets: 0, sourceStatus: "SCAN_FAILED" }, origin);
-      }
-      if (scanErrors.length) {
-        const { error: partialError } = await supabase.from("admin_suite_v2_sources").update({
-          status: "SCAN_FAILED", source_manifest: sourceManifest,
-          error_message: "Compatibility scan was incomplete: " + scanErrors.join(" | "),
-          updated_at: scannedAt,
-        }).eq("id", sourceId).eq("source_commit", sourceCommit);
-        if (partialError) throw new Error(partialError.message);
-        return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "SCAN_FAILED", partialScan: true }, origin);
-      }
-      let releaseId = Number(source.release_id);
-      const metadata = source.release_metadata && typeof source.release_metadata === "object"
-        ? source.release_metadata as Record<string, unknown> : {};
-      const isNewRelease = String(source.revision_kind) === "RELEASE";
-      if (isNewRelease && (!Number.isSafeInteger(releaseId) || releaseId <= 0)) {
-        const releaseFields = {
-          addon_id: "heraclaus-suite",
-          version_name: source.version_name,
-          mc_version: String(metadata.mc_version ?? "1.21+"),
-          release_date: source.release_date,
-          // The v2 member builder owns the downloads. Retire any legacy direct links.
-          download_link: "{}",
-          download_realms_url: "",
-          download_bds_url: "",
-          special: metadata.special ?? "",
-          added: metadata.added ?? "",
-          fixed: metadata.fixed ?? "",
-          removed: metadata.removed ?? "",
-          maintenance: metadata.maintenance ?? "",
-          sort_order: scannedAt,
-          ...(typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url
-            ? { thumbnail_url: metadata.thumbnail_url }
-            : {}),
-        };
-        // Admin Suite may already have this version in the existing Library.
-        // Reuse that row and preserve its historical download counter instead
-        // of creating a second card for the same release version.
-        const { data: matchingReleases, error: matchError } = await supabase.from("releases")
-          .select("id")
-          .eq("addon_id", "heraclaus-suite")
-          .ilike("version_name", source.version_name)
-          .order("release_date", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(1);
-        if (matchError) throw new Error("Could not check existing Admin Suite Library release: " + matchError.message);
-        const existingRelease = (matchingReleases ?? [])[0] ?? null;
-        let createdRelease = false;
-        if (existingRelease) {
-          releaseId = Number(existingRelease.id);
-          if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
-            throw new Error("Existing Admin Suite Library release returned an invalid ID.");
-          }
-          const { error: updateExistingError } = await supabase.from("releases")
-            .update(releaseFields)
-            .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
-          if (updateExistingError) throw new Error("Could not update existing Admin Suite Library release: " + updateExistingError.message);
-        } else {
-          // public.releases.id is a required bigint primary key with no database default.
-          // Match the existing generic Library publisher, which assigns Date.now() explicitly.
-          const releaseRecordId = Date.now();
-          const { data: insertedRelease, error: releaseInsertError } = await supabase.from("releases")
-            .insert({ ...releaseFields, id: releaseRecordId, thumbnail_url: metadata.thumbnail_url ?? "", downloads: 0 })
-            .select("id").single();
-          if (releaseInsertError || !insertedRelease) {
-            throw new Error("Could not publish verified Admin Suite release record: " + (releaseInsertError?.message || "database did not return a release ID"));
-          }
-          releaseId = Number(insertedRelease.id);
-          if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
-            throw new Error("The Library release table returned an invalid generated ID.");
-          }
-          createdRelease = true;
-        }
-        const { error: linkError } = await supabase.from("admin_suite_v2_sources")
-          .update({ release_id: releaseId, updated_at: scannedAt })
-          .eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
-        if (linkError) {
-          if (createdRelease) {
-            await supabase.from("releases").delete().eq("id", releaseId).eq("addon_id", "heraclaus-suite");
-          }
-          throw new Error("Could not link verified release history: " + linkError.message);
-        }
-      } else if (!isNewRelease) {
-        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Patch source is not linked to an existing Library release.");
-        const patchFields: Record<string, unknown> = {
-          version_name: source.version_name,
-          release_date: source.release_date,
-          mc_version: String(metadata.mc_version ?? "1.21+"),
-          // Keep the old Library item but retire legacy direct package links.
-          download_link: "{}",
-          download_bds_url: "",
-          download_realms_url: "",
-          special: metadata.special ?? "",
-          added: metadata.added ?? "",
-          fixed: metadata.fixed ?? "",
-          removed: metadata.removed ?? "",
-          maintenance: metadata.maintenance ?? "",
-        };
-        if (typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url) patchFields.thumbnail_url = metadata.thumbnail_url;
-        const { error: patchReleaseError } = await supabase.from("releases").update(patchFields)
-          .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
-        if (patchReleaseError) throw new Error("Could not update verified patch changelog: " + patchReleaseError.message);
-      }
-
-      const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id,addon_id,version_name,mc_version,release_date,special,added,fixed,removed,maintenance,thumbnail_url")
-        .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseError || !release) throw new Error("Verified Admin Suite Library release record is missing.");
-
-      const { error: productError } = await supabase.from("addons").update({
-        version: source.version_name,
-        mc_version: release.mc_version || "1.21+",
-        updated_at: scannedAt,
-        ...(release.thumbnail_url ? { image_url: release.thumbnail_url } : {}),
-      }).eq("id", "heraclaus-suite");
-      if (productError) throw new Error("Could not update Admin Suite Library product: " + productError.message);
-
-      const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
-        .update({ is_current: false, updated_at: scannedAt })
-        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
-      if (oldCurrentError) throw new Error(oldCurrentError.message);
-      const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
-        status: "READY", is_current: true, release_id: releaseId,
-        source_manifest: sourceManifest, error_message: null, updated_at: scannedAt,
-      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
-      if (readyError) throw new Error(readyError.message);
-      // Publish a Discord forum announcement after every verified RELEASE and PATCH.
-      try {
-        const announcement = await postReleaseAnnouncement({
-          productName: "Admin Suite Pro",
-          addonId: "heraclaus-suite",
-          version: String(release.version_name),
-          releaseDate: String(release.release_date),
-          minecraftVersion: String(release.mc_version ?? ""),
-          special: String(release.special ?? ""),
-          added: String(release.added ?? ""),
-          fixed: String(release.fixed ?? ""),
-          removed: String(release.removed ?? ""),
-          maintenance: String(release.maintenance ?? ""),
-          revisionKind: String(source.revision_kind ?? "RELEASE"),
-          revisionNumber: Number(source.revision_number ?? 1),
-        });
-        if (!announcement.ok) {
-          console.error("Admin Suite v2 release/patch announcement was not delivered:", announcement.error);
-        }
-      } catch (announcementError) {
-        console.error("Admin Suite v2 release/patch announcement failed:", String(announcementError));
-      }
-      return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "READY" }, origin);
     }
 
     if (action === "internal_admin_suite_v2_build_source_ref") {
@@ -2436,12 +2262,12 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
       const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
-        .select("id,source_id,member_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,script_server_version,script_server_ui_version,license_token,status,expires_at")
+        .select("id,source_id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,license_token,status,expires_at")
         .eq("id", buildId).maybeSingle();
       if (jobError) throw new Error(jobError.message);
       if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) throw new Error("Build job is missing, expired, or already claimed.");
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit,version_name,revision_number").eq("id", job.source_id).maybeSingle();
+        .select("id,status,source_commit,version_name,revision_number,target_minecraft_version").eq("id", job.source_id).maybeSingle();
       if (sourceError || !source || source.status !== "READY" || source.source_commit !== job.source_commit) {
         await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Pinned source is no longer READY.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
         throw new Error("Pinned source is no longer available for build.");
@@ -2454,12 +2280,10 @@ serve(async (req: Request) => {
         await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Member access or registered gamertag changed before build.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
         throw new Error("Member access or registered gamertag changed before build.");
       }
-      const { data: verified, error: verifiedError } = await supabase.from("admin_suite_v2_compatibility")
-        .select("status,source_commit,script_server_version,script_server_ui_version")
-        .eq("source_id", job.source_id).eq("source_commit", job.source_commit)
-        .eq("target_minecraft_version", job.target_minecraft_version).eq("api_track", job.api_track)
-        .eq("platform", job.platform).eq("status", "VERIFIED").maybeSingle();
-      if (verifiedError || !verified) throw new Error("Selected compatibility row is no longer verified.");
+      if (String(source.target_minecraft_version ?? "") !== String(job.target_minecraft_version ?? "") ||
+          !/^\d+\.\d+\.\d+$/.test(String(job.target_minecraft_version ?? ""))) {
+        throw new Error("The build target no longer matches the exact Minecraft version assigned to this source revision.");
+      }
       const { data: claimed, error: claimError } = await supabase.from("admin_suite_v2_builds")
         .update({ status: "BUILDING", started_at: new Date().toISOString(), error_message: null })
         .eq("id", buildId).eq("status", "QUEUED").select("id").maybeSingle();
@@ -2469,8 +2293,7 @@ serve(async (req: Request) => {
         status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token,
         sourceId: job.source_id, sourceCommit: job.source_commit, versionName: job.version_name,
         revisionNumber: source.revision_number, targetMinecraftVersion: job.target_minecraft_version,
-        apiTrack: job.api_track, platform: job.platform,
-        scriptServerVersion: verified.script_server_version, scriptServerUiVersion: verified.script_server_ui_version,
+        platform: job.platform,
       }, origin);
     }
 
@@ -3004,7 +2827,7 @@ serve(async (req: Request) => {
     if (action === "admin_suite_v2_admin_catalog") {
       await requireAdminLogin(data);
       const { data: rows, error } = await supabase.from("admin_suite_v2_sources")
-        .select("id,version_name,revision_number,revision_kind,supersedes_source_id,is_current,release_date,status,source_commit,error_message,created_at,updated_at,notes_en,notes_id")
+        .select("id,version_name,revision_number,revision_kind,supersedes_source_id,is_current,release_date,target_minecraft_version,status,source_commit,error_message,created_at,updated_at,notes_en,notes_id")
         .order("release_date", { ascending: false }).order("revision_number", { ascending: false });
       if (error) throw new Error(error.message);
       return jsonResponse({ status: "success", sources: rows ?? [] }, origin);
@@ -3016,6 +2839,7 @@ serve(async (req: Request) => {
       const releaseDate = String(data.releaseDate ?? "").trim();
       const revisionKind = String(data.revisionKind ?? "RELEASE").toUpperCase();
       const uploadPath = String(data.uploadPath ?? "");
+      const targetMinecraftVersion = String(data.targetMinecraftVersion ?? data.mcVersion ?? "").trim();
       if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z.");
       const parsedReleaseDate = new Date(releaseDate + "T00:00:00.000Z");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ||
@@ -3024,6 +2848,7 @@ serve(async (req: Request) => {
         throw new Error("Tanggal rilis tidak valid.");
       }
       if (!["RELEASE", "PATCH"].includes(revisionKind)) throw new Error("Jenis revisi tidak valid.");
+      if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) throw new Error("Versi Minecraft harus ditentukan dengan format tepat X.Y.Z, contoh 1.21.90.");
       if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Upload BP dan RP melalui pemilih folder sebelum menyimpan source.");
       const { data: staged, error: stagedError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
         .list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
@@ -3054,7 +2879,7 @@ serve(async (req: Request) => {
         const failedPatch = (failedPatchRows ?? []).find(row => row.status === "FAILED" && !row.source_commit);
         if (failedPatch) retrySourceId = String(failedPatch.id);
         else if ((failedPatchRows ?? []).length) {
-          throw new Error("This patch revision already exists. Use Retry Scan if its source commit was pinned.");
+          throw new Error("Revisi patch ini sudah pernah dibuat. Gunakan revisi berikutnya setelah memperbaiki source yang gagal.");
         }
       } else {
         const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_sources")
@@ -3094,13 +2919,14 @@ serve(async (req: Request) => {
         supersedes_source_id: supersedesSourceId, is_current: false, release_date: releaseDate,
         notes_en: String(data.notesEn ?? "").slice(0, 30000),
         notes_id: String(data.notesId ?? "").slice(0, 30000),
+        target_minecraft_version: targetMinecraftVersion,
         release_metadata: {
           special: sanitizeBilingualRichText(data.special),
           added: sanitizeBilingualRichText(data.added),
           fixed: sanitizeBilingualRichText(data.fixed),
           removed: sanitizeBilingualRichText(data.removed),
           maintenance: sanitizeBilingualRichText(data.maintenance),
-          mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
+          mc_version: targetMinecraftVersion,
           ...(thumbnailUrl ? { thumbnail_url: thumbnailUrl } : {}),
         },
         status: "IMPORTING", upload_path: uploadPath,
@@ -3145,30 +2971,6 @@ serve(async (req: Request) => {
       }, origin);
     }
 
-    if (action === "admin_suite_v2_retry_scan") {
-      await requireAdminLogin(data);
-      const sourceId = String(data.sourceId ?? "");
-      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
-      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
-      if (error || !source || !/^[a-f0-9]{40}$/i.test(String(source.source_commit ?? ""))) throw new Error("Pinned source commit tidak ditemukan.");
-      if (["IMPORT_QUEUED", "IMPORTING", "SCANNING"].includes(String(source.status))) throw new Error("Source masih diproses.");
-      const { error: updateError } = await supabase.from("admin_suite_v2_sources")
-        .update({ status: "SCANNING", error_message: null, updated_at: new Date().toISOString() }).eq("id", sourceId);
-      if (updateError) throw new Error(updateError.message);
-      try {
-        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_SCAN_WORKFLOW, {
-          source_id: sourceId, source_commit: String(source.source_commit).toLowerCase(),
-        });
-      } catch (dispatchError) {
-        await supabase.from("admin_suite_v2_sources").update({
-          status: "SCAN_FAILED", error_message: String(dispatchError).slice(0, 1000),
-        }).eq("id", sourceId);
-        throw dispatchError;
-      }
-      return jsonResponse({ status: "success", sourceId, sourceStatus: "SCANNING" }, origin);
-    }
-
     if (action === "admin_suite_v2_set_source_enabled") {
       await requireAdminLogin(data);
       const sourceId = String(data.sourceId ?? "");
@@ -3201,7 +3003,7 @@ serve(async (req: Request) => {
       if (failedBuildCleanupError) throw new Error("Could not clean failed personal build history: " + failedBuildCleanupError.message);
       const [{ data: sources, error: sourceError }, { data: jobs, error: jobError }] = await Promise.all([
         supabase.from("admin_suite_v2_sources")
-          .select("id,version_name,revision_number,revision_kind,release_date,source_commit,status,notes_en,notes_id")
+          .select("id,version_name,revision_number,revision_kind,release_date,target_minecraft_version,source_commit,status,notes_en,notes_id")
           .eq("status", "READY").eq("is_current", true)
           .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
         supabase.from("admin_suite_v2_builds")
@@ -3210,57 +3012,20 @@ serve(async (req: Request) => {
       ]);
       if (sourceError) throw new Error(sourceError.message);
       if (jobError) throw new Error(jobError.message);
-      const sourceIds = (sources ?? []).map(row => String(row.id));
-      let matrix: Array<Record<string, unknown>> = [];
-      if (sourceIds.length) {
-        const { data: rows, error: matrixError } = await supabase.from("admin_suite_v2_compatibility")
-          .select("source_id,target_minecraft_version,api_track,platform,script_server_version,script_server_ui_version,status,source_url,scanned_at,source_commit")
-          .in("source_id", sourceIds).eq("status", "VERIFIED")
-          .order("target_minecraft_version", { ascending: false });
-        if (matrixError) throw new Error(matrixError.message);
-        matrix = ((rows ?? []) as Array<Record<string, unknown>>).filter((row) =>
-          String(row.api_track ?? "").toLowerCase() === "stable" &&
-          /^\d+\.\d+\.\d+$/.test(String(row.target_minecraft_version ?? ""))
-        );
-      }
-      const optionsBySource = new Map<string, Array<Record<string, unknown>>>();
-      for (const row of matrix) {
-        const key = String(row.source_id);
-        if (!optionsBySource.has(key)) optionsBySource.set(key, []);
-        optionsBySource.get(key)!.push(row);
-      }
-      const availableSources = (sources ?? []).map(source => {
-        const sourceRows = optionsBySource.get(String(source.id)) ?? [];
-        const allowedTargets = new Set(latestFiveStableMinecraftTargets(sourceRows));
-        return {
+      const availableSources = (sources ?? [])
+        .filter(source => /^\d+\.\d+\.\d+$/.test(String(source.target_minecraft_version ?? "")))
+        .map(source => ({
           id: source.id,
           versionName: source.version_name,
           revisionNumber: source.revision_number,
           revisionKind: source.revision_kind,
           releaseDate: source.release_date,
+          targetMinecraftVersion: source.target_minecraft_version,
           sourceCommit: source.source_commit,
           status: source.status,
           notesEn: source.notes_en,
           notesId: source.notes_id,
-          compatibility: sourceRows
-            .filter(row => allowedTargets.has(String(row.target_minecraft_version)))
-            .sort((a, b) => {
-              const left = String(a.target_minecraft_version).split(".").map(Number);
-              const right = String(b.target_minecraft_version).split(".").map(Number);
-              return (right[0] - left[0]) || (right[1] - left[1]) || (right[2] - left[2]) ||
-                String(a.platform).localeCompare(String(b.platform));
-            })
-            .map(row => ({
-              minecraftVersion: row.target_minecraft_version,
-              apiTrack: "stable",
-              platform: row.platform,
-              serverVersion: row.script_server_version,
-              serverUiVersion: row.script_server_ui_version,
-              sourceUrl: row.source_url,
-              verifiedAt: row.scanned_at,
-            })),
-        };
-      });
+        }));
       const historySourceIds = [...new Set((jobs ?? []).map(job => String(job.source_id)))];
       const revisionBySource = new Map<string, number>();
       if (historySourceIds.length) {
@@ -3296,46 +3061,30 @@ serve(async (req: Request) => {
       const gamertag = String(member.gamertag ?? "").trim();
       if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) throw new Error("Gamertag akun tidak valid.");
       const sourceId = String(data.sourceId ?? "");
-      const target = String(data.targetMinecraftVersion ?? "").trim();
-      // The member never chooses an API channel. Every new build is Stable.
-      const apiTrack = "stable";
       const platform = String(data.platform ?? "").toUpperCase();
-      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^\d+\.\d+\.\d+$/.test(target) ||
-          !["BDS", "REALMS"].includes(platform)) {
-        throw new Error("Pilihan versi Minecraft, platform, atau source tidak valid. Hanya versi Minecraft Stable yang tersedia.");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !["BDS", "REALMS"].includes(platform)) {
+        throw new Error("Source atau platform build tidak valid.");
       }
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,version_name,revision_number,source_commit,status,is_current")
+        .select("id,version_name,revision_number,source_commit,target_minecraft_version,status,is_current")
         .eq("id", sourceId).maybeSingle();
       if (sourceError || !source || source.status !== "READY" || source.is_current !== true) {
         throw new Error("Rilis Admin Suite ini bukan revisi aktif yang sudah siap.");
       }
-      const { data: stableRows, error: stableRowsError } = await supabase.from("admin_suite_v2_compatibility")
-        .select("target_minecraft_version,api_track")
-        .eq("source_id", sourceId).eq("source_commit", source.source_commit)
-        .eq("api_track", "stable").eq("status", "VERIFIED");
-      if (stableRowsError) throw new Error(stableRowsError.message);
-      const allowedTargets = latestFiveStableMinecraftTargets((stableRows ?? []) as Array<Record<string, unknown>>);
-      if (!allowedTargets.includes(target)) {
-        throw new Error("Versi Minecraft tidak termasuk lima versi Stable terbaru yang tersedia untuk rilis Admin Suite ini.");
+      const target = String(source.target_minecraft_version ?? "").trim();
+      if (!/^\d+\.\d+\.\d+$/.test(target)) {
+        throw new Error("Admin belum menetapkan versi Minecraft tepat untuk revisi ini.");
       }
-      const { data: verified, error: compatibilityError } = await supabase.from("admin_suite_v2_compatibility")
-        .select("script_server_version,script_server_ui_version,source_url,scanned_at,source_commit")
-        .eq("source_id", sourceId).eq("source_commit", source.source_commit)
-        .eq("target_minecraft_version", target).eq("api_track", apiTrack)
-        .eq("platform", platform).eq("status", "VERIFIED").maybeSingle();
-      if (compatibilityError) throw new Error(compatibilityError.message);
-      if (!verified) throw new Error("Kombinasi Minecraft/API/platform ini belum lolos verifikasi source.");
       const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
         .select("id,status,github_asset_id,error_message")
         .eq("member_id", member.id).eq("source_id", sourceId).eq("gamertag", gamertag)
-        .eq("target_minecraft_version", target).eq("api_track", apiTrack).eq("platform", platform).maybeSingle();
+        .eq("target_minecraft_version", target).eq("platform", platform).is("api_track", null).maybeSingle();
       if (existingError) throw new Error(existingError.message);
       if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
         return jsonResponse({
           status: "success", buildId: existing.id, buildStatus: "READY",
           downloadUrl: await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(existing.id)),
-          reusedExistingBuild: true, versionName: source.version_name,
+          reusedExistingBuild: true, versionName: source.version_name, targetMinecraftVersion: target,
         }, origin);
       }
       if (existing && ["QUEUED", "BUILDING"].includes(String(existing.status))) {
@@ -3346,8 +3095,8 @@ serve(async (req: Request) => {
       if (existing) {
         const { data: reset, error: resetError } = await supabase.from("admin_suite_v2_builds").update({
           gamertag, version_name: source.version_name, source_commit: source.source_commit,
-          script_server_version: verified.script_server_version,
-          script_server_ui_version: verified.script_server_ui_version,
+          target_minecraft_version: target, api_track: null,
+          script_server_version: null, script_server_ui_version: null,
           license_token: licenseToken, status: "QUEUED", error_message: null,
           github_release_tag: null, github_asset_id: null, artifact_sha256: null, artifact_size: null,
           protection_metadata: {}, requested_at: new Date().toISOString(), started_at: null, completed_at: null,
@@ -3359,9 +3108,8 @@ serve(async (req: Request) => {
       } else {
         const { data: inserted, error: insertError } = await supabase.from("admin_suite_v2_builds").insert({
           source_id: sourceId, member_id: member.id, gamertag, version_name: source.version_name,
-          source_commit: source.source_commit, target_minecraft_version: target, api_track: apiTrack,
-          platform, script_server_version: verified.script_server_version,
-          script_server_ui_version: verified.script_server_ui_version, license_token: licenseToken,
+          source_commit: source.source_commit, target_minecraft_version: target, api_track: null,
+          platform, script_server_version: null, script_server_ui_version: null, license_token: licenseToken,
         }).select("id").single();
         if (insertError) throw new Error(insertError.message);
         buildId = String(inserted.id);
@@ -3377,7 +3125,7 @@ serve(async (req: Request) => {
       }
       return jsonResponse({
         status: "success", buildId, buildStatus: "QUEUED", versionName: source.version_name,
-        revisionNumber: source.revision_number, targetMinecraftVersion: target, apiTrack, platform,
+        revisionNumber: source.revision_number, targetMinecraftVersion: target, platform,
       }, origin);
     }
 
@@ -3399,7 +3147,7 @@ serve(async (req: Request) => {
       return jsonResponse({
         status: "success", buildId, buildStatus: job.status, errorMessage: job.error_message,
         versionName: job.version_name, targetMinecraftVersion: job.target_minecraft_version,
-        apiTrack: job.api_track, platform: job.platform, downloadUrl,
+        platform: job.platform, downloadUrl,
         artifactSha256: job.artifact_sha256, artifactSize: job.artifact_size,
       }, origin);
     }
