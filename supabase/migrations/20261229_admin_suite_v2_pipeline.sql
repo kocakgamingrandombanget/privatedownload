@@ -1,9 +1,12 @@
--- Admin Suite v2: independent source, compatibility and member .mcaddon pipeline.
--- Legacy Admin Suite tables remain untouched.
+-- Replace the legacy Admin Suite personal-build pipeline with one source-pinned .mcaddon flow.
+-- Generic addon release records remain intact; only Admin Suite pipeline tables/columns are retired.
 
 create table if not exists public.admin_suite_v2_sources (
   id uuid primary key default gen_random_uuid(),
   version_name text not null check (char_length(btrim(version_name)) between 1 and 40),
+  release_date date not null default current_date,
+  notes_en text not null default '',
+  notes_id text not null default '',
   status text not null default 'IMPORT_QUEUED'
     check (status in ('IMPORT_QUEUED','IMPORTING','SCANNING','READY','SCAN_FAILED','FAILED','DISABLED')),
   upload_path text,
@@ -15,18 +18,18 @@ create table if not exists public.admin_suite_v2_sources (
   updated_at timestamptz not null default now()
 );
 create index if not exists idx_admin_suite_v2_sources_status_created
-  on public.admin_suite_v2_sources(status, created_at desc);
-create index if not exists idx_admin_suite_v2_sources_commit
-  on public.admin_suite_v2_sources(source_commit);
+  on public.admin_suite_v2_sources(status, release_date desc, created_at desc);
+create unique index if not exists idx_admin_suite_v2_sources_commit
+  on public.admin_suite_v2_sources(source_commit) where source_commit is not null;
 
 create table if not exists public.admin_suite_v2_compatibility (
   source_id uuid not null references public.admin_suite_v2_sources(id) on delete cascade,
   source_commit text not null,
   target_minecraft_version text not null,
   api_track text not null check (api_track in ('stable','beta')),
-  script_server_version text,
-  script_server_ui_version text,
-  min_engine_version text,
+  script_server_version text not null,
+  script_server_ui_version text not null,
+  min_engine_version text not null,
   status text not null default 'SCAN_FAILED'
     check (status in ('VERIFIED','UNAVAILABLE','SCAN_FAILED')),
   source_url text,
@@ -35,7 +38,7 @@ create table if not exists public.admin_suite_v2_compatibility (
   primary key(source_id, target_minecraft_version, api_track)
 );
 create index if not exists idx_admin_suite_v2_compatibility_available
-  on public.admin_suite_v2_compatibility(source_id, api_track, status, target_minecraft_version);
+  on public.admin_suite_v2_compatibility(source_id, api_track, status, target_minecraft_version desc);
 
 create table if not exists public.admin_suite_v2_builds (
   id uuid primary key default gen_random_uuid(),
@@ -92,4 +95,13 @@ values('admin-suite-v2-source-uploads','admin-suite-v2-source-uploads',false,524
 on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,
   allowed_mime_types=excluded.allowed_mime_types;
 
--- Source archives are staged privately. The Edge Function only issues one-time signed uploads.
+-- Retire the previous personal builds and compatibility model; generic release history is retained.
+drop table if exists public.admin_suite_personal_build_download_events cascade;
+drop table if exists public.admin_suite_release_compatibility cascade;
+drop table if exists public.admin_suite_personal_builds cascade;
+alter table public.releases
+  drop column if exists source_ref,
+  drop column if exists source_commit,
+  drop column if exists source_tag,
+  drop column if exists source_status,
+  drop column if exists source_error;
