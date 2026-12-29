@@ -3,6 +3,7 @@
 
 create table if not exists public.admin_suite_v2_sources (
   id uuid primary key default gen_random_uuid(),
+  release_id bigint references public.releases(id) on delete set null,
   version_name text not null check (char_length(btrim(version_name)) between 1 and 40),
   revision_number integer not null default 1 check (revision_number >= 1),
   revision_kind text not null default 'RELEASE' check (revision_kind in ('RELEASE','PATCH')),
