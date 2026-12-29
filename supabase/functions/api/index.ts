@@ -2186,7 +2186,7 @@ serve(async (req: Request) => {
       const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
       if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 compatibility metadata.");
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit,version_name,revision_number,release_id,revision_kind").eq("id", sourceId).maybeSingle();
+        .select("id,status,source_commit,version_name,revision_number,release_id,revision_kind,release_date,release_metadata").eq("id", sourceId).maybeSingle();
       if (sourceError || !source) throw new Error("Admin Suite v2 source not found.");
       if (source.status !== "SCANNING" || String(source.source_commit).toLowerCase() !== sourceCommit) {
         return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
@@ -2253,6 +2253,23 @@ serve(async (req: Request) => {
       }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
       if (readyError) throw new Error(readyError.message);
       const releaseId = Number(source.release_id);
+      if (Number.isSafeInteger(releaseId) && releaseId > 0 && String(source.revision_kind) === "PATCH") {
+        const metadata = source.release_metadata && typeof source.release_metadata === "object"
+          ? source.release_metadata as Record<string, unknown> : {};
+        const patchFields: Record<string, unknown> = {
+          version_name: source.version_name,
+          release_date: source.release_date,
+          special: metadata.special ?? "",
+          added: metadata.added ?? "",
+          fixed: metadata.fixed ?? "",
+          removed: metadata.removed ?? "",
+          maintenance: metadata.maintenance ?? "",
+        };
+        if (typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url) patchFields.thumbnail_url = metadata.thumbnail_url;
+        const { error: patchReleaseError } = await supabase.from("releases").update(patchFields)
+          .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+        if (patchReleaseError) throw new Error(patchReleaseError.message);
+      }
       if (Number.isSafeInteger(releaseId) && releaseId > 0) {
         const { data: release, error: releaseError } = await supabase.from("releases")
           .select("id,addon_id,version_name,mc_version,release_date,special,added,fixed,removed,maintenance,thumbnail_url")
@@ -2953,6 +2970,14 @@ serve(async (req: Request) => {
         supersedes_source_id: supersedesSourceId, is_current: false, release_date: releaseDate,
         notes_en: String(data.notesEn ?? "").slice(0, 30000),
         notes_id: String(data.notesId ?? "").slice(0, 30000),
+        release_metadata: {
+          special: sanitizeBilingualRichText(data.special),
+          added: sanitizeBilingualRichText(data.added),
+          fixed: sanitizeBilingualRichText(data.fixed),
+          removed: sanitizeBilingualRichText(data.removed),
+          maintenance: sanitizeBilingualRichText(data.maintenance),
+          ...(thumbnailUrl ? { thumbnail_url: thumbnailUrl } : {}),
+        },
         status: "IMPORTING", upload_path: uploadPath,
       };
       if (revisionKind === "RELEASE") {
@@ -2972,16 +2997,6 @@ serve(async (req: Request) => {
       if (insertError) {
         if (revisionKind === "RELEASE") await supabase.from("releases").delete().eq("id", releaseId).eq("addon_id", "heraclaus-suite");
         throw new Error(insertError.message);
-      }
-      if (revisionKind === "PATCH") {
-        const { error: releasePatchError } = await supabase.from("releases").update({
-          version_name: versionName, release_date: releaseDate,
-          special: sanitizeBilingualRichText(data.special), added: sanitizeBilingualRichText(data.added),
-          fixed: sanitizeBilingualRichText(data.fixed), removed: sanitizeBilingualRichText(data.removed),
-          maintenance: sanitizeBilingualRichText(data.maintenance),
-          ...(thumbnailUrl ? { thumbnail_url: thumbnailUrl } : {}),
-        }).eq("id", releaseId).eq("addon_id", "heraclaus-suite");
-        if (releasePatchError) throw new Error(releasePatchError.message);
       }
       try {
         await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_IMPORT_WORKFLOW, {
