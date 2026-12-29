@@ -3338,6 +3338,314 @@ serve(async (req: Request) => {
     }
 
     // ---- Releases ----
+    // ---------------- Admin Suite v2 admin and member actions ----------------
+    if (action === "admin_suite_v2_prepare_upload") {
+      await requireAdminLogin(data);
+      const declaredSize = Number(data.fileSize ?? 0);
+      if (!Number.isSafeInteger(declaredSize) || declaredSize < 1 || declaredSize > 50 * 1024 * 1024) {
+        throw new Error("Source ZIP must be between 1 byte and 50 MB.");
+      }
+      const uploadPath = "uploads/" + crypto.randomUUID() + ".zip";
+      const { data: signed, error } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
+        .createSignedUploadUrl(uploadPath, { upsert: false });
+      if (error || !signed?.signedUrl) throw new Error("Could not prepare private v2 source upload: " + (error?.message ?? "signed upload unavailable"));
+      if (!SUPABASE_ANON_KEY) throw new Error("Supabase anon key is not configured.");
+      return jsonResponse({
+        status: "success", uploadPath,
+        uploadUrl: new URL(String(signed.signedUrl), SUPABASE_URL).toString(),
+        uploadAuthorization: "Bearer " + SUPABASE_ANON_KEY,
+        uploadApiKey: SUPABASE_ANON_KEY,
+      }, origin);
+    }
+
+    if (action === "admin_suite_v2_admin_catalog") {
+      await requireAdminLogin(data);
+      const { data: rows, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,version_name,revision_number,revision_kind,supersedes_source_id,is_current,release_date,status,source_commit,error_message,created_at,updated_at,notes_en,notes_id")
+        .order("release_date", { ascending: false }).order("revision_number", { ascending: false });
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success", sources: rows ?? [] }, origin);
+    }
+
+    if (action === "admin_suite_v2_publish_source") {
+      await requireAdminLogin(data);
+      const versionName = String(data.versionName ?? "").trim();
+      const releaseDate = String(data.releaseDate ?? "").trim();
+      const revisionKind = String(data.revisionKind ?? "RELEASE").toUpperCase();
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) || !Number.isFinite(new Date(releaseDate + "T00:00:00Z").getTime())) {
+        throw new Error("Tanggal rilis tidak valid.");
+      }
+      if (!["RELEASE", "PATCH"].includes(revisionKind)) throw new Error("Jenis revisi tidak valid.");
+      if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Upload BP dan RP melalui pemilih folder sebelum menyimpan source.");
+      const { data: staged, error: stagedError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
+        .list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
+      if (stagedError || !(staged ?? []).some(item => item.name === uploadPath.split("/").pop())) {
+        throw new Error("Uploaded Admin Suite source ZIP was not found in private staging.");
+      }
+
+      let revisionNumber = 1;
+      let supersedesSourceId: string | null = null;
+      let baseSourceCommit = "";
+      if (revisionKind === "PATCH") {
+        supersedesSourceId = String(data.supersedesSourceId ?? "");
+        if (!/^[0-9a-f-]{36}$/i.test(supersedesSourceId)) throw new Error("Pilih rilis aktif yang akan menerima patch.");
+        const { data: parent, error: parentError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,version_name,revision_number,status,is_current,source_commit")
+          .eq("id", supersedesSourceId).maybeSingle();
+        if (parentError || !parent || parent.is_current !== true || parent.status !== "READY" ||
+            String(parent.version_name) !== versionName || !/^[a-f0-9]{40}$/i.test(String(parent.source_commit ?? ""))) {
+          throw new Error("Patch hanya dapat dibuat dari revisi aktif yang READY dengan nama versi yang sama.");
+        }
+        revisionNumber = Number(parent.revision_number) + 1;
+        baseSourceCommit = String(parent.source_commit).toLowerCase();
+      } else {
+        const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_sources")
+          .select("id").eq("version_name", versionName).limit(1);
+        if (existingError) throw new Error(existingError.message);
+        if ((existing ?? []).length) throw new Error("Versi ini sudah ada. Gunakan jenis PATCH untuk menerbitkan revisi.");
+      }
+
+      const payload = {
+        version_name: versionName, revision_number: revisionNumber, revision_kind: revisionKind,
+        supersedes_source_id: supersedesSourceId, is_current: false, release_date: releaseDate,
+        notes_en: String(data.notesEn ?? "").slice(0, 30000),
+        notes_id: String(data.notesId ?? "").slice(0, 30000),
+        status: "IMPORTING", upload_path: uploadPath,
+      };
+      const { data: source, error: insertError } = await supabase.from("admin_suite_v2_sources")
+        .insert(payload).select("id,version_name,revision_number,revision_kind").single();
+      if (insertError) throw new Error(insertError.message);
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_IMPORT_WORKFLOW, {
+          source_id: String(source.id), version_name: versionName,
+          revision_number: String(revisionNumber), base_source_commit: baseSourceCommit, upload_path: uploadPath,
+        });
+      } catch (dispatchError) {
+        await supabase.from("admin_suite_v2_sources").update({
+          status: "FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1000),
+          updated_at: new Date().toISOString(),
+        }).eq("id", source.id);
+        await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+        throw dispatchError;
+      }
+      return jsonResponse({
+        status: "success", sourceId: source.id, versionName, revisionNumber,
+        revisionKind, sourceStatus: "IMPORTING", baseSourceCommit,
+      }, origin);
+    }
+
+    if (action === "admin_suite_v2_retry_scan") {
+      await requireAdminLogin(data);
+      const sourceId = String(data.sourceId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
+      if (error || !source || !/^[a-f0-9]{40}$/i.test(String(source.source_commit ?? ""))) throw new Error("Pinned source commit tidak ditemukan.");
+      if (["IMPORT_QUEUED", "IMPORTING", "SCANNING"].includes(String(source.status))) throw new Error("Source masih diproses.");
+      const { error: updateError } = await supabase.from("admin_suite_v2_sources")
+        .update({ status: "SCANNING", error_message: null, updated_at: new Date().toISOString() }).eq("id", sourceId);
+      if (updateError) throw new Error(updateError.message);
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_SCAN_WORKFLOW, {
+          source_id: sourceId, source_commit: String(source.source_commit).toLowerCase(),
+        });
+      } catch (dispatchError) {
+        await supabase.from("admin_suite_v2_sources").update({
+          status: "SCAN_FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1000),
+        }).eq("id", sourceId);
+        throw dispatchError;
+      }
+      return jsonResponse({ status: "success", sourceId, sourceStatus: "SCANNING" }, origin);
+    }
+
+    if (action === "admin_suite_v2_set_source_enabled") {
+      await requireAdminLogin(data);
+      const sourceId = String(data.sourceId ?? "");
+      const enabled = data.enabled === true;
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,version_name,status,is_current").eq("id", sourceId).maybeSingle();
+      if (error || !source) throw new Error("Source tidak ditemukan.");
+      if (enabled) {
+        if (source.status !== "READY") throw new Error("Hanya source READY yang dapat diaktifkan.");
+        await supabase.from("admin_suite_v2_sources").update({ is_current: false }).eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+        const { error: enableError } = await supabase.from("admin_suite_v2_sources")
+          .update({ is_current: true, updated_at: new Date().toISOString() }).eq("id", sourceId);
+        if (enableError) throw new Error(enableError.message);
+      } else {
+        const { error: disableError } = await supabase.from("admin_suite_v2_sources")
+          .update({ is_current: false, updated_at: new Date().toISOString() }).eq("id", sourceId);
+        if (disableError) throw new Error(disableError.message);
+      }
+      return jsonResponse({ status: "success", sourceId, isCurrent: enabled }, origin);
+    }
+
+    if (action === "get_admin_suite_v2_member_catalog") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
+      const [{ data: sources, error: sourceError }, { data: jobs, error: jobError }] = await Promise.all([
+        supabase.from("admin_suite_v2_sources")
+          .select("id,version_name,revision_number,revision_kind,release_date,source_commit,status,notes_en,notes_id")
+          .eq("status", "READY").eq("is_current", true)
+          .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
+        supabase.from("admin_suite_v2_builds")
+          .select("id,source_id,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
+          .eq("member_id", member.id).order("requested_at", { ascending: false }),
+      ]);
+      if (sourceError) throw new Error(sourceError.message);
+      if (jobError) throw new Error(jobError.message);
+      const sourceIds = (sources ?? []).map(row => String(row.id));
+      let matrix: Array<Record<string, unknown>> = [];
+      if (sourceIds.length) {
+        const { data: rows, error: matrixError } = await supabase.from("admin_suite_v2_compatibility")
+          .select("source_id,target_minecraft_version,api_track,platform,script_server_version,script_server_ui_version,status,source_url,scanned_at,source_commit")
+          .in("source_id", sourceIds).eq("status", "VERIFIED")
+          .order("target_minecraft_version", { ascending: false });
+        if (matrixError) throw new Error(matrixError.message);
+        matrix = (rows ?? []) as Array<Record<string, unknown>>;
+      }
+      const optionsBySource = new Map<string, Array<Record<string, unknown>>>();
+      for (const row of matrix) {
+        const key = String(row.source_id);
+        if (!optionsBySource.has(key)) optionsBySource.set(key, []);
+        optionsBySource.get(key)!.push(row);
+      }
+      const availableSources = (sources ?? []).map(source => ({
+        ...source,
+        compatibility: (optionsBySource.get(String(source.id)) ?? []).map(row => ({
+          minecraftVersion: row.target_minecraft_version,
+          apiTrack: row.api_track,
+          platform: row.platform,
+          serverVersion: row.script_server_version,
+          serverUiVersion: row.script_server_ui_version,
+          sourceUrl: row.source_url,
+          verifiedAt: row.scanned_at,
+        })),
+      }));
+      const buildHistory = [];
+      for (const job of jobs ?? []) {
+        let downloadUrl: string | null = null;
+        if (job.status === "READY" && Number(job.github_asset_id) > 0) {
+          downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
+        }
+        buildHistory.push({
+          buildId: job.id, sourceId: job.source_id, versionName: job.version_name,
+          sourceCommit: job.source_commit, targetMinecraftVersion: job.target_minecraft_version,
+          apiTrack: job.api_track, platform: job.platform, status: job.status,
+          errorMessage: job.error_message, requestedAt: job.requested_at,
+          completedAt: job.completed_at, artifactSha256: job.artifact_sha256,
+          artifactSize: job.artifact_size, downloadUrl,
+        });
+      }
+      return jsonResponse({ status: "success", gamertag: member.gamertag, sources: availableSources, builds: buildHistory }, origin);
+    }
+
+    if (action === "create_admin_suite_v2_personal_build") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite belum aktif pada akun ini.");
+      const gamertag = String(member.gamertag ?? "").trim();
+      if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) throw new Error("Gamertag akun tidak valid.");
+      const sourceId = String(data.sourceId ?? "");
+      const target = String(data.targetMinecraftVersion ?? "").trim();
+      const apiTrack = String(data.apiTrack ?? "").toLowerCase();
+      const platform = String(data.platform ?? "").toUpperCase();
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) ||
+          !["stable", "beta"].includes(apiTrack) || !["BDS", "REALMS"].includes(platform)) {
+        throw new Error("Pilihan versi Minecraft, API track, platform, atau source tidak valid.");
+      }
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,version_name,revision_number,source_commit,status,is_current")
+        .eq("id", sourceId).maybeSingle();
+      if (sourceError || !source || source.status !== "READY" || source.is_current !== true) {
+        throw new Error("Rilis Admin Suite ini bukan revisi aktif yang sudah siap.");
+      }
+      const { data: verified, error: compatibilityError } = await supabase.from("admin_suite_v2_compatibility")
+        .select("script_server_version,script_server_ui_version,source_url,scanned_at,source_commit")
+        .eq("source_id", sourceId).eq("source_commit", source.source_commit)
+        .eq("target_minecraft_version", target).eq("api_track", apiTrack)
+        .eq("platform", platform).eq("status", "VERIFIED").maybeSingle();
+      if (compatibilityError) throw new Error(compatibilityError.message);
+      if (!verified) throw new Error("Kombinasi Minecraft/API/platform ini belum lolos verifikasi source.");
+      const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
+        .select("id,status,github_asset_id,error_message")
+        .eq("member_id", member.id).eq("source_id", sourceId)
+        .eq("target_minecraft_version", target).eq("api_track", apiTrack).eq("platform", platform).maybeSingle();
+      if (existingError) throw new Error(existingError.message);
+      if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
+        return jsonResponse({
+          status: "success", buildId: existing.id, buildStatus: "READY",
+          downloadUrl: await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(existing.id)),
+          reusedExistingBuild: true, versionName: source.version_name,
+        }, origin);
+      }
+      if (existing && ["QUEUED", "BUILDING"].includes(String(existing.status))) {
+        return jsonResponse({ status: "success", buildId: existing.id, buildStatus: existing.status, reusedQueuedBuild: true }, origin);
+      }
+      const licenseToken = await generateAddonLicense(gamertag);
+      let buildId = "";
+      if (existing) {
+        const { data: reset, error: resetError } = await supabase.from("admin_suite_v2_builds").update({
+          gamertag, version_name: source.version_name, source_commit: source.source_commit,
+          script_server_version: verified.script_server_version,
+          script_server_ui_version: verified.script_server_ui_version,
+          license_token: licenseToken, status: "QUEUED", error_message: null,
+          github_release_tag: null, github_asset_id: null, artifact_sha256: null, artifact_size: null,
+          protection_metadata: {}, requested_at: new Date().toISOString(), started_at: null, completed_at: null,
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        }).eq("id", existing.id).eq("member_id", member.id).eq("status", "FAILED").select("id").maybeSingle();
+        if (resetError) throw new Error(resetError.message);
+        if (!reset) throw new Error("Build lama berubah status. Refresh daftar build lalu coba lagi.");
+        buildId = String(reset.id);
+      } else {
+        const { data: inserted, error: insertError } = await supabase.from("admin_suite_v2_builds").insert({
+          source_id: sourceId, member_id: member.id, gamertag, version_name: source.version_name,
+          source_commit: source.source_commit, target_minecraft_version: target, api_track: apiTrack,
+          platform, script_server_version: verified.script_server_version,
+          script_server_ui_version: verified.script_server_ui_version, license_token: licenseToken,
+        }).select("id").single();
+        if (insertError) throw new Error(insertError.message);
+        buildId = String(inserted.id);
+      }
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_BUILD_WORKFLOW, { build_id: buildId });
+      } catch (dispatchError) {
+        await supabase.from("admin_suite_v2_builds").update({
+          status: "FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1500),
+          license_token: "[REDACTED]", completed_at: new Date().toISOString(),
+        }).eq("id", buildId).eq("status", "QUEUED");
+        throw dispatchError;
+      }
+      return jsonResponse({
+        status: "success", buildId, buildStatus: "QUEUED", versionName: source.version_name,
+        revisionNumber: source.revision_number, targetMinecraftVersion: target, apiTrack, platform,
+      }, origin);
+    }
+
+    if (action === "get_admin_suite_v2_personal_build_status") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini sudah tidak aktif.");
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
+      const { data: job, error } = await supabase.from("admin_suite_v2_builds")
+        .select("id,member_id,gamertag,version_name,target_minecraft_version,api_track,platform,status,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
+        .eq("id", buildId).eq("member_id", member.id).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
+      if (String(job.gamertag).trim().toLowerCase() !== String(member.gamertag).trim().toLowerCase()) throw new Error("Gamertag akun berubah setelah build dibuat.");
+      let downloadUrl: string | null = null;
+      if (job.status === "READY" && Number(job.github_asset_id) > 0) {
+        downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
+      }
+      return jsonResponse({
+        status: "success", buildId, buildStatus: job.status, errorMessage: job.error_message,
+        versionName: job.version_name, targetMinecraftVersion: job.target_minecraft_version,
+        apiTrack: job.api_track, platform: job.platform, downloadUrl,
+        artifactSha256: job.artifact_sha256, artifactSize: job.artifact_size,
+      }, origin);
+    }
+
     if (action === "admin_create_admin_suite_source_upload") {
       await requireAdminLogin(data);
       const declaredSize = Number(data.fileSize ?? 0);
