@@ -5749,7 +5749,6 @@ function switchTab(role, tabId, element) {
         const status = card.querySelector('[data-suite-v2-status]');
         const button = card.querySelector('[data-suite-v2-build]');
         const target = card.querySelector('[data-suite-v2-minecraft]')?.value || "";
-        const apiTrack = "stable";
         const platform = card.querySelector('[data-suite-v2-platform]')?.value || "";
         const source = window.adminSuiteV2MemberSources[String(sourceId)];
         const selected = (source?.compatibility || []).find(row =>
