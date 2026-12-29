@@ -510,37 +510,6 @@ function constantTimeSecretEqual(a: string, b: string): boolean {
   return result === 0;
 }
 
-): Promise<void> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
-    throw new Error("Admin Suite source importer is not configured.");
-  }
-  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(ADMIN_SUITE_SOURCE_IMPORT_WORKFLOW)}/dispatches`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Accept": "application/vnd.github+json",
-      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      "User-Agent": "Heradigital-AdminSuite-SourceImporter",
-    },
-    body: JSON.stringify({
-      ref: ADMIN_SUITE_GITHUB_REF,
-      inputs: {
-        release_id: String(args.releaseId),
-        mode: args.mode,
-        version_name: args.versionName,
-        base_source_commit: args.baseSourceCommit,
-        upload_path: args.uploadPath,
-      },
-    }),
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 500);
-    throw new Error(`GitHub source import could not be queued (${response.status}): ${detail}`);
-  }
-}
-
 // =============================================================================
 // Google ID Token Verification
 // =============================================================================
@@ -726,10 +695,6 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
       thumbnailUrl: r.thumbnail_url || addon?.image_url || "",
       downloads: Math.max(0, Number(r.downloads ?? 0)) +
         (addonIdValue === "heraclaus-suite" ? (suiteReleaseDownloads.get(String(r.id)) ?? 0) : 0),
-      sourceRef: String(r.source_ref ?? ""),
-      sourceCommit: String(r.source_commit ?? ""),
-      sourceStatus: String(r.source_status ?? "NEEDS_PIN"),
-      sourceError: String(r.source_error ?? ""),
     };
   });
 }
