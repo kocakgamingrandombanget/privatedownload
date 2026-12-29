@@ -128,7 +128,18 @@ jobs:
           if (!token || !project) throw new Error("Supabase deployment credentials are missing.");
           const endpoint = `https://api.supabase.com/v1/projects/${encodeURIComponent(project)}/database/migrations`;
           const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-          const name = "admin_suite_v2_stable_beta_targets";
+          const migrations = [
+            {
+              name: "admin_suite_v2_admin_defined_target",
+              path: "supabase/migrations/20261229060000_admin_suite_v2_admin_defined_target.sql",
+              label: "Admin-defined Minecraft target",
+            },
+            {
+              name: "admin_suite_v2_stable_beta_targets",
+              path: "supabase/migrations/20261229120000_admin_suite_v2_stable_beta_targets.sql",
+              label: "Year-based Bedrock Stable target",
+            },
+          ];
           const readHistory = async () => {
             const response = await fetch(endpoint, { headers, signal: AbortSignal.timeout(60000) });
             const body = await response.text();
@@ -137,17 +148,27 @@ jobs:
             if (!Array.isArray(rows)) throw new Error("Unexpected Supabase migration history.");
             return rows;
           };
-          let history = await readHistory();
-          if (history.some(row => row.name === name)) {
-            console.log("Bedrock Stable X.Y target migration already applied.");
-          } else {
-            const query = fs.readFileSync("supabase/migrations/20261229120000_admin_suite_v2_stable_beta_targets.sql", "utf8");
-            const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ name, query }), signal: AbortSignal.timeout(180000) });
+          for (const migration of migrations) {
+            let history = await readHistory();
+            if (history.some(row => row.name === migration.name)) {
+              console.log(migration.label + " migration already applied.");
+              continue;
+            }
+            const query = fs.readFileSync(migration.path, "utf8");
+            const response = await fetch(endpoint, {
+              method: "POST", headers,
+              body: JSON.stringify({ name: migration.name, query }),
+              signal: AbortSignal.timeout(180000),
+            });
             const body = await response.text();
-            if (!response.ok) throw new Error(`Bedrock Stable target migration failed (HTTP ${response.status}): ${body.slice(0, 1000)}`);
+            if (!response.ok) {
+              throw new Error(migration.label + " migration failed (HTTP " + response.status + "): " + body.slice(0, 1000));
+            }
             history = await readHistory();
-            if (!history.some(row => row.name === name)) throw new Error("Migration was accepted but not recorded; API deployment is stopped.");
-            console.log("Bedrock Stable X.Y target migration applied and verified.");
+            if (!history.some(row => row.name === migration.name)) {
+              throw new Error(migration.label + " migration was accepted but not recorded; API deployment is stopped.");
+            }
+            console.log(migration.label + " migration applied and verified.");
           }
           NODE
 
