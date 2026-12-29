@@ -426,36 +426,7 @@ async function archiveLegacyKey(gamertag: string, oldKey: string): Promise<void>
   });
 }
 
- | null> {
-  if (!tagName || !ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_ARTIFACTS_REPOSITORY) return null;
-  const response = await fetch(
-    `https://api.github.com/repos/${ADMIN_SUITE_ARTIFACTS_REPOSITORY}/releases/tags/${encodeURIComponent(tagName)}`,
-    {
-      headers: {
-        "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "Heradigital-AdminSuite-PrivateDownload",
-      },
-      signal: AbortSignal.timeout(15000),
-    },
-  );
-  if (!response.ok) {
-    console.error("Could not resolve Admin Suite release assets:", response.status, tagName);
-    return null;
-  }
-  const release = await response.json().catch(() => ({})) as Record<string, unknown>;
-  const assets = Array.isArray(release.assets) ? release.assets as Array<Record<string, unknown>> : [];
-  // Prefer the current .mcaddon assets, but retain lookup support for older READY builds.
-  const bds = assets.find((asset) => asset.name === "AdminSuite_BDS.mcaddon")
-    ?? assets.find((asset) => asset.name === "AdminSuite_BDS_Personal.zip");
-  const realms = assets.find((asset) => asset.name === "AdminSuite_Realms.mcaddon")
-    ?? assets.find((asset) => asset.name === "AdminSuite_Realms_Personal.zip");
-  const bdsId = Number(bds?.id);
-  const realmsId = Number(realms?.id);
-  if (!Number.isSafeInteger(bdsId) || bdsId <= 0 || !Number.isSafeInteger(realmsId) || realmsId <= 0) return null;
-  return { bds: bdsId, realms: realmsId };
-}
+
 
 async function dispatchAdminSuiteV2Workflow(workflow: string, inputs: Record<string, string>): Promise<void> {
   if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
