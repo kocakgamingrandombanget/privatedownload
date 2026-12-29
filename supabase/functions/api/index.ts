@@ -5,6 +5,7 @@ import sanitizeHtml from "npm:sanitize-html@2.18.2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_API_ENDPOINT = `${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/api`;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 // Fintar credentials are server-only. Keep Sandbox and Live keys/secrets separate.
 // Legacy FINTAR_SECRET_KEY / FINTAR_WEBHOOK_SECRET remain supported as Sandbox fallbacks.
 const FINTAR_LEGACY_SECRET_KEY = Deno.env.get("FINTAR_SECRET_KEY") ?? "";
@@ -3050,8 +3051,15 @@ serve(async (req: Request) => {
       if (signedUploadError || !signedUpload?.signedUrl) {
         throw new Error("Could not prepare the private source upload: " + (signedUploadError?.message ?? "signed upload URL unavailable"));
       }
+      if (!SUPABASE_ANON_KEY) throw new Error("Supabase anon key is not configured for signed source uploads.");
       const uploadUrl = new URL(String(signedUpload.signedUrl), SUPABASE_URL).toString();
-      return jsonResponse({ status: "success", uploadPath, uploadUrl }, origin);
+      return jsonResponse({
+        status: "success",
+        uploadPath,
+        uploadUrl,
+        uploadAuthorization: "Bearer " + SUPABASE_ANON_KEY,
+        uploadApiKey: SUPABASE_ANON_KEY,
+      }, origin);
     }
 
     if (action === "admin_get_admin_suite_source_releases") {
