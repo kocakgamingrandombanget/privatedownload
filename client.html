@@ -5560,7 +5560,7 @@ function switchTab(role, tabId, element) {
                         <p style="color:var(--text-muted);font-size:.82rem;margin:0;">${t("Bound to registered gamertag", "Terikat ke gamertag terdaftar")}: <b>${HeraStore.escapeHtml(tag)}</b></p></div>
                         <span class="studio-badge owned">RSA-SHA256</span>
                     </div>
-                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Select Minecraft version, API track, and BDS/Realms independently. Every verified source revision remains in your build history.", "Pilih versi Minecraft, jalur API, dan BDS/Realms secara terpisah. Setiap revisi source terverifikasi tersimpan di riwayat build kamu.")}</p>
+                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Choose one of the five newest Stable-compatible Minecraft versions, then choose BDS or Realms.", "Pilih satu dari maksimal lima versi Minecraft Stable terbaru yang kompatibel, lalu pilih BDS atau Realms.")}</p>
                     <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
                     <div id="personal-suite-build-downloads" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
                 </div>`;
@@ -5612,7 +5612,7 @@ function switchTab(role, tabId, element) {
             return;
         }
         if (!status || !downloads) return;
-        status.textContent = t("Loading verified Minecraft/API/platform combinations...", "Memuat kombinasi Minecraft/API/platform terverifikasi...");
+        status.textContent = t("Loading Stable Minecraft versions and platform availability...", "Memuat versi Minecraft Stable dan ketersediaan platform...");
         downloads.replaceChildren();
         try {
             const result = await HeraStore.apiPost({ action: "get_admin_suite_v2_member_catalog", memberToken: sess.memberToken });
@@ -5623,22 +5623,25 @@ function switchTab(role, tabId, element) {
             const tag = HeraStore.escapeHtml(result.gamertag || "");
             let html = '<div style="margin-bottom:14px;padding:12px 14px;border:1px solid var(--border-light);border-radius:12px;background:rgba(148,163,184,.035);">' +
                 '<div style="font-size:.82rem;color:var(--text-secondary);">' +
-                t("Choose a verified source revision, then select your Minecraft version, Script API track, and destination platform.", "Pilih revisi source terverifikasi, lalu tentukan versi Minecraft, jalur Script API, dan platform tujuan.") +
+                t("Choose a verified source revision, then select a Minecraft version and destination platform.", "Pilih revisi source terverifikasi, lalu tentukan versi Minecraft dan platform tujuan.") +
                 '</div><div style="font-size:.76rem;color:var(--text-muted);margin-top:6px;">' +
                 t("All packages are automatically bound to", "Semua paket otomatis terikat pada") + ' <b>' + tag + '</b>.</div></div>';
             if (sources.length) {
                 html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">';
                 html += sources.map(source => {
                     const id = HeraStore.escapeHtml(String(source.id));
-                    const opts = Array.isArray(source.compatibility) ? source.compatibility : [];
+                    const opts = Array.isArray(source.compatibility) ? source.compatibility.filter(option =>
+                        String(option.apiTrack || "stable") === "stable" && /^\d+\.\d+\.\d+$/.test(String(option.minecraftVersion || ""))) : [];
                     const mcValues = [...new Set(opts.map(option => String(option.minecraftVersion)))].sort((a,b) => b.localeCompare(a,undefined,{numeric:true}));
                     const firstMc = mcValues[0] || "";
-                    const apiValues = [...new Set(opts.filter(option => String(option.minecraftVersion) === firstMc).map(option => String(option.apiTrack)))];
-                    const firstApi = apiValues[0] || "";
-                    const platformValues = [...new Set(opts.filter(option => String(option.minecraftVersion) === firstMc && String(option.apiTrack) === firstApi).map(option => String(option.platform)))];
+                    const availableInitialPlatforms = [...new Set(opts.filter(option => String(option.minecraftVersion) === firstMc).map(option => String(option.platform).toUpperCase()))];
                     const mcHtml = mcValues.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + HeraStore.escapeHtml(value) + '</option>').join("");
-                    const apiHtml = apiValues.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + (value === "beta" ? "Beta API" : "Stable API") + '</option>').join("");
-                    const platformHtml = platformValues.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + (value === "BDS" ? "BDS" : "Realms") + '</option>').join("");
+                    const platformHtml = ["BDS", "REALMS"].map(value =>
+                        '<option value="' + value + '"' + (availableInitialPlatforms.includes(value) ? "" : " disabled") + '>' +
+                        (value === "BDS" ? "BDS" : "Realms") +
+                        (availableInitialPlatforms.includes(value) ? "" : " · " + t("not verified", "belum terverifikasi")) +
+                        '</option>'
+                    ).join("");
                     const kind = String(source.revisionKind || "RELEASE") === "PATCH" ? "PATCH" : "RELEASE";
                     return '<article class="release-admin-card" style="display:block;padding:14px;min-width:0;">' +
                         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">' +
@@ -5650,8 +5653,6 @@ function switchTab(role, tabId, element) {
                           '<div style="display:grid;grid-template-columns:1fr;gap:9px;margin-top:13px;">' +
                           '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Minecraft version", "Versi Minecraft") +
                           '<select data-suite-v2-minecraft="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + mcHtml + '</select></label>' +
-                          '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Script API track", "Jalur Script API") +
-                          '<select data-suite-v2-api="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + apiHtml + '</select></label>' +
                           '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Platform", "Platform") +
                           '<select data-suite-v2-platform="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + platformHtml + '</select></label>' +
                           '</div><div data-suite-v2-combination="' + id + '" style="font-size:.72rem;color:var(--text-muted);margin-top:9px;"></div>' +
@@ -5686,7 +5687,6 @@ function switchTab(role, tabId, element) {
                         ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
                         '<div style="font-size:.74rem;color:var(--text-muted);margin:5px 0 9px;">MC ' +
                         HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
-                        HeraStore.escapeHtml(String(job.apiTrack || "").toUpperCase()) + ' · ' +
                         HeraStore.escapeHtml(String(job.platform || "")) + '</div>' +
                         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + button + '</div>' +
                         (job.errorMessage ? '<div style="font-size:.72rem;color:#fda4af;margin-top:7px;">' + HeraStore.escapeHtml(String(job.errorMessage)) + '</div>' : '') +
@@ -5699,7 +5699,7 @@ function switchTab(role, tabId, element) {
             html += '</section>';
             downloads.innerHTML = html;
             for (const source of sources) window.updateAdminSuiteV2Selectors(String(source.id));
-            status.textContent = t("Compatibility is verified independently for every Minecraft version, API track, and platform.", "Kompatibilitas diverifikasi secara terpisah untuk setiap versi Minecraft, jalur API, dan platform.");
+            status.textContent = t("Only the five newest Stable Minecraft versions are listed for each source. BDS and Realms availability is checked separately.", "Setiap source hanya menampilkan maksimal lima versi Minecraft Stable terbaru. Ketersediaan BDS dan Realms diperiksa secara terpisah.");
         } catch (error) {
             status.innerHTML = '<span style="color:#fda4af;">' + HeraStore.escapeHtml(error.message || String(error)) + '</span>';
         }
@@ -5711,28 +5711,34 @@ function switchTab(role, tabId, element) {
         const card = document.querySelector('[data-suite-v2-minecraft="' + sourceId + '"]')?.closest(".release-admin-card");
         if (!card) return;
         const mc = card.querySelector('[data-suite-v2-minecraft]');
-        const api = card.querySelector('[data-suite-v2-api]');
         const platform = card.querySelector('[data-suite-v2-platform]');
         const info = card.querySelector('[data-suite-v2-combination]');
         const build = card.querySelector('[data-suite-v2-build]');
-        const all = Array.isArray(source.compatibility) ? source.compatibility : [];
-        const fill = function (select, values, selected, labeler) {
-            if (!select) return "";
-            const unique = [...new Set(values.map(value => String(value)))];
-            const chosen = unique.includes(String(selected || "")) ? String(selected) : (unique[0] || "");
-            select.innerHTML = unique.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + HeraStore.escapeHtml(labeler(value)) + '</option>').join("");
-            select.value = chosen;
-            return chosen;
-        };
-        const target = fill(mc, all.map(row => row.minecraftVersion), mc.value, value => value);
+        const all = (Array.isArray(source.compatibility) ? source.compatibility : []).filter(row =>
+            String(row.apiTrack || "stable") === "stable" && /^\d+\.\d+\.\d+$/.test(String(row.minecraftVersion || "")));
+        const mcValues = [...new Set(all.map(row => String(row.minecraftVersion)))].sort((a,b) => b.localeCompare(a,undefined,{numeric:true}));
+        const target = mcValues.includes(String(mc?.value || "")) ? String(mc.value) : (mcValues[0] || "");
+        if (mc) mc.value = target;
         const targetRows = all.filter(row => String(row.minecraftVersion) === target);
-        const track = fill(api, targetRows.map(row => row.apiTrack), api.value, value => value === "beta" ? "Beta API" : "Stable API");
-        const trackRows = targetRows.filter(row => String(row.apiTrack) === track);
-        const selectedPlatform = fill(platform, trackRows.map(row => row.platform), platform.value, value => value === "BDS" ? "BDS" : "Realms");
-        const combination = trackRows.find(row => String(row.platform) === selectedPlatform);
+        const availablePlatforms = [...new Set(targetRows.map(row => String(row.platform).toUpperCase()))];
+        const platformOptions = ["BDS", "REALMS"];
+        if (platform) {
+            platform.innerHTML = platformOptions.map(value =>
+                '<option value="' + value + '"' + (availablePlatforms.includes(value) ? "" : " disabled") + '>' +
+                (value === "BDS" ? "BDS" : "Realms") +
+                (availablePlatforms.includes(value) ? "" : " · " + t("not verified", "belum terverifikasi")) +
+                '</option>'
+            ).join("");
+            const selectedPlatform = availablePlatforms.includes(String(platform.value).toUpperCase())
+                ? String(platform.value).toUpperCase()
+                : (availablePlatforms[0] || "");
+            platform.value = selectedPlatform;
+        }
+        const selectedPlatform = String(platform?.value || "").toUpperCase();
+        const combination = targetRows.find(row => String(row.platform).toUpperCase() === selectedPlatform);
         if (info) info.textContent = combination
-            ? "@" + String(combination.serverVersion || "API") + " · UI " + String(combination.serverUiVersion || "API")
-            : t("No verified combination available.", "Tidak ada kombinasi terverifikasi.");
+            ? "Stable · @" + String(combination.serverVersion || "API") + " · UI " + String(combination.serverUiVersion || "API")
+            : t("No Stable-compatible platform is available for this Minecraft version.", "Tidak ada platform yang kompatibel dengan Stable untuk versi Minecraft ini.");
         if (build) build.disabled = !combination;
     };
 
@@ -5743,11 +5749,12 @@ function switchTab(role, tabId, element) {
         const status = card.querySelector('[data-suite-v2-status]');
         const button = card.querySelector('[data-suite-v2-build]');
         const target = card.querySelector('[data-suite-v2-minecraft]')?.value || "";
-        const apiTrack = card.querySelector('[data-suite-v2-api]')?.value || "";
+        const apiTrack = "stable";
         const platform = card.querySelector('[data-suite-v2-platform]')?.value || "";
         const source = window.adminSuiteV2MemberSources[String(sourceId)];
         const selected = (source?.compatibility || []).find(row =>
-            String(row.minecraftVersion) === target && String(row.apiTrack) === apiTrack && String(row.platform) === platform);
+            String(row.minecraftVersion) === target && String(row.apiTrack || "stable") === "stable" &&
+            String(row.platform).toUpperCase() === String(platform).toUpperCase());
         if (!selected) {
             if (status) status.textContent = t("This combination is not verified.", "Kombinasi ini belum terverifikasi.");
             return;
@@ -5761,7 +5768,6 @@ function switchTab(role, tabId, element) {
                 memberToken: sess.memberToken,
                 sourceId: String(sourceId),
                 targetMinecraftVersion: target,
-                apiTrack,
                 platform,
             });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
