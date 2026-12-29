@@ -19,10 +19,6 @@ on:
         description: Existing pinned commit for PATCH; empty for NEW
         required: false
         type: string
-      source_upload_url:
-        description: Short-lived private Supabase Storage download URL
-        required: true
-        type: string
       upload_path:
         description: Private staging object path for cleanup
         required: true
@@ -59,7 +55,6 @@ jobs:
           if [ "${{ inputs.mode }}" = "PATCH" ]; then
             echo "${{ inputs.base_source_commit }}" | grep -Eq '^[a-f0-9]{40}$' || { echo "PATCH requires a pinned 40-character base source commit."; exit 1; }
           fi
-          echo "::add-mask::${{ inputs.source_upload_url }}"
 
       - name: Check out exact source base
         uses: actions/checkout@v4
@@ -71,10 +66,39 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      - name: Request short-lived private source URL
+        id: staging
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          UPLOAD_PATH: ${{ inputs.upload_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          const response = await fetch(process.env.API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "internal_admin_suite_source_upload_sign",
+              buildSecret: process.env.CALLBACK_SECRET,
+              releaseId: process.env.RELEASE_ID,
+              uploadPath: process.env.UPLOAD_PATH
+            }),
+            signal: AbortSignal.timeout(30000)
+          });
+          const raw = await response.text();
+          if (!response.ok) throw new Error("Source staging URL request failed (" + response.status + "): " + raw.slice(0, 500));
+          const result = JSON.parse(raw);
+          if (result.status !== "success" || !result.downloadUrl) throw new Error(result.message || "Source staging URL unavailable.");
+          console.log("::add-mask::" + result.downloadUrl);
+          const fs = await import("node:fs");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "download_url=" + result.downloadUrl + "\\n");
+          NODE
+
       - name: Download source ZIP
         shell: bash
         env:
-          SOURCE_UPLOAD_URL: ${{ inputs.source_upload_url }}
+          SOURCE_UPLOAD_URL: ${{ steps.staging.outputs.download_url }}
         run: |
           curl --fail --location --silent --show-error "$SOURCE_UPLOAD_URL" --output "$RUNNER_TEMP/admin-suite-source.zip"
           test -s "$RUNNER_TEMP/admin-suite-source.zip"
