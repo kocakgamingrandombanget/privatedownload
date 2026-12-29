@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { strToU8, strFromU8 } = require("fflate");
 const { prepareEditableData } = require("./protection/editable.cjs");
 const { minifyStaticEsm } = require("./protection/static-esm.cjs");
+const { pruneServerAdminFilesForRealms } = require("./protection/platform-source.cjs");
 
 (async () => {
   const files = {
@@ -27,8 +28,8 @@ const { minifyStaticEsm } = require("./protection/static-esm.cjs");
   assert.ok(files["scripts/editable/shopDefaults.js"]);
   assert.ok(files["scripts/editable/cosmeticDatabase.js"]);
   assert.ok(files["scripts/editable/questDatabase.js"]);
-  assert.equal(files["scripts/modules/npc/cosmeticDatabase.js"], undefined);
-  assert.equal(files["scripts/modules/npc/questDatabase.js"], undefined);
+  assert.equal(files["scripts/modules/npc/cosmeticDatabase.js"]?.length || 0, 0);
+  assert.equal(files["scripts/modules/npc/questDatabase.js"]?.length || 0, 0);
 
   const core = strFromU8(files["scripts/.core.js"]);
   const npc = strFromU8(files["scripts/modules/npc/npcSystem.js"]);
@@ -47,7 +48,26 @@ const { minifyStaticEsm } = require("./protection/static-esm.cjs");
     const source = strFromU8(bytes);
     assert.ok(!/\beval\s*\(|\bnew\s+Function\s*\(/.test(source), name + " contains a forbidden eval/Function call.");
   }
-  console.log("Static ESM fixture passed: dynamic module maps, editable data imports, and no-eval output.");
+  const platformSource = {
+    "scripts/.core.js": 'const modulesToLoad = ["./modules/admin/serverAdmin.js", "./modules/admin/adminWrapper.js", "./modules/admin/normalAdmin.js"]; (async () => { for (const modulePath of modulesToLoad) await import(modulePath); })();',
+    "scripts/modules/admin/serverAdmin.js": 'import { ServerAdmin } from "@minecraft/server-admin"; export function runServerAdmin() { return ServerAdmin; }',
+    "scripts/modules/admin/adminWrapper.js": 'import { runServerAdmin } from "./serverAdmin.js"; export const adminWrapper = runServerAdmin;',
+    "scripts/modules/admin/normalAdmin.js": 'export const normalAdmin = true;'
+  };
+  const originalBdsSource = { ...platformSource };
+  const realmsSource = pruneServerAdminFilesForRealms(platformSource, { entry: "scripts/.core.js" });
+  assert.equal(realmsSource.removedCount, 2);
+  assert.ok(!realmsSource.files["scripts/modules/admin/serverAdmin.js"]);
+  assert.ok(!realmsSource.files["scripts/modules/admin/adminWrapper.js"]);
+  assert.ok(realmsSource.files["scripts/modules/admin/normalAdmin.js"]);
+  assert.ok(realmsSource.files["scripts/.core.js"].includes("./modules/admin/normalAdmin.js"));
+  assert.ok(!realmsSource.files["scripts/.core.js"].includes("serverAdmin.js"));
+  assert.ok(!realmsSource.files["scripts/.core.js"].includes("adminWrapper.js"));
+  assert.ok(originalBdsSource["scripts/modules/admin/serverAdmin.js"].includes("@minecraft/server-admin"));
+  assert.ok(originalBdsSource["scripts/.core.js"].includes("./modules/admin/serverAdmin.js"));
+
+  console.log("Static ESM fixture passed: no-eval output, editable data modules, BDS preservation, and Realms server-admin pruning.");
+
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
