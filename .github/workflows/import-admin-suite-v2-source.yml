@@ -1,0 +1,130 @@
+name: Import Admin Suite v2 source revision
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_id:
+        description: Immutable source record UUID
+        required: true
+        type: string
+      version_name:
+        description: Admin Suite semantic version
+        required: true
+        type: string
+      revision_number:
+        description: Immutable revision number
+        required: true
+        type: string
+      base_source_commit:
+        description: Exact parent commit for patch; blank for new release
+        required: false
+        type: string
+      upload_path:
+        description: Private staged ZIP object path
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: admin-suite-v2-import-${{ inputs.source_id }}
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        name: Check out pipeline
+      - name: Validate configuration
+        env:
+          SOURCE_REPOSITORY: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
+          SOURCE_READ_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          SOURCE_WRITE_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_WRITE_TOKEN }}
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+        run: |
+          test -n "$SOURCE_REPOSITORY"
+          test -n "$SOURCE_READ_TOKEN"
+          test -n "$SOURCE_WRITE_TOKEN"
+          test -n "$API_URL"
+          test -n "$CALLBACK_SECRET"
+          echo '${{ inputs.source_id }}' | grep -Eq '^[0-9a-fA-F-]{36}$'
+          if [ -n '${{ inputs.base_source_commit }}' ]; then
+            echo '${{ inputs.base_source_commit }}' | grep -Eq '^[a-f0-9]{40}$'
+          fi
+      - uses: actions/checkout@v4
+        name: Check out source parent
+        with:
+          repository: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
+          ref: ${{ inputs.base_source_commit || 'main' }}
+          token: ${{ secrets.ADMIN_SUITE_SOURCE_WRITE_TOKEN }}
+          path: private-admin-suite
+          fetch-depth: 0
+      - name: Request short-lived source URL
+        id: staging
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          SOURCE_ID: ${{ inputs.source_id }}
+          UPLOAD_PATH: ${{ inputs.upload_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'internal_admin_suite_v2_source_upload_sign',buildSecret:process.env.CALLBACK_SECRET,sourceId:process.env.SOURCE_ID,uploadPath:process.env.UPLOAD_PATH}),signal:AbortSignal.timeout(30000)});
+          const raw=await r.text();if(!r.ok)throw new Error('Staging URL request failed: '+raw.slice(0,500));
+          const j=JSON.parse(raw);if(j.status!=='success'||!j.downloadUrl)throw new Error(j.message||'Missing signed source URL');
+          console.log('::add-mask::'+j.downloadUrl);
+          const fs=await import('node:fs');fs.appendFileSync(process.env.GITHUB_OUTPUT,'download_url='+j.downloadUrl+'\n');
+          NODE
+      - name: Download and validate BP/RP ZIP
+        env:
+          SOURCE_UPLOAD_URL: ${{ steps.staging.outputs.download_url }}
+        run: |
+          curl --fail --location --silent --show-error "$SOURCE_UPLOAD_URL" -o "$RUNNER_TEMP/admin-suite-v2-source.zip"
+          test -s "$RUNNER_TEMP/admin-suite-v2-source.zip"
+          test "$(stat -c%s "$RUNNER_TEMP/admin-suite-v2-source.zip")" -le 52428800
+          python3 build/admin-suite/import-source-archive.py "$RUNNER_TEMP/admin-suite-v2-source.zip" "$GITHUB_WORKSPACE/private-admin-suite"
+      - name: Commit and pin revision
+        id: source
+        working-directory: private-admin-suite
+        env:
+          SOURCE_ID: ${{ inputs.source_id }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          REVISION_NUMBER: ${{ inputs.revision_number }}
+        run: |
+          git config user.name "Heraclaus Source Publisher"
+          git config user.email "source-publisher@heradigital.my.id"
+          git add --all -- "AdminSuiteBP Pro" "AdminSuiteRP Pro"
+          git commit --allow-empty -m "Admin Suite $VERSION_NAME revision $REVISION_NUMBER source"
+          SHA="$(git rev-parse HEAD)"
+          TAG="heradigital/admin-suite/v2/$SOURCE_ID/r$REVISION_NUMBER-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git tag "$TAG" "$SHA"
+          git push origin "refs/tags/$TAG"
+          echo "source_commit=$SHA" >> "$GITHUB_OUTPUT"
+          echo "source_tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Save pinned commit and trigger scan
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          SOURCE_ID: ${{ inputs.source_id }}
+          SOURCE_COMMIT: ${{ steps.source.outputs.source_commit }}
+          SOURCE_TAG: ${{ steps.source.outputs.source_tag }}
+          UPLOAD_PATH: ${{ inputs.upload_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'internal_admin_suite_v2_source_import_finish',buildSecret:process.env.CALLBACK_SECRET,sourceId:process.env.SOURCE_ID,sourceCommit:process.env.SOURCE_COMMIT,sourceTag:process.env.SOURCE_TAG,uploadPath:process.env.UPLOAD_PATH}),signal:AbortSignal.timeout(30000)});
+          const body=await r.text();if(!r.ok)throw new Error('Source callback failed: '+body.slice(0,500));
+          const j=JSON.parse(body);if(j.status!=='success')throw new Error(j.message||'Source callback rejected');console.log('Pinned source '+process.env.SOURCE_COMMIT);
+          NODE
+      - name: Report source import failure
+        if: failure()
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          SOURCE_ID: ${{ inputs.source_id }}
+          UPLOAD_PATH: ${{ inputs.upload_path }}
+        run: |
+          node --input-type=module <<'NODE'
+          try{const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'internal_admin_suite_v2_source_import_failed',buildSecret:process.env.CALLBACK_SECRET,sourceId:process.env.SOURCE_ID,uploadPath:process.env.UPLOAD_PATH,errorMessage:'GitHub source import failed; inspect workflow logs.'}),signal:AbortSignal.timeout(30000)});if(!r.ok)console.error((await r.text()).slice(0,500));}catch(e){console.error(String(e));}
+          NODE
