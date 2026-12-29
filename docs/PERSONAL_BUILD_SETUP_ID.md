@@ -71,6 +71,6 @@ AdminSuite-Source.zip
 - Ikatan memakai `player.name` (gamertag), bukan XUID/perangkat.
 - Realms build menghapus dependency `@minecraft/server-admin`; fitur yang membutuhkan modul itu tidak otomatis tersedia di Realms.
 - Protection Builder memakai `eval()` + capability `script_eval`; kompatibilitas runtime Realm harus diuji pada Realm percobaan.
-- Output build berupa ZIP berisi folder BP/RP, bukan file `.mcaddon` yang otomatis bisa diimpor hanya dengan mengubah ekstensi.
+- Output personal build saat ini berupa `.mcaddon` yang berisi dua pack `.mcpack` terpisah (BDS dan Realms), bukan ZIP biasa yang hanya diganti ekstensi.
 
 Dokumentasi teknis lengkap ada di `PERSONAL_BUILD_IMPLEMENTATION.md`.
