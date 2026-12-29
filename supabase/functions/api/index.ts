@@ -1051,13 +1051,14 @@ async function postReleaseAnnouncement(input: {
   let forumWebhookUrl: string;
   try {
     const endpoint = new URL(DISCORD_WEBHOOK_RELEASE);
-    endpoint.searchParams.set("thread_name", postTitle);
+    // Discord forum webhook requires thread_name in the JSON body, not the query string.
     endpoint.searchParams.set("wait", "true");
     forumWebhookUrl = endpoint.toString();
   } catch {
     return { ok: false, configured: true, status: 0, error: "URL webhook Discord tidak valid." };
   }
   return await postDiscord(forumWebhookUrl, {
+    thread_name: postTitle,
     embeds: [{
       title: postTitle,
       url: productUrl,
