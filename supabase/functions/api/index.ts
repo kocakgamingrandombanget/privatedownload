@@ -3297,7 +3297,7 @@ serve(async (req: Request) => {
           sourceCommit: job.source_commit, targetMinecraftVersion: job.target_minecraft_version,
           scriptServerVersion: job.script_server_version, scriptServerUiVersion: job.script_server_ui_version,
           platform: job.platform, status: job.status,
-          gamertagMatches,
+          gamertagMatches, isDownloadable: job.is_downloadable === true,
           errorMessage: job.error_message, requestedAt: job.requested_at,
           completedAt: job.completed_at, artifactSha256: job.artifact_sha256,
           artifactSize: job.artifact_size, downloadUrl,

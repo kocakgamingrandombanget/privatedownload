@@ -5851,6 +5851,34 @@ function switchTab(role, tabId, element) {
         }
     };
     window.adminSuiteV2MemberSources = {};
+    window.adminSuiteV2ActiveTab = window.adminSuiteV2ActiveTab || "build";
+    window.setAdminSuiteV2Tab = function (tab) {
+        const root = document.getElementById("personal-suite-build-downloads");
+        if (!root) return;
+        const selected = tab === "status" ? "status" : "build";
+        window.adminSuiteV2ActiveTab = selected;
+        root.querySelectorAll("[data-suite-v2-panel]").forEach(panel => {
+            panel.style.display = panel.getAttribute("data-suite-v2-panel") === selected ? "" : "none";
+        });
+        root.querySelectorAll("[data-suite-v2-tab]").forEach(button => {
+            const active = button.getAttribute("data-suite-v2-tab") === selected;
+            button.classList.toggle("primary", active);
+            button.setAttribute("aria-selected", active ? "true" : "false");
+        });
+    };
+
+    function compareSuiteMinecraftTargets(left, right) {
+        const a = String(left || "").match(/\d+/g)?.map(Number) || [];
+        const b = String(right || "").match(/\d+/g)?.map(Number) || [];
+        const length = Math.max(a.length, b.length);
+        for (let i = 0; i < length; i++) {
+            const av = a[i] || 0;
+            const bv = b[i] || 0;
+            if (av !== bv) return av > bv ? 1 : -1;
+        }
+        return 0;
+    }
+
     window.loadPersonalAdminSuiteBuilds = async function () {
         const sess = getLegacySess();
         const status = document.getElementById("personal-suite-build-status");
@@ -5870,30 +5898,86 @@ function switchTab(role, tabId, element) {
             const history = allBuilds;
             window.adminSuiteV2MemberSources = Object.fromEntries(sources.map(source => [String(source.id), source]));
             const tag = HeraStore.escapeHtml(result.gamertag || "");
+            const normalizedVersion = value => String(value || "").trim().replace(/^v/i, "").toLowerCase();
+
+            const renderPlatformAction = (source, platform) => {
+                const sourceId = String(source.id);
+                const sameSourceBuilds = allBuilds.filter(job =>
+                    String(job.sourceId) === sourceId &&
+                    String(job.platform || "").toUpperCase() === platform &&
+                    job.gamertagMatches === true
+                );
+                const completed = sameSourceBuilds.some(job =>
+                    String(job.status).toUpperCase() === "READY" && job.isDownloadable === true
+                );
+                if (completed) {
+                    return '<span class="studio-badge owned" title="' +
+                        t("This platform has already been built.", "Platform ini sudah berhasil dibuild.") +
+                        '">' + t("Built", "Sudah dibuild") + '</span>';
+                }
+
+                const inProgress = sameSourceBuilds.some(job =>
+                    ["QUEUED", "BUILDING"].includes(String(job.status || "").toUpperCase())
+                );
+                if (inProgress) {
+                    return '<span class="studio-badge">' +
+                        t("In progress", "Sedang diproses") + '</span>';
+                }
+
+                const isPatch = String(source.revisionKind || "").toUpperCase() === "PATCH";
+                const sourceVersion = normalizedVersion(source.versionName);
+                const hasPreviousPlatformBuild = isPatch && allBuilds.some(job =>
+                    normalizedVersion(job.versionName) === sourceVersion &&
+                    String(job.platform || "").toUpperCase() === platform &&
+                    job.gamertagMatches === true &&
+                    String(job.status || "").toUpperCase() === "READY" &&
+                    job.isDownloadable === true &&
+                    compareSuiteMinecraftTargets(job.targetMinecraftVersion, source.targetMinecraftVersion) < 0
+                );
+                const mode = hasPreviousPlatformBuild ? "PATCH" : "BUILD";
+                const icon = platform === "BDS" ? "fa-server" : "fa-cube";
+                const label = mode === "PATCH"
+                    ? t("Patch " + platform, "Patch " + platform)
+                    : t("Build " + platform, "Build " + platform);
+                return '<button class="studio-btn' + (platform === "BDS" ? ' primary' : '') +
+                    '" type="button" data-suite-v2-build="' + platform +
+                    '" data-suite-v2-mode="' + mode +
+                    '" onclick="createAdminSuiteV2Build(\'' + HeraStore.escapeHtml(sourceId) + '\',\'' + platform + '\')">' +
+                    '<i class="fa-solid ' + icon + '"></i> ' + label + '</button>';
+            };
+
             let html = '<div class="suite-member-intro"><p>' +
-                t("Minecraft version is assigned by the admin for each release or patch. Choose BDS or Realms to create your personal package.", "Versi Minecraft ditetapkan admin pada setiap rilis atau patch. Pilih BDS atau Realms untuk membuat paket personal.") +
+                t("Build each platform once. When a Minecraft patch is published, Patch appears only for platforms you previously built.", "Setiap platform cukup dibuild sekali. Saat patch Minecraft diterbitkan, tombol Patch muncul hanya untuk platform yang pernah kamu build.") +
                 '</p><p>' + t("Bound to", "Terikat ke") + ' <b>' + tag + '</b></p></div>';
+
+            html += '<div class="suite-member-tabs" role="tablist" aria-label="' +
+                t("Admin Suite build sections", "Bagian build Admin Suite") +
+                '" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;">' +
+                '<button class="studio-btn primary" type="button" role="tab" data-suite-v2-tab="build" aria-selected="true" onclick="setAdminSuiteV2Tab(\'build\')">' +
+                '<i class="fa-solid fa-cubes"></i> ' + t("Build & Patch", "Build & Patch") + '</button>' +
+                '<button class="studio-btn" type="button" role="tab" data-suite-v2-tab="status" aria-selected="false" onclick="setAdminSuiteV2Tab(\'status\')">' +
+                '<i class="fa-solid fa-list-check"></i> ' + t("Status & History", "Status & Riwayat") +
+                (history.length ? ' <span class="studio-badge">' + history.length + '</span>' : '') +
+                '</button></div>';
+
+            html += '<section data-suite-v2-panel="build">';
             if (sources.length) {
                 html += '<div class="suite-source-grid">';
                 html += sources.map(source => {
                     const id = HeraStore.escapeHtml(String(source.id));
                     const target = HeraStore.escapeHtml(String(source.targetMinecraftVersion || "—"));
-                    const kind = String(source.revisionKind || "RELEASE") === "PATCH" ? "PATCH" : "RELEASE";
+                    const kind = String(source.revisionKind || "RELEASE").toUpperCase() === "PATCH" ? "PATCH" : "RELEASE";
                     return '<article class="release-admin-card suite-source-card" data-suite-v2-source="' + id + '" style="min-width:0;">' +
                         '<div class="suite-source-head"><div class="suite-source-title"><strong>Admin Suite ' + HeraStore.escapeHtml(String(source.versionName || "Unknown")) + '</strong>' +
                         '<div class="suite-source-meta">r' + Number(source.revisionNumber || 1) + ' · ' + HeraStore.escapeHtml(formatReleaseDate(source.releaseDate || "")) + '</div></div>' +
                         '<span class="studio-badge">' + kind + '</span></div>' +
-                        '<div class="suite-source-info">' + t("Minecraft target", "Target Minecraft") + ' <strong> ' + target + '</strong> · ' +
-                        t("assigned by admin", "ditetapkan admin") + '</div>' +
-                                                '<div class="suite-source-actions">' +
-                        '<div class="suite-source-platform-label">' + t("Choose your platform", "Pilih platform") + '</div>' +
+                        '<div class="suite-source-info">' + t("Minecraft target", "Target Minecraft") + ' <strong> ' + target + '</strong></div>' +
+                        '<div class="suite-source-actions">' +
+                        '<div class="suite-source-platform-label">' + t("Platform", "Platform") + '</div>' +
                         '<div class="suite-source-button-row">' +
-'<button class="studio-btn primary" type="button" data-suite-v2-build="BDS" onclick="createAdminSuiteV2Build(\'' + id + '\',\'BDS\')">' +
-                        '<i class="fa-solid fa-server"></i> BDS</button>' +
-                        '<button class="studio-btn" type="button" data-suite-v2-build="REALMS" onclick="createAdminSuiteV2Build(\'' + id + '\',\'REALMS\')">' +
-                        '<i class="fa-solid fa-cube"></i> Realms</button>' +
-                                                '</div>' +
-'<div data-suite-v2-status class="suite-source-status" aria-live="polite"></div></div>' +
+                        renderPlatformAction(source, "BDS") +
+                        renderPlatformAction(source, "REALMS") +
+                        '</div><div data-suite-v2-status class="suite-source-status" aria-live="polite"></div></div>' +
                         '</article>';
                 }).join("");
                 html += '</div>';
@@ -5902,8 +5986,9 @@ function switchTab(role, tabId, element) {
                     t("No published Admin Suite revision with an exact Minecraft target is currently available.", "Belum ada revisi Admin Suite terbit dengan target Minecraft tepat.") +
                     '</div>';
             }
-            html += '<section style="margin-top:18px;"><h4 style="margin:0 0 10px;color:#fff;">' +
-                t("Your personal build history (previous builds are history-only)", "Riwayat build personal (build sebelumnya hanya menjadi history)") + '</h4>';
+            html += '</section>';
+
+            html += '<section data-suite-v2-panel="status" style="display:none;">';
             if (history.length) {
                 html += '<div class="suite-history-grid">';
                 html += history.map(job => {
@@ -5918,7 +6003,7 @@ function switchTab(role, tabId, element) {
                         : (state === "READY" && job.gamertagMatches === false
                             ? '<span class="studio-badge" title="' + t("This build belongs to a previous gamertag.", "Build ini terikat pada gamertag sebelumnya.") + '">' + t("Gamertag changed", "Gamertag berubah") + '</span>'
                             : (state === "READY"
-                                ? '<span class="studio-badge" title="' + t("This artifact is retained as history and cannot be downloaded because it targets an older Minecraft build.", "Artifact ini disimpan sebagai riwayat dan tidak dapat diunduh karena menargetkan build Minecraft lama.") + '">' + t("History only", "Hanya riwayat") + '</span>'
+                                ? '<span class="studio-badge" title="' + t("This artifact is retained as history and cannot be downloaded because it is no longer an active build.", "Artifact ini disimpan sebagai riwayat dan tidak dapat diunduh karena bukan build aktif.") + '">' + t("History only", "Hanya riwayat") + '</span>'
                                 : '<span class="studio-badge">' + HeraStore.escapeHtml(state) + '</span>'));
                     return '<div class="release-admin-card suite-history-card"><div class="suite-history-main">' +
                         '<strong>' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) + ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
@@ -5930,11 +6015,15 @@ function switchTab(role, tabId, element) {
                 }).join("");
                 html += '</div>';
             } else {
-                html += '<div class="studio-section-intro">' + t("Personal builds for all released Admin Suite versions will appear here.", "Build personal untuk semua versi Admin Suite yang dirilis akan muncul di sini.") + '</div>';
+                html += '<div class="studio-section-intro">' +
+                    t("Your build status and history will appear here.", "Status dan riwayat build kamu akan tampil di sini.") +
+                    '</div>';
             }
             html += '</section>';
+
             downloads.innerHTML = html;
-            status.textContent = t("Each revision uses the exact Minecraft version assigned by the admin. Both BDS and Realms build options are available.", "Setiap revisi menggunakan versi Minecraft tepat yang ditetapkan admin. Pilihan build BDS dan Realms tersedia.");
+            window.setAdminSuiteV2Tab(window.adminSuiteV2ActiveTab || "build");
+            status.textContent = t("Build and patch options are shown separately for BDS and Realms. Completed platforms are hidden from further builds.", "Pilihan build dan patch ditampilkan terpisah untuk BDS dan Realms. Platform yang sudah selesai disembunyikan dari build berikutnya.");
         } catch (error) {
             status.innerHTML = '<span style="color:#fda4af;">' + HeraStore.escapeHtml(error.message || String(error)) + '</span>';
         }
@@ -5946,13 +6035,17 @@ function switchTab(role, tabId, element) {
         if (!sess || sess.role !== "user" || !sess.memberToken || !card) return;
         platform = String(platform || "").toUpperCase();
         if (!["BDS", "REALMS"].includes(platform)) return;
-        const status = card.querySelector('[data-suite-v2-status]');
+        const status = card.querySelector("[data-suite-v2-status]");
         const button = card.querySelector('[data-suite-v2-build="' + platform + '"]');
         if (!button) return;
+        const original = button.innerHTML;
+        const mode = String(button.dataset.suiteV2Mode || "BUILD").toUpperCase();
         button.disabled = true;
-        const original = platform === "BDS" ? '<i class="fa-solid fa-server"></i> BDS' : '<i class="fa-solid fa-cube"></i> Realms';
-        button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Queueing...", "Mengantre...");
-        if (status) status.textContent = t("Creating a personal package for your registered gamertag...", "Membuat paket personal untuk gamertag terdaftar...");
+        button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' +
+            (mode === "PATCH" ? t("Queueing patch...", "Mengantrekan patch...") : t("Queueing...", "Mengantrekan build..."));
+        if (status) status.textContent = mode === "PATCH"
+            ? t("Preparing your platform patch...", "Menyiapkan patch untuk platform kamu...")
+            : t("Creating a personal package for your registered gamertag...", "Membuat paket personal untuk gamertag terdaftar...");
         try {
             const queued = await HeraStore.apiPost({
                 action: "create_admin_suite_v2_personal_build",
@@ -5962,8 +6055,6 @@ function switchTab(role, tabId, element) {
             });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
             if (queued.buildStatus === "READY" && queued.downloadUrl) {
-                if (status) status.innerHTML = '<a class="studio-btn primary" href="' + HeraStore.escapeHtml(queued.downloadUrl) + '" rel="noopener" download>' +
-                    '<i class="fa-solid fa-download"></i> ' + t("Download .mcaddon", "Unduh .mcaddon") + '</a>';
                 await window.loadPersonalAdminSuiteBuilds();
                 return;
             }
@@ -5987,7 +6078,7 @@ function switchTab(role, tabId, element) {
         } catch (error) {
             if (status) status.innerHTML = '<span style="color:#fda4af;">' + HeraStore.escapeHtml(error.message || String(error)) + '</span>';
         } finally {
-            if (button) {
+            if (button.isConnected) {
                 button.disabled = false;
                 button.innerHTML = original;
             }
