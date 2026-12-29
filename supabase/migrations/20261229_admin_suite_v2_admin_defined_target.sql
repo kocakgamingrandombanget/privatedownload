@@ -6,13 +6,13 @@ alter table public.admin_suite_v2_sources
 update public.admin_suite_v2_sources s
 set target_minecraft_version = coalesce(
   case
-    when btrim(coalesce(s.release_metadata->>'mc_version', '')) ~ '^\\d+\\.\\d+\\.\\d+$'
+    when btrim(coalesce(s.release_metadata->>'mc_version', '')) ~ '^[0-9]+[.][0-9]+[.][0-9]+$'
       then btrim(s.release_metadata->>'mc_version')
     else null
   end,
   (
     select case
-      when btrim(coalesce(r.mc_version, '')) ~ '^\\d+\\.\\d+\\.\\d+$'
+      when btrim(coalesce(r.mc_version, '')) ~ '^[0-9]+[.][0-9]+[.][0-9]+$'
         then btrim(r.mc_version)
       else null
     end
@@ -29,7 +29,7 @@ alter table public.admin_suite_v2_sources
   add constraint admin_suite_v2_sources_target_minecraft_version_format
   check (
     target_minecraft_version is null
-    or target_minecraft_version ~ '^\\d+\\.\\d+\\.\\d+$'
+    or target_minecraft_version ~ '^[0-9]+[.][0-9]+[.][0-9]+$'
   );
 
 create index if not exists idx_admin_suite_v2_sources_target_version
