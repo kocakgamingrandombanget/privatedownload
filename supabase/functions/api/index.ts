@@ -2446,12 +2446,24 @@ serve(async (req: Request) => {
       if (action === "internal_admin_suite_personal_build_get") {
         const { data: job, error } = await supabase
           .from("admin_suite_personal_builds")
-          .select("id, member_id, gamertag, license_token, status, expires_at, source_ref, release_version, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url")
+          .select("id, member_id, gamertag, license_token, status, expires_at, release_id, source_ref, release_version, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url")
           .eq("id", buildId)
           .maybeSingle();
         if (error) throw new Error(error.message);
         if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) {
           throw new Error("Build request is missing, expired, or already processed.");
+        }
+        const { data: buildRelease, error: buildReleaseError } = await supabase.from("releases")
+          .select("id, source_status").eq("id", job.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
+        if (buildReleaseError) throw new Error(buildReleaseError.message);
+        if (!buildRelease || String(buildRelease.source_status ?? "") !== "READY") {
+          await supabase.from("admin_suite_personal_builds").update({
+            status: "FAILED",
+            error_message: "The Admin Suite release was disabled or is no longer available before build start.",
+            completed_at: new Date().toISOString(),
+            license_token: "[REDACTED]",
+          }).eq("id", buildId).eq("status", "QUEUED");
+          throw new Error("This Admin Suite release is no longer available for personal builds.");
         }
         const { data: member, error: memberError } = await supabase
           .from("members")
@@ -2496,9 +2508,21 @@ serve(async (req: Request) => {
           throw new Error("Invalid GitHub Release artifact metadata or source commit.");
         }
         const { data: finishingJob, error: finishingJobError } = await supabase.from("admin_suite_personal_builds")
-          .select("source_ref, status").eq("id", buildId).maybeSingle();
+          .select("release_id, source_ref, status").eq("id", buildId).maybeSingle();
         if (finishingJobError) throw new Error(finishingJobError.message);
         if (!finishingJob || finishingJob.status !== "BUILDING") throw new Error("Personal build job is not in BUILDING state.");
+        const { data: finishingRelease, error: finishingReleaseError } = await supabase.from("releases")
+          .select("id, source_status").eq("id", finishingJob.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
+        if (finishingReleaseError) throw new Error(finishingReleaseError.message);
+        if (!finishingRelease || String(finishingRelease.source_status ?? "") !== "READY") {
+          await supabase.from("admin_suite_personal_builds").update({
+            status: "FAILED",
+            error_message: "The Admin Suite release was disabled while this personal build was running.",
+            completed_at: new Date().toISOString(),
+            license_token: "[REDACTED]",
+          }).eq("id", buildId).eq("status", "BUILDING");
+          return jsonResponse({ status: "success", ignored: true, disabled: true }, origin);
+        }
         const requestedSource = String(finishingJob.source_ref ?? "").trim().toLowerCase();
         if (/^[a-f0-9]{40}$/.test(requestedSource) && requestedSource !== sourceCommit) {
           throw new Error("Builder source commit does not match the commit pinned to this personal build job.");
