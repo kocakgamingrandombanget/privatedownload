@@ -28,7 +28,7 @@ jobs:
       - name: Validate private source
         env:
           SOURCE_REPOSITORY: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
-          SOURCE_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          SOURCE_TOKEN: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
         run: |
           test -n "$SOURCE_REPOSITORY"
           test -n "$SOURCE_TOKEN"
@@ -38,7 +38,7 @@ jobs:
         with:
           repository: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
           ref: ${{ inputs.source_commit }}
-          token: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          token: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
           path: private-admin-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
