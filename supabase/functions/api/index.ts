@@ -573,7 +573,6 @@ async function dispatchAdminSuiteSourceImport(args: {
   mode: "NEW" | "PATCH";
   versionName: string;
   baseSourceCommit: string;
-  sourceUploadUrl: string;
   uploadPath: string;
 }): Promise<void> {
   if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
@@ -596,7 +595,6 @@ async function dispatchAdminSuiteSourceImport(args: {
         mode: args.mode,
         version_name: args.versionName,
         base_source_commit: args.baseSourceCommit,
-        source_upload_url: args.sourceUploadUrl,
         upload_path: args.uploadPath,
       },
     }),
@@ -2249,6 +2247,38 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", releaseId, scannedTargets: rows.length, verifiedTargets }, origin);
     }
 
+    if (action === "internal_admin_suite_source_upload_sign") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized source staging URL request." }, origin, 401);
+      }
+      const releaseId = Number(data.releaseId);
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
+        throw new Error("Invalid source staging request.");
+      }
+      const { data: release, error: releaseError } = await supabase.from("releases")
+        .select("id, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (releaseError || !release) throw new Error("Source import release was not found.");
+      if (!["PENDING", "UPDATING"].includes(String(release.source_status ?? ""))) {
+        throw new Error("Release is not waiting for a source ZIP import.");
+      }
+      const { data: stagedFiles, error: stagedFilesError } = await supabase.storage
+        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
+      if (stagedFilesError || !(stagedFiles ?? []).some(item => item.name === uploadPath.split("/").pop())) {
+        throw new Error("The requested source ZIP is not present in private staging storage.");
+      }
+      const { data: signedDownload, error: signedDownloadError } = await supabase.storage
+        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).createSignedUrl(uploadPath, 900);
+      if (signedDownloadError || !signedDownload?.signedUrl) {
+        throw new Error("Could not create the short-lived source ZIP download URL: " + (signedDownloadError?.message ?? "signed URL unavailable"));
+      }
+      return jsonResponse({
+        status: "success",
+        downloadUrl: new URL(String(signedDownload.signedUrl), SUPABASE_URL).toString(),
+        expiresInSeconds: 900,
+      }, origin);
+    }
+
     if (action === "internal_admin_suite_source_import_finish") {
       if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
         return jsonResponse({ status: "error", message: "Unauthorized source import callback." }, origin, 401);
@@ -2972,9 +3002,6 @@ serve(async (req: Request) => {
       if (stagedFilesError || !(stagedFiles ?? []).some(item => item.name === uploadPath.split("/").pop())) {
         throw new Error("Uploaded source ZIP was not found in private staging storage.");
       }
-      const { data: signedDownload, error: signedDownloadError } = await supabase.storage
-        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).createSignedUrl(uploadPath, 3600);
-      if (signedDownloadError || !signedDownload?.signedUrl) throw new Error("Could not read the uploaded source ZIP: " + (signedDownloadError?.message ?? "signed URL unavailable"));
       const { data: claimedPatch, error: pendingError } = await supabase.from("releases").update({
         source_status: "UPDATING", source_error: null,
       }).eq("id", releaseId).eq("addon_id", "heraclaus-suite").eq("source_status", currentSourceStatus).select("id").maybeSingle();
@@ -2983,7 +3010,7 @@ serve(async (req: Request) => {
       try {
         await dispatchAdminSuiteSourceImport({
           releaseId, mode, versionName: String(release.version_name),
-          baseSourceCommit: baseCommit, sourceUploadUrl: new URL(String(signedDownload.signedUrl), SUPABASE_URL).toString(),
+          baseSourceCommit: baseCommit,
           uploadPath,
         });
       } catch (dispatchError) {
@@ -3064,13 +3091,9 @@ serve(async (req: Request) => {
       let sourceImport = "QUEUED";
       let sourceImportError = "";
       try {
-        const { data: signedDownload, error: signedDownloadError } = await supabase.storage
-          .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).createSignedUrl(uploadPath, 3600);
-        if (signedDownloadError || !signedDownload?.signedUrl) throw new Error(signedDownloadError?.message ?? "Could not sign uploaded source ZIP.");
         await dispatchAdminSuiteSourceImport({
           releaseId: id, mode: "NEW", versionName,
           baseSourceCommit: "",
-          sourceUploadUrl: new URL(String(signedDownload.signedUrl), SUPABASE_URL).toString(),
           uploadPath,
         });
       } catch (sourceError) {
