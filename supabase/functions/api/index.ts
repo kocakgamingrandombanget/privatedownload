@@ -2310,7 +2310,7 @@ serve(async (req: Request) => {
       }
       await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
       let releaseAnnouncement: Record<string, unknown> | null = null;
-      if (!alreadyPinned && String(data.mode ?? "").toUpperCase() === "NEW") {
+      if (String(data.mode ?? "").toUpperCase() === "NEW") {
         const { data: latestRelease, error: latestReleaseError } = await supabase.from("releases")
           .select("id").eq("addon_id", "heraclaus-suite")
           .order("release_date", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
@@ -2324,18 +2324,20 @@ serve(async (req: Request) => {
           }).eq("id", "heraclaus-suite");
           if (suiteUpdateError) throw new Error(suiteUpdateError.message);
         }
-        releaseAnnouncement = await postReleaseAnnouncement({
-          productName: "Admin Suite Pro",
-          addonId: "heraclaus-suite",
-          version: String(release.version_name),
-          releaseDate: String(release.release_date),
-          minecraftVersion: String(release.mc_version ?? ""),
-          special: String(release.special ?? ""),
-          added: String(release.added ?? ""),
-          fixed: String(release.fixed ?? ""),
-          removed: String(release.removed ?? ""),
-          maintenance: String(release.maintenance ?? ""),
-        });
+        if (!alreadyPinned) {
+          releaseAnnouncement = await postReleaseAnnouncement({
+            productName: "Admin Suite Pro",
+            addonId: "heraclaus-suite",
+            version: String(release.version_name),
+            releaseDate: String(release.release_date),
+            minecraftVersion: String(release.mc_version ?? ""),
+            special: String(release.special ?? ""),
+            added: String(release.added ?? ""),
+            fixed: String(release.fixed ?? ""),
+            removed: String(release.removed ?? ""),
+            maintenance: String(release.maintenance ?? ""),
+          });
+        }
       }
       let compatibilityScan = "QUEUED";
       let compatibilityError = "";
