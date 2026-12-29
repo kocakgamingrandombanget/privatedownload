@@ -5,106 +5,74 @@ import { promises as fs } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { zipSync, strToU8, strFromU8 } = require('fflate');
-const { binaryBuild } = require('./protection/binary.cjs');
+const { prepareEditableData } = require('./protection/editable.cjs');
+const { minifyStaticEsm } = require('./protection/static-esm.cjs');
+const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require('./protection/platform-source.cjs');
 
 const API_URL = requiredEnv('HERADIGITAL_API_URL');
 const BUILD_SECRET = requiredEnv('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
-const GITHUB_TOKEN = requiredEnv('ADMIN_SUITE_ARTIFACTS_TOKEN');
+const GITHUB_TOKEN = requiredEnv('ADMIN_SUITE_GITHUB_TOKEN');
 const GITHUB_REPOSITORY = requiredEnv('ADMIN_SUITE_ARTIFACTS_REPOSITORY');
 const BUILD_ID = requiredEnv('ADMIN_SUITE_BUILD_ID');
 const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
 const BUILD_TIMEOUT_MS = 120_000;
 
-// Re-check the exact stable API versions stored by the release compatibility scan.
-// Jayly archive URLs point to a version index, not a changelog. Read the two module
-// reference pages just as the scanner does; this deliberately excludes beta pages.
-async function resolveStableScriptApis(targetVersion, expected) {
-  const documentationUrl = String(expected?.sourceUrl || '').trim();
-  const expectedServer = String(expected?.server || '').trim();
-  const expectedServerUi = String(expected?.serverUi || '').trim();
-  if (!documentationUrl || !expectedServer || !expectedServerUi) {
-    throw new Error('Compatibility matrix metadata is incomplete. Build stopped.');
-  }
-
-  const requestText = async (url) => {
-    const response = await fetch(url, {
-      headers: { 'User-Agent': 'Heradigital-AdminSuite-CompatibilityVerifier/1.0' },
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!response.ok) {
-      throw new Error('Dokumentasi Script API gagal diakses (HTTP ' + response.status + '): ' + url);
-    }
-    return response.text();
-  };
-
-  let server;
-  let serverUi;
-  const source = new URL(documentationUrl);
-  if (source.hostname === 'jaylydev.github.io' && source.pathname.startsWith('/scriptapi-docs/')) {
-    const baseUrl = documentationUrl.endsWith('/') ? documentationUrl : documentationUrl + '/';
-    const [serverHtml, serverUiHtml] = await Promise.all([
-      requestText(new URL('modules/_minecraft_server.html', baseUrl)),
-      requestText(new URL('modules/_minecraft_server-ui.html', baseUrl)),
-    ]);
-    const normalizeHtml = (html) => html
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&commat;|&#64;/gi, '@')
-      .replace(/&nbsp;|&#160;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/\s+/g, ' ');
-    const serverText = normalizeHtml(serverHtml);
-    const serverUiText = normalizeHtml(serverUiHtml);
-    server = serverText.match(/Module\s+@minecraft\/server\s+-\s+v(\d+\.\d+\.\d+)(?![\w.-])/i)?.[1];
-    serverUi = serverUiText.match(/Module\s+@minecraft\/server-ui\s+-\s+v(\d+\.\d+\.\d+)(?![\w.-])/i)?.[1];
+// Re-check exact Stable or Beta Script API package versions stored by the compatibility scan.
+// The build must never silently substitute a different API dependency version.
+async function resolveScriptApis(targetVersion, apiTrack, expected) {
+  const server = String(expected?.server || '').trim();
+  const serverUi = String(expected?.serverUi || '').trim();
+  const track = String(apiTrack || '').toLowerCase();
+  if (!targetVersion || !server || !serverUi || !['stable','beta'].includes(track)) throw new Error('Compatibility matrix metadata is incomplete.');
+  if (track === 'stable') {
+    if (!/^\d+\.\d+\.\d+$/.test(server) || !/^\d+\.\d+\.\d+$/.test(serverUi)) throw new Error('Stable API track contains non-stable module versions.');
   } else {
-    // Keep support for legacy Microsoft changelog URLs already stored by older scans.
-    const rawDocument = await requestText(documentationUrl);
-    const document = rawDocument
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&commat;|&#64;/gi, '@')
-      .replace(/&nbsp;|&#160;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/\\u0040/gi, '@')
-      .replace(/\\u002f/gi, '/')
-      .replace(/\s+/g, ' ');
-    server = [...document.matchAll(/Released\s+\x60?@minecraft\/server\x60?(?:\s+version)?\s+v?(\d+\.\d+\.\d+)/gi)].at(-1)?.[1];
-    serverUi = [
-      ...document.matchAll(/Released\s+\x60?@minecraft\/server-ui\x60?\s+v?(\d+\.\d+\.\d+)/gi),
-      ...document.matchAll(/Released\s+version\s+(\d+\.\d+\.\d+)\s+of\s+@minecraft\/server-ui/gi),
-    ].at(-1)?.[1];
+    const targetPattern = String(targetVersion).replaceAll('.', '\\.');
+    const paired = new RegExp('-beta\\.' + targetPattern + '-stable$');
+    if (!server.includes('-beta.') || !serverUi.includes('-beta.') || !paired.test(server) || !paired.test(serverUi)) {
+      throw new Error('Beta Script API packages do not match the selected Minecraft target.');
+    }
   }
-
-  if (server !== expectedServer || serverUi !== expectedServerUi) {
-    throw new Error('Stable Script API verification changed for Minecraft ' + targetVersion +
-      '. Expected ' + expectedServer + '/' + expectedServerUi +
-      ', received ' + (server || 'missing') + '/' + (serverUi || 'missing') + '.');
-  }
-  return { targetVersion, server, serverUi, sourceUrl: documentationUrl, verifiedAt: expected.verifiedAt || new Date().toISOString() };
+  const requestText = async (moduleName, version) => {
+    const url = 'https://unpkg.com/' + moduleName + '@' + version + '/index.d.ts';
+    const response = await fetch(url, { headers: { 'User-Agent': 'Heradigital-AdminSuite-v2-Builder/1.0' }, signal: AbortSignal.timeout(20000) });
+    if (!response.ok) throw new Error('Verified Script API package is unavailable (' + response.status + '): ' + url);
+    const text = await response.text();
+    if (!text.includes('export')) throw new Error('Script API type declarations are empty: ' + url);
+    return text;
+  };
+  await Promise.all([requestText('@minecraft/server', server), requestText('@minecraft/server-ui', serverUi)]);
+  return { targetVersion: String(targetVersion), apiTrack: track, server, serverUi, verifiedAt: new Date().toISOString() };
 }
 
-function applyMinecraftCompatibility(files, compatibility, includeScriptDependencies = true) {
+function applyMinecraftCompatibility(files, compatibility, includeScriptDependencies = true, platform = 'BDS') {
   let manifest;
   try { manifest = JSON.parse(strFromU8(files['manifest.json'])); }
   catch { throw new Error('Could not parse manifest.json while applying Minecraft compatibility.'); }
-  manifest.header.min_engine_version = compatibility.targetVersion.split('.').map(Number);
+  if (!manifest.header || typeof manifest.header !== 'object') throw new Error('manifest.json header is missing.');
+  const target = String(compatibility.targetVersion || '');
+  if (!/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target)) throw new Error('Invalid verified Minecraft target.');
+  manifest.header.min_engine_version = target.match(/^\d+\.\d+\.\d+/)[0].split('.').map(Number);
   if (includeScriptDependencies) {
     const dependencies = (manifest.dependencies || []).filter(dep =>
-      dep && (dep.uuid || !['@minecraft/server-net', '@minecraft/server-admin'].includes(dep.module_name))
+      dep && (dep.uuid || dep.module_name !== '@minecraft/server-net')
     );
-    const retained = dependencies.filter(dep => !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name));
-    manifest.dependencies = [
-      ...retained,
-      { module_name: '@minecraft/server', version: compatibility.server },
-      { module_name: '@minecraft/server-ui', version: compatibility.serverUi },
-    ];
-  }
-  for (const dependency of manifest.dependencies || []) {
-    if (typeof dependency.version === 'string' && /-(?:beta|preview|internal)/i.test(dependency.version)) {
-      throw new Error(`Dependensi non-stable ditolak: ${dependency.module_name} ${dependency.version}`);
+    let retained = dependencies.filter(dep => !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name));
+    if (platform === 'REALMS') {
+      retained = retained.filter(dep => dep.module_name !== '@minecraft/server-admin');
     }
+    manifest.dependencies = [...retained,
+      { module_name: '@minecraft/server', version: compatibility.server },
+      { module_name: '@minecraft/server-ui', version: compatibility.serverUi }];
   }
+  const apiVersions = [compatibility.server, compatibility.serverUi];
+  if (compatibility.apiTrack === 'stable' && apiVersions.some(version => /-(?:beta|preview|internal)/i.test(version))) {
+    throw new Error('Stable build cannot contain prerelease Script API package versions.');
+  }
+  if (compatibility.apiTrack === 'beta' && apiVersions.some(version => !/-beta\./i.test(version))) {
+    throw new Error('Beta build requires the selected Beta Script API package versions.');
+  }
+  if (platform === 'REALMS' && compatibility.apiTrack === 'beta') throw new Error('Realms cannot use Beta Script API compatibility targets.');
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
   return manifest;
 }
@@ -264,12 +232,13 @@ function injectLicense(files, token, platform, expectedOwner) {
     manifest.dependencies = manifest.dependencies.filter(dep => dep.module_name !== '@minecraft/server-admin');
     manifest.header.description = `${String(manifest.header.description || 'Admin Suite')} | Realms-compatible personal build`;
   }
-  // The supplied Protection Builder's Hybrid loader uses eval() to reconstruct
-  // the bundled program. Its original UI explicitly requires this capability.
-  manifest.capabilities = [...new Set([...(manifest.capabilities || []), 'script_eval'])];
+  // Never request script_eval: personal builds use ordinary ESM modules and do not
+  // depend on host allow_eval settings that portal users cannot configure.
+  manifest.capabilities = (manifest.capabilities || []).filter(capability => capability !== 'script_eval');
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
   return manifest;
 }
+
 
 function parseReleaseVersion(value) {
   const raw = String(value ?? '').trim();
@@ -480,19 +449,58 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   applyReleaseVersionToManifest(bpFiles, releaseVersion);
   applyReleaseVersionToManifest(rpFiles, releaseVersion);
   const uiVersionUpdate = applyReleaseVersionToJsonUi(rpFiles, releaseVersion);
-  applyMinecraftCompatibility(bpFiles, compatibility);
-  applyMinecraftCompatibility(rpFiles, compatibility, false);
-  const allScriptSources = Object.entries(bpFiles).filter(([name]) => /\.m?js$/i.test(name)).map(([name, bytes]) => [name, strFromU8(bytes)]);
-  if (allScriptSources.some(([name, source]) => /from\s+["']@minecraft\/server-admin["']|import\s*\(["']@minecraft\/server-admin["']/.test(source))) {
-    throw new Error('Source Admin Suite masih mengimpor @minecraft/server-admin beta. API ini harus dihapus atau diganti sebelum build stabil.');
-  }
-  const manifest = injectLicense(bpFiles, token, platform, expectedOwner);
-  const protectionResult = await binaryBuild(
-    bpFiles,
-    'scripts/.core.js',
-    undefined,
-    manifest.dependencies || [],
+  applyMinecraftCompatibility(bpFiles, compatibility, true, platform);
+  applyMinecraftCompatibility(rpFiles, compatibility, false, platform);
+  const allScriptSources = Object.entries(bpFiles)
+    .filter(([name]) => /\.m?js$/i.test(name))
+    .map(([name, bytes]) => [name, strFromU8(bytes)]);
+  const usesServerAdmin = allScriptSources.some(([, source]) =>
+    /(?:from\s*|import\s*\(\s*)["']@minecraft\/server-admin["']/.test(source)
   );
+  injectLicense(bpFiles, token, platform, expectedOwner);
+
+  if (platform === 'BDS' && usesServerAdmin) {
+    const bdsManifest = JSON.parse(strFromU8(bpFiles['manifest.json']));
+    const serverAdminDependency = (bdsManifest.dependencies || [])
+      .find(dep => dep.module_name === '@minecraft/server-admin');
+    const adminTarget = serverAdminPackageTarget(serverAdminDependency?.version);
+    if (!serverAdminDependency?.version || !adminTarget) {
+      throw new Error('BDS source imports @minecraft/server-admin but its exact Beta package target is missing from manifest.json.');
+    }
+    if (compatibility.apiTrack !== 'beta') {
+      throw new Error('@minecraft/server-admin is pre-release. Select Beta Script API for BDS builds that use this module.');
+    }
+    if (adminTarget !== compatibility.targetVersion) {
+      throw new Error('@minecraft/server-admin targets Minecraft ' + adminTarget + ', not the selected ' + compatibility.targetVersion + '.');
+    }
+  }
+
+  let realmsPrunedFiles = [];
+  if (platform === 'REALMS') {
+    const sourceJs = Object.fromEntries(allScriptSources);
+    const pruned = pruneServerAdminFilesForRealms(sourceJs, { entry: 'scripts/.core.js' });
+    const retainedPaths = new Set(Object.keys(pruned.files));
+    for (const [name] of allScriptSources) {
+      if (!retainedPaths.has(name)) delete bpFiles[name];
+      else if (pruned.files[name] !== sourceJs[name]) bpFiles[name] = strToU8(pruned.files[name]);
+    }
+    realmsPrunedFiles = pruned.removedFiles;
+
+    const realmsManifest = JSON.parse(strFromU8(bpFiles['manifest.json']));
+    realmsManifest.dependencies = (realmsManifest.dependencies || []).filter(dep =>
+      dep.module_name !== '@minecraft/server-admin' && dep.module_name !== '@minecraft/server-net'
+    );
+    bpFiles['manifest.json'] = strToU8(JSON.stringify(realmsManifest, null, '\t') + '\n');
+    const remainingAdminImports = Object.entries(bpFiles)
+      .filter(([name]) => /\.m?js$/i.test(name))
+      .some(([, bytes]) => /(?:from\s*|import\s*\(\s*)["']@minecraft\/server-admin["']/.test(strFromU8(bytes)));
+    if (remainingAdminImports || realmsManifest.dependencies.some(dep => dep.module_name === '@minecraft/server-admin')) {
+      throw new Error('Realms build still references @minecraft/server-admin after platform pruning.');
+    }
+  }
+
+  const editable = prepareEditableData(bpFiles, 'scripts/.core.js');
+  const protectionResult = await minifyStaticEsm(bpFiles, editable.editablePaths);
 
   // A .mcaddon is a container for individual .mcpack archives.
   // Keep each pack's manifest.json at the root of its own .mcpack.
@@ -503,6 +511,7 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     'AdminSuiteRP Pro.mcpack': rpMcpack,
   }, { level: 6 });
   console.log('[' + platform + '] Updated ' + uiVersionUpdate.updatedTextEntries + ' JSON UI version label(s) across ' + uiVersionUpdate.updatedUiFiles + ' file(s), including admin_form.json.');
+  if (platform === 'REALMS') console.log('[REALMS] Removed @minecraft/server-admin manifest dependency and pruned ' + realmsPrunedFiles.length + ' BDS-only JavaScript module(s).');
   return {
     bytes: mcaddon,
     protection: protectionResult,
@@ -597,50 +606,45 @@ async function uploadReleaseAssets(bytesByName) {
 }
 
 try {
-  const job = await api('internal_admin_suite_personal_build_get');
+  const job = await api('internal_admin_suite_v2_build_get');
   const token = String(job.licenseToken || '');
-  const releaseVersion = parseReleaseVersion(job.releaseVersion);
+  const releaseVersion = parseReleaseVersion(job.versionName);
   const targetMinecraftVersion = String(job.targetMinecraftVersion || '').trim();
-  const compatibility = await resolveStableScriptApis(targetMinecraftVersion, {
+  const apiTrack = String(job.apiTrack || '').toLowerCase();
+  const platform = String(job.platform || '').toUpperCase();
+  if (!['BDS','REALMS'].includes(platform)) throw new Error('Invalid build platform.');
+  if (platform === 'REALMS' && apiTrack === 'beta') throw new Error('Realms does not support Beta Script API builds.');
+  const compatibility = await resolveScriptApis(targetMinecraftVersion, apiTrack, {
     server: job.scriptServerVersion,
     serverUi: job.scriptServerUiVersion,
-    sourceUrl: job.compatibilitySourceUrl,
-    verifiedAt: job.compatibilityVerifiedAt,
   });
   const bpDirectory = await locatePack(process.env.ADMIN_SUITE_BP_PATH || '', 'AdminSuiteBP Pro');
   const rpDirectory = await locatePack(process.env.ADMIN_SUITE_RP_PATH || '', 'AdminSuiteRP Pro');
-
-  const [bds, realms] = await Promise.all([
-    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'BDS', releaseVersion, compatibility),
-    buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, 'REALMS', releaseVersion, compatibility),
-  ]);
-
-  const artifactRelease = await uploadReleaseAssets({
-    'AdminSuite_BDS.mcaddon': bds.bytes,
-    'AdminSuite_Realms.mcaddon': realms.bytes,
-  });
-
-  await api('internal_admin_suite_personal_build_finish', {
-    status: 'READY',
-    githubReleaseId: artifactRelease.releaseId,
-    githubReleaseTag: artifactRelease.tagName,
-    githubBdsAssetId: artifactRelease.assets['AdminSuite_BDS.mcaddon'].id,
-    githubRealmsAssetId: artifactRelease.assets['AdminSuite_Realms.mcaddon'].id,
-    bdsSha256: bds.sha256,
-    realmsSha256: realms.sha256,
+  const result = await buildPlatform(bpDirectory, rpDirectory, token, job.gamertag, platform, releaseVersion, compatibility);
+  const assetName = 'AdminSuite-v' + releaseVersion.normalized + '-r' + Number(job.revisionNumber || 1) +
+    '-MC-' + targetMinecraftVersion + '-' + apiTrack + '-' + platform + '.mcaddon';
+  const artifactRelease = await uploadReleaseAssets({ [assetName]: result.bytes });
+  const uploaded = artifactRelease.assets[assetName];
+  if (!uploaded || !Number.isSafeInteger(Number(uploaded.id))) throw new Error('GitHub did not return a valid personal artifact asset ID.');
+  await api('internal_admin_suite_v2_build_finish', {
+    githubReleaseTag: artifactRelease.tagName, assetId: uploaded.id,
+    artifactSize: uploaded.size, artifactSha256: result.sha256,
     sourceCommit: process.env.ADMIN_SUITE_SOURCE_COMMIT || '',
-    compatibility: { targetMinecraftVersion, server: compatibility.server, serverUi: compatibility.serverUi, sourceUrl: compatibility.sourceUrl, verifiedAt: compatibility.verifiedAt },
     protection: {
-      bds: { payloadParts: bds.protection.payloadParts, sourceBytes: bds.protection.sourceBytes },
-      realms: { payloadParts: realms.protection.payloadParts, sourceBytes: realms.protection.sourceBytes },
+      securityMode: result.protection.securityMode,
+      minifiedFiles: result.protection.minifiedFiles,
+      editableFiles: result.protection.editableFiles,
+      dynamicModules: result.protection.dynamicModules,
+      editableImportRewrites: result.protection.editableImportRewrites,
+      apiTrack, platform, targetMinecraftVersion,
+      scriptServerVersion: compatibility.server, scriptServerUiVersion: compatibility.serverUi,
     },
   });
-  console.log(`Personal build ${BUILD_ID} completed for ${job.gamertag}.`);
+  console.log('Admin Suite v2 build ' + BUILD_ID + ' completed: ' + assetName);
 } catch (error) {
   const message = String(error?.stack || error?.message || error).slice(0, 1500);
   console.error(message);
-  try { await api('internal_admin_suite_personal_build_fail', { errorMessage: message }); } catch (callbackError) {
-    console.error('Could not report build failure:', callbackError?.message || callbackError);
-  }
+  try { await api('internal_admin_suite_v2_build_fail', { errorMessage: message }); }
+  catch (callbackError) { console.error('Could not report v2 build failure:', callbackError?.message || callbackError); }
   process.exitCode = 1;
 }

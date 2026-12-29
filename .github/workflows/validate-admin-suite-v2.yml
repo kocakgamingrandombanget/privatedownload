@@ -1,0 +1,62 @@
+name: Validate Admin Suite v2 pipeline
+
+on:
+  push:
+    branches:
+      - admin-suite-v2-pipeline
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'client.html'
+      - 'client/index.html'
+      - 'supabase/functions/api/index.ts'
+      - 'supabase/migrations/**'
+      - 'build/admin-suite/**'
+      - '.github/workflows/*admin-suite-v2*'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check builder and scanner syntax
+        run: |
+          node --check build/admin-suite/build-admin-suite-v2-personal.mjs
+          node --check build/admin-suite/scan-admin-suite-v2-compatibility.mjs
+          node build/admin-suite/validate-admin-suite-v2-client.mjs
+      - name: Verify static ESM builder has no host eval dependency
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const source = fs.readFileSync('build/admin-suite/build-admin-suite-v2-personal.mjs', 'utf8');
+          const packager = fs.readFileSync('build/admin-suite/protection/static-esm.cjs', 'utf8');
+          if (source.includes('binaryBuild') || /\beval\s*\(/.test(source) || /\bnew\s+Function\s*\(/.test(source)) {
+            throw new Error('The v2 builder must not call the legacy eval-based protection builder.');
+          }
+          if (!source.includes('minifyStaticEsm') || !packager.includes('static-esm-minified-no-eval') || !packager.includes('makeStaticModuleImports')) {
+            throw new Error('The v2 static ESM packaging module is incomplete.');
+          }
+          NODE
+      - name: Install static ESM builder dependencies
+        working-directory: build/admin-suite
+        run: |
+          npm install --no-audit --no-fund
+          node -e "require('esbuild'); require('./protection/editable.cjs'); require('./protection/platform-source.cjs'); console.log('Static ESM and platform-specific build dependencies ready.')"
+      - name: Test static ESM source packaging
+        working-directory: build/admin-suite
+        run: node test-static-esm-packaging.cjs
+      - name: Check source importer syntax
+        run: python3 -m py_compile build/admin-suite/import-source-archive.py
+      - name: Type-check Supabase Edge Function
+        run: deno check supabase/functions/api/index.ts

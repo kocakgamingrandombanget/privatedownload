@@ -176,11 +176,11 @@ const ADMIN_SUITE_BUILD_CALLBACK_SECRET = Deno.env.get("ADMIN_SUITE_BUILD_CALLBA
 const ADMIN_SUITE_GITHUB_TOKEN = Deno.env.get("ADMIN_SUITE_GITHUB_TOKEN") ?? "";
 const ADMIN_SUITE_GITHUB_REPOSITORY = Deno.env.get("ADMIN_SUITE_GITHUB_REPOSITORY") ?? "";
 const ADMIN_SUITE_ARTIFACTS_REPOSITORY = Deno.env.get("ADMIN_SUITE_ARTIFACTS_REPOSITORY") ?? "kocakgamingrandombanget/admin-suite-personal-builds";
-const ADMIN_SUITE_GITHUB_WORKFLOW = Deno.env.get("ADMIN_SUITE_GITHUB_WORKFLOW") ?? "build-admin-suite-personal.yml";
-const ADMIN_SUITE_SOURCE_IMPORT_WORKFLOW = Deno.env.get("ADMIN_SUITE_SOURCE_IMPORT_WORKFLOW") ?? "import-admin-suite-source.yml";
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
-const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
-const ADMIN_SUITE_SOURCE_UPLOAD_BUCKET = "admin-suite-source-uploads";
+const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
+const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
+const ADMIN_SUITE_V2_SCAN_WORKFLOW = "scan-admin-suite-v2-compatibility.yml";
+const ADMIN_SUITE_V2_BUILD_WORKFLOW = "build-admin-suite-v2-personal.yml";
 function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
   const match = String(version ?? "").trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?$/i);
   if (!match) return false;
@@ -395,9 +395,11 @@ async function generateAddonLicense(gamertag: string): Promise<string> {
     throw new Error("HERA_LICENSE_RSA_PRIVATE_PKCS8_B64 belum dikonfigurasi di Supabase Secrets.");
   }
   const keyBytes = base64ToBytes(HERA_LICENSE_RSA_PRIVATE_PKCS8_B64);
+  const keyBuffer = new ArrayBuffer(keyBytes.byteLength);
+  new Uint8Array(keyBuffer).set(keyBytes);
   const cryptoKey = await crypto.subtle.importKey(
     "pkcs8",
-    keyBytes,
+    keyBuffer,
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false,
     ["sign"]
@@ -426,63 +428,52 @@ async function archiveLegacyKey(gamertag: string, oldKey: string): Promise<void>
   });
 }
 
-async function signAdminSuiteDownload(buildId: string, platform: "BDS" | "REALMS", expires: number): Promise<string> {
+
+
+async function dispatchAdminSuiteV2Workflow(workflow: string, inputs: Record<string, string>): Promise<void> {
+  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
+    throw new Error("Admin Suite v2 GitHub Actions belum dikonfigurasi.");
+  }
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
+    throw new Error("Konfigurasi repository GitHub Admin Suite tidak valid.");
+  }
+  const endpoint = "https://api.github.com/repos/" + ADMIN_SUITE_GITHUB_REPOSITORY +
+    "/actions/workflows/" + encodeURIComponent(workflow) + "/dispatches";
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + ADMIN_SUITE_GITHUB_TOKEN,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+      "User-Agent": "Heradigital-AdminSuite-v2",
+    },
+    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (response.status !== 204) {
+    throw new Error("GitHub workflow " + workflow + " gagal dijalankan (" + response.status + "): " + (await response.text()).slice(0, 500));
+  }
+}
+
+async function signAdminSuiteV2Download(buildId: string, expires: number): Promise<string> {
   if (!ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Download signing is not configured.");
-  const message = `${buildId}|${platform}|${expires}`;
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(ADMIN_SUITE_BUILD_CALLBACK_SECRET),
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
+  const message = "ADMIN_SUITE_V2|" + buildId + "|" + expires;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(ADMIN_SUITE_BUILD_CALLBACK_SECRET),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
   return bytesToBase64Url(signature);
 }
 
-async function resolveAdminSuiteReleaseAssetIds(tagName: string): Promise<{ bds: number; realms: number } | null> {
-  if (!tagName || !ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_ARTIFACTS_REPOSITORY) return null;
-  const response = await fetch(
-    `https://api.github.com/repos/${ADMIN_SUITE_ARTIFACTS_REPOSITORY}/releases/tags/${encodeURIComponent(tagName)}`,
-    {
-      headers: {
-        "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "Heradigital-AdminSuite-PrivateDownload",
-      },
-      signal: AbortSignal.timeout(15000),
-    },
-  );
-  if (!response.ok) {
-    console.error("Could not resolve Admin Suite release assets:", response.status, tagName);
-    return null;
-  }
-  const release = await response.json().catch(() => ({})) as Record<string, unknown>;
-  const assets = Array.isArray(release.assets) ? release.assets as Array<Record<string, unknown>> : [];
-  // Prefer the current .mcaddon assets, but retain lookup support for older READY builds.
-  const bds = assets.find((asset) => asset.name === "AdminSuite_BDS.mcaddon")
-    ?? assets.find((asset) => asset.name === "AdminSuite_BDS_Personal.zip");
-  const realms = assets.find((asset) => asset.name === "AdminSuite_Realms.mcaddon")
-    ?? assets.find((asset) => asset.name === "AdminSuite_Realms_Personal.zip");
-  const bdsId = Number(bds?.id);
-  const realmsId = Number(realms?.id);
-  if (!Number.isSafeInteger(bdsId) || bdsId <= 0 || !Number.isSafeInteger(realmsId) || realmsId <= 0) return null;
-  return { bds: bdsId, realms: realmsId };
-}
-
-async function createAdminSuiteDownloadLinks(baseUrl: string, buildId: string, hasBds: boolean, hasRealms: boolean): Promise<Record<string, string>> {
+async function createAdminSuiteV2DownloadLink(baseUrl: string, buildId: string): Promise<string> {
   const expires = Math.floor(Date.now() / 1000) + 900;
-  const links: Record<string, string> = {};
-  for (const [platform, enabled] of [["BDS", hasBds], ["REALMS", hasRealms]] as const) {
-    if (!enabled) continue;
-    const sig = await signAdminSuiteDownload(buildId, platform, expires);
-    const link = new URL(baseUrl);
-    link.searchParams.set("action", "download_admin_suite_personal_build");
-    link.searchParams.set("buildId", buildId);
-    link.searchParams.set("platform", platform);
-    link.searchParams.set("expires", String(expires));
-    link.searchParams.set("sig", sig);
-    links[platform.toLowerCase()] = link.toString();
-  }
-  return links;
+  const signature = await signAdminSuiteV2Download(buildId, expires);
+  const link = new URL(baseUrl);
+  link.searchParams.set("action", "download_admin_suite_v2_build");
+  link.searchParams.set("buildId", buildId);
+  link.searchParams.set("expires", String(expires));
+  link.searchParams.set("sig", signature);
+  return link.toString();
 }
 
 function constantTimeSecretEqual(a: string, b: string): boolean {
@@ -490,120 +481,6 @@ function constantTimeSecretEqual(a: string, b: string): boolean {
   let result = 0;
   for (let i = 0; i < a.length; i++) result |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return result === 0;
-}
-
-async function dispatchAdminSuiteCompatibilityScan(releaseId: number, sourceRef: string): Promise<void> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
-    throw new Error("Compatibility scanner belum dikonfigurasi.");
-  }
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
-    throw new Error("Konfigurasi repository scanner GitHub tidak valid.");
-  }
-  const workflow = "scan-admin-suite-compatibility.yml";
-  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Accept": "application/vnd.github+json",
-      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      "User-Agent": "Heradigital-AdminSuite-CompatibilityScanner",
-    },
-    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs: { release_id: String(releaseId), source_ref: sourceRef } }),
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 400);
-    throw new Error(`GitHub compatibility scan tidak dapat dimulai (${response.status}). ${detail}`);
-  }
-}
-
-async function getAdminSuiteSourceCommit(sourceRef: string): Promise<string> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY) {
-    throw new Error("Private Admin Suite source repository is not configured.");
-  }
-  const response = await fetch(
-    `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/commits/${encodeURIComponent(sourceRef)}`,
-    {
-      headers: {
-        "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "Heradigital-AdminSuite-SourceVersionCheck",
-      },
-      signal: AbortSignal.timeout(15000),
-    },
-  );
-  if (!response.ok) {
-    const detail = (await response.text()).slice(0, 300);
-    throw new Error(`Could not verify current Admin Suite source ref (${response.status}): ${detail}`);
-  }
-  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
-  const sha = String(payload.sha ?? "");
-  if (!/^[a-f0-9]{40}$/i.test(sha)) throw new Error("GitHub returned an invalid source commit SHA.");
-  return sha;
-}
-
-async function dispatchAdminSuitePersonalBuild(buildId: string, sourceRef: string): Promise<void> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
-    throw new Error("Personal build service belum dikonfigurasi. Hubungi administrator Heradigital.");
-  }
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
-    throw new Error("Konfigurasi repository build GitHub tidak valid.");
-  }
-  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(ADMIN_SUITE_GITHUB_WORKFLOW)}/dispatches`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Accept": "application/vnd.github+json",
-      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      "User-Agent": "Heradigital-AdminSuite-PersonalBuilder",
-    },
-    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs: { build_id: buildId, source_ref: sourceRef } }),
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 400);
-    throw new Error(`GitHub Actions tidak dapat dimulai (${response.status}). ${detail}`);
-  }
-}
-
-async function dispatchAdminSuiteSourceImport(args: {
-  releaseId: number;
-  mode: "NEW" | "PATCH";
-  versionName: string;
-  baseSourceCommit: string;
-  uploadPath: string;
-}): Promise<void> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
-    throw new Error("Admin Suite source importer is not configured.");
-  }
-  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(ADMIN_SUITE_SOURCE_IMPORT_WORKFLOW)}/dispatches`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Accept": "application/vnd.github+json",
-      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      "User-Agent": "Heradigital-AdminSuite-SourceImporter",
-    },
-    body: JSON.stringify({
-      ref: ADMIN_SUITE_GITHUB_REF,
-      inputs: {
-        release_id: String(args.releaseId),
-        mode: args.mode,
-        version_name: args.versionName,
-        base_source_commit: args.baseSourceCommit,
-        upload_path: args.uploadPath,
-      },
-    }),
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 500);
-    throw new Error(`GitHub source import could not be queued (${response.status}): ${detail}`);
-  }
 }
 
 // =============================================================================
@@ -791,10 +668,6 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
       thumbnailUrl: r.thumbnail_url || addon?.image_url || "",
       downloads: Math.max(0, Number(r.downloads ?? 0)) +
         (addonIdValue === "heraclaus-suite" ? (suiteReleaseDownloads.get(String(r.id)) ?? 0) : 0),
-      sourceRef: String(r.source_ref ?? ""),
-      sourceCommit: String(r.source_commit ?? ""),
-      sourceStatus: String(r.source_status ?? "NEEDS_PIN"),
-      sourceError: String(r.source_error ?? ""),
     };
   });
 }
@@ -1747,7 +1620,6 @@ async function memberLoginResult(member: Record<string, unknown>) {
     status: "success",
     gamertag: member.gamertag,
     email: member.email,
-    discord: member.discord ?? "-",
     ...getMemberProfileFields(member),
     accountTier,
     hasSuiteAccess: isSuiteMember || addonLicense.startsWith("HERA2."),
@@ -2011,110 +1883,93 @@ serve(async (req: Request) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
 
-      if (action === "download_admin_suite_personal_build") {
+      if (action === "download_admin_suite_v2_build") {
         const buildId = String(url.searchParams.get("buildId") ?? "");
-        const platform = String(url.searchParams.get("platform") ?? "").toUpperCase();
         const expires = Number(url.searchParams.get("expires"));
-        const suppliedSignature = String(url.searchParams.get("sig") ?? "");
-        if (!/^[0-9a-f-]{36}$/i.test(buildId) || !["BDS", "REALMS"].includes(platform) ||
-            !Number.isSafeInteger(expires) || expires <= Math.floor(Date.now() / 1000) ||
-            expires > Math.floor(Date.now() / 1000) + 960 || !/^[A-Za-z0-9_-]{40,60}$/.test(suppliedSignature)) {
+        const signature = String(url.searchParams.get("sig") ?? "");
+        const now = Math.floor(Date.now() / 1000);
+        if (!/^[0-9a-f-]{36}$/i.test(buildId) || !Number.isSafeInteger(expires) ||
+            expires <= now || expires > now + 960 || !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
           return new Response("Invalid or expired download link.", { status: 403 });
         }
-        const expectedSignature = await signAdminSuiteDownload(buildId, platform as "BDS" | "REALMS", expires);
-        if (!constantTimeSecretEqual(suppliedSignature, expectedSignature)) {
-          return new Response("Invalid download signature.", { status: 403 });
-        }
+        const expected = await signAdminSuiteV2Download(buildId, expires);
+        if (!constantTimeSecretEqual(signature, expected)) return new Response("Invalid download signature.", { status: 403 });
         if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_ARTIFACTS_REPOSITORY) {
           return new Response("Private artifact storage is not configured.", { status: 503 });
         }
-        const { data: job, error: jobError } = await supabase.from("admin_suite_personal_builds")
-          .select("id, member_id, gamertag, status, release_id, release_version, target_minecraft_version, github_bds_asset_id, github_realms_asset_id")
+        const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
+          .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_asset_id,source_id")
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
         if (!job) return new Response("Build artifact not found.", { status: 404 });
-        if (!job.release_id) return new Response("Legacy Admin Suite builds are temporarily unavailable.", { status: 403 });
-        const { data: linkedRelease, error: linkedReleaseError } = await supabase.from("releases")
-          .select("id, source_status").eq("id", job.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
-        if (linkedReleaseError) throw new Error(linkedReleaseError.message);
-        if (!linkedRelease || String(linkedRelease.source_status || "") !== "READY") {
-          return new Response("This Admin Suite release is temporarily unavailable.", { status: 403 });
+        if (job.status !== "READY" || !Number.isSafeInteger(Number(job.github_asset_id))) {
+          return new Response("This personal build is not ready.", { status: 404 });
+        }
+        const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,status,source_commit,revision_number").eq("id", job.source_id).maybeSingle();
+        if (sourceError) throw new Error(sourceError.message);
+        if (!source || source.status !== "READY" || source.source_commit !== job.source_commit) {
+          return new Response("This personal build no longer matches its immutable source revision.", { status: 403 });
         }
         const { data: member, error: memberError } = await supabase.from("members")
-          .select("id, gamertag, account_tier, status").eq("id", job.member_id).maybeSingle();
+          .select("id,gamertag,account_tier,status").eq("id", job.member_id).maybeSingle();
         if (memberError) throw new Error(memberError.message);
-        if (!member || member.status !== "APPROVED" ||
-            String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
+        if (!member || member.status !== "APPROVED" || String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
             String(member.gamertag || "").trim().toLowerCase() !== String(job.gamertag || "").trim().toLowerCase()) {
           return new Response("Member access is no longer active.", { status: 403 });
         }
-        const assetId = Number(platform === "BDS" ? job.github_bds_asset_id : job.github_realms_asset_id);
-        if (!Number.isSafeInteger(assetId) || assetId <= 0) return new Response("Build asset is missing.", { status: 404 });
-        const assetResponse = await fetch(`https://api.github.com/repos/${ADMIN_SUITE_ARTIFACTS_REPOSITORY}/releases/assets/${assetId}`, {
-          headers: {
-            "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-            "Accept": "application/octet-stream",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "Heradigital-AdminSuite-PrivateDownload",
+        const assetResponse = await fetch(
+          "https://api.github.com/repos/" + ADMIN_SUITE_ARTIFACTS_REPOSITORY + "/releases/assets/" + Number(job.github_asset_id),
+          {
+            headers: {
+              "Authorization": "Bearer " + ADMIN_SUITE_GITHUB_TOKEN,
+              "Accept": "application/octet-stream",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "Heradigital-AdminSuite-v2-PrivateDownload",
+            },
+            redirect: "manual",
+            signal: AbortSignal.timeout(20000),
           },
-          // GitHub private release assets respond with a signed redirect. Do not let
-          // the Edge Runtime follow it: the browser must follow the signed URL so
-          // the download is streamed from GitHub's asset CDN, not reinterpreted here.
-          redirect: "manual",
-          signal: AbortSignal.timeout(20000),
-        });
+        );
+        let fileResponse: Response;
         if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
           const location = assetResponse.headers.get("location");
-          if (!location) return new Response("GitHub did not provide a download location.", { status: 502 });
-          const { error: downloadEventError } = await supabase.from("admin_suite_personal_build_download_events").insert({
-            build_id: buildId,
-            member_id: member.id,
-            platform,
-          });
-          if (downloadEventError) {
-            console.error("Admin Suite download tracking failed:", downloadEventError.message);
-            return new Response("Download could not be recorded. Please retry.", { status: 503 });
-          }
-          // Stream the private GitHub asset through this authorized endpoint so
-          // we can provide a useful filename instead of the internal asset name.
-          const fileResponse = await fetch(location, {
+          if (!location) return new Response("GitHub did not provide a download URL.", { status: 502 });
+          fileResponse = await fetch(location, {
             headers: { "Accept": "application/octet-stream" },
             signal: AbortSignal.timeout(120000),
           });
-          if (!fileResponse.ok || !fileResponse.body) {
-            console.error("GitHub asset CDN download failed:", fileResponse.status, buildId, platform);
-            return new Response("The ZIP artifact could not be retrieved from GitHub. Please retry.", { status: 502 });
-          }
-          const addonVersion = String(job.release_version || "").trim().replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 40);
-          const minecraftVersion = String(job.target_minecraft_version || "").trim().replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 40);
-          if (!/^\d+\.\d+\.\d+$/.test(addonVersion) || !/^\d+\.\d+\.\d+$/.test(minecraftVersion)) {
-            console.error("Admin Suite download filename version metadata is invalid:", buildId, addonVersion, minecraftVersion);
-            return new Response("The build is missing valid version metadata. Please contact the administrator.", { status: 500 });
-          }
-          const filename = `Admin Suite Pro ${platform} v${addonVersion} MC ${minecraftVersion}.mcaddon`;
-          return new Response(fileResponse.body, { status: 200, headers: {
+        } else if (assetResponse.ok && assetResponse.body) {
+          fileResponse = assetResponse;
+        } else {
+          console.error("Admin Suite v2 private asset fetch failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
+          return new Response("Private build download failed.", { status: 502 });
+        }
+        if (!fileResponse.ok || !fileResponse.body) return new Response("Private build artifact could not be retrieved.", { status: 502 });
+        const { error: eventError } = await supabase.from("admin_suite_v2_download_events").insert({
+          build_id: buildId, member_id: member.id,
+        });
+        if (eventError) {
+          console.error("Admin Suite v2 download tracking failed:", eventError.message);
+          return new Response("Download could not be recorded. Please retry.", { status: 503 });
+        }
+        const safe = (value: unknown) => String(value ?? "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 48);
+        const version = safe(job.version_name);
+        const target = safe(job.target_minecraft_version);
+        const track = safe(job.api_track);
+        const platform = safe(job.platform);
+        const revision = Math.max(1, Number(source.revision_number) || 1);
+        const filename = "AdminSuite-v" + version + "-r" + revision + "-MC-" + target + "-" + track + "-" + platform + ".mcaddon";
+        return new Response(fileResponse.body, {
+          status: 200,
+          headers: {
             "Content-Type": "application/zip",
-            "Content-Disposition": `attachment; filename="${filename}"`,
+            "Content-Disposition": "attachment; filename=\"" + filename + "\"",
             "Cache-Control": "private, no-store",
             "Referrer-Policy": "no-referrer",
             ...(fileResponse.headers.get("content-length") ? { "Content-Length": fileResponse.headers.get("content-length")! } : {}),
-          } });
-        }
-        if (!assetResponse.ok) {
-          console.error("GitHub private asset download failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
-          return new Response("Private build download failed.", { status: 502 });
-        }
-        const assetContentType = String(assetResponse.headers.get("content-type") || "").toLowerCase();
-        if (assetContentType.includes("application/json") || assetContentType.startsWith("text/")) {
-          console.error("GitHub asset endpoint returned non-binary content:", assetResponse.status, assetContentType);
-          return new Response("GitHub did not return a valid ZIP artifact. Please contact the administrator.", { status: 502 });
-        }
-        return new Response(assetResponse.body, { status: 200, headers: {
-          "Content-Type": "application/zip",
-          "Content-Disposition": `attachment; filename="Heraclaus_AdminSuite_${platform}_Personal.zip"`,
-          "Cache-Control": "private, no-store",
-          "Content-Length": assetResponse.headers.get("content-length") ?? "",
-        } });
+          },
+        });
       }
 
       if (action === "get_checkout_config") {
@@ -2199,183 +2054,292 @@ serve(async (req: Request) => {
     const data: Record<string, unknown> = rawBody ? JSON.parse(rawBody) : {};
     const action = String(data.action ?? "");
 
-    // Private compatibility scanner callback. Only the GitHub Actions scanner knows this secret.
-    if (action === "internal_admin_suite_compatibility_scan_failed") {
+    // ---------------- Admin Suite v2 private workflow callbacks ----------------
+    if (action === "internal_admin_suite_v2_source_upload_sign") {
       if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized compatibility failure callback." }, origin, 401);
+        return jsonResponse({ status: "error", message: "Unauthorized v2 source upload request." }, origin, 401);
       }
-      const releaseId = Number(data.releaseId);
-      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !/^[a-f0-9]{40}$/.test(sourceCommit)) {
-        throw new Error("Invalid compatibility failure callback metadata.");
+      const sourceId = String(data.sourceId ?? "");
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
+        throw new Error("Invalid v2 source staging request.");
       }
-      const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id, source_commit, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseError || !release) throw new Error("Admin Suite release was not found for failed compatibility scan.");
-      if (String(release.source_commit ?? "").toLowerCase() !== sourceCommit ||
-          String(release.source_status ?? "") !== "SCANNING") {
-        return jsonResponse({ status: "success", staleScan: true, disabled: String(release.source_status ?? "") === "DISABLED", releaseId, sourceCommit }, origin);
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,upload_path").eq("id", sourceId).maybeSingle();
+      if (error || !source || source.status !== "IMPORTING" || source.upload_path !== uploadPath) {
+        throw new Error("Source is not waiting for this staged upload.");
       }
-      const scannedAt = new Date().toISOString();
-      const failureMessage = String(data.errorMessage ?? "Compatibility scan workflow failed.").slice(0, 1000);
-      const { error: matrixError } = await supabase.from("admin_suite_release_compatibility").update({
-        status: "SCAN_FAILED",
-        scanned_at: scannedAt,
-      }).eq("release_id", releaseId).eq("source_commit", sourceCommit);
-      if (matrixError) throw new Error(matrixError.message);
-      const { error: statusError } = await supabase.from("releases").update({
-        source_status: "SCAN_FAILED",
-        source_error: failureMessage,
-      }).eq("id", releaseId).eq("source_commit", sourceCommit).eq("source_status", "SCANNING");
-      if (statusError) throw new Error(statusError.message);
-      return jsonResponse({ status: "success", releaseId, sourceCommit, sourceStatus: "SCAN_FAILED" }, origin);
+      const { data: listed, error: listError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
+        .list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
+      if (listError || !(listed ?? []).some(item => item.name === uploadPath.split("/").pop())) {
+        throw new Error("Staged Admin Suite source archive was not found.");
+      }
+      const { data: signed, error: signedError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
+        .createSignedUrl(uploadPath, 900);
+      if (signedError || !signed?.signedUrl) throw new Error("Could not sign staged source URL: " + (signedError?.message ?? "unknown error"));
+      return jsonResponse({ status: "success", downloadUrl: new URL(String(signed.signedUrl), SUPABASE_URL).toString(), expiresInSeconds: 900 }, origin);
     }
 
-    if (action === "internal_admin_suite_compatibility_matrix_upsert") {
-      const suppliedSecret = String(data.buildSecret ?? "");
-      if (!constantTimeSecretEqual(suppliedSecret, ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized compatibility scanner callback." }, origin, 401);
+    if (action === "internal_admin_suite_v2_source_import_finish") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 source import callback." }, origin, 401);
       }
-      const releaseId = Number(data.releaseId);
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Invalid compatibility release ID.");
-      const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id, version_name, addon_id, source_commit, source_status").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseError || !release) throw new Error("Admin Suite release was not found for compatibility scan.");
+      const sourceId = String(data.sourceId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      const sourceTag = String(data.sourceTag ?? "").trim();
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit) ||
+          !/^heradigital\/admin-suite\/v2\/[0-9a-f-]{36}\/r[0-9]+-[0-9]+-[0-9]+$/.test(sourceTag) ||
+          !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Invalid source import completion metadata.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,upload_path,source_commit,version_name,revision_number").eq("id", sourceId).maybeSingle();
+      if (error || !source) throw new Error("Admin Suite v2 source record not found.");
+      if (source.status !== "IMPORTING" || source.upload_path !== uploadPath) {
+        return jsonResponse({ status: "success", staleImport: true, sourceId }, origin);
+      }
+      const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
+        source_commit: sourceCommit,
+        source_tag: sourceTag,
+        status: "SCANNING",
+        error_message: null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", sourceId).eq("status", "IMPORTING");
+      if (updateError) throw new Error(updateError.message);
+      await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_SCAN_WORKFLOW, { source_id: sourceId, source_commit: sourceCommit });
+      } catch (scanError) {
+        const message = String(scanError).slice(0, 1000);
+        await supabase.from("admin_suite_v2_sources").update({ status: "SCAN_FAILED", error_message: message, updated_at: new Date().toISOString() }).eq("id", sourceId).eq("source_commit", sourceCommit);
+        throw scanError;
+      }
+      return jsonResponse({ status: "success", sourceId, sourceCommit, sourceStatus: "SCANNING" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_source_import_failed") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 source import failure callback." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Invalid v2 source ID.");
+      const message = String(data.errorMessage ?? "Source import failed.").slice(0, 1000);
+      const { error } = await supabase.from("admin_suite_v2_sources").update({
+        status: "FAILED", error_message: message, updated_at: new Date().toISOString(),
+      }).eq("id", sourceId).in("status", ["IMPORT_QUEUED", "IMPORTING"]);
+      if (error) throw new Error(error.message);
+      if (/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+      return jsonResponse({ status: "success", sourceId, sourceStatus: "FAILED" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_compatibility_scan_failed") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility callback." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 scan failure metadata.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
+      if (error || !source) throw new Error("Admin Suite v2 source not found.");
+      if (source.source_commit !== sourceCommit || source.status !== "SCANNING") {
+        return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
+      }
+      const message = String(data.errorMessage ?? "Compatibility scan failed.").slice(0, 1000);
+      const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
+        status: "SCAN_FAILED", error_message: message, updated_at: new Date().toISOString(),
+      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
+      if (updateError) throw new Error(updateError.message);
+      return jsonResponse({ status: "success", sourceId, sourceStatus: "SCAN_FAILED" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_compatibility_matrix_upsert") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility scanner callback." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 compatibility metadata.");
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit,version_name,revision_number,release_id,revision_kind,release_date,release_metadata").eq("id", sourceId).maybeSingle();
+      if (sourceError || !source) throw new Error("Admin Suite v2 source not found.");
+      if (source.status !== "SCANNING" || String(source.source_commit).toLowerCase() !== sourceCommit) {
+        return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
+      }
+      const results = Array.isArray(data.results) ? data.results.slice(0, 2000) : [];
       const scannedAt = new Date().toISOString();
-      const sourceCommit = String(data.sourceCommit ?? "").slice(0, 64);
-      if (!/^[a-f0-9]{40}$/i.test(sourceCommit)) throw new Error("Compatibility scanner did not return an immutable source commit.");
-      if (String(release.source_commit ?? "").toLowerCase() !== sourceCommit.toLowerCase() ||
-          String(release.source_status ?? "") !== "SCANNING") {
-        return jsonResponse({ status: "success", staleScan: true, disabled: String(release.source_status ?? "") === "DISABLED", releaseId, sourceCommit }, origin);
-      }
-      const results = Array.isArray(data.results) ? data.results.slice(0, 100) : [];
-      const { error: staleError } = await supabase.from("admin_suite_release_compatibility")
-        .update({ status: "SCAN_FAILED", scanned_at: scannedAt, source_commit: sourceCommit })
-        .eq("release_id", releaseId);
-      if (staleError) throw new Error(staleError.message);
+      const scanErrors = Array.isArray(data.scanErrors) ? data.scanErrors.map((item: unknown) => String(item).slice(0, 700)).slice(0, 10) : [];
+      const sourceManifest = data.sourceManifest && typeof data.sourceManifest === "object" ? data.sourceManifest : {};
       const rows = results.map((item: Record<string, unknown>) => {
         const target = String(item.targetMinecraftVersion ?? "").trim();
+        const apiTrack = String(item.apiTrack ?? "").toLowerCase();
+        const platform = String(item.platform ?? "").toUpperCase();
         const server = String(item.scriptServerVersion ?? "").trim();
         const serverUi = String(item.scriptServerUiVersion ?? "").trim();
-        const sourceUrl = String(item.sourceUrl ?? "").trim();
         const status = String(item.status ?? "SCAN_FAILED").toUpperCase();
-        if (!/^\d+\.\d+\.\d+$/.test(target) || !["VERIFIED", "UNAVAILABLE", "SCAN_FAILED"].includes(status)) {
-          throw new Error("Compatibility scanner returned an invalid target/status.");
+        const sourceUrl = String(item.sourceUrl ?? "").trim();
+        if (!/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) || !["stable", "beta"].includes(apiTrack) ||
+            !["BDS", "REALMS"].includes(platform) || !["VERIFIED", "UNAVAILABLE", "SCAN_FAILED"].includes(status)) {
+          throw new Error("Scanner returned an invalid target, API track, platform, or status.");
         }
-        if (status === "VERIFIED" && (!/^\d+\.\d+\.\d+$/.test(server) || !/^\d+\.\d+\.\d+$/.test(serverUi) ||
-            !/^https:\/\/(learn\.microsoft\.com|raw\.githubusercontent\.com|feedback\.minecraft\.net|jaylydev\.github\.io)\//i.test(sourceUrl))) {
-          throw new Error("Compatibility scanner returned incomplete or untrusted verification metadata.");
+        if (status === "VERIFIED" && platform === "REALMS" && apiTrack !== "stable") {
+          throw new Error("Realms compatibility rows can only be VERIFIED on the Stable Script API track.");
+        }
+        if (status === "VERIFIED" && (!server || !serverUi || !/^https:\/\/(jaylydev\.github\.io|registry\.npmjs\.org|unpkg\.com)\//i.test(sourceUrl))) {
+          throw new Error("Verified scanner row is missing exact API versions or trusted source metadata.");
         }
         return {
-          release_id: releaseId,
-          target_minecraft_version: target,
-          script_server_version: server || null,
-          script_server_ui_version: serverUi || null,
-          status,
-          source_url: sourceUrl || null,
-          source_commit: sourceCommit || null,
+          source_id: sourceId, source_commit: sourceCommit, target_minecraft_version: target,
+          api_track: apiTrack, platform, script_server_version: server || "unknown",
+          script_server_ui_version: serverUi || "unknown",
+          min_engine_version: String((item.details as Record<string, unknown> | undefined)?.minEngineVersion ?? ""),
+          status, source_url: sourceUrl || null,
           verification_details: item.details && typeof item.details === "object" ? item.details : {},
           scanned_at: scannedAt,
         };
       });
-      if (rows.length) {
-        const { error: upsertError } = await supabase.from("admin_suite_release_compatibility")
-          .upsert(rows, { onConflict: "release_id,target_minecraft_version" });
-        if (upsertError) throw new Error(upsertError.message);
-      }
+      if (!rows.length) throw new Error("Compatibility scanner returned an empty matrix.");
+      // Replace this immutable source's old scan results rather than retaining stale VERIFIED rows.
+      const { error: clearMatrixError } = await supabase.from("admin_suite_v2_compatibility")
+        .delete().eq("source_id", sourceId).eq("source_commit", sourceCommit);
+      if (clearMatrixError) throw new Error("Could not clear the previous compatibility matrix: " + clearMatrixError.message);
+      const { error: upsertError } = await supabase.from("admin_suite_v2_compatibility")
+        .upsert(rows, { onConflict: "source_id,target_minecraft_version,api_track,platform" });
+      if (upsertError) throw new Error(upsertError.message);
       const verifiedTargets = rows.filter(row => row.status === "VERIFIED").length;
-      const scanFailed = rows.length === 0 || (verifiedTargets === 0 && rows.some(row => row.status === "SCAN_FAILED"));
-      const { error: releaseScanStatusError } = await supabase.from("releases").update({
-        source_status: scanFailed ? "SCAN_FAILED" : "READY",
-        source_error: scanFailed ? "Compatibility verification failed for the pinned source commit." : null,
-      }).eq("id", releaseId).eq("source_commit", sourceCommit).eq("source_status", "SCANNING");
-      if (releaseScanStatusError) throw new Error(releaseScanStatusError.message);
-      return jsonResponse({ status: "success", releaseId, scannedTargets: rows.length, verifiedTargets }, origin);
-    }
-
-    if (action === "internal_admin_suite_source_upload_sign") {
-      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized source staging URL request." }, origin, 401);
+      if (!verifiedTargets) {
+        const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
+          status: "SCAN_FAILED", source_manifest: sourceManifest,
+          error_message: "No Minecraft/API/platform combination passed compatibility verification. " + scanErrors.join(" | "),
+          updated_at: scannedAt,
+        }).eq("id", sourceId).eq("source_commit", sourceCommit);
+        if (updateError) throw new Error(updateError.message);
+        return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets: 0, sourceStatus: "SCAN_FAILED" }, origin);
       }
-      const releaseId = Number(data.releaseId);
-      const uploadPath = String(data.uploadPath ?? "");
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
-        throw new Error("Invalid source staging request.");
+      if (scanErrors.length) {
+        const { error: partialError } = await supabase.from("admin_suite_v2_sources").update({
+          status: "SCAN_FAILED", source_manifest: sourceManifest,
+          error_message: "Compatibility scan was incomplete: " + scanErrors.join(" | "),
+          updated_at: scannedAt,
+        }).eq("id", sourceId).eq("source_commit", sourceCommit);
+        if (partialError) throw new Error(partialError.message);
+        return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "SCAN_FAILED", partialScan: true }, origin);
       }
-      const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseError || !release) throw new Error("Source import release was not found.");
-      if (!["PENDING", "UPDATING"].includes(String(release.source_status ?? ""))) {
-        throw new Error("Release is not waiting for a source ZIP import.");
-      }
-      const { data: stagedFiles, error: stagedFilesError } = await supabase.storage
-        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
-      if (stagedFilesError || !(stagedFiles ?? []).some(item => item.name === uploadPath.split("/").pop())) {
-        throw new Error("The requested source ZIP is not present in private staging storage.");
-      }
-      const { data: signedDownload, error: signedDownloadError } = await supabase.storage
-        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).createSignedUrl(uploadPath, 900);
-      if (signedDownloadError || !signedDownload?.signedUrl) {
-        throw new Error("Could not create the short-lived source ZIP download URL: " + (signedDownloadError?.message ?? "signed URL unavailable"));
-      }
-      return jsonResponse({
-        status: "success",
-        downloadUrl: new URL(String(signedDownload.signedUrl), SUPABASE_URL).toString(),
-        expiresInSeconds: 900,
-      }, origin);
-    }
-
-    if (action === "internal_admin_suite_source_import_finish") {
-      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized source import callback." }, origin, 401);
-      }
-      const releaseId = Number(data.releaseId);
-      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
-      const sourceTag = String(data.sourceTag ?? "").trim();
-      const uploadPath = String(data.uploadPath ?? "");
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !/^[a-f0-9]{40}$/.test(sourceCommit) ||
-          !/^heradigital\/admin-suite\/release-[0-9]+\/[A-Za-z0-9._/-]+$/.test(sourceTag) ||
-          !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
-        throw new Error("Invalid source import completion metadata.");
-      }
-      const { data: release, error: releaseLookupError } = await supabase.from("releases")
-        .select("id, source_commit, source_tag, source_status, addon_id, version_name, release_date, mc_version, special, added, fixed, removed, maintenance, thumbnail_url")
-        .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseLookupError || !release) throw new Error("Source import release was not found.");
-      if (String(release.source_status ?? "") === "DISABLED") {
-        await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-        return jsonResponse({ status: "success", ignored: true, disabled: true, releaseId, sourceCommit }, origin);
-      }
-      const alreadyPinned = String(release.source_commit ?? "").toLowerCase() === sourceCommit &&
-        String(release.source_tag ?? "") === sourceTag;
-      if (!alreadyPinned) {
-        const { error: pinError } = await supabase.from("releases").update({
-          source_commit: sourceCommit,
-          source_ref: sourceCommit,
-          source_tag: sourceTag,
-          source_status: "SCANNING",
-          source_error: null,
-        }).eq("id", releaseId).eq("addon_id", "heraclaus-suite").in("source_status", ["PENDING", "UPDATING"]);
-        if (pinError) throw new Error("Could not persist immutable source commit: " + pinError.message);
-      }
-      await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-      let releaseAnnouncement: Record<string, unknown> | null = null;
-      if (String(data.mode ?? "").toUpperCase() === "NEW") {
-        const { data: latestRelease, error: latestReleaseError } = await supabase.from("releases")
-          .select("id").eq("addon_id", "heraclaus-suite")
-          .order("release_date", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
-        if (latestReleaseError) throw new Error(latestReleaseError.message);
-        if (Number(latestRelease?.id) === releaseId) {
-          const { error: suiteUpdateError } = await supabase.from("addons").update({
-            version: release.version_name,
-            mc_version: release.mc_version || "1.21+",
-            updated_at: new Date().toISOString(),
-            ...(release.thumbnail_url ? { image_url: release.thumbnail_url } : {}),
-          }).eq("id", "heraclaus-suite");
-          if (suiteUpdateError) throw new Error(suiteUpdateError.message);
+      let releaseId = Number(source.release_id);
+      const metadata = source.release_metadata && typeof source.release_metadata === "object"
+        ? source.release_metadata as Record<string, unknown> : {};
+      const isNewRelease = String(source.revision_kind) === "RELEASE";
+      if (isNewRelease && (!Number.isSafeInteger(releaseId) || releaseId <= 0)) {
+        const releaseFields = {
+          addon_id: "heraclaus-suite",
+          version_name: source.version_name,
+          mc_version: String(metadata.mc_version ?? "1.21+"),
+          release_date: source.release_date,
+          // The v2 member builder owns the downloads. Retire any legacy direct links.
+          download_link: "{}",
+          download_realms_url: "",
+          download_bds_url: "",
+          special: metadata.special ?? "",
+          added: metadata.added ?? "",
+          fixed: metadata.fixed ?? "",
+          removed: metadata.removed ?? "",
+          maintenance: metadata.maintenance ?? "",
+          sort_order: scannedAt,
+          ...(typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url
+            ? { thumbnail_url: metadata.thumbnail_url }
+            : {}),
+        };
+        // Admin Suite may already have this version in the existing Library.
+        // Reuse that row and preserve its historical download counter instead
+        // of creating a second card for the same release version.
+        const { data: matchingReleases, error: matchError } = await supabase.from("releases")
+          .select("id")
+          .eq("addon_id", "heraclaus-suite")
+          .ilike("version_name", source.version_name)
+          .order("release_date", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(1);
+        if (matchError) throw new Error("Could not check existing Admin Suite Library release: " + matchError.message);
+        const existingRelease = (matchingReleases ?? [])[0] ?? null;
+        let createdRelease = false;
+        if (existingRelease) {
+          releaseId = Number(existingRelease.id);
+          if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
+            throw new Error("Existing Admin Suite Library release returned an invalid ID.");
+          }
+          const { error: updateExistingError } = await supabase.from("releases")
+            .update(releaseFields)
+            .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+          if (updateExistingError) throw new Error("Could not update existing Admin Suite Library release: " + updateExistingError.message);
+        } else {
+          const { data: insertedRelease, error: releaseInsertError } = await supabase.from("releases")
+            .insert({ ...releaseFields, thumbnail_url: metadata.thumbnail_url ?? "", downloads: 0 })
+            .select("id").single();
+          if (releaseInsertError || !insertedRelease) {
+            throw new Error("Could not publish verified Admin Suite release record: " + (releaseInsertError?.message || "database did not return a release ID"));
+          }
+          releaseId = Number(insertedRelease.id);
+          if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
+            throw new Error("The Library release table returned an invalid generated ID.");
+          }
+          createdRelease = true;
         }
-        if (!alreadyPinned) {
-          releaseAnnouncement = await postReleaseAnnouncement({
+        const { error: linkError } = await supabase.from("admin_suite_v2_sources")
+          .update({ release_id: releaseId, updated_at: scannedAt })
+          .eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
+        if (linkError) {
+          if (createdRelease) {
+            await supabase.from("releases").delete().eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+          }
+          throw new Error("Could not link verified release history: " + linkError.message);
+        }
+      } else if (!isNewRelease) {
+        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Patch source is not linked to an existing Library release.");
+        const patchFields: Record<string, unknown> = {
+          version_name: source.version_name,
+          release_date: source.release_date,
+          mc_version: String(metadata.mc_version ?? "1.21+"),
+          // Keep the old Library item but retire legacy direct package links.
+          download_link: "{}",
+          download_bds_url: "",
+          download_realms_url: "",
+          special: metadata.special ?? "",
+          added: metadata.added ?? "",
+          fixed: metadata.fixed ?? "",
+          removed: metadata.removed ?? "",
+          maintenance: metadata.maintenance ?? "",
+        };
+        if (typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url) patchFields.thumbnail_url = metadata.thumbnail_url;
+        const { error: patchReleaseError } = await supabase.from("releases").update(patchFields)
+          .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+        if (patchReleaseError) throw new Error("Could not update verified patch changelog: " + patchReleaseError.message);
+      }
+
+      const { data: release, error: releaseError } = await supabase.from("releases")
+        .select("id,addon_id,version_name,mc_version,release_date,special,added,fixed,removed,maintenance,thumbnail_url")
+        .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (releaseError || !release) throw new Error("Verified Admin Suite Library release record is missing.");
+
+      const { error: productError } = await supabase.from("addons").update({
+        version: source.version_name,
+        mc_version: release.mc_version || "1.21+",
+        updated_at: scannedAt,
+        ...(release.thumbnail_url ? { image_url: release.thumbnail_url } : {}),
+      }).eq("id", "heraclaus-suite");
+      if (productError) throw new Error("Could not update Admin Suite Library product: " + productError.message);
+
+      const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
+        .update({ is_current: false, updated_at: scannedAt })
+        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+      if (oldCurrentError) throw new Error(oldCurrentError.message);
+      const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
+        status: "READY", is_current: true, release_id: releaseId,
+        source_manifest: sourceManifest, error_message: null, updated_at: scannedAt,
+      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
+      if (readyError) throw new Error(readyError.message);
+      if (isNewRelease) {
+        try {
+          await postReleaseAnnouncement({
             productName: "Admin Suite Pro",
             addonId: "heraclaus-suite",
             version: String(release.version_name),
@@ -2387,193 +2351,116 @@ serve(async (req: Request) => {
             removed: String(release.removed ?? ""),
             maintenance: String(release.maintenance ?? ""),
           });
+        } catch (announcementError) {
+          console.error("Admin Suite v2 release announcement failed:", String(announcementError));
         }
       }
-      let compatibilityScan = "QUEUED";
-      let compatibilityError = "";
-      if (alreadyPinned && String(release.source_status ?? "") === "READY") {
-        compatibilityScan = "ALREADY_READY";
-      } else {
-        if (alreadyPinned) {
-          await supabase.from("releases").update({ source_status: "SCANNING", source_error: null }).eq("id", releaseId);
-        }
-        try {
-          await dispatchAdminSuiteCompatibilityScan(releaseId, sourceCommit);
-        } catch (scanError) {
-          compatibilityScan = "NOT_QUEUED";
-          compatibilityError = String(scanError?.message ?? scanError).slice(0, 700);
-          await supabase.from("releases").update({ source_status: "SCAN_FAILED", source_error: compatibilityError }).eq("id", releaseId);
-          console.error("Pinned source saved, but compatibility scan dispatch failed:", scanError);
-        }
-      }
-      return jsonResponse({ status: "success", releaseId, sourceCommit, sourceTag, compatibilityScan, compatibilityError, releaseAnnouncement }, origin);
+      return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "READY" }, origin);
     }
 
-    if (action === "internal_admin_suite_source_import_failed") {
+    if (action === "internal_admin_suite_v2_build_source_ref") {
       if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized source import failure callback." }, origin, 401);
-      }
-      const releaseId = Number(data.releaseId);
-      const uploadPath = String(data.uploadPath ?? "");
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Invalid source import release ID.");
-      const { data: release, error: releaseLookupError } = await supabase.from("releases")
-        .select("id, source_commit, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseLookupError || !release) throw new Error("Source import release was not found.");
-      if (String(release.source_status ?? "") === "DISABLED") {
-        if (/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
-          await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-        }
-        return jsonResponse({ status: "success", ignored: true, disabled: true, releaseId }, origin);
-      }
-      const sourceError = String(data.errorMessage ?? "Source import failed.").slice(0, 1000);
-      const failedMode = String(data.mode ?? "NEW").toUpperCase();
-      const restoredStatus = String(release.source_commit ?? "").trim() ? "READY" : failedMode === "PATCH" ? "NEEDS_PIN" : "FAILED";
-      const { error: updateError } = await supabase.from("releases").update({
-        source_status: restoredStatus,
-        source_error: sourceError,
-      }).eq("id", releaseId).eq("addon_id", "heraclaus-suite");
-      if (updateError) throw new Error(updateError.message);
-      if (/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
-        await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-      }
-      return jsonResponse({ status: "success", releaseId, sourceStatus: restoredStatus }, origin);
-    }
-
-    // Private GitHub Actions callback channel. These actions never accept a member token.
-    if (action.startsWith("internal_admin_suite_personal_build_")) {
-      const suppliedSecret = String(data.buildSecret ?? "");
-      if (!constantTimeSecretEqual(suppliedSecret, ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized build callback." }, origin, 401);
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build source lookup." }, origin, 401);
       }
       const buildId = String(data.buildId ?? "");
-      if (!/^[0-9a-f-]{36}$/i.test(buildId)) {
-        return jsonResponse({ status: "error", message: "Invalid build ID." }, origin, 400);
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
+      const { data: job, error } = await supabase.from("admin_suite_v2_builds")
+        .select("id,status,source_commit,expires_at").eq("id", buildId).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) {
+        throw new Error("Build is missing, expired, or no longer queued.");
       }
-
-      if (action === "internal_admin_suite_personal_build_get") {
-        const { data: job, error } = await supabase
-          .from("admin_suite_personal_builds")
-          .select("id, member_id, gamertag, license_token, status, expires_at, release_id, source_ref, release_version, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url")
-          .eq("id", buildId)
-          .maybeSingle();
-        if (error) throw new Error(error.message);
-        if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) {
-          throw new Error("Build request is missing, expired, or already processed.");
-        }
-        const { data: buildRelease, error: buildReleaseError } = await supabase.from("releases")
-          .select("id, source_status").eq("id", job.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
-        if (buildReleaseError) throw new Error(buildReleaseError.message);
-        if (!buildRelease || String(buildRelease.source_status ?? "") !== "READY") {
-          await supabase.from("admin_suite_personal_builds").update({
-            status: "FAILED",
-            error_message: "The Admin Suite release was disabled or is no longer available before build start.",
-            completed_at: new Date().toISOString(),
-            license_token: "[REDACTED]",
-          }).eq("id", buildId).eq("status", "QUEUED");
-          throw new Error("This Admin Suite release is no longer available for personal builds.");
-        }
-        const { data: member, error: memberError } = await supabase
-          .from("members")
-          .select("id, gamertag, account_tier, status")
-          .eq("id", job.member_id)
-          .maybeSingle();
-        if (memberError) throw new Error(memberError.message);
-        if (!member || member.status !== "APPROVED" || String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
-            String(member.gamertag || "").trim().toLowerCase() !== String(job.gamertag || "").trim().toLowerCase()) {
-          await supabase.from("admin_suite_personal_builds").update({
-            status: "FAILED", error_message: "Member access or registered gamertag changed before build started.",
-            completed_at: new Date().toISOString(), license_token: "[REDACTED]",
-          }).eq("id", buildId).eq("status", "QUEUED");
-          throw new Error("Member access or registered gamertag changed before build started.");
-        }
-        const { data: claimed, error: claimError } = await supabase
-          .from("admin_suite_personal_builds")
-          .update({ status: "BUILDING", started_at: new Date().toISOString() })
-          .eq("id", buildId)
-          .eq("status", "QUEUED")
-          .select("id")
-          .maybeSingle();
-        if (claimError) throw new Error(claimError.message);
-        if (!claimed) throw new Error("Build request was already claimed by another runner.");
-        return jsonResponse({ status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token, sourceRef: job.source_ref ?? "main", releaseVersion: job.release_version ?? "", targetMinecraftVersion: job.target_minecraft_version ?? "", scriptServerVersion: job.script_server_version ?? "", scriptServerUiVersion: job.script_server_ui_version ?? "", compatibilitySourceUrl: job.compatibility_source_url ?? "", compatibilityVerifiedAt: job.compatibility_verified_at ?? null }, origin);
-      }
-
-      if (action === "internal_admin_suite_personal_build_finish") {
-        const githubReleaseId = Number(data.githubReleaseId);
-        const githubBdsAssetId = Number(data.githubBdsAssetId);
-        const githubRealmsAssetId = Number(data.githubRealmsAssetId);
-        const githubReleaseTag = String(data.githubReleaseTag ?? "");
-        const bdsSha256 = String(data.bdsSha256 ?? "");
-        const realmsSha256 = String(data.realmsSha256 ?? "");
-        const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
-        if (!Number.isSafeInteger(githubReleaseId) || githubReleaseId <= 0 ||
-            !Number.isSafeInteger(githubBdsAssetId) || githubBdsAssetId <= 0 ||
-            !Number.isSafeInteger(githubRealmsAssetId) || githubRealmsAssetId <= 0 ||
-            !/^[a-f0-9]{40}$/.test(sourceCommit) ||
-            !new RegExp("^personal-build-" + buildId + "-" + sourceCommit.slice(0, 12) + "(?:-retry-[0-9]+)?$").test(githubReleaseTag) ||
-            !/^[a-f0-9]{64}$/i.test(bdsSha256) || !/^[a-f0-9]{64}$/i.test(realmsSha256)) {
-          throw new Error("Invalid GitHub Release artifact metadata or source commit.");
-        }
-        const { data: finishingJob, error: finishingJobError } = await supabase.from("admin_suite_personal_builds")
-          .select("release_id, source_ref, status").eq("id", buildId).maybeSingle();
-        if (finishingJobError) throw new Error(finishingJobError.message);
-        if (!finishingJob || finishingJob.status !== "BUILDING") throw new Error("Personal build job is not in BUILDING state.");
-        const { data: finishingRelease, error: finishingReleaseError } = await supabase.from("releases")
-          .select("id, source_status").eq("id", finishingJob.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
-        if (finishingReleaseError) throw new Error(finishingReleaseError.message);
-        if (!finishingRelease || String(finishingRelease.source_status ?? "") !== "READY") {
-          await supabase.from("admin_suite_personal_builds").update({
-            status: "FAILED",
-            error_message: "The Admin Suite release was disabled while this personal build was running.",
-            completed_at: new Date().toISOString(),
-            license_token: "[REDACTED]",
-          }).eq("id", buildId).eq("status", "BUILDING");
-          return jsonResponse({ status: "success", ignored: true, disabled: true }, origin);
-        }
-        const requestedSource = String(finishingJob.source_ref ?? "").trim().toLowerCase();
-        if (/^[a-f0-9]{40}$/.test(requestedSource) && requestedSource !== sourceCommit) {
-          throw new Error("Builder source commit does not match the commit pinned to this personal build job.");
-        }
-        const compatibility = data.compatibility && typeof data.compatibility === "object"
-          ? data.compatibility as Record<string, unknown>
-          : {};
-        const { data: finished, error } = await supabase.from("admin_suite_personal_builds").update({
-          status: "READY",
-          bds_storage_path: `github-release:${githubReleaseTag}:bds`,
-          realms_storage_path: `github-release:${githubReleaseTag}:realms`,
-          github_release_id: githubReleaseId,
-          github_release_tag: githubReleaseTag,
-          github_bds_asset_id: githubBdsAssetId,
-          github_realms_asset_id: githubRealmsAssetId,
-          bds_sha256: bdsSha256,
-          realms_sha256: realmsSha256,
-          source_commit: sourceCommit,
-          protection_metadata: data.protection ?? {},
-          script_server_version: String(compatibility.server ?? ""),
-          script_server_ui_version: String(compatibility.serverUi ?? ""),
-          compatibility_verified_at: compatibility.verifiedAt ?? null,
-          compatibility_source_url: String(compatibility.sourceUrl ?? "").slice(0, 500),
-          completed_at: new Date().toISOString(),
-          license_token: "[REDACTED]",
-          error_message: null,
-        }).eq("id", buildId).eq("status", "BUILDING").select("id").maybeSingle();
-        if (error) throw new Error(error.message);
-        if (!finished) throw new Error("Build job is not in BUILDING state; artifacts were not published.");
-        return jsonResponse({ status: "success" }, origin);
-      }
-
-      if (action === "internal_admin_suite_personal_build_fail") {
-        const { error } = await supabase.from("admin_suite_personal_builds").update({
-          status: "FAILED",
-          error_message: String(data.errorMessage ?? "Build failed.").slice(0, 1500),
-          completed_at: new Date().toISOString(),
-          license_token: "[REDACTED]",
-        }).eq("id", buildId).in("status", ["QUEUED", "BUILDING"]);
-        if (error) throw new Error(error.message);
-        return jsonResponse({ status: "success" }, origin);
-      }
+      return jsonResponse({ status: "success", buildId, sourceCommit: job.source_commit }, origin);
     }
 
+    if (action === "internal_admin_suite_v2_build_get") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build callback." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
+      const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
+        .select("id,source_id,member_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,script_server_version,script_server_ui_version,license_token,status,expires_at")
+        .eq("id", buildId).maybeSingle();
+      if (jobError) throw new Error(jobError.message);
+      if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) throw new Error("Build job is missing, expired, or already claimed.");
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit,version_name,revision_number").eq("id", job.source_id).maybeSingle();
+      if (sourceError || !source || source.status !== "READY" || source.source_commit !== job.source_commit) {
+        await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Pinned source is no longer READY.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
+        throw new Error("Pinned source is no longer available for build.");
+      }
+      const { data: member, error: memberError } = await supabase.from("members")
+        .select("id,gamertag,account_tier,status").eq("id", job.member_id).maybeSingle();
+      if (memberError) throw new Error(memberError.message);
+      if (!member || member.status !== "APPROVED" || String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
+          String(member.gamertag || "").trim().toLowerCase() !== String(job.gamertag || "").trim().toLowerCase()) {
+        await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Member access or registered gamertag changed before build.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
+        throw new Error("Member access or registered gamertag changed before build.");
+      }
+      const { data: verified, error: verifiedError } = await supabase.from("admin_suite_v2_compatibility")
+        .select("status,source_commit,script_server_version,script_server_ui_version")
+        .eq("source_id", job.source_id).eq("source_commit", job.source_commit)
+        .eq("target_minecraft_version", job.target_minecraft_version).eq("api_track", job.api_track)
+        .eq("platform", job.platform).eq("status", "VERIFIED").maybeSingle();
+      if (verifiedError || !verified) throw new Error("Selected compatibility row is no longer verified.");
+      const { data: claimed, error: claimError } = await supabase.from("admin_suite_v2_builds")
+        .update({ status: "BUILDING", started_at: new Date().toISOString(), error_message: null })
+        .eq("id", buildId).eq("status", "QUEUED").select("id").maybeSingle();
+      if (claimError) throw new Error(claimError.message);
+      if (!claimed) throw new Error("Build job has already been claimed.");
+      return jsonResponse({
+        status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token,
+        sourceId: job.source_id, sourceCommit: job.source_commit, versionName: job.version_name,
+        revisionNumber: source.revision_number, targetMinecraftVersion: job.target_minecraft_version,
+        apiTrack: job.api_track, platform: job.platform,
+        scriptServerVersion: verified.script_server_version, scriptServerUiVersion: verified.script_server_ui_version,
+      }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_build_finish") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build completion callback." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      const assetId = Number(data.assetId), size = Number(data.artifactSize);
+      const tag = String(data.githubReleaseTag ?? "").trim();
+      const sha = String(data.artifactSha256 ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(buildId) || !/^[a-f0-9]{40}$/.test(sourceCommit) ||
+          !Number.isSafeInteger(assetId) || assetId <= 0 || !Number.isSafeInteger(size) || size <= 0 ||
+          !/^[A-Za-z0-9._-]{6,180}$/.test(tag) || !/^[a-f0-9]{64}$/.test(sha)) throw new Error("Invalid v2 build completion metadata.");
+      const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
+        .select("id,source_commit,status,member_id,gamertag").eq("id", buildId).maybeSingle();
+      if (jobError || !job) throw new Error("Admin Suite v2 build record not found.");
+      if (job.source_commit !== sourceCommit) throw new Error("Builder source commit does not match the immutable build record.");
+      if (job.status !== "BUILDING") return jsonResponse({ status: "success", staleBuildCallback: true }, origin);
+      const { error: finishError } = await supabase.from("admin_suite_v2_builds").update({
+        status: "READY", github_release_tag: tag, github_asset_id: assetId,
+        artifact_sha256: sha, artifact_size: size,
+        protection_metadata: data.protection && typeof data.protection === "object" ? data.protection : {},
+        license_token: "[REDACTED]", error_message: null, completed_at: new Date().toISOString(),
+      }).eq("id", buildId).eq("status", "BUILDING");
+      if (finishError) throw new Error(finishError.message);
+      return jsonResponse({ status: "success", buildId, buildStatus: "READY" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_build_fail") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build failure callback." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
+      const message = String(data.errorMessage ?? "Personal build failed.").slice(0, 1500);
+      const { error } = await supabase.from("admin_suite_v2_builds").update({
+        status: "FAILED", error_message: message, license_token: "[REDACTED]", completed_at: new Date().toISOString(),
+      }).eq("id", buildId).in("status", ["QUEUED", "BUILDING"]);
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success", buildId, buildStatus: "FAILED" }, origin);
+    }
+
+    // Private compatibility scanner callback. Only the GitHub Actions scanner knows this secret.
+    // Private GitHub Actions callback channel. These actions never accept a member token.
     if (action === "admin_get_changelog") {
       await requireAdminLogin(data);
       return jsonResponse({
@@ -3038,244 +2925,400 @@ serve(async (req: Request) => {
     }
 
     // ---- Releases ----
-    if (action === "admin_create_admin_suite_source_upload") {
+    // ---------------- Admin Suite v2 admin and member actions ----------------
+    if (action === "admin_suite_v2_prepare_upload") {
       await requireAdminLogin(data);
       const declaredSize = Number(data.fileSize ?? 0);
       if (!Number.isSafeInteger(declaredSize) || declaredSize < 1 || declaredSize > 50 * 1024 * 1024) {
         throw new Error("Source ZIP must be between 1 byte and 50 MB.");
       }
-      const uploadPath = `uploads/${crypto.randomUUID()}.zip`;
-      const { data: signedUpload, error: signedUploadError } = await supabase.storage
-        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET)
+      const uploadPath = "uploads/" + crypto.randomUUID() + ".zip";
+      const { data: signed, error } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
         .createSignedUploadUrl(uploadPath, { upsert: false });
-      if (signedUploadError || !signedUpload?.signedUrl) {
-        throw new Error("Could not prepare the private source upload: " + (signedUploadError?.message ?? "signed upload URL unavailable"));
-      }
-      if (!SUPABASE_ANON_KEY) throw new Error("Supabase anon key is not configured for signed source uploads.");
-      const uploadUrl = new URL(String(signedUpload.signedUrl), SUPABASE_URL).toString();
+      if (error || !signed?.signedUrl) throw new Error("Could not prepare private v2 source upload: " + (error?.message ?? "signed upload unavailable"));
+      if (!SUPABASE_ANON_KEY) throw new Error("Supabase anon key is not configured.");
       return jsonResponse({
-        status: "success",
-        uploadPath,
-        uploadUrl,
+        status: "success", uploadPath,
+        uploadUrl: new URL(String(signed.signedUrl), SUPABASE_URL).toString(),
         uploadAuthorization: "Bearer " + SUPABASE_ANON_KEY,
         uploadApiKey: SUPABASE_ANON_KEY,
       }, origin);
     }
 
-    if (action === "admin_get_admin_suite_source_releases") {
+    if (action === "admin_suite_v2_admin_catalog") {
       await requireAdminLogin(data);
-      const { data: rows, error } = await supabase.from("releases")
-        .select("id, version_name, release_date, source_commit, source_tag, source_status, source_error, source_ref")
-        .eq("addon_id", "heraclaus-suite")
-        .order("release_date", { ascending: false }).order("id", { ascending: false });
+      const { data: rows, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,version_name,revision_number,revision_kind,supersedes_source_id,is_current,release_date,status,source_commit,error_message,created_at,updated_at,notes_en,notes_id")
+        .order("release_date", { ascending: false }).order("revision_number", { ascending: false });
       if (error) throw new Error(error.message);
-      const visibleReleases = (rows ?? []).filter((row) => !isAdminSuiteReleaseUnavailable(row.version_name));
-      return jsonResponse({ status: "success", releases: visibleReleases }, origin);
+      return jsonResponse({ status: "success", sources: rows ?? [] }, origin);
     }
 
-    if (action === "admin_disable_all_admin_suite_releases") {
+    if (action === "admin_suite_v2_publish_source") {
       await requireAdminLogin(data);
-      const reason = String(data.reason ?? "Temporarily disabled for new source upload testing").trim().slice(0, 300);
-      const { data: disabledRows, error: disableError } = await supabase.from("releases")
-        .update({ source_status: "DISABLED", source_error: reason })
-        .eq("addon_id", "heraclaus-suite")
-        .neq("source_status", "DISABLED")
-        .select("id, version_name");
-      if (disableError) throw new Error("Could not disable existing Admin Suite releases: " + disableError.message);
-      return jsonResponse({
-        status: "success",
-        disabledCount: disabledRows?.length ?? 0,
-        disabledVersions: (disabledRows ?? []).map(row => String(row.version_name ?? "Unknown")),
-        message: "All existing Admin Suite releases are disabled for member access. Source history and build artifacts were preserved.",
-      }, origin);
-    }
-
-    if (action === "admin_patch_admin_suite_release_source") {
-      await requireAdminLogin(data);
-      const releaseId = Number(data.releaseId);
+      const versionName = String(data.versionName ?? "").trim().replace(/^v(?=\d)/i, "");
+      const releaseDate = String(data.releaseDate ?? "").trim();
+      const revisionKind = String(data.revisionKind ?? "RELEASE").toUpperCase();
       const uploadPath = String(data.uploadPath ?? "");
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih rilis Admin Suite yang valid.");
-      if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Staging source ZIP path is invalid.");
-      const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id, version_name, source_ref, source_commit, source_status")
-        .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseError || !release) throw new Error("Rilis Admin Suite tidak ditemukan.");
-      if (isAdminSuiteReleaseUnavailable(release.version_name)) throw new Error("Rilis ini tidak tersedia untuk personal build.");
-      if (String(release.source_status ?? "") === "DISABLED") throw new Error("Rilis ini sedang dinonaktifkan untuk pengujian. Buat rilis versi baru untuk menguji upload source.");
-      if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY) throw new Error("Private source repository is not configured.");
-      const currentSourceStatus = String(release.source_status ?? "NEEDS_PIN");
-      if (["PENDING", "UPDATING", "SCANNING"].includes(currentSourceStatus)) {
-        throw new Error("Source version is already being imported, patched, or compatibility-checked. Wait for that process to finish.");
+      if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z.");
+      const parsedReleaseDate = new Date(releaseDate + "T00:00:00.000Z");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ||
+          !Number.isFinite(parsedReleaseDate.getTime()) ||
+          parsedReleaseDate.toISOString().slice(0, 10) !== releaseDate) {
+        throw new Error("Tanggal rilis tidak valid.");
       }
-      const currentPinnedCommit = String(release.source_commit ?? "").trim();
-      const mode: "NEW" | "PATCH" = currentSourceStatus === "FAILED" && !/^[a-f0-9]{40}$/i.test(currentPinnedCommit) ? "NEW" : "PATCH";
-      let baseCommit = currentPinnedCommit;
-      if (mode === "PATCH" && !/^[a-f0-9]{40}$/i.test(baseCommit)) {
-        const currentRef = String(release.source_ref ?? "").trim();
-        const refToResolve = currentRef && !["main", "master"].includes(currentRef.toLowerCase()) ? currentRef : "main";
-        baseCommit = await getAdminSuiteSourceCommit(refToResolve);
+      if (!["RELEASE", "PATCH"].includes(revisionKind)) throw new Error("Jenis revisi tidak valid.");
+      if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Upload BP dan RP melalui pemilih folder sebelum menyimpan source.");
+      const { data: staged, error: stagedError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
+        .list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
+      if (stagedError || !(staged ?? []).some(item => item.name === uploadPath.split("/").pop())) {
+        throw new Error("Uploaded Admin Suite source ZIP was not found in private staging.");
       }
-      const { data: stagedFiles, error: stagedFilesError } = await supabase.storage
-        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
-      if (stagedFilesError || !(stagedFiles ?? []).some(item => item.name === uploadPath.split("/").pop())) {
-        throw new Error("Uploaded source ZIP was not found in private staging storage.");
-      }
-      const { data: claimedPatch, error: pendingError } = await supabase.from("releases").update({
-        source_status: "UPDATING", source_error: null,
-      }).eq("id", releaseId).eq("addon_id", "heraclaus-suite").eq("source_status", currentSourceStatus).select("id").maybeSingle();
-      if (pendingError) throw new Error(pendingError.message);
-      if (!claimedPatch) throw new Error("Another source update has already started for this release. Refresh and retry later.");
-      try {
-        await dispatchAdminSuiteSourceImport({
-          releaseId, mode, versionName: String(release.version_name),
-          baseSourceCommit: baseCommit,
-          uploadPath,
-        });
-      } catch (dispatchError) {
-        await supabase.from("releases").update({
-          source_status: mode === "NEW" ? "FAILED" : String(release.source_commit ?? "").trim() ? "READY" : "NEEDS_PIN",
-          source_error: String(dispatchError?.message ?? dispatchError).slice(0, 1000),
-        }).eq("id", releaseId);
-        await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-        throw dispatchError;
-      }
-      return jsonResponse({ status: "success", releaseId, sourceStatus: "UPDATING", versionName: release.version_name }, origin);
-    }
 
-    if (action === "admin_scan_admin_suite_compatibility") {
-      await requireAdminLogin(data);
-      const releaseId = Number(data.releaseId);
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih rilis Admin Suite yang valid.");
-      const { data: release, error } = await supabase.from("releases")
-        .select("id, version_name, source_ref, source_commit, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (error || !release) throw new Error("Rilis Admin Suite tidak ditemukan.");
-      if (isAdminSuiteReleaseUnavailable(release.version_name)) throw new Error("Admin Suite versi 1.66.x ke bawah tidak dapat dipindai untuk personal build.");
-      if (String(release.source_status ?? "") === "DISABLED") throw new Error("Rilis ini sedang dinonaktifkan untuk pengujian dan tidak dapat dipindai.");
-      const sourceRef = String(release.source_commit || "").trim();
-      if (!/^[a-f0-9]{40}$/i.test(sourceRef)) throw new Error("Source rilis belum dipatok. Upload ZIP BP/RP terlebih dahulu.");
-      await supabase.from("releases").update({ source_status: "SCANNING", source_error: null }).eq("id", releaseId);
-      try {
-        await dispatchAdminSuiteCompatibilityScan(releaseId, sourceRef);
-      } catch (scanError) {
-        await supabase.from("releases").update({ source_status: "SCAN_FAILED", source_error: String(scanError?.message ?? scanError).slice(0, 1000) }).eq("id", releaseId);
-        throw scanError;
-      }
-      return jsonResponse({ status: "success", message: "Compatibility scan queued.", releaseId }, origin);
-    }
-
-    if (action === "admin_publish_release") {
-      await requireAdminLogin(data);
-      const versionName = String(data.versionName ?? "").trim();
-      const releaseDate = String(data.date ?? "").trim();
-      const uploadPath = String(data.sourceUploadPath ?? "");
-      if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
-      if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z, contoh 1.69.14.");
-      if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Upload file ZIP berisi BP dan RP sebelum menerbitkan versi.");
-      const { data: sourceUploadExists, error: sourceUploadCheckError } = await supabase.storage
-        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
-      if (sourceUploadCheckError || !(sourceUploadExists ?? []).some(item => item.name === uploadPath.split("/").pop())) {
-        throw new Error("Uploaded source ZIP was not found in private staging storage. Please upload it again.");
-      }
-      const { data: suiteProduct, error: suiteLookupError } = await supabase
-        .from("addons").select("id").eq("id", "heraclaus-suite").maybeSingle();
-      if (suiteLookupError || !suiteProduct) throw new Error("The existing Admin Suite Library product could not be found.");
-
-      const id = Date.now();
-      const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
-      const { error: releaseInsertError } = await supabase.from("releases").insert({
-        id,
-        addon_id: "heraclaus-suite",
-        version_name: versionName,
-        source_ref: null,
-        source_commit: null,
-        source_tag: null,
-        source_status: "PENDING",
-        source_error: null,
-        mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
-        release_date: releaseDate,
-        download_link: "{}",
-        download_realms_url: "",
-        download_bds_url: "",
-        special: sanitizeBilingualRichText(data.special),
-        added: sanitizeBilingualRichText(data.added),
-        fixed: sanitizeBilingualRichText(data.fixed),
-        removed: sanitizeBilingualRichText(data.removed),
-        maintenance: sanitizeBilingualRichText(data.maintenance),
-        thumbnail_url: thumbnailUrl,
-        downloads: 0,
-        sort_order: new Date().toISOString(),
-      });
-      if (releaseInsertError) throw new Error(releaseInsertError.message);
-
-      let sourceImport = "QUEUED";
-      let sourceImportError = "";
-      try {
-        await dispatchAdminSuiteSourceImport({
-          releaseId: id, mode: "NEW", versionName,
-          baseSourceCommit: "",
-          uploadPath,
-        });
-      } catch (sourceError) {
-        sourceImport = "NOT_QUEUED";
-        sourceImportError = String(sourceError?.message ?? sourceError).slice(0, 700);
-        await supabase.from("releases").update({
-          source_status: "FAILED", source_error: sourceImportError,
-        }).eq("id", id);
-        await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-        console.error("Admin Suite source import dispatch failed:", sourceError);
-      }
-      return jsonResponse({
-        status: "success",
-        message: sourceImport === "QUEUED" ? "Release created. Source ZIP import is processing." : "Release metadata saved, but source import could not be queued.",
-        sourceImport,
-        sourceImportError,
-        releaseId: id,
-        releaseAnnouncement: { ok: true, pending: true },
-        history: await getAddonHistory("heraclaus-suite"),
-      }, origin);
-    }
-
-    if (action === "admin_edit_release") {
-      await requireAdminLogin(data);
-      const versionName = String(data.versionName ?? "").trim();
-      const releaseDate = String(data.date ?? "").trim();
-      if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
-      const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
-      const { error: editError } = await supabase.from("releases").update({
-        addon_id: "heraclaus-suite",
-        version_name: versionName,
-        mc_version: String(data.mcVersion ?? ""),
-        release_date: releaseDate,
-        download_link: "{}",
-        download_realms_url: "",
-        download_bds_url: "",
-        special: sanitizeBilingualRichText(data.special),
-        added: sanitizeBilingualRichText(data.added),
-        fixed: sanitizeBilingualRichText(data.fixed),
-        removed: sanitizeBilingualRichText(data.removed),
-        maintenance: sanitizeBilingualRichText(data.maintenance),
-        thumbnail_url: thumbnailUrl,
-      }).eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
-      if (editError) throw new Error(editError.message);
-      if (thumbnailUrl) {
-        const { data: latestRelease } = await supabase.from("releases").select("id").eq("addon_id", "heraclaus-suite").order("sort_order", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
-        if (Number(latestRelease?.id) === Number(data.logId)) {
-          const { error: imageUpdateError } = await supabase.from("addons").update({ image_url: thumbnailUrl }).eq("id", "heraclaus-suite");
-          if (imageUpdateError) throw new Error(imageUpdateError.message);
+      let revisionNumber = 1;
+      let supersedesSourceId: string | null = null;
+      let retrySourceId: string | null = null;
+      let baseSourceCommit = "";
+      if (revisionKind === "PATCH") {
+        supersedesSourceId = String(data.supersedesSourceId ?? "");
+        if (!/^[0-9a-f-]{36}$/i.test(supersedesSourceId)) throw new Error("Pilih rilis aktif yang akan menerima patch.");
+        const { data: parent, error: parentError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,release_id,version_name,revision_number,status,is_current,source_commit")
+          .eq("id", supersedesSourceId).maybeSingle();
+        if (parentError || !parent || parent.is_current !== true || parent.status !== "READY" ||
+            String(parent.version_name) !== versionName || !/^[a-f0-9]{40}$/i.test(String(parent.source_commit ?? ""))) {
+          throw new Error("Patch hanya dapat dibuat dari revisi aktif yang READY dengan nama versi yang sama.");
+        }
+        revisionNumber = Number(parent.revision_number) + 1;
+        baseSourceCommit = String(parent.source_commit).toLowerCase();
+        const { data: failedPatchRows, error: failedPatchLookupError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,status,source_commit")
+          .eq("version_name", versionName).eq("revision_number", revisionNumber).limit(1);
+        if (failedPatchLookupError) throw new Error(failedPatchLookupError.message);
+        const failedPatch = (failedPatchRows ?? []).find(row => row.status === "FAILED" && !row.source_commit);
+        if (failedPatch) retrySourceId = String(failedPatch.id);
+        else if ((failedPatchRows ?? []).length) {
+          throw new Error("This patch revision already exists. Use Retry Scan if its source commit was pinned.");
+        }
+      } else {
+        const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,status,source_commit,revision_number")
+          .eq("version_name", versionName).order("revision_number", { ascending: false }).limit(1);
+        if (existingError) throw new Error(existingError.message);
+        const failedImport = (existing ?? []).find(row =>
+          row.status === "FAILED" && !row.source_commit && Number(row.revision_number) === 1
+        );
+        if (failedImport) {
+          retrySourceId = String(failedImport.id);
+          revisionNumber = Number(failedImport.revision_number);
+        } else if ((existing ?? []).length) {
+          throw new Error("Versi ini sudah ada. Gunakan jenis PATCH untuk menerbitkan revisi, atau retry scan untuk source yang gagal dipindai.");
         }
       }
+
+      let releaseId: number | null = null;
+      let thumbnailUrl = "";
+      if (revisionKind === "RELEASE") {
+        const { data: suiteProduct, error: suiteLookupError } = await supabase.from("addons")
+          .select("id").eq("id", "heraclaus-suite").maybeSingle();
+        if (suiteLookupError || !suiteProduct) throw new Error("Existing Admin Suite Library product was not found.");
+        thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
+      } else {
+        const { data: parent } = await supabase.from("admin_suite_v2_sources")
+          .select("release_id").eq("id", supersedesSourceId).maybeSingle();
+        releaseId = Number(parent?.release_id);
+        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Patch parent is not linked to an Admin Suite Library release.");
+        if (String(data.thumbnailDataUrl ?? "").trim() || String(data.thumbnailUrl ?? "").trim()) {
+          thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
+        }
+      }
+      const payload = {
+        release_id: releaseId,
+        version_name: versionName, revision_number: revisionNumber, revision_kind: revisionKind,
+        supersedes_source_id: supersedesSourceId, is_current: false, release_date: releaseDate,
+        notes_en: String(data.notesEn ?? "").slice(0, 30000),
+        notes_id: String(data.notesId ?? "").slice(0, 30000),
+        release_metadata: {
+          special: sanitizeBilingualRichText(data.special),
+          added: sanitizeBilingualRichText(data.added),
+          fixed: sanitizeBilingualRichText(data.fixed),
+          removed: sanitizeBilingualRichText(data.removed),
+          maintenance: sanitizeBilingualRichText(data.maintenance),
+          mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
+          ...(thumbnailUrl ? { thumbnail_url: thumbnailUrl } : {}),
+        },
+        status: "IMPORTING", upload_path: uploadPath,
+      };
+      let source: Record<string, unknown> | null = null;
+      let insertError: { message: string } | null = null;
+      if (retrySourceId) {
+        const { data: updatedSource, error: updateError } = await supabase.from("admin_suite_v2_sources")
+          .update({
+            ...payload, source_commit: null, source_tag: null, source_manifest: {},
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", retrySourceId).eq("status", "FAILED")
+          .is("source_commit", null)
+          .select("id,version_name,revision_number,revision_kind").maybeSingle();
+        source = updatedSource as Record<string, unknown> | null;
+        insertError = updateError;
+        if (!insertError && !source) insertError = { message: "Failed import record could not be safely reused." };
+      } else {
+        const { data: insertedSource, error: createError } = await supabase.from("admin_suite_v2_sources")
+          .insert(payload).select("id,version_name,revision_number,revision_kind").single();
+        source = insertedSource as Record<string, unknown> | null;
+        insertError = createError;
+      }
+      if (insertError || !source) throw new Error(insertError?.message || "Could not create Admin Suite source revision.");
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_IMPORT_WORKFLOW, {
+          source_id: String(source.id), version_name: versionName,
+          revision_number: String(revisionNumber), base_source_commit: baseSourceCommit, upload_path: uploadPath,
+        });
+      } catch (dispatchError) {
+        await supabase.from("admin_suite_v2_sources").update({
+          status: "FAILED", error_message: String(dispatchError).slice(0, 1000),
+          updated_at: new Date().toISOString(),
+        }).eq("id", source.id);
+        await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+        throw dispatchError;
+      }
       return jsonResponse({
-        status: "success",
-        message: "Release updated successfully!",
-        history: await getAddonHistory("heraclaus-suite"),
+        status: "success", sourceId: source.id, versionName, revisionNumber,
+        revisionKind, sourceStatus: "IMPORTING", baseSourceCommit,
       }, origin);
     }
 
-    if (action === "admin_delete_release") {
+    if (action === "admin_suite_v2_retry_scan") {
       await requireAdminLogin(data);
-      const { error: deleteReleaseError } = await supabase.from("releases").delete().eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
-      if (deleteReleaseError) throw new Error(deleteReleaseError.message);
-      return jsonResponse({ status: "success", history: await getAddonHistory("heraclaus-suite") }, origin);
+      const sourceId = String(data.sourceId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
+      if (error || !source || !/^[a-f0-9]{40}$/i.test(String(source.source_commit ?? ""))) throw new Error("Pinned source commit tidak ditemukan.");
+      if (["IMPORT_QUEUED", "IMPORTING", "SCANNING"].includes(String(source.status))) throw new Error("Source masih diproses.");
+      const { error: updateError } = await supabase.from("admin_suite_v2_sources")
+        .update({ status: "SCANNING", error_message: null, updated_at: new Date().toISOString() }).eq("id", sourceId);
+      if (updateError) throw new Error(updateError.message);
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_SCAN_WORKFLOW, {
+          source_id: sourceId, source_commit: String(source.source_commit).toLowerCase(),
+        });
+      } catch (dispatchError) {
+        await supabase.from("admin_suite_v2_sources").update({
+          status: "SCAN_FAILED", error_message: String(dispatchError).slice(0, 1000),
+        }).eq("id", sourceId);
+        throw dispatchError;
+      }
+      return jsonResponse({ status: "success", sourceId, sourceStatus: "SCANNING" }, origin);
+    }
+
+    if (action === "admin_suite_v2_set_source_enabled") {
+      await requireAdminLogin(data);
+      const sourceId = String(data.sourceId ?? "");
+      const enabled = data.enabled === true;
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,version_name,status,is_current").eq("id", sourceId).maybeSingle();
+      if (error || !source) throw new Error("Source tidak ditemukan.");
+      if (enabled) {
+        if (source.status !== "READY") throw new Error("Hanya source READY yang dapat diaktifkan.");
+        await supabase.from("admin_suite_v2_sources").update({ is_current: false }).eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+        const { error: enableError } = await supabase.from("admin_suite_v2_sources")
+          .update({ is_current: true, updated_at: new Date().toISOString() }).eq("id", sourceId);
+        if (enableError) throw new Error(enableError.message);
+      } else {
+        const { error: disableError } = await supabase.from("admin_suite_v2_sources")
+          .update({ is_current: false, updated_at: new Date().toISOString() }).eq("id", sourceId);
+        if (disableError) throw new Error(disableError.message);
+      }
+      return jsonResponse({ status: "success", sourceId, isCurrent: enabled }, origin);
+    }
+
+    if (action === "get_admin_suite_v2_member_catalog") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
+      const [{ data: sources, error: sourceError }, { data: jobs, error: jobError }] = await Promise.all([
+        supabase.from("admin_suite_v2_sources")
+          .select("id,version_name,revision_number,revision_kind,release_date,source_commit,status,notes_en,notes_id")
+          .eq("status", "READY").eq("is_current", true)
+          .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
+        supabase.from("admin_suite_v2_builds")
+          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
+          .eq("member_id", member.id).order("requested_at", { ascending: false }),
+      ]);
+      if (sourceError) throw new Error(sourceError.message);
+      if (jobError) throw new Error(jobError.message);
+      const sourceIds = (sources ?? []).map(row => String(row.id));
+      let matrix: Array<Record<string, unknown>> = [];
+      if (sourceIds.length) {
+        const { data: rows, error: matrixError } = await supabase.from("admin_suite_v2_compatibility")
+          .select("source_id,target_minecraft_version,api_track,platform,script_server_version,script_server_ui_version,status,source_url,scanned_at,source_commit")
+          .in("source_id", sourceIds).eq("status", "VERIFIED")
+          .order("target_minecraft_version", { ascending: false });
+        if (matrixError) throw new Error(matrixError.message);
+        matrix = (rows ?? []) as Array<Record<string, unknown>>;
+      }
+      const optionsBySource = new Map<string, Array<Record<string, unknown>>>();
+      for (const row of matrix) {
+        const key = String(row.source_id);
+        if (!optionsBySource.has(key)) optionsBySource.set(key, []);
+        optionsBySource.get(key)!.push(row);
+      }
+      const availableSources = (sources ?? []).map(source => ({
+        id: source.id,
+        versionName: source.version_name,
+        revisionNumber: source.revision_number,
+        revisionKind: source.revision_kind,
+        releaseDate: source.release_date,
+        sourceCommit: source.source_commit,
+        status: source.status,
+        notesEn: source.notes_en,
+        notesId: source.notes_id,
+        compatibility: (optionsBySource.get(String(source.id)) ?? []).map(row => ({
+          minecraftVersion: row.target_minecraft_version,
+          apiTrack: row.api_track,
+          platform: row.platform,
+          serverVersion: row.script_server_version,
+          serverUiVersion: row.script_server_ui_version,
+          sourceUrl: row.source_url,
+          verifiedAt: row.scanned_at,
+        })),
+      }));
+      const historySourceIds = [...new Set((jobs ?? []).map(job => String(job.source_id)))];
+      const revisionBySource = new Map<string, number>();
+      if (historySourceIds.length) {
+        const { data: revisionRows, error: revisionError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,revision_number").in("id", historySourceIds);
+        if (revisionError) throw new Error(revisionError.message);
+        for (const item of revisionRows ?? []) revisionBySource.set(String(item.id), Number(item.revision_number));
+      }
+      const buildHistory = [];
+      for (const job of jobs ?? []) {
+        let downloadUrl: string | null = null;
+        const gamertagMatches = String(job.gamertag ?? "").trim().toLowerCase() === String(member.gamertag ?? "").trim().toLowerCase();
+        if (job.status === "READY" && Number(job.github_asset_id) > 0 && gamertagMatches) {
+          downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
+        }
+        buildHistory.push({
+          buildId: job.id, sourceId: job.source_id, versionName: job.version_name,
+          revisionNumber: revisionBySource.get(String(job.source_id)) ?? 1,
+          sourceCommit: job.source_commit, targetMinecraftVersion: job.target_minecraft_version,
+          apiTrack: job.api_track, platform: job.platform, status: job.status,
+          gamertagMatches,
+          errorMessage: job.error_message, requestedAt: job.requested_at,
+          completedAt: job.completed_at, artifactSha256: job.artifact_sha256,
+          artifactSize: job.artifact_size, downloadUrl,
+        });
+      }
+      return jsonResponse({ status: "success", gamertag: member.gamertag, sources: availableSources, builds: buildHistory }, origin);
+    }
+
+    if (action === "create_admin_suite_v2_personal_build") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite belum aktif pada akun ini.");
+      const gamertag = String(member.gamertag ?? "").trim();
+      if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) throw new Error("Gamertag akun tidak valid.");
+      const sourceId = String(data.sourceId ?? "");
+      const target = String(data.targetMinecraftVersion ?? "").trim();
+      const apiTrack = String(data.apiTrack ?? "").toLowerCase();
+      const platform = String(data.platform ?? "").toUpperCase();
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) ||
+          !["stable", "beta"].includes(apiTrack) || !["BDS", "REALMS"].includes(platform)) {
+        throw new Error("Pilihan versi Minecraft, API track, platform, atau source tidak valid.");
+      }
+      if (platform === "REALMS" && apiTrack !== "stable") {
+        throw new Error("Realms hanya mendukung pilihan Stable Script API.");
+      }
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,version_name,revision_number,source_commit,status,is_current")
+        .eq("id", sourceId).maybeSingle();
+      if (sourceError || !source || source.status !== "READY" || source.is_current !== true) {
+        throw new Error("Rilis Admin Suite ini bukan revisi aktif yang sudah siap.");
+      }
+      const { data: verified, error: compatibilityError } = await supabase.from("admin_suite_v2_compatibility")
+        .select("script_server_version,script_server_ui_version,source_url,scanned_at,source_commit")
+        .eq("source_id", sourceId).eq("source_commit", source.source_commit)
+        .eq("target_minecraft_version", target).eq("api_track", apiTrack)
+        .eq("platform", platform).eq("status", "VERIFIED").maybeSingle();
+      if (compatibilityError) throw new Error(compatibilityError.message);
+      if (!verified) throw new Error("Kombinasi Minecraft/API/platform ini belum lolos verifikasi source.");
+      const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
+        .select("id,status,github_asset_id,error_message")
+        .eq("member_id", member.id).eq("source_id", sourceId).eq("gamertag", gamertag)
+        .eq("target_minecraft_version", target).eq("api_track", apiTrack).eq("platform", platform).maybeSingle();
+      if (existingError) throw new Error(existingError.message);
+      if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
+        return jsonResponse({
+          status: "success", buildId: existing.id, buildStatus: "READY",
+          downloadUrl: await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(existing.id)),
+          reusedExistingBuild: true, versionName: source.version_name,
+        }, origin);
+      }
+      if (existing && ["QUEUED", "BUILDING"].includes(String(existing.status))) {
+        return jsonResponse({ status: "success", buildId: existing.id, buildStatus: existing.status, reusedQueuedBuild: true }, origin);
+      }
+      const licenseToken = await generateAddonLicense(gamertag);
+      let buildId = "";
+      if (existing) {
+        const { data: reset, error: resetError } = await supabase.from("admin_suite_v2_builds").update({
+          gamertag, version_name: source.version_name, source_commit: source.source_commit,
+          script_server_version: verified.script_server_version,
+          script_server_ui_version: verified.script_server_ui_version,
+          license_token: licenseToken, status: "QUEUED", error_message: null,
+          github_release_tag: null, github_asset_id: null, artifact_sha256: null, artifact_size: null,
+          protection_metadata: {}, requested_at: new Date().toISOString(), started_at: null, completed_at: null,
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        }).eq("id", existing.id).eq("member_id", member.id).eq("status", "FAILED").select("id").maybeSingle();
+        if (resetError) throw new Error(resetError.message);
+        if (!reset) throw new Error("Build lama berubah status. Refresh daftar build lalu coba lagi.");
+        buildId = String(reset.id);
+      } else {
+        const { data: inserted, error: insertError } = await supabase.from("admin_suite_v2_builds").insert({
+          source_id: sourceId, member_id: member.id, gamertag, version_name: source.version_name,
+          source_commit: source.source_commit, target_minecraft_version: target, api_track: apiTrack,
+          platform, script_server_version: verified.script_server_version,
+          script_server_ui_version: verified.script_server_ui_version, license_token: licenseToken,
+        }).select("id").single();
+        if (insertError) throw new Error(insertError.message);
+        buildId = String(inserted.id);
+      }
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_BUILD_WORKFLOW, { build_id: buildId });
+      } catch (dispatchError) {
+        await supabase.from("admin_suite_v2_builds").update({
+          status: "FAILED", error_message: String(dispatchError).slice(0, 1500),
+          license_token: "[REDACTED]", completed_at: new Date().toISOString(),
+        }).eq("id", buildId).eq("status", "QUEUED");
+        throw dispatchError;
+      }
+      return jsonResponse({
+        status: "success", buildId, buildStatus: "QUEUED", versionName: source.version_name,
+        revisionNumber: source.revision_number, targetMinecraftVersion: target, apiTrack, platform,
+      }, origin);
+    }
+
+    if (action === "get_admin_suite_v2_personal_build_status") {
+      const member = await requireMemberLogin(data);
+      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini sudah tidak aktif.");
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
+      const { data: job, error } = await supabase.from("admin_suite_v2_builds")
+        .select("id,member_id,gamertag,version_name,target_minecraft_version,api_track,platform,status,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
+        .eq("id", buildId).eq("member_id", member.id).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
+      if (String(job.gamertag).trim().toLowerCase() !== String(member.gamertag).trim().toLowerCase()) throw new Error("Gamertag akun berubah setelah build dibuat.");
+      let downloadUrl: string | null = null;
+      if (job.status === "READY" && Number(job.github_asset_id) > 0) {
+        downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
+      }
+      return jsonResponse({
+        status: "success", buildId, buildStatus: job.status, errorMessage: job.error_message,
+        versionName: job.version_name, targetMinecraftVersion: job.target_minecraft_version,
+        apiTrack: job.api_track, platform: job.platform, downloadUrl,
+        artifactSha256: job.artifact_sha256, artifactSize: job.artifact_size,
+      }, origin);
     }
 
     // ---- Member Servers ----
@@ -3791,306 +3834,6 @@ serve(async (req: Request) => {
       if (insErr) throw new Error(`Gagal membuat akun: ${insErr.message}`);
 
       return jsonResponse(await memberLoginResult(inserted), origin);
-    }
-
-    if (action === "get_admin_suite_compatibility_options") {
-      const member = await requireMemberLogin(data);
-      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
-      const releaseId = Number(data.releaseId);
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih versi Admin Suite yang valid.");
-      const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id, source_commit, source_status").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseError || !release || !/^[a-f0-9]{40}$/i.test(String(release.source_commit ?? ""))) {
-        throw new Error("Source versi ini belum dipatok ke commit yang valid.");
-      }
-      if (String(release.source_status || "") !== "READY") {
-        throw new Error("Compatibility scan untuk source versi ini belum selesai.");
-      }
-      const query = supabase.from("admin_suite_release_compatibility")
-        .select("target_minecraft_version, script_server_version, script_server_ui_version, source_url, scanned_at")
-        .eq("release_id", releaseId).eq("source_commit", String(release.source_commit).toLowerCase()).eq("status", "VERIFIED");
-      const { data: rows, error } = await query.order("target_minecraft_version", { ascending: false });
-      if (error) throw new Error(error.message);
-      const unique = new Map((rows ?? []).map(row => [String(row.target_minecraft_version), row]));
-      return jsonResponse({ status: "success", options: Array.from(unique.values()).map(row => ({
-        minecraftVersion: row.target_minecraft_version,
-        label: "Minecraft Bedrock " + row.target_minecraft_version,
-        serverVersion: row.script_server_version,
-        serverUiVersion: row.script_server_ui_version,
-        sourceUrl: row.source_url,
-        verifiedAt: row.scanned_at,
-      })) }, origin);
-    }
-
-    if (action === "get_admin_suite_personal_builds") {
-      const member = await requireMemberLogin(data);
-      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
-      const [{ data: releases, error: releaseError }, { data: matrix, error: matrixError }, { data: jobs, error: jobsError }] = await Promise.all([
-        supabase.from("releases").select("id, version_name, mc_version, release_date, source_ref, source_commit, source_status, source_error").eq("addon_id", "heraclaus-suite").order("release_date", { ascending: false }).order("id", { ascending: false }),
-        supabase.from("admin_suite_release_compatibility").select("release_id, target_minecraft_version, script_server_version, script_server_ui_version, status, source_url, source_commit, scanned_at").order("target_minecraft_version", { ascending: false }),
-        supabase.from("admin_suite_personal_builds").select("id, release_id, release_version, status, bds_storage_path, realms_storage_path, github_release_tag, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, source_commit, error_message, requested_at, completed_at, target_minecraft_version, script_server_version, script_server_ui_version, compatibility_verified_at, compatibility_source_url").eq("member_id", member.id).order("requested_at", { ascending: false }),
-      ]);
-      if (releaseError) throw new Error(releaseError.message);
-      if (matrixError) throw new Error(matrixError.message);
-      if (jobsError) throw new Error(jobsError.message);
-      const matrixByRelease = new Map<string, Array<Record<string, unknown>>>();
-      for (const item of matrix ?? []) {
-        const key = String(item.release_id);
-        if (!matrixByRelease.has(key)) matrixByRelease.set(key, []);
-        matrixByRelease.get(key)!.push(item as Record<string, unknown>);
-      }
-      const jobsByReleaseTarget = new Map<string, Record<string, unknown>>();
-      const legacy: Array<Record<string, unknown>> = [];
-      for (const job of jobs ?? []) {
-        if (job.release_id !== null && job.release_id !== undefined && job.target_minecraft_version) {
-          jobsByReleaseTarget.set(String(job.release_id) + "|" + String(job.target_minecraft_version), job as Record<string, unknown>);
-        } else if (job.status === "READY" && (job.release_id === null || job.release_id === undefined)) {
-          // Legacy builds have no release record to gate. Keep artifacts stored,
-          // but do not expose old legacy downloads during the release reset.
-        }
-      }
-      const builds: Array<Record<string, unknown>> = [];
-      for (const release of releases ?? []) {
-        // Versions below 1.67 are omitted entirely instead of shown as NOT AVAILABLE.
-        if (isAdminSuiteReleaseUnavailable(release.version_name)) continue;
-        const unavailable = String(release.source_status ?? "") === "DISABLED";
-        const targets: Array<Record<string, unknown>> = [];
-        const pinnedSourceCommit = String(release.source_commit ?? "").toLowerCase();
-        const currentReleaseMatrix = (matrixByRelease.get(String(release.id)) ?? []).filter(item =>
-          pinnedSourceCommit && String(item.source_commit ?? "").toLowerCase() === pinnedSourceCommit
-        );
-        const releaseJobs = [...jobsByReleaseTarget.entries()]
-          .filter(([key]) => key.startsWith(String(release.id) + "|"))
-          .map(([key, job]) => ({ targetVersion: key.slice(String(release.id).length + 1), job }));
-        const targetVersions = new Set([
-          ...currentReleaseMatrix.map(item => String(item.target_minecraft_version)),
-          ...releaseJobs.map(item => item.targetVersion),
-        ]);
-        for (const targetVersion of targetVersions) {
-          const target = currentReleaseMatrix.find(item => String(item.target_minecraft_version) === targetVersion) ?? null;
-          const job = jobsByReleaseTarget.get(String(release.id) + "|" + targetVersion);
-          let downloads: Record<string, string> | null = null;
-          const hasRetainedArtifact = Boolean(
-            Number(job?.github_bds_asset_id) > 0 && Number(job?.github_realms_asset_id) > 0
-          ) || Boolean(job?.bds_storage_path && job?.realms_storage_path);
-          if (job && hasRetainedArtifact) {
-            let bdsAssetId = Number(job.github_bds_asset_id);
-            let realmsAssetId = Number(job.github_realms_asset_id);
-            if ((!Number.isSafeInteger(bdsAssetId) || bdsAssetId <= 0 || !Number.isSafeInteger(realmsAssetId) || realmsAssetId <= 0) && job.github_release_tag) {
-              const recovered = await resolveAdminSuiteReleaseAssetIds(String(job.github_release_tag));
-              if (recovered) {
-                bdsAssetId = recovered.bds;
-                realmsAssetId = recovered.realms;
-                const { error: repairError } = await supabase.from("admin_suite_personal_builds")
-                  .update({ github_bds_asset_id: bdsAssetId, github_realms_asset_id: realmsAssetId })
-                  .eq("id", job.id);
-                if (repairError) console.error("Could not repair Admin Suite GitHub asset IDs:", repairError.message);
-              }
-            }
-            if (Number.isSafeInteger(bdsAssetId) && bdsAssetId > 0 && Number.isSafeInteger(realmsAssetId) && realmsAssetId > 0) {
-              downloads = await createAdminSuiteDownloadLinks(SUPABASE_API_ENDPOINT, String(job.id), true, true);
-            } else if (job.bds_storage_path && job.realms_storage_path &&
-                !String(job.bds_storage_path).startsWith("github-release:") &&
-                !String(job.realms_storage_path).startsWith("github-release:")) {
-              const [bds, realms] = await Promise.all([
-                supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
-                supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
-              ]);
-              if (bds.error || realms.error) throw new Error("Paket versi " + String(release.version_name) + " / MC " + targetVersion + " tersimpan, tetapi tautan unduhan gagal dibuat.");
-              downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
-            } else {
-              console.error("Admin Suite READY build has no resolvable GitHub assets:", String(job.id), String(job.github_release_tag ?? ""));
-            }
-          }
-          targets.push({
-            targetMinecraftVersion: targetVersion,
-            compatibilityStatus: target?.status ?? (job?.status === "READY" ? "STALE_BUILD" : "NOT_AVAILABLE"),
-            scriptServerVersion: target?.script_server_version ?? job?.script_server_version ?? "",
-            scriptServerUiVersion: target?.script_server_ui_version ?? job?.script_server_ui_version ?? "",
-            compatibilitySourceUrl: target?.source_url ?? job?.compatibility_source_url ?? "",
-            compatibilityVerifiedAt: target?.scanned_at ?? job?.compatibility_verified_at ?? null,
-            buildId: job?.id ?? null,
-            buildStatus: hasRetainedArtifact ? "READY" : job?.status ?? (target?.status === "VERIFIED" ? "NOT_BUILT" : "NOT_AVAILABLE"),
-            updateStatus: job?.status && job.status !== "READY" && hasRetainedArtifact ? String(job.status) : "",
-            errorMessage: job?.status === "FAILED" ? String(job.error_message ?? "Build gagal.") : "",
-            requestedAt: job?.requested_at ?? null,
-            completedAt: job?.completed_at ?? null,
-            sourceCommit: job?.source_commit ?? "",
-            checksums: { bds: job?.bds_sha256 ?? "", realms: job?.realms_sha256 ?? "" },
-            downloads,
-          });
-        }
-        builds.push({
-          releaseId: release.id,
-          versionName: release.version_name,
-          mcVersion: release.mc_version ?? "",
-          releaseDate: release.release_date ?? "",
-          sourceCommit: release.source_commit ?? "",
-          sourceStatus: release.source_status ?? "NEEDS_PIN",
-          sourceError: release.source_error ?? "",
-          buildStatus: unavailable ? "NOT_AVAILABLE" : targets.some(t => t.compatibilityStatus === "VERIFIED") ? "AVAILABLE" : "NO_VERIFIED_TARGETS",
-          targets: unavailable ? [] : targets,
-        });
-      }
-      for (const job of legacy) {
-        let downloads: Record<string, string> | null = null;
-        if (job.bds_storage_path && job.realms_storage_path) {
-          const [bds, realms] = await Promise.all([
-            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
-            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
-          ]);
-          if (!bds.error && !realms.error) downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
-        }
-        builds.push({ releaseId: null, versionName: String(job.release_version || "Build sebelumnya"), buildStatus: "READY", targets: [{ targetMinecraftVersion: job.target_minecraft_version ?? "Legacy", buildId: job.id, buildStatus: "READY", downloads }], legacy: true });
-      }
-      return jsonResponse({ status: "success", gamertag: member.gamertag, builds }, origin);
-    }
-
-    if (action === "create_admin_suite_personal_build") {
-      const member = await requireMemberLogin(data);
-      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite belum aktif pada akun ini.");
-      const gamertag = String(member.gamertag ?? "").trim();
-      if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) throw new Error("Gamertag akun tidak valid. Perbarui profil sebelum mengunduh Admin Suite.");
-      if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Layanan personal build belum dikonfigurasi. Hubungi administrator Heradigital.");
-      const targetMinecraftVersion = String(data.targetMinecraftVersion ?? "").trim();
-      if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) throw new Error("Versi Minecraft Bedrock tujuan tidak valid.");
-      const releaseId = Number(data.releaseId);
-      if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Pilih versi Admin Suite yang valid.");
-      const { data: release, error: releaseError } = await supabase.from("releases").select("id, version_name, source_ref, source_commit, source_status").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (releaseError) throw new Error(releaseError.message);
-      if (!release) throw new Error("Versi Admin Suite tidak ditemukan atau sudah dihapus.");
-      const versionName = String(release.version_name ?? "").trim();
-      if (isAdminSuiteReleaseUnavailable(versionName)) {
-        throw new Error("Admin Suite versi 1.66.x ke bawah berstatus NOT AVAILABLE dan tidak dapat dibuat menjadi personal build.");
-      }
-      const sourceRef = String(release.source_commit || "").trim().toLowerCase();
-      if (!versionName || !/^[a-f0-9]{40}$/.test(sourceRef)) {
-        throw new Error("Source versi ini belum dipatok ke commit Git. Admin perlu mengunggah ZIP BP/RP untuk menetapkan source versi ini.");
-      }
-      if (String(release.source_status || "") !== "READY") {
-        throw new Error("Source versi ini sedang diproses atau verifikasi kompatibilitas belum siap. Build/update baru ditahan sampai status READY.");
-      }
-
-      const { data: compatibility, error: compatibilityError } = await supabase.from("admin_suite_release_compatibility")
-        .select("target_minecraft_version, script_server_version, script_server_ui_version, source_url, scanned_at, source_commit")
-        .eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion)
-        .eq("source_commit", sourceRef).eq("status", "VERIFIED").maybeSingle();
-      if (compatibilityError) throw new Error(compatibilityError.message);
-      if (!compatibility) throw new Error("Target Minecraft ini belum terverifikasi kompatibel untuk rilis Admin Suite yang dipilih.");
-      const { data: existing, error: existingError } = await supabase.from("admin_suite_personal_builds")
-        .select("id, status, source_commit")
-        .eq("member_id", member.id).eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).maybeSingle();
-      if (existingError) throw new Error(existingError.message);
-      let allowSourceRefresh = false;
-      if (existing?.status === "READY") {
-        if (data.updateExisting !== true) {
-          return jsonResponse({ status: "success", buildId: existing.id, buildStatus: "READY", alreadyBuilt: true, versionName }, origin);
-        }
-        const latestSourceCommit = sourceRef;
-        if (String(existing.source_commit || "").toLowerCase() === latestSourceCommit.toLowerCase()) {
-          return jsonResponse({ status: "success", buildId: existing.id, buildStatus: "READY", alreadyBuilt: true, sourceUpToDate: true, versionName }, origin);
-        }
-        allowSourceRefresh = true;
-      }
-      if (existing && ["QUEUED", "BUILDING"].includes(String(existing.status))) {
-        return jsonResponse({ status: "success", buildId: existing.id, buildStatus: existing.status, reusedQueuedBuild: true, versionName }, origin);
-      }
-      if (existing && existing.status !== "FAILED" && !(existing.status === "READY" && allowSourceRefresh)) {
-        throw new Error("Build ini sedang berada pada status yang tidak dapat diperbarui. Hubungi administrator.");
-      }
-
-      const { data: activeJob, error: activeError } = await supabase.from("admin_suite_personal_builds").select("id, release_id, target_minecraft_version, status").eq("member_id", member.id).in("status", ["QUEUED", "BUILDING"]).limit(1).maybeSingle();
-      if (activeError) throw new Error(activeError.message);
-      if (activeJob) throw new Error("Selesaikan build yang sedang berjalan terlebih dahulu sebelum membuat build versi berikutnya.");
-
-      const licenseToken = await generateAddonLicense(gamertag);
-      const { error: memberLicenseError } = await supabase.from("members").update({ addon_license: licenseToken }).eq("id", member.id);
-      if (memberLicenseError) throw new Error("Could not refresh member license: " + memberLicenseError.message);
-      const buildId = existing?.id ? String(existing.id) : crypto.randomUUID();
-      const jobPayload = {
-        member_id: member.id, gamertag, release_id: releaseId, release_version: versionName, source_ref: sourceRef, target_minecraft_version: targetMinecraftVersion,
-        license_token: licenseToken, status: "QUEUED", error_message: null,
-        script_server_version: compatibility.script_server_version,
-        script_server_ui_version: compatibility.script_server_ui_version,
-        compatibility_verified_at: compatibility.scanned_at,
-        compatibility_source_url: compatibility.source_url,
-        requested_at: new Date().toISOString(),
-        started_at: null, completed_at: null, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      };
-      if (existing?.id) {
-        const { error: retryError } = await supabase.from("admin_suite_personal_builds")
-          .update(jobPayload).eq("id", existing.id).eq("status", existing.status);
-        if (retryError) throw new Error(retryError.message);
-      } else {
-        const { error: insertError } = await supabase.from("admin_suite_personal_builds").insert({ id: buildId, ...jobPayload });
-        if (insertError) {
-          if (insertError.code === "23505") {
-            const { data: raced } = await supabase.from("admin_suite_personal_builds").select("id, status").eq("member_id", member.id).eq("release_id", releaseId).eq("target_minecraft_version", targetMinecraftVersion).maybeSingle();
-            if (raced) return jsonResponse({ status: "success", buildId: raced.id, buildStatus: raced.status, reusedQueuedBuild: true, versionName }, origin);
-          }
-          throw new Error("Could not queue personalized build: " + insertError.message);
-        }
-      }
-      try {
-        await dispatchAdminSuitePersonalBuild(buildId, sourceRef);
-      } catch (dispatchError) {
-        await supabase.from("admin_suite_personal_builds").update({ status: "FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1500), completed_at: new Date().toISOString(), license_token: "[REDACTED]" }).eq("id", buildId);
-        throw dispatchError;
-      }
-      return jsonResponse({
-        status: "success", buildId, buildStatus: "QUEUED", versionName, sourceRef, targetMinecraftVersion,
-        retainedPreviousPackage: Boolean(existing?.status === "READY" || existing?.status === "FAILED"),
-      }, origin);
-    }
-
-    if (action === "get_admin_suite_personal_build_status") {
-      const member = await requireMemberLogin(data);
-      if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini sudah tidak aktif.");
-      const buildId = String(data.buildId ?? "");
-      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
-      const { data: job, error } = await supabase.from("admin_suite_personal_builds")
-        .select("id, member_id, gamertag, release_id, status, bds_storage_path, realms_storage_path, github_release_tag, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
-        .eq("id", buildId).eq("member_id", member.id).maybeSingle();
-      if (error) throw new Error(error.message);
-      if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
-      if (String(job.gamertag || "").trim().toLowerCase() !== String(member.gamertag || "").trim().toLowerCase()) throw new Error("Gamertag akun berubah setelah build dibuat. Buat paket personal baru.");
-      if (!job.release_id) throw new Error("Paket Admin Suite legacy sedang dinonaktifkan untuk pengujian rilis baru.");
-      const { data: jobRelease, error: jobReleaseError } = await supabase.from("releases")
-        .select("id, source_status").eq("id", job.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
-      if (jobReleaseError) throw new Error(jobReleaseError.message);
-      if (!jobRelease || String(jobRelease.source_status ?? "") === "DISABLED") {
-        throw new Error("Versi Admin Suite ini sedang dinonaktifkan sementara untuk pengujian rilis baru.");
-      }
-      if (job.status === "READY") {
-        let bdsAssetId = Number(job.github_bds_asset_id);
-        let realmsAssetId = Number(job.github_realms_asset_id);
-        if ((!Number.isSafeInteger(bdsAssetId) || bdsAssetId <= 0 || !Number.isSafeInteger(realmsAssetId) || realmsAssetId <= 0) && job.github_release_tag) {
-          const recovered = await resolveAdminSuiteReleaseAssetIds(String(job.github_release_tag));
-          if (recovered) {
-            bdsAssetId = recovered.bds;
-            realmsAssetId = recovered.realms;
-            const { error: repairError } = await supabase.from("admin_suite_personal_builds")
-              .update({ github_bds_asset_id: bdsAssetId, github_realms_asset_id: realmsAssetId })
-              .eq("id", buildId).eq("member_id", member.id);
-            if (repairError) console.error("Could not repair Admin Suite GitHub asset IDs:", repairError.message);
-          }
-        }
-        let downloads: Record<string, string> | null = null;
-        if (Number.isSafeInteger(bdsAssetId) && bdsAssetId > 0 && Number.isSafeInteger(realmsAssetId) && realmsAssetId > 0) {
-          downloads = await createAdminSuiteDownloadLinks(SUPABASE_API_ENDPOINT, buildId, true, true);
-        } else if (job.bds_storage_path && job.realms_storage_path &&
-            !String(job.bds_storage_path).startsWith("github-release:") &&
-            !String(job.realms_storage_path).startsWith("github-release:")) {
-          const [bds, realms] = await Promise.all([
-            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.bds_storage_path), 900, { download: "Heraclaus_AdminSuite_BDS_Personal.zip" }),
-            supabase.storage.from(ADMIN_SUITE_BUILD_STORAGE_BUCKET).createSignedUrl(String(job.realms_storage_path), 900, { download: "Heraclaus_AdminSuite_Realms_Personal.zip" }),
-          ]);
-          if (bds.error || realms.error) throw new Error("Paket siap, tetapi tautan unduhan tidak dapat dibuat. Coba muat ulang.");
-          downloads = { bds: bds.data.signedUrl, realms: realms.data.signedUrl };
-        }
-        return jsonResponse({ status: "success", buildStatus: "READY", buildId, gamertag: job.gamertag, downloads, checksums: { bds: job.bds_sha256, realms: job.realms_sha256 }, completedAt: job.completed_at }, origin);
-      }
-      return jsonResponse({ status: "success", buildStatus: job.status, buildId, gamertag: job.gamertag, errorMessage: job.status === "FAILED" ? String(job.error_message ?? "Personal build gagal.") : "" }, origin);
     }
 
     if (action === "get_my_library") {
@@ -4824,7 +4567,7 @@ serve(async (req: Request) => {
       });
       if (uploadError) throw new Error(`Gagal mengunggah bukti pembayaran: ${uploadError.message}`);
 
-      const nextMeta = { ...meta, manualReceiptSubmitted: true };
+      const nextMeta: Record<string, unknown> = { ...meta, manualReceiptSubmitted: true };
       const { data: updated, error: updateError } = await supabase
         .from("addon_orders")
         .update({
@@ -5129,8 +4872,9 @@ serve(async (req: Request) => {
           .in("member_id", memberIds);
         if (accessError) throw new Error(`Could not load purchased addon access: ${accessError.message}`);
         accessRows = (rows ?? []).map((row) => {
-          const addon = row.addons && typeof row.addons === "object"
-            ? row.addons as Record<string, unknown>
+          const addonRow = Array.isArray(row.addons) ? row.addons[0] : row.addons;
+          const addon = addonRow && typeof addonRow === "object"
+            ? addonRow as Record<string, unknown>
             : {};
           return {
             member_id: row.member_id,

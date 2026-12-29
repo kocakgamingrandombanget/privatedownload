@@ -1586,94 +1586,6 @@ select,
 <div class="modal-body" id="addon-download-list"></div>
 </div>
 </div>
-<div class="modal-overlay" id="edit-release-modal">
-<div class="modal-card" style="max-width: 48rem;">
-<div class="modal-header">
-<h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
-<i class="fa-solid fa-pen-to-square text-gradient" style="margin-right: 0.5rem;"></i>
-<span class="lang-en">Edit Release</span>
-<span class="lang-id">Edit Versi Rilis</span>
-</h2>
-<button class="btn-icon danger" onclick="closeEditReleaseModal()" style="width: 2rem; height: 2rem; border: none; background: transparent;"><i class="fa-solid fa-xmark"></i></button>
-</div>
-<div class="modal-body">
-<form id="edit-release-form">
-<input id="e-logid" type="hidden"/>
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-<div>
-<label><span class="lang-en">Version Name</span><span class="lang-id">Nama
-                                    Versi</span></label>
-<input id="e-version" required="" type="text"/>
-</div>
-<div>
-<label><span class="lang-en">Release Date</span><span class="lang-id">Tgl
-                                    Rilis</span></label>
-<input id="e-date" required="" type="date"/>
-</div>
-</div>
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-<div class="license-guidance"><i class="fa-solid fa-shield-halved"></i><div><span class="lang-en">Direct release links are disabled. Members download personalized BDS and Realms packages from the portal.</span><span class="lang-id">Tautan rilis langsung dinonaktifkan. Member mengunduh paket BDS dan Realms personal melalui portal.</span></div></div>
-<input id="e-link-realms" type="hidden" value=""/><input id="e-link-bds" type="hidden" value=""/>
-</div>
-<div class="form-group suite-thumb-field">
-<div>
-<label for="e-thumbnail-url"><span class="lang-en">Release Thumbnail (Optional)</span><span class="lang-id">Thumbnail Rilis (Opsional)</span></label>
-<input id="e-thumbnail-url" placeholder="https://image-url..." type="url"/>
-<label for="e-thumbnail-file" style="display:block;margin-top:.65rem;"><span class="lang-en">Or upload image</span><span class="lang-id">Atau unggah gambar</span></label>
-<input accept="image/png,image/jpeg,image/webp" class="thumbnail-upload-input" id="e-thumbnail-file" type="file"/>
-<small class="thumbnail-helper"><span class="lang-en">Uploaded file takes priority over URL. The latest release image also updates the Library card.</span><span class="lang-id">File yang diunggah diprioritaskan daripada URL. Gambar rilis terbaru juga memperbarui kartu Library.</span></small>
-</div>
-<img alt="Release thumbnail preview" class="suite-thumb-preview" id="e-thumbnail-preview"/>
-</div>
-<div class="form-group">
-<label style="color: #f59e0b;"><i class="fa-solid fa-star" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-special-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-special-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #10b981;"><i class="fa-solid fa-rocket" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-added-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-added-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #3b82f6;"><i class="fa-solid fa-bug" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-fixed-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-fixed-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #f43f5e;"><i class="fa-solid fa-trash-can" style="margin-right: 0.3rem;"></i> <span class="lang-en">Removed</span><span class="lang-id">Dihapus</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-removed-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-removed-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
-</label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-maintenance-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<button class="btn btn-master w-full" id="btn-save-edit" style="margin-top: 0.5rem;" type="submit">
-<i class="fa-solid fa-floppy-disk"></i>
-<span class="lang-en">Save</span><span class="lang-id">Simpan</span>
-</button>
-<div class="msg-box" id="edit-msg"></div>
-</form>
-</div>
-</div>
-</div>
 <nav class="navbar" id="main-navbar">
 <div class="nav-container">
 <a class="font-outfit" href="/index" style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
@@ -2651,6 +2563,20 @@ select,
 <div><label><span class="lang-en">Version Name</span><span class="lang-id">Nama Versi</span></label><input id="p-version" placeholder="e.g. v1.69.14" required="" type="text"/></div>
 <div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal Rilis</span></label><input id="p-date" required="" type="date"/></div>
 </div>
+<div class="form-group" style="margin-bottom:1rem;">
+<label for="p-revision-kind"><span class="lang-en">Publication type</span><span class="lang-id">Jenis publikasi</span></label>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+<select id="p-revision-kind" style="width:100%;padding:11px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid rgba(167,139,250,.25);">
+<option value="RELEASE">New release / Rilis baru</option><option value="PATCH">Patch current release / Patch rilis aktif</option>
+</select>
+<div id="p-supersedes-wrap" style="display:none;">
+<select id="p-supersedes-source" style="width:100%;padding:11px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid rgba(167,139,250,.25);">
+<option value="">Loading active versions...</option>
+</select>
+</div>
+</div>
+<small class="thumbnail-helper" id="p-revision-help"><span class="lang-en">A new release creates a new Library history entry. A patch creates a new immutable source revision under the selected version.</span><span class="lang-id">Rilis baru membuat entri riwayat Library baru. Patch membuat revisi source immutable di bawah versi yang dipilih.</span></small>
+</div>
 <div class="form-group" style="padding:14px;border:1px solid rgba(139,92,246,.26);border-radius:12px;background:rgba(139,92,246,.055);">
 <label for="p-source-bp"><span class="lang-en">Behavior Pack folder *</span><span class="lang-id">Folder Behavior Pack *</span></label>
 <input id="p-source-bp" type="file" webkitdirectory directory multiple required/>
@@ -2714,50 +2640,15 @@ select,
 
 <button class="btn btn-master w-full" id="btn-publish-release" style="margin-top: 0.5rem;" type="submit">
 <i class="fa-solid fa-cloud-arrow-up"></i>
-<span class="lang-en">Publish &amp; Update All</span><span class="lang-id">Terbitkan &amp;
-                                    Perbarui Semua</span>
+<span class="lang-en">Commit Source &amp; Verify</span><span class="lang-id">Commit Source &amp; Verifikasi</span>
 </button>
 <div class="msg-box" id="publish-msg"></div>
 </form>
-</div>
-<section class="profile-field" style="max-width:48rem;margin-top:18px;padding:18px;border:1px solid rgba(139,92,246,.22);border-radius:14px;background:rgba(139,92,246,.035);">
-  <h3 class="font-outfit" style="margin:0 0 7px;color:#fff;"><span class="lang-en">Patch an Existing Release</span><span class="lang-id">Patch Rilis yang Sudah Ada</span></h3>
-  <p style="color:var(--text-secondary);font-size:.82rem;line-height:1.6;margin:0 0 14px;">
-    <span class="lang-en">Select the complete BP and RP folders to patch one selected version. The patch starts from that release's pinned commit; it does not use the latest source of another version.</span>
-    <span class="lang-id">Pilih folder BP dan RP lengkap untuk memperbaiki satu versi yang dipilih. Patch dimulai dari commit versi tersebut, bukan mengambil source terbaru versi lain.</span>
-  </p>
-  <form id="admin-suite-source-patch-form">
-    <div class="form-group">
-      <label for="suite-source-patch-release"><span class="lang-en">Target release</span><span class="lang-id">Versi tujuan patch</span></label>
-      <select id="suite-source-patch-release" required style="width:100%;padding:11px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid rgba(167,139,250,.25);">
-        <option value="">Loading releases...</option>
-      </select>
-      <small id="suite-source-patch-meta" class="thumbnail-helper"></small>
-    </div>
-    <div class="form-group">
-      <label for="suite-source-patch-bp"><span class="lang-en">Behavior Pack folder</span><span class="lang-id">Folder Behavior Pack</span></label>
-      <input id="suite-source-patch-bp" type="file" webkitdirectory directory multiple required/>
-      <small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteBP Pro</code> folder.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteBP Pro</code>.</span></small>
-      <label for="suite-source-patch-rp" style="display:block;margin-top:12px;"><span class="lang-en">Resource Pack folder</span><span class="lang-id">Folder Resource Pack</span></label>
-      <input id="suite-source-patch-rp" type="file" webkitdirectory directory multiple required/>
-      <small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteRP Pro</code> folder. Both packs are packaged automatically.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteRP Pro</code>. Kedua pack dikemas otomatis.</span></small>
-    </div>
-    <button class="btn btn-master w-full" id="btn-patch-suite-source" type="submit">
-      <i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>
-    </button>
-    <div class="msg-box" id="suite-source-patch-msg" aria-live="polite"></div>
-  </form>
-</section>
-<section class="profile-field" style="max-width:48rem;margin-top:18px;padding:18px;border:1px solid rgba(244,63,94,.25);border-radius:14px;background:rgba(244,63,94,.045);">
-  <h3 class="font-outfit" style="margin:0 0 7px;color:#fecaca;"><span class="lang-en">Temporarily Disable Existing Releases</span><span class="lang-id">Nonaktifkan Rilis yang Sudah Ada</span></h3>
-  <p style="color:var(--text-secondary);font-size:.82rem;line-height:1.6;margin:0 0 14px;">
-    <span class="lang-en">Disable member access to every existing Admin Suite version, including the latest one. This blocks build, update, and new downloads. Release records, source commits/tags, and stored build files are preserved. Use this before publishing the new test version.</span>
-    <span class="lang-id">Nonaktifkan akses member ke semua versi Admin Suite yang sudah ada, termasuk versi terbaru. Build, update, dan unduhan baru akan diblokir. Data rilis, source commit/tag, serta file build tetap disimpan. Gunakan sebelum menerbitkan versi baru untuk pengujian.</span>
-  </p>
-  <button class="btn w-full" id="btn-disable-all-admin-suite-releases" type="button" style="background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.4);color:#fecaca;">
-    <i class="fa-solid fa-lock"></i><span class="lang-en">Disable All Existing Versions</span><span class="lang-id">Nonaktifkan Semua Versi Lama</span>
-  </button>
-  <div class="msg-box" id="admin-suite-release-lock-msg" aria-live="polite"></div>
+</div><section class="profile-field" id="admin-suite-v2-source-history" style="margin-top:18px;padding:18px;">
+  <h3 class="font-outfit" style="margin:0 0 12px;color:#fff;"><span class="lang-en">Source Revision History</span><span class="lang-id">Riwayat Revisi Source</span></h3>
+  <div id="admin-suite-v2-source-history-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
+    <div class="studio-section-intro">Loading source revisions...</div>
+  </div>
 </section>
 </div>
 <div class="tab-content" id="tab-admin-announcement">
@@ -3690,7 +3581,7 @@ select,
                     throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
                 }
                 const ticket = await HeraStore.apiPost({
-                    action: "admin_create_admin_suite_source_upload",
+                    action: "admin_suite_v2_prepare_upload",
                     adminToken: session.adminToken,
                     fileSize: file.size
                 });
@@ -3698,7 +3589,7 @@ select,
                     throw new Error(ticket.message || t("Could not prepare secure source upload.", "Tidak dapat menyiapkan upload source yang aman."));
                 }
                 const uploaded = await fetch(ticket.uploadUrl, {
-                    method: "POST",
+                    method: "PUT",
                     headers: {
                         "Authorization": ticket.uploadAuthorization,
                         "apikey": ticket.uploadApiKey,
@@ -3744,73 +3635,168 @@ select,
             }
 
             window.loadAdminSuiteSourceReleases = async function () {
-                const select = document.getElementById("suite-source-patch-release");
-                const meta = document.getElementById("suite-source-patch-meta");
-                if (!select) return;
+                const select = document.getElementById("p-supersedes-source");
+                const history = document.getElementById("admin-suite-v2-source-history-list");
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
                 if (!session || session.role !== "admin" || !session.adminToken) {
-                    select.innerHTML = '<option value="">Admin sign-in required</option>';
+                    if (select) select.innerHTML = '<option value="">Admin sign-in required</option>';
+                    if (history) history.textContent = "Admin sign-in required.";
                     return;
                 }
                 try {
-                    const result = await HeraStore.apiPost({ action: "admin_get_admin_suite_source_releases", adminToken: session.adminToken });
-                    if (result.status !== "success") throw new Error(result.message || "Could not load Admin Suite releases.");
-                    const rows = Array.isArray(result.releases) ? result.releases : [];
-                    select.innerHTML = '<option value="">— Select release —</option>' + rows.map(row => {
-                        const value = HeraStore.escapeHtml(String(row.id));
-                        const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
-                        const state = String(row.source_status || "NEEDS_PIN");
-                        const label = state === "DISABLED" ? "Disabled for test" : state === "READY" ? (row.source_error ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
-                        const busy = ["PENDING", "UPDATING", "SCANNING", "DISABLED"].includes(state);
-                        return '<option value="' + value + '"' + (busy ? " disabled" : "") + '>' + version + ' · ' + label + '</option>';
-                    }).join("");
-                    if (meta) meta.textContent = t("Choose only the version that should receive this patch.", "Pilih hanya versi yang akan menerima patch ini.");
+                    const result = await HeraStore.apiPost({ action: "admin_suite_v2_admin_catalog", adminToken: session.adminToken });
+                    if (result.status !== "success") throw new Error(result.message || "Could not load source revisions.");
+                    window.adminSuiteV2AdminSources = Array.isArray(result.sources) ? result.sources : [];
+                    if (select) {
+                        const active = window.adminSuiteV2AdminSources.filter(row => row.is_current === true && row.status === "READY");
+                        select.innerHTML = '<option value="">— Select current version —</option>' + active.map(row =>
+                            '<option value="' + HeraStore.escapeHtml(String(row.id)) + '" data-version="' + HeraStore.escapeHtml(String(row.version_name)) + '">' +
+                            HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</option>'
+                        ).join("");
+                    }
+                    if (history) {
+                        const rows = window.adminSuiteV2AdminSources;
+                        history.innerHTML = rows.length ? rows.map(row => {
+                            const status = String(row.status || "UNKNOWN");
+                            const id = HeraStore.escapeHtml(String(row.id));
+                            const current = row.is_current === true;
+                            const color = status === "READY" ? "#86efac" : ["SCAN_FAILED", "FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
+                            return '<article class="release-admin-card" style="display:block;padding:12px;">' +
+                                '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
+                                '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</strong>' +
+                                '<span class="studio-badge">' + (current ? "CURRENT" : "HISTORY") + '</span></div>' +
+                                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:.76rem;color:#a1a1aa;">' +
+                                '<span style="color:' + color + ';">' + HeraStore.escapeHtml(status) + '</span>' +
+                                '<span>' + HeraStore.escapeHtml(String(row.revision_kind || "RELEASE")) + '</span>' +
+                                '<span>' + HeraStore.escapeHtml(String(row.source_commit || "").slice(0,12) || "No commit") + '</span></div>' +
+                                (row.error_message ? '<p style="font-size:.74rem;color:#fda4af;margin:7px 0 0;">' + HeraStore.escapeHtml(String(row.error_message)) + '</p>' : '') +
+                                (status === "SCAN_FAILED" && /^[a-f0-9]{40}$/i.test(String(row.source_commit || "")) ?
+                                  '<button type="button" class="studio-btn secondary" onclick="retryAdminSuiteV2Scan(\'' + id + '\')" style="margin-top:9px;"><i class="fa-solid fa-rotate"></i> Retry compatibility scan</button>' : '') +
+                                '</article>';
+                        }).join("") : '<div class="studio-section-intro">No source revisions yet.</div>';
+                    }
+                    window.toggleAdminSuiteV2RevisionMode();
                 } catch (error) {
-                    select.innerHTML = '<option value="">Could not load releases</option>';
-                    if (meta) meta.textContent = error.message || String(error);
+                    if (select) select.innerHTML = '<option value="">Could not load active versions</option>';
+                    if (history) history.textContent = error.message || String(error);
                 }
             };
+
+            window.retryAdminSuiteV2Scan = async function (sourceId) {
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin" || !session.adminToken) return logout();
+                try {
+                    const result = await HeraStore.apiPost({
+                        action: "admin_suite_v2_retry_scan",
+                        adminToken: session.adminToken,
+                        sourceId: String(sourceId)
+                    });
+                    if (result.status !== "success") throw new Error(result.message || "Could not retry compatibility scan.");
+                    const box = document.getElementById("publish-msg");
+                    if (box) {
+                        box.className = "msg-box msg-success";
+                        box.textContent = "Compatibility scan restarted for source " + String(sourceId).slice(0, 8) + ".";
+                        box.style.display = "block";
+                    }
+                    await window.loadAdminSuiteSourceReleases();
+                } catch (error) {
+                    const box = document.getElementById("publish-msg");
+                    if (box) {
+                        box.className = "msg-box msg-error";
+                        box.textContent = error.message || String(error);
+                        box.style.display = "block";
+                    }
+                }
+            };
+
+            window.toggleAdminSuiteV2RevisionMode = function () {
+                const kind = document.getElementById("p-revision-kind");
+                const wrap = document.getElementById("p-supersedes-wrap");
+                const version = document.getElementById("p-version");
+                const parent = document.getElementById("p-supersedes-source");
+                const patchMode = Boolean(kind && kind.value === "PATCH");
+                if (wrap) wrap.style.display = patchMode ? "block" : "none";
+                if (version) {
+                    version.readOnly = patchMode;
+                    if (patchMode && parent && parent.selectedOptions[0] && parent.selectedOptions[0].dataset.version) {
+                        version.value = parent.selectedOptions[0].dataset.version;
+                    }
+                }
+            };
+            safelyAttachListener("p-revision-kind", "change", window.toggleAdminSuiteV2RevisionMode);
+            safelyAttachListener("p-supersedes-source", "change", window.toggleAdminSuiteV2RevisionMode);
 
             safelyAttachListener("admin-publish-form", "submit", async function (e) {
                 e.preventDefault();
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin") return logout();
-                const btn = document.getElementById("btn-publish-release"), msgBox = document.getElementById("publish-msg");
+                if (!session || session.role !== "admin" || !session.adminToken) return logout();
+                const btn = document.getElementById("btn-publish-release");
+                const msgBox = document.getElementById("publish-msg");
+                if (!btn || !msgBox) return;
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Uploading source & publishing...', 'Mengunggah source & menerbitkan...');
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading source & verifying...", "Mengunggah source & memverifikasi...");
                 msgBox.style.display = "none";
                 try {
-                    const bpFiles = document.getElementById("p-source-bp")?.files;
-                    const rpFiles = document.getElementById("p-source-rp")?.files;
-                    const sourceUploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
+                    const revisionKind = String(document.getElementById("p-revision-kind")?.value || "RELEASE").toUpperCase();
+                    const parentSelect = document.getElementById("p-supersedes-source");
+                    const supersedesSourceId = revisionKind === "PATCH" ? String(parentSelect?.value || "") : "";
+                    if (revisionKind === "PATCH" && !supersedesSourceId) {
+                        throw new Error(t("Choose the current release that will receive this patch.", "Pilih rilis aktif yang akan menerima patch ini."));
+                    }
+                    const versionName = String(document.getElementById("p-version")?.value || "").trim();
+                    if (!versionName) throw new Error(t("Enter the Admin Suite version.", "Masukkan versi Admin Suite."));
+                    const uploadPath = await uploadAdminSuiteSourceFolders(
+                        document.getElementById("p-source-bp")?.files,
+                        document.getElementById("p-source-rp")?.files
+                    );
                     const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
-                    const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("p-special-en") : document.getElementById("p-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-special-id") : document.getElementById("p-special-id").value.trim());
-                    const packedAdded = (window.HeraRichText ? HeraRichText.getValue("p-added-en") : document.getElementById("p-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-added-id") : document.getElementById("p-added-id").value.trim());
-                    const packedFixed = (window.HeraRichText ? HeraRichText.getValue("p-fixed-en") : document.getElementById("p-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id") : document.getElementById("p-fixed-id").value.trim());
-                    const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("p-removed-en") : document.getElementById("p-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-removed-id") : document.getElementById("p-removed-id").value.trim());
-                    const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("p-maintenance-en") : document.getElementById("p-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-maintenance-id") : document.getElementById("p-maintenance-id").value.trim());
+                    const splitValue = function (id) {
+                        const node = document.getElementById(id);
+                        return window.HeraRichText ? window.HeraRichText.getValue(id) : (node ? node.value.trim() : "");
+                    };
+                    const bilingual = function (enId, idId) {
+                        return splitValue(enId) + "|||" + splitValue(idId);
+                    };
+                    const notesEn = [
+                        "Special: " + splitValue("p-special-en"),
+                        "Added: " + splitValue("p-added-en"),
+                        "Fixed: " + splitValue("p-fixed-en"),
+                        "Removed: " + splitValue("p-removed-en"),
+                        "Maintenance: " + splitValue("p-maintenance-en")
+                    ].filter(line => line.trim().length > 10).join("\n\n");
+                    const notesId = [
+                        "Khusus: " + splitValue("p-special-id"),
+                        "Ditambahkan: " + splitValue("p-added-id"),
+                        "Diperbaiki: " + splitValue("p-fixed-id"),
+                        "Dihapus: " + splitValue("p-removed-id"),
+                        "Pemeliharaan: " + splitValue("p-maintenance-id")
+                    ].filter(line => line.trim().length > 12).join("\n\n");
                     const result = await HeraStore.apiPost({
-                        action: "admin_publish_release", adminToken: session.adminToken,
-                        versionName: document.getElementById("p-version").value.trim(),
-                        date: document.getElementById("p-date").value,
-                        mcVersion: document.getElementById("p-mc-version")?.value || "",
-                        sourceUploadPath,
-                        thumbnailUrl: document.getElementById("p-thumbnail-url").value.trim(),
-                        thumbnailDataUrl,
-                        special: packedSpecial, added: packedAdded, fixed: packedFixed,
-                        removed: packedRemoved, maintenance: packedMaintenance
+                        action: "admin_suite_v2_publish_source",
+                        adminToken: session.adminToken,
+                        versionName,
+                        releaseDate: document.getElementById("p-date")?.value || "",
+                        revisionKind,
+                        supersedesSourceId,
+                        uploadPath,
+                        mcVersion: document.getElementById("p-mc-version")?.value || "1.21+",
+                        notesEn,
+                        notesId,
+                        special: bilingual("p-special-en", "p-special-id"),
+                        added: bilingual("p-added-en", "p-added-id"),
+                        fixed: bilingual("p-fixed-en", "p-fixed-id"),
+                        removed: bilingual("p-removed-en", "p-removed-id"),
+                        maintenance: bilingual("p-maintenance-en", "p-maintenance-id"),
+                        thumbnailUrl: document.getElementById("p-thumbnail-url")?.value.trim() || "",
+                        thumbnailDataUrl
                     });
-                    if (result.status !== "success") throw new Error(result.message || "Could not publish this release.");
+                    if (result.status !== "success") throw new Error(result.message || "Could not queue Admin Suite source.");
                     window.resetAdminContentForm("admin-publish-form", { dateIds: ["p-date"], previewIds: ["p-thumbnail-preview"] });
-                    session.history = result.history || session.history || [];
-                    localStorage.setItem("heraclaus_auth", JSON.stringify(session));
-                    if (Array.isArray(result.history)) renderAdminDatabase(result.history);
+                    const label = String(result.versionName) + " · r" + Number(result.revisionNumber || 1);
                     msgBox.className = "msg-box msg-success";
-                    msgBox.textContent = result.sourceImport === "QUEUED"
-                        ? t("Release metadata saved. The selected BP/RP folders are being imported and committed; compatibility scanning will start after the commit is pinned.", "Metadata rilis tersimpan. Folder BP/RP sedang diimpor dan di-commit; pemindaian kompatibilitas dimulai setelah commit dipatok.")
-                        : t("Release metadata saved, but source import could not be queued: ", "Metadata rilis tersimpan, tetapi import source gagal masuk antrean: ") + (result.sourceImportError || "");
+                    msgBox.textContent = t("Source ", "Source ") + label +
+                        t(" is importing. Stable/Beta and BDS/Realms compatibility will be scanned before it becomes available.", " sedang diimpor. Kompatibilitas Stable/Beta dan BDS/Realms dipindai sebelum tersedia.");
                     msgBox.style.display = "block";
-                    if (result.releaseAnnouncement && !result.releaseAnnouncement.ok) showToast(t('Release saved, but Discord Forum post failed: ', 'Rilis tersimpan, tetapi post Discord Forum gagal: ') + (result.releaseAnnouncement.error || 'Unknown error'));
                     await window.loadAdminSuiteSourceReleases();
                 } catch (error) {
                     msgBox.className = "msg-box msg-error";
@@ -3818,83 +3804,9 @@ select,
                     msgBox.style.display = "block";
                 } finally {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Version</span><span class="lang-id">Terbitkan Versi</span>';
+                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Commit Source & Verify</span><span class="lang-id">Commit Source & Verifikasi</span>';
                 }
             });
-
-            safelyAttachListener("admin-suite-source-patch-form", "submit", async function (e) {
-                e.preventDefault();
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin") return logout();
-                const btn = document.getElementById("btn-patch-suite-source");
-                const msg = document.getElementById("suite-source-patch-msg");
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading & committing patch...", "Mengunggah & commit patch...");
-                msg.style.display = "none";
-                try {
-                    const releaseId = Number(document.getElementById("suite-source-patch-release").value);
-                    if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error(t("Choose the release to patch.", "Pilih versi yang akan di-patch."));
-                    const bpFiles = document.getElementById("suite-source-patch-bp")?.files;
-                    const rpFiles = document.getElementById("suite-source-patch-rp")?.files;
-                    const uploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
-                    const result = await HeraStore.apiPost({
-                        action: "admin_patch_admin_suite_release_source",
-                        adminToken: session.adminToken,
-                        releaseId,
-                        uploadPath
-                    });
-                    if (result.status !== "success") throw new Error(result.message || "Could not queue source patch.");
-                    document.getElementById("admin-suite-source-patch-form").reset();
-                    msg.className = "msg-box msg-success";
-                    msg.textContent = t("Patch queued for ", "Patch masuk antrean untuk ") + result.versionName + t(". Only this release will receive the new source commit. Compatibility will be rescanned before member updates become available.", ". Hanya rilis ini yang menerima source commit baru. Kompatibilitas akan dipindai ulang sebelum update member tersedia.");
-                    msg.style.display = "block";
-                    await window.loadAdminSuiteSourceReleases();
-                } catch (error) {
-                    msg.className = "msg-box msg-error";
-                    msg.textContent = error.message || String(error);
-                    msg.style.display = "block";
-                } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>';
-                }
-            });
-            safelyAttachListener("btn-disable-all-admin-suite-releases", "click", async function () {
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin" || !session.adminToken) return logout();
-                const confirmed = window.confirm(t(
-                    "Disable member access to ALL existing Admin Suite releases, including the latest version? This blocks old package downloads/builds but preserves release history, source commits/tags and stored artifacts. This action is intended for the new-version upload test.",
-                    "Nonaktifkan akses member ke SEMUA rilis Admin Suite yang ada, termasuk versi terbaru? Ini memblokir unduhan/build paket lama tetapi tetap menyimpan riwayat, source commit/tag, dan file artifact. Tindakan ini untuk pengujian upload versi baru."
-                ));
-                if (!confirmed) return;
-                const btn = document.getElementById("btn-disable-all-admin-suite-releases");
-                const msg = document.getElementById("admin-suite-release-lock-msg");
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Disabling existing versions...", "Menonaktifkan versi yang ada...");
-                msg.style.display = "none";
-                try {
-                    const result = await HeraStore.apiPost({
-                        action: "admin_disable_all_admin_suite_releases",
-                        adminToken: session.adminToken,
-                        reason: "Temporarily disabled for new Admin Suite source upload testing."
-                    });
-                    if (result.status !== "success") throw new Error(result.message || "Could not disable existing releases.");
-                    msg.className = "msg-box msg-success";
-                    msg.textContent = t(
-                        "Member access disabled for " + Number(result.disabledCount || 0) + " existing release(s). History and artifacts were preserved. You can now publish the new test version.",
-                        "Akses member dinonaktifkan untuk " + Number(result.disabledCount || 0) + " rilis. Riwayat dan file tetap tersimpan. Sekarang kamu bisa menerbitkan versi baru untuk pengujian."
-                    );
-                    msg.style.display = "block";
-                    await window.loadAdminSuiteSourceReleases();
-                } catch (error) {
-                    msg.className = "msg-box msg-error";
-                    msg.textContent = error.message || String(error);
-                    msg.style.display = "block";
-                } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-lock"></i><span class="lang-en">Disable All Existing Versions</span><span class="lang-id">Nonaktifkan Semua Versi Lama</span>';
-                }
-            });
-
             window.loadAdminSuiteSourceReleases();
 
             safelyAttachListener("admin-announcement-form", "submit", function (e) {
@@ -3960,41 +3872,6 @@ select,
                     .finally(() => {
                         btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> ' + t('Update Free Version', 'Perbarui Versi Gratis');
                     });
-            });
-
-            safelyAttachListener("edit-release-form", "submit", async function (e) {
-                e.preventDefault();
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-                if (!session || session.role !== 'admin') return;
-                const btn = document.getElementById("btn-save-edit"), msgBox = document.getElementById("edit-msg");
-                btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Saving...', 'Menyimpan...'); msgBox.style.display = "none";
-
-                const linkObj = { realms: "", bds: "" };
-                let thumbnailDataUrl = "";
-                try { thumbnailDataUrl = await readOptionalImageDataUrl("e-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save', 'Simpan'); return; }
-
-                const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("e-special-en") : document.getElementById("e-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-special-id") : document.getElementById("e-special-id").value.trim());
-                const packedAdded = (window.HeraRichText ? HeraRichText.getValue("e-added-en") : document.getElementById("e-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-added-id") : document.getElementById("e-added-id").value.trim());
-                const packedFixed = (window.HeraRichText ? HeraRichText.getValue("e-fixed-en") : document.getElementById("e-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-fixed-id") : document.getElementById("e-fixed-id").value.trim());
-                const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("e-removed-en") : document.getElementById("e-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-removed-id") : document.getElementById("e-removed-id").value.trim());
-                const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("e-maintenance-en") : document.getElementById("e-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-maintenance-id") : document.getElementById("e-maintenance-id").value.trim());
-
-                fetch(HERA_API_URL, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    redirect: "follow",
-                    body: JSON.stringify({
-                        action: "admin_edit_release", adminToken: session.adminToken, logId: document.getElementById("e-logid").value,
-                        versionName: document.getElementById("e-version").value.trim(),
-                        date: document.getElementById("e-date").value, link: JSON.stringify(linkObj),
-                        thumbnailUrl: document.getElementById("e-thumbnail-url").value.trim(),
-                        thumbnailDataUrl,
-                        special: packedSpecial, added: packedAdded, fixed: packedFixed, removed: packedRemoved, maintenance: packedMaintenance
-                    })
-                })
-                    .then(res => res.json()).then(data => { if (data.status === "success") { window.resetAdminContentForm("edit-release-form", { previewIds: ["e-thumbnail-preview"] }); session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
-                    .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
-                    .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save', 'Simpan'); });
             });
 
             safelyAttachListener("change-pwd-form", "submit", function (e) {
@@ -4327,42 +4204,29 @@ select,
                 }).catch(error => console.warn("Could not load Admin Suite release history:", error));
         }
 
-        window.adminScanSuiteCompatibility = async function (releaseId) {
-            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-            if (!session || session.role !== "admin" || !session.adminToken) {
-                showToast(t("Admin session is invalid. Please sign in again.", "Sesi admin tidak valid. Silakan login kembali."), true);
+        function renderAdminDatabase(history) {
+            const tbody = document.querySelector("#admin-history-table tbody");
+            if (!tbody) return;
+            tbody.innerHTML = "";
+            if (!Array.isArray(history) || history.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:2rem;"><span style="color:var(--text-muted);font-size:.85rem;">${t("Database is empty.", "Daftar riwayat rilis masih kosong.")}</span></td></tr>`;
                 return;
             }
-            if (!confirm(t("Run automatic Minecraft compatibility analysis for this Admin Suite release?", "Jalankan analisis kompatibilitas Minecraft otomatis untuk rilis Admin Suite ini?"))) return;
-            try {
-                const result = await HeraStore.apiPost({ action: "admin_scan_admin_suite_compatibility", adminToken: session.adminToken, releaseId: Number(releaseId) });
-                if (result.status !== "success") throw new Error(result.message || "Could not queue compatibility scan.");
-                showToast(t("Request accepted. The compatibility scan is still running; this is NOT a completion notice. Wait for the GitHub Actions run to finish before checking member downloads.", "Permintaan diterima. Pemindaian kompatibilitas masih berjalan; ini BUKAN notifikasi selesai. Tunggu GitHub Actions benar-benar selesai sebelum memeriksa panel unduhan member."), false, true);
-            } catch (error) {
-                showToast(error.message || String(error), true);
-            }
-        };
-
-        function renderAdminDatabase(history) {
-            const tbody = document.querySelector("#admin-history-table tbody"); tbody.innerHTML = "";
-            if (history.length === 0) return tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; padding: 2rem;'><span style='color: var(--text-muted); font-size: 0.85rem;'>${t("Database is empty.", "Daftar riwayat rilis masih kosong.")}</span></td></tr>`;
             history.forEach(h => {
-                let linkDisplay = t('Per-member BDS and Realms packages are generated by the personal builder.', 'Paket BDS dan Realms dibuat personal untuk setiap member melalui builder.');
-                let dlCount = h.downloads || 0;
-                const mcBadge = h.mcVersion ? `<div style="font-size:0.65rem; color: var(--text-muted); margin-top: 0.2rem;">MC: ${h.mcVersion}</div>` : '';
-
+                const mcBadge = h.mcVersion
+                    ? `<div style="font-size:.65rem;color:var(--text-muted);margin-top:.2rem;">MC: ${HeraStore.escapeHtml(String(h.mcVersion))}</div>`
+                    : "";
+                const version = HeraStore.escapeHtml(String(h.versionName || ""));
+                const date = h.date && Number.isFinite(new Date(h.date).getTime())
+                    ? new Date(h.date).toLocaleDateString(t("en-US", "id-ID"), { year: "numeric", month: "short", day: "numeric" })
+                    : "—";
+                const downloads = Math.max(0, Number(h.downloads || 0));
                 tbody.innerHTML += `<tr>
-                    <td><span class="version-badge" style="border-color: rgba(245, 158, 11, 0.4); color: #fcd34d;">${h.versionName}</span> ${mcBadge}</td>
-                    <td>${new Date(h.date).toLocaleDateString(t('en-US', 'id-ID'), { year: 'numeric', month: 'short', day: 'numeric' })}</td>
-                    <td><textarea readonly style="background:transparent; border:none; color:var(--text-muted); width:100%; font-size:0.75rem; font-family: monospace; resize:none;" rows="2" onclick="this.select()">${linkDisplay}</textarea></td>
-                    <td style="text-align: center; font-weight: 600; color: #fff;">${dlCount} <span style="font-size: 0.65rem; font-weight: normal; color: var(--text-muted);">x</span></td>
-                    <td style="text-align:right;">
-                        <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center; height: 100%;">
-                            <button onclick="adminScanSuiteCompatibility(${h.id})" class="btn-icon" title="${t('Scan Minecraft compatibility', 'Pindai kompatibilitas Minecraft')}" style="color:#38bdf8;border-color:rgba(56,189,248,.3);"><i class="fa-solid fa-microchip"></i></button>
-                            <button onclick="openEditReleaseModal(${h.id})" class="btn-icon" title="${t('Edit Release', 'Ubah File Rilis')}" style="color: var(--accent-primary); border-color: rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.05);"><i class="fa-solid fa-pen"></i></button>
-                            <button onclick="deleteRelease(${h.id})" class="btn-icon danger" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
-                        </div>
-                    </td>
+                    <td><span class="version-badge" style="border-color:rgba(245,158,11,.4);color:#fcd34d;">${version}</span>${mcBadge}</td>
+                    <td>${HeraStore.escapeHtml(date)}</td>
+                    <td><span style="color:var(--text-muted);font-size:.75rem;">${t("Personal BDS / Realms packages are built from immutable source revisions.", "Paket personal BDS / Realms dibuat dari revisi source immutable.")}</span></td>
+                    <td style="text-align:center;font-weight:600;color:#fff;">${downloads} <span style="font-size:.65rem;font-weight:normal;color:var(--text-muted);">x</span></td>
+                    <td style="text-align:right;"><span class="studio-badge">${t("MANAGED BY SOURCE PIPELINE", "DIKELOLA PIPELINE SOURCE")}</span></td>
                 </tr>`;
             });
         }
@@ -4447,47 +4311,6 @@ select,
                 });
             }));
         });
-
-        window.openEditReleaseModal = function (id) {
-            const session = JSON.parse(localStorage.getItem("heraclaus_auth")); const release = session.history.find(h => h.id === id); if (!release) return;
-            document.getElementById("e-logid").value = release.id; document.getElementById("e-version").value = release.versionName;
-            document.getElementById("e-date").value = release.date;
-            let linkData = { realms: '', bds: '' }; try { linkData = JSON.parse(release.link); } catch (e) { linkData = { realms: release.link, bds: release.link }; }
-            document.getElementById("e-link-realms").value = ""; document.getElementById("e-link-bds").value = "";
-            document.getElementById("e-thumbnail-url").value = release.thumbnailUrl || "";
-            document.getElementById("e-thumbnail-file").value = "";
-            updateThumbnailPreview("e-thumbnail-url", "e-thumbnail-file", "e-thumbnail-preview");
-
-            const splitText = (text) => {
-                if (!text) return ["", ""];
-                const raw = String(text);
-                const p = raw.split("|||");
-                return p.length === 1 ? [raw, raw] : [p[0] || "", p[1] || ""];
-            };
-
-            const [spEn, spId] = splitText(release.special);
-            if (window.HeraRichText) HeraRichText.setValue("e-special-en", spEn.trim()); else document.getElementById("e-special-en").value = spEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-special-id", spId.trim()); else document.getElementById("e-special-id").value = spId.trim();
-
-            const [addEn, addId] = splitText(release.added);
-            if (window.HeraRichText) HeraRichText.setValue("e-added-en", addEn.trim()); else document.getElementById("e-added-en").value = addEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-added-id", addId.trim()); else document.getElementById("e-added-id").value = addId.trim();
-
-            const [fixEn, fixId] = splitText(release.fixed);
-            if (window.HeraRichText) HeraRichText.setValue("e-fixed-en", fixEn.trim()); else document.getElementById("e-fixed-en").value = fixEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-fixed-id", fixId.trim()); else document.getElementById("e-fixed-id").value = fixId.trim();
-
-            const [rmEn, rmId] = splitText(release.removed);
-            if (window.HeraRichText) HeraRichText.setValue("e-removed-en", rmEn.trim()); else document.getElementById("e-removed-en").value = rmEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-removed-id", rmId.trim()); else document.getElementById("e-removed-id").value = rmId.trim();
-
-            const [maintEn, maintId] = splitText(release.maintenance);
-            if (window.HeraRichText) HeraRichText.setValue("e-maintenance-en", maintEn.trim()); else document.getElementById("e-maintenance-en").value = maintEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-maintenance-id", maintId.trim()); else document.getElementById("e-maintenance-id").value = maintId.trim();
-
-            document.getElementById("edit-release-modal").classList.add("show");
-        }
-        window.closeEditReleaseModal = function () { document.getElementById("edit-release-modal").classList.remove("show"); }
 
         function fetchAdminMembers() {
             const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
@@ -4899,8 +4722,6 @@ function switchTab(role, tabId, element) {
         }
 
         function convertDriveLink(url) { const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/); return (match && match[1]) ? `https://drive.google.com/uc?export=download&confirm=t&id=${match[1]}` : url; }
-
-        window.deleteRelease = function (id) { if (!confirm(t("Delete this release permanently?", "Hapus rilis pembaruan ini selamanya?"))) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_release", adminToken: session.adminToken, logId: id }) }).then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); showToast(t('Release deleted.', 'File rilis berhasil dihapus dari database.')); } else alert(data.message); }); }
 
         window.toggleSidebar = function (sidebarId) {
             const sidebar = document.getElementById(sidebarId);
@@ -5739,7 +5560,7 @@ function switchTab(role, tabId, element) {
                         <p style="color:var(--text-muted);font-size:.82rem;margin:0;">${t("Bound to registered gamertag", "Terikat ke gamertag terdaftar")}: <b>${HeraStore.escapeHtml(tag)}</b></p></div>
                         <span class="studio-badge owned">RSA-SHA256</span>
                     </div>
-                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Build each published version once. Completed versions remain available here after reload.", "Setiap versi rilis hanya dapat dibuild satu kali. Versi yang sudah selesai tetap tersedia di sini setelah halaman dimuat ulang.")}</p>
+                    <p style="color:var(--text-secondary);font-size:.86rem;line-height:1.6;">${t("Select Minecraft version, API track, and BDS/Realms independently. Every verified source revision remains in your build history.", "Pilih versi Minecraft, jalur API, dan BDS/Realms secara terpisah. Setiap revisi source terverifikasi tersimpan di riwayat build kamu.")}</p>
                     <div id="personal-suite-build-status" class="studio-section-intro" style="margin-top:12px;" aria-live="polite">${t("Loading your release builds...", "Memuat build rilis kamu...")}</div>
                     <div id="personal-suite-build-downloads" style="display:flex;flex-direction:column;gap:10px;margin-top:12px;"></div>
                 </div>`;
@@ -5781,6 +5602,7 @@ function switchTab(role, tabId, element) {
             list.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;
         }
     };
+    window.adminSuiteV2MemberSources = {};
     window.loadPersonalAdminSuiteBuilds = async function () {
         const sess = getLegacySess();
         const status = document.getElementById("personal-suite-build-status");
@@ -5790,126 +5612,194 @@ function switchTab(role, tabId, element) {
             return;
         }
         if (!status || !downloads) return;
-        status.textContent = t("Loading release compatibility matrix...", "Memuat matriks kompatibilitas rilis...");
+        status.textContent = t("Loading verified Minecraft/API/platform combinations...", "Memuat kombinasi Minecraft/API/platform terverifikasi...");
         downloads.replaceChildren();
         try {
-            const result = await HeraStore.apiPost({ action: "get_admin_suite_personal_builds", memberToken: sess.memberToken });
-            if (result.status !== "success") throw new Error(result.message || t("Could not load build history.", "Tidak dapat memuat riwayat build."));
-            const rows = Array.isArray(result.builds) ? result.builds : [];
-            if (!rows.length) { status.textContent = t("No Admin Suite release is available yet.", "Belum ada versi Admin Suite yang tersedia."); return; }
-            status.textContent = t("Each release can support multiple Minecraft targets. Every release + target combination can be built once.", "Setiap rilis dapat mendukung beberapa target Minecraft. Setiap kombinasi rilis + target hanya dapat dibuild satu kali.");
-            downloads.innerHTML = rows.map(row => {
-                const version = HeraStore.escapeHtml(row.versionName || "Unknown");
-                const date = row.releaseDate ? formatReleaseDate(row.releaseDate) : "";
-                if (row.buildStatus === "NOT_AVAILABLE") return `<div class="release-admin-card"><strong>Admin Suite ${version}</strong> <span class="studio-badge free">NOT AVAILABLE</span></div>`;
-                const targets = Array.isArray(row.targets) ? row.targets : [];
-                const readyTargets = targets.filter(target => target.compatibilityStatus === "VERIFIED" || target.compatibilityStatus === "STALE_BUILD" || target.buildStatus === "READY");
-                const builtCount = readyTargets.filter(target => target.buildStatus === "READY").length;
-                const targetOptions = readyTargets.map((target, index) => {
-                    const mc = HeraStore.escapeHtml(target.targetMinecraftVersion || "Unknown");
-                    return `<option value="${mc}" ${index === 0 ? "selected" : ""}>Minecraft ${mc}</option>`;
+            const result = await HeraStore.apiPost({ action: "get_admin_suite_v2_member_catalog", memberToken: sess.memberToken });
+            if (result.status !== "success") throw new Error(result.message || t("Could not load the Admin Suite catalogue.", "Tidak dapat memuat katalog Admin Suite."));
+            const sources = Array.isArray(result.sources) ? result.sources : [];
+            const history = Array.isArray(result.builds) ? result.builds : [];
+            window.adminSuiteV2MemberSources = Object.fromEntries(sources.map(source => [String(source.id), source]));
+            const tag = HeraStore.escapeHtml(result.gamertag || "");
+            let html = '<div style="margin-bottom:14px;padding:12px 14px;border:1px solid var(--border-light);border-radius:12px;background:rgba(148,163,184,.035);">' +
+                '<div style="font-size:.82rem;color:var(--text-secondary);">' +
+                t("Choose a verified source revision, then select your Minecraft version, Script API track, and destination platform.", "Pilih revisi source terverifikasi, lalu tentukan versi Minecraft, jalur Script API, dan platform tujuan.") +
+                '</div><div style="font-size:.76rem;color:var(--text-muted);margin-top:6px;">' +
+                t("All packages are automatically bound to", "Semua paket otomatis terikat pada") + ' <b>' + tag + '</b>.</div></div>';
+            if (sources.length) {
+                html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">';
+                html += sources.map(source => {
+                    const id = HeraStore.escapeHtml(String(source.id));
+                    const opts = Array.isArray(source.compatibility) ? source.compatibility : [];
+                    const mcValues = [...new Set(opts.map(option => String(option.minecraftVersion)))].sort((a,b) => b.localeCompare(a,undefined,{numeric:true}));
+                    const firstMc = mcValues[0] || "";
+                    const apiValues = [...new Set(opts.filter(option => String(option.minecraftVersion) === firstMc).map(option => String(option.apiTrack)))];
+                    const firstApi = apiValues[0] || "";
+                    const platformValues = [...new Set(opts.filter(option => String(option.minecraftVersion) === firstMc && String(option.apiTrack) === firstApi).map(option => String(option.platform)))];
+                    const mcHtml = mcValues.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + HeraStore.escapeHtml(value) + '</option>').join("");
+                    const apiHtml = apiValues.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + (value === "beta" ? "Beta API" : "Stable API") + '</option>').join("");
+                    const platformHtml = platformValues.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + (value === "BDS" ? "BDS" : "Realms") + '</option>').join("");
+                    const kind = String(source.revisionKind || "RELEASE") === "PATCH" ? "PATCH" : "RELEASE";
+                    return '<article class="release-admin-card" style="display:block;padding:14px;min-width:0;">' +
+                        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">' +
+                        '<div><strong style="color:#fff;font-size:.98rem;">Admin Suite ' + HeraStore.escapeHtml(String(source.versionName || "Unknown")) + '</strong>' +
+                        '<div style="font-size:.76rem;color:var(--text-muted);margin-top:3px;">r' + Number(source.revisionNumber || 1) +
+                        ' · ' + HeraStore.escapeHtml(formatReleaseDate(source.releaseDate || "")) + '</div></div>' +
+                        '<span class="studio-badge">' + kind + '</span></div>' +
+                        (opts.length ? (
+                          '<div style="display:grid;grid-template-columns:1fr;gap:9px;margin-top:13px;">' +
+                          '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Minecraft version", "Versi Minecraft") +
+                          '<select data-suite-v2-minecraft="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + mcHtml + '</select></label>' +
+                          '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Script API track", "Jalur Script API") +
+                          '<select data-suite-v2-api="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + apiHtml + '</select></label>' +
+                          '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Platform", "Platform") +
+                          '<select data-suite-v2-platform="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + platformHtml + '</select></label>' +
+                          '</div><div data-suite-v2-combination="' + id + '" style="font-size:.72rem;color:var(--text-muted);margin-top:9px;"></div>' +
+                          '<button class="studio-btn primary" type="button" data-suite-v2-build="' + id + '" onclick="createAdminSuiteV2Build(\'' + id + '\')" style="width:100%;margin-top:11px;">' +
+                          '<i class="fa-solid fa-shield-halved"></i> ' + t("Build personal .mcaddon", "Build .mcaddon personal") + '</button>' +
+                          '<div data-suite-v2-status="' + id + '" class="studio-section-intro" style="margin-top:8px;" aria-live="polite"></div>'
+                        ) : '<div class="studio-section-intro" style="margin-top:12px;">' +
+                            t("No Minecraft/API/platform combination passed verification for this source revision.", "Tidak ada kombinasi Minecraft/API/platform yang lolos verifikasi untuk revisi source ini.") +
+                          '</div>') +
+                        '</article>';
                 }).join("");
-                const targetActions = readyTargets.map((target, index) => {
-                    const mc = HeraStore.escapeHtml(target.targetMinecraftVersion || "Unknown");
-                    const built = target.buildStatus === "READY";
-                    const active = ["QUEUED", "BUILDING"].includes(String(target.updateStatus || (target.buildStatus !== "READY" ? target.buildStatus : "")));
-                    const failed = target.updateStatus === "FAILED" || target.buildStatus === "FAILED";
-                    let actions = "";
-                    const sourceChanged = Boolean(row.sourceCommit && target.sourceCommit && String(target.sourceCommit).toLowerCase() !== String(row.sourceCommit).toLowerCase());
-                    const sourceUpdateAvailable = sourceChanged && row.sourceStatus === "READY" && target.compatibilityStatus === "VERIFIED" && !active;
-                    const updateButton = sourceUpdateAvailable
-                        ? `<button class="studio-btn" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}',true)" title="${t("A newer pinned source commit is available for this release.", "Ada source commit baru yang dipatok untuk rilis ini.")}"><i class="fa-solid fa-arrows-rotate"></i> ${t("Update", "Perbarui")}</button>`
-                        : "";
-                    if (built && target.downloads) actions = `<a class="studio-btn primary" href="${HeraStore.escapeHtml(target.downloads.bds)}" rel="noopener" download><i class="fa-solid fa-server"></i> BDS</a><a class="studio-btn" href="${HeraStore.escapeHtml(target.downloads.realms)}" rel="noopener" download><i class="fa-solid fa-cloud"></i> Realms</a>` + (active
-                        ? `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Updating...", "Memperbarui...")}</button>`
-                        : updateButton);
-                    else if (built) actions = `<span class="studio-section-intro">${t("Download link unavailable.", "Tautan unduhan tidak tersedia.")}</span>` + (active
-                        ? `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Updating...", "Memperbarui...")}</button>`
-                        : updateButton);
-                    else if (active) actions = `<button class="studio-btn" type="button" disabled><i class="fa-solid fa-spinner fa-spin"></i> ${t("Building...", "Sedang build...")}</button>`;
-                    else if (row.sourceStatus !== "READY") actions = `<span class="studio-section-intro">${t("Waiting for source verification.", "Menunggu verifikasi source.")}</span>`;
-                    else if (target.compatibilityStatus === "VERIFIED") actions = `<button class="studio-btn primary" type="button" data-build-release-target="${HeraStore.escapeHtml(String(row.releaseId))}-${mc}" onclick="createPersonalAdminSuiteBuild('${HeraStore.escapeHtml(String(row.releaseId))}','${mc}')"><i class="fa-solid fa-shield-halved"></i> ${failed ? t("Retry build", "Ulangi build") : t("Build", "Build")}</button>`;
-                    const state = built
-                        ? active ? t("Updating package · previous download remains available", "Paket sedang diperbarui · unduhan sebelumnya tetap tersedia")
-                          : sourceChanged && row.sourceStatus === "READY" && target.compatibilityStatus === "VERIFIED" ? t("New source available · update ready", "Source baru tersedia · siap diperbarui")
-                          : sourceChanged && row.sourceStatus === "READY" ? t("New source is not compatible with this Minecraft target · old package retained", "Source baru tidak kompatibel dengan target Minecraft ini · paket lama tetap tersedia")
-                          : row.sourceStatus === "UPDATING" ? t("Source patch in progress · existing package remains available", "Patch source sedang diproses · paket lama tetap tersedia")
-                          : row.sourceStatus === "SCANNING" ? t("Existing package available · new source is being verified", "Paket lama tersedia · source baru sedang diverifikasi")
-                          : row.sourceStatus === "SCAN_FAILED" ? t("Source verification failed · existing package retained", "Verifikasi source gagal · paket lama tetap tersedia")
-                          : sourceChanged ? t("Existing package available · source verification pending", "Paket lama tersedia · verifikasi source berlangsung")
-                          : t("Already built · source up to date", "Sudah dibuild · source terbaru")
-                        : active ? t("Build in progress", "Build sedang berjalan")
-                        : failed ? t("Previous build failed", "Build sebelumnya gagal")
-                        : row.sourceStatus !== "READY" ? t("Waiting for source verification.", "Menunggu verifikasi source.")
-                        : target.compatibilityStatus === "VERIFIED" ? t("Compatible and ready", "Kompatibel dan siap")
-                        : t("Existing package retained; new source is not verified yet.", "Paket lama tetap tersedia; source baru belum terverifikasi.");
-                    return `<div data-personal-target-action="${mc}" style="display:${index === 0 ? "flex" : "none"};align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);"><span style="font-size:.72rem;color:#9aa6b8;">${state}</span><div class="release-platform-links" style="display:flex;gap:6px;align-items:center;">${actions}</div></div>`;
+                html += '</div>';
+            } else {
+                html += '<div class="studio-section-intro">' +
+                    t("No verified Admin Suite source revision is currently available. New releases appear here after import and compatibility scanning finish.", "Belum ada revisi source Admin Suite yang terverifikasi. Rilis baru akan muncul setelah proses import dan pemindaian kompatibilitas selesai.") +
+                    '</div>';
+            }
+            html += '<section style="margin-top:18px;"><h4 style="margin:0 0 10px;color:#fff;">' +
+                t("Your personal build history", "Riwayat build personal") + '</h4>';
+            if (history.length) {
+                html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px;">';
+                html += history.map(job => {
+                    const ready = String(job.status) === "READY" && job.downloadUrl;
+                    const state = String(job.status || "UNKNOWN");
+                    const button = ready
+                        ? '<a class="studio-btn primary" href="' + HeraStore.escapeHtml(job.downloadUrl) + '" rel="noopener" download><i class="fa-solid fa-download"></i> ' + t("Download .mcaddon", "Unduh .mcaddon") + '</a>'
+                        : (state === "READY" && job.gamertagMatches === false
+                            ? '<span class="studio-badge" title="' + t("This build belongs to a previous gamertag. Create a new personal build.", "Build ini terikat pada gamertag sebelumnya. Buat personal build baru.") + '">' + t("Gamertag changed · rebuild", "Gamertag berubah · build ulang") + '</span>'
+                            : '<span class="studio-badge">' + HeraStore.escapeHtml(state) + '</span>');
+                    return '<div class="release-admin-card" style="display:block;padding:11px;">' +
+                        '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) +
+                        ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
+                        '<div style="font-size:.74rem;color:var(--text-muted);margin:5px 0 9px;">MC ' +
+                        HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
+                        HeraStore.escapeHtml(String(job.apiTrack || "").toUpperCase()) + ' · ' +
+                        HeraStore.escapeHtml(String(job.platform || "")) + '</div>' +
+                        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + button + '</div>' +
+                        (job.errorMessage ? '<div style="font-size:.72rem;color:#fda4af;margin-top:7px;">' + HeraStore.escapeHtml(String(job.errorMessage)) + '</div>' : '') +
+                        '</div>';
                 }).join("");
-                const releaseMeta = `${HeraStore.escapeHtml(date)} ${date ? "·" : ""} ${readyTargets.length} ${t("ready targets", "target siap")} ${builtCount ? "· " + builtCount + " " + t("built", "dibuild") : ""}`;
-                const sourceStateMessage = row.sourceStatus === "PENDING"
-                    ? t("The selected BP/RP folders are being imported and pinned to this release.", "Folder BP/RP sedang diimpor dan dipatok untuk rilis ini.")
-                    : row.sourceStatus === "SCANNING"
-                    ? t("Source commit is pinned. Compatibility verification is running.", "Source commit sudah dipatok. Verifikasi kompatibilitas sedang berjalan.")
-                    : row.sourceStatus === "SCAN_FAILED"
-                    ? t("Compatibility verification failed. Existing member packages remain available; new builds and updates are paused.", "Verifikasi kompatibilitas gagal. Paket member yang sudah ada tetap tersedia; build dan update baru ditahan.")
-                    : row.sourceStatus === "FAILED"
-                    ? t("Source import failed. The administrator must review the upload and retry.", "Import source gagal. Admin perlu memeriksa upload dan mencoba lagi.")
-                    : row.sourceStatus === "NEEDS_PIN"
-                    ? t("This legacy release needs its BP and RP source folders imported before it can be built or updated.", "Rilis lama ini memerlukan import folder source BP dan RP sebelum bisa di-build atau diperbarui.")
-                    : "";
-                const emptyState = `<div style="margin-top:10px;padding:12px;border:1px dashed rgba(255,255,255,.1);border-radius:10px;color:#8792a5;font-size:.76rem;">${sourceStateMessage || t("No Minecraft version is verified and ready for this release yet.", "Belum ada versi Minecraft yang terverifikasi dan siap untuk rilis ini.")}</div>`;
-                return `<section class="release-admin-card" style="display:block;margin-bottom:9px;padding:13px 14px;border-radius:13px;"><div style="display:flex;align-items:center;gap:10px;"><span style="width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(139,92,246,.14);color:#b69cff;flex:0 0 34px;"><i class="fa-solid fa-cube"></i></span><span style="flex:1;min-width:0;"><strong style="display:block;color:#fff;font-size:.9rem;">Admin Suite ${version}</strong><span style="display:block;color:#8792a5;font-size:.7rem;margin-top:3px;">${releaseMeta}</span></span></div>${readyTargets.length ? `<label style="display:block;margin-top:13px;font-size:.68rem;color:#9aa6b8;">${t("MINECRAFT VERSION", "VERSI MINECRAFT")}</label><select aria-label="${t("Minecraft version", "Versi Minecraft")}" onchange="updatePersonalAdminSuiteTarget(this)" style="width:100%;margin-top:5px;padding:11px 12px;border-radius:9px;border:1px solid rgba(167,139,250,.25);background:#151a2b;color:#f1f5f9;font:inherit;font-size:.82rem;outline:none;">${targetOptions}</select>${targetActions}` : emptyState}</section>`;
-            }).join("");
+                html += '</div>';
+            } else {
+                html += '<div class="studio-section-intro">' + t("Builds you create will remain listed here, including packages from previous source revisions.", "Build yang kamu buat akan tetap tercatat di sini, termasuk paket dari revisi source sebelumnya.") + '</div>';
+            }
+            html += '</section>';
+            downloads.innerHTML = html;
+            for (const source of sources) window.updateAdminSuiteV2Selectors(String(source.id));
+            status.textContent = t("Compatibility is verified independently for every Minecraft version, API track, and platform.", "Kompatibilitas diverifikasi secara terpisah untuk setiap versi Minecraft, jalur API, dan platform.");
         } catch (error) {
-            status.innerHTML = `<span style="color:#fda4af;">${HeraStore.escapeHtml(error?.message || String(error))}</span>`;
+            status.innerHTML = '<span style="color:#fda4af;">' + HeraStore.escapeHtml(error.message || String(error)) + '</span>';
         }
     };
 
-    window.updatePersonalAdminSuiteTarget = function (select) {
-        if (!select) return;
-        const card = select.closest(".release-admin-card");
+    window.updateAdminSuiteV2Selectors = function (sourceId) {
+        const source = window.adminSuiteV2MemberSources[String(sourceId)];
+        if (!source) return;
+        const card = document.querySelector('[data-suite-v2-minecraft="' + sourceId + '"]')?.closest(".release-admin-card");
         if (!card) return;
-        const selected = String(select.value || "");
-        card.querySelectorAll("[data-personal-target-action]").forEach(node => {
-            node.style.display = node.getAttribute("data-personal-target-action") === selected ? "flex" : "none";
-        });
+        const mc = card.querySelector('[data-suite-v2-minecraft]');
+        const api = card.querySelector('[data-suite-v2-api]');
+        const platform = card.querySelector('[data-suite-v2-platform]');
+        const info = card.querySelector('[data-suite-v2-combination]');
+        const build = card.querySelector('[data-suite-v2-build]');
+        const all = Array.isArray(source.compatibility) ? source.compatibility : [];
+        const fill = function (select, values, selected, labeler) {
+            if (!select) return "";
+            const unique = [...new Set(values.map(value => String(value)))];
+            const chosen = unique.includes(String(selected || "")) ? String(selected) : (unique[0] || "");
+            select.innerHTML = unique.map(value => '<option value="' + HeraStore.escapeHtml(value) + '">' + HeraStore.escapeHtml(labeler(value)) + '</option>').join("");
+            select.value = chosen;
+            return chosen;
+        };
+        const target = fill(mc, all.map(row => row.minecraftVersion), mc.value, value => value);
+        const targetRows = all.filter(row => String(row.minecraftVersion) === target);
+        const track = fill(api, targetRows.map(row => row.apiTrack), api.value, value => value === "beta" ? "Beta API" : "Stable API");
+        const trackRows = targetRows.filter(row => String(row.apiTrack) === track);
+        const selectedPlatform = fill(platform, trackRows.map(row => row.platform), platform.value, value => value === "BDS" ? "BDS" : "Realms");
+        const combination = trackRows.find(row => String(row.platform) === selectedPlatform);
+        if (info) info.textContent = combination
+            ? "@" + String(combination.serverVersion || "API") + " · UI " + String(combination.serverUiVersion || "API")
+            : t("No verified combination available.", "Tidak ada kombinasi terverifikasi.");
+        if (build) build.disabled = !combination;
     };
 
-    window.createPersonalAdminSuiteBuild = async function (releaseId, targetMinecraftVersion, updateExisting = false) {
+    window.createAdminSuiteV2Build = async function (sourceId) {
         const sess = getLegacySess();
-        const status = document.getElementById("personal-suite-build-status");
-        if (!sess || sess.role !== "user" || !sess.memberToken) {
-            if (status) status.textContent = t("Please sign in again to generate your personal package.", "Silakan login kembali untuk membuat paket personal.");
+        const card = document.querySelector('[data-suite-v2-minecraft="' + sourceId + '"]')?.closest(".release-admin-card");
+        if (!sess || sess.role !== "user" || !sess.memberToken || !card) return;
+        const status = card.querySelector('[data-suite-v2-status]');
+        const button = card.querySelector('[data-suite-v2-build]');
+        const target = card.querySelector('[data-suite-v2-minecraft]')?.value || "";
+        const apiTrack = card.querySelector('[data-suite-v2-api]')?.value || "";
+        const platform = card.querySelector('[data-suite-v2-platform]')?.value || "";
+        const source = window.adminSuiteV2MemberSources[String(sourceId)];
+        const selected = (source?.compatibility || []).find(row =>
+            String(row.minecraftVersion) === target && String(row.apiTrack) === apiTrack && String(row.platform) === platform);
+        if (!selected) {
+            if (status) status.textContent = t("This combination is not verified.", "Kombinasi ini belum terverifikasi.");
             return;
         }
-        const button = document.querySelector('[data-build-release-target="' + Number(releaseId) + '-' + String(targetMinecraftVersion || '').replace(/[^0-9.]/g, '') + '"]');
-        if (!button || button.disabled) return;
         button.disabled = true;
-        button.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> ${updateExisting ? t("Updating...", "Memperbarui...") : t("Queueing...", "Memasukkan antrean...")}`;
+        button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Queueing build...", "Memasukkan build...");
+        if (status) status.textContent = t("Creating a personal package for your registered gamertag...", "Membuat paket personal untuk gamertag terdaftar...");
         try {
-            targetMinecraftVersion = String(targetMinecraftVersion || "").trim();
-            if (!targetMinecraftVersion) throw new Error(t("Select a verified Minecraft target for this release.", "Pilih target Minecraft terverifikasi untuk rilis ini."));
-            const queued = await HeraStore.apiPost({ action: "create_admin_suite_personal_build", memberToken: sess.memberToken, releaseId: Number(releaseId), targetMinecraftVersion, updateExisting: updateExisting === true });
+            const queued = await HeraStore.apiPost({
+                action: "create_admin_suite_v2_personal_build",
+                memberToken: sess.memberToken,
+                sourceId: String(sourceId),
+                targetMinecraftVersion: target,
+                apiTrack,
+                platform,
+            });
             if (queued.status !== "success" || !queued.buildId) throw new Error(queued.message || t("Could not queue personal build.", "Tidak dapat memasukkan build personal ke antrean."));
-            if (queued.buildStatus !== "READY") {
-                let finalResult = null;
-                for (let attempt = 0; attempt < 480; attempt++) {
-                    await new Promise(resolve => setTimeout(resolve, 3000));
-                    const result = await HeraStore.apiPost({ action: "get_admin_suite_personal_build_status", memberToken: sess.memberToken, buildId: queued.buildId });
-                    if (result.status !== "success") throw new Error(result.message || t("Could not check build status.", "Tidak dapat memeriksa status build."));
-                    if (result.buildStatus === "READY") { finalResult = result; break; }
-                    if (result.buildStatus === "FAILED") throw new Error(result.errorMessage || t("Personal build failed.", "Build personal gagal."));
-                    if (status) status.textContent = result.buildStatus === "BUILDING"
-                        ? t("Protection Builder is preparing BDS and Realms packages...", "Protection Builder sedang menyiapkan paket BDS dan Realms...")
-                        : t("Your build is queued. Waiting for the secure builder...", "Build masuk antrean. Menunggu secure builder...");
-                }
-                if (!finalResult) throw new Error(t("The build is taking longer than expected. Reopen Download to check again.", "Build membutuhkan waktu lebih lama. Buka kembali Unduh untuk memeriksa lagi."));
+            if (queued.buildStatus === "READY" && queued.downloadUrl) {
+                if (status) status.innerHTML = '<a class="studio-btn primary" href="' + HeraStore.escapeHtml(queued.downloadUrl) + '" rel="noopener" download>' +
+                    '<i class="fa-solid fa-download"></i> ' + t("Download .mcaddon", "Unduh .mcaddon") + '</a>';
+                await window.loadPersonalAdminSuiteBuilds();
+                return;
             }
+            let final = null;
+            for (let attempt = 0; attempt < 240; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                const checked = await HeraStore.apiPost({
+                    action: "get_admin_suite_v2_personal_build_status",
+                    memberToken: sess.memberToken,
+                    buildId: queued.buildId,
+                });
+                if (checked.status !== "success") throw new Error(checked.message || t("Could not check personal build status.", "Tidak dapat memeriksa status build personal."));
+                if (checked.buildStatus === "READY") { final = checked; break; }
+                if (checked.buildStatus === "FAILED") throw new Error(checked.errorMessage || t("Personal build failed.", "Build personal gagal."));
+                if (status) status.textContent = checked.buildStatus === "BUILDING"
+                    ? t("Protection Builder is preparing your .mcaddon...", "Protection Builder sedang menyiapkan .mcaddon kamu...")
+                    : t("Your package is queued. Waiting for the secure builder...", "Paket masuk antrean. Menunggu secure builder...");
+            }
+            if (!final) throw new Error(t("The build is taking longer than expected. Reopen Download to check again.", "Build membutuhkan waktu lebih lama. Buka kembali Unduh untuk memeriksa lagi."));
             await window.loadPersonalAdminSuiteBuilds();
         } catch (error) {
-            if (status) status.innerHTML = `<span style="color:#fda4af;">${HeraStore.escapeHtml(error?.message || String(error))}</span>`;
-            await window.loadPersonalAdminSuiteBuilds();
+            if (status) status.innerHTML = '<span style="color:#fda4af;">' + HeraStore.escapeHtml(error.message || String(error)) + '</span>';
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.innerHTML = '<i class="fa-solid fa-shield-halved"></i> ' + t("Build personal .mcaddon", "Build .mcaddon personal");
+            }
         }
+    };
+
+    window.createPersonalAdminSuiteBuild = function () {
+        return window.createAdminSuiteV2Build.apply(null, arguments);
     };
 
     window.closeAddonDownloadModal = function () { document.getElementById("addon-download-modal").classList.remove("show"); };

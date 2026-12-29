@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "commonjs",
   "scripts": {
-    "build:personal": "node build-admin-suite-personal.mjs"
+    "build:personal": "node build-admin-suite-v2-personal.mjs"
   },
   "dependencies": {
     "@babel/generator": "^7.26.10",
