@@ -289,7 +289,17 @@ if(__heraEntryDependencies.every(dependency=>!__heraImports[dependency])){
       delete files[name];sourceRemoved++;
     }
   }
-  return {modules:imports.length,dynamicCount,sourceRemoved,payloadParts:payloadNames.length,editablePaths:editable.editablePaths,sourceBytes:source.length,encodedBytes,buildMarker};
+  return {
+    securityMode:'binary-obfuscated-encoded-chunked',
+    modules:imports.length,
+    dynamicCount,
+    sourceRemoved,
+    payloadParts:payloadNames.length,
+    editablePaths:editable.editablePaths,
+    sourceBytes:source.length,
+    encodedBytes,
+    buildMarker,
+  };
 }
 
 module.exports={binaryBuild,encode,decode};

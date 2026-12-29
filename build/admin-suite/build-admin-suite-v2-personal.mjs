@@ -5,8 +5,7 @@ import { promises as fs } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { zipSync, strToU8, strFromU8 } = require('fflate');
-const { prepareEditableData } = require('./protection/editable.cjs');
-const { minifyStaticEsm } = require('./protection/static-esm.cjs');
+const { binaryBuild } = require('./protection/binary.cjs');
 const { pruneServerAdminFilesForRealms } = require('./protection/platform-source.cjs');
 
 const API_URL = requiredEnv('HERADIGITAL_API_URL');
@@ -255,9 +254,8 @@ function injectLicense(files, token, platform, expectedOwner) {
     manifest.dependencies = manifest.dependencies.filter(dep => dep.module_name !== '@minecraft/server-admin');
     manifest.header.description = `${String(manifest.header.description || 'Admin Suite')} | Realms-compatible personal build`;
   }
-  // Never request script_eval: personal builds use ordinary ESM modules and do not
-  // depend on host allow_eval settings that portal users cannot configure.
-  manifest.capabilities = (manifest.capabilities || []).filter(capability => capability !== 'script_eval');
+  // The v1.69 protected loader reconstructs its encoded bundle with eval().
+  manifest.capabilities = [...new Set([...(manifest.capabilities || []), 'script_eval'])];
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
   return manifest;
 }
@@ -532,8 +530,14 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     }
   }
 
-  const editable = prepareEditableData(bpFiles, 'scripts/.core.js');
-  const protectionResult = await minifyStaticEsm(bpFiles, editable.editablePaths);
+  // Restore the v1.69 binary protection pipeline.
+  const finalManifest = JSON.parse(strFromU8(bpFiles['manifest.json']));
+  const protectionResult = await binaryBuild(
+    bpFiles,
+    'scripts/.core.js',
+    undefined,
+    finalManifest.dependencies || [],
+  );
 
   // Fail the build if any packaging step ever changes source engine requirements.
   assertMinEngineVersionUnchanged(bpFiles, originalMinEngineVersion.bp, 'Behavior Pack');
@@ -666,10 +670,13 @@ try {
     scriptApiVersions: result.scriptApiVersions,
     protection: {
       securityMode: result.protection.securityMode,
-      minifiedFiles: result.protection.minifiedFiles,
-      editableFiles: result.protection.editableFiles,
-      dynamicModules: result.protection.dynamicModules,
-      editableImportRewrites: result.protection.editableImportRewrites,
+      payloadParts: result.protection.payloadParts,
+      sourceRemoved: result.protection.sourceRemoved,
+      encodedBytes: result.protection.encodedBytes,
+      sourceBytes: result.protection.sourceBytes,
+      bundledModules: result.protection.modules,
+      dynamicModules: result.protection.dynamicCount,
+      editableFiles: result.protection.editablePaths.length,
       platform, targetMinecraftVersion,
       scriptApiVersions: result.scriptApiVersions,
       minEngineVersionChanged: false,
