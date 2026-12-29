@@ -3303,7 +3303,7 @@ serve(async (req: Request) => {
         .eq("member_id", member.id).eq("version_name", source.version_name).eq("gamertag", gamertag)
         .eq("target_minecraft_version", target).eq("platform", platform).is("api_track", null).maybeSingle();
       if (existingError) throw new Error(existingError.message);
-      if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
+      if (existing?.status === "READY" && existing.is_downloadable === true && Number(existing.github_asset_id) > 0) {
         if (String(existing.source_id) !== sourceId) {
           throw new Error("Versi addon ini sudah pernah dibuild untuk target Minecraft dan platform tersebut. Build lama hanya menjadi history; pilih target Minecraft yang lebih baru untuk membuat patch build.");
         }
