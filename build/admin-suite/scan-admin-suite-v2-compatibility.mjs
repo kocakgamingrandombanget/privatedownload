@@ -1,0 +1,62 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+const API_URL=required('HERADIGITAL_API_URL'), SECRET=required('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
+const SOURCE_ID=required('ADMIN_SUITE_V2_SOURCE_ID'), SOURCE_COMMIT=required('ADMIN_SUITE_SOURCE_COMMIT').toLowerCase();
+const SOURCE_ROOT=path.resolve(required('ADMIN_SUITE_SOURCE_DIR')), UA='Heradigital-AdminSuite-V2-Scanner/1.0';
+function required(n){const v=process.env[n]?.trim();if(!v)throw new Error('Missing '+n);return v;}
+async function getText(url,accept='text/plain'){const r=await fetch(url,{headers:{'User-Agent':UA,Accept:accept},signal:AbortSignal.timeout(25000)});if(!r.ok)throw new Error('Source HTTP '+r.status+': '+url);return r.text();}
+async function locateBp(){
+ const configured=process.env.ADMIN_SUITE_BP_PATH?.trim();
+ if(configured){const p=path.resolve(SOURCE_ROOT,configured);if(!p.startsWith(SOURCE_ROOT+path.sep))throw new Error('BP path escapes source root');await fs.access(path.join(p,'manifest.json'));return p;}
+ const direct=path.join(SOURCE_ROOT,'AdminSuiteBP Pro');try{await fs.access(path.join(direct,'manifest.json'));return direct;}catch{}
+ const found=[];async function walk(d,n){if(n>4||found.length>1)return;for(const e of await fs.readdir(d,{withFileTypes:true}).catch(()=>[])){if(!e.isDirectory()||['.git','node_modules','.github'].includes(e.name))continue;const p=path.join(d,e.name);if(e.name==='AdminSuiteBP Pro'){try{await fs.access(path.join(p,'manifest.json'));found.push(p);}catch{}}else await walk(p,n+1);}}
+ await walk(SOURCE_ROOT,0);if(found.length!==1)throw new Error('Could not uniquely locate AdminSuiteBP Pro');return found[0];
+}
+function tuple(v){return String(v).match(/^\s*(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number)||null;}
+function atLeast(v,min){const a=tuple(v);if(!a||!min)return false;for(let i=0;i<3;i++)if(a[i]!==min[i])return a[i]>min[i];return true;}
+function stripComments(s){return String(s).replace(/\/\*[\s\S]*?\*\//g,' ').replace(/(^|[^:])\/\/.*$/gm,'$1 ');}
+async function readSource(bp){
+ const manifest=JSON.parse(await fs.readFile(path.join(bp,'manifest.json'),'utf8'));
+ const minimum=tuple((manifest.header?.min_engine_version||[]).join('.'));if(!minimum)throw new Error('BP manifest min_engine_version invalid');
+ const records=[],modules=new Set(),texts=[];
+ async function walk(d){for(const e of await fs.readdir(d,{withFileTypes:true})){if(e.name.startsWith('.')||e.name==='node_modules')continue;const p=path.join(d,e.name);if(e.isDirectory())await walk(p);else if(e.isFile()&&/\.(?:mjs|cjs|js|ts)$/i.test(e.name)){const s=stripComments(await fs.readFile(p,'utf8'));records.push({file:path.relative(bp,p),text:s});texts.push(s);for(const m of s.matchAll(/(?:from\s*|import\s*\(\s*)['"](@minecraft\/[^'"]+)['"]/g))modules.add(m[1]);}}}
+ await walk(bp);const imported=[...modules],deps=Array.isArray(manifest.dependencies)?manifest.dependencies:[];
+ const unsupported=[...new Set([...imported.filter(x=>!['@minecraft/server','@minecraft/server-ui'].includes(x)),...deps.filter(x=>x&&x.module_name&&!['@minecraft/server','@minecraft/server-ui'].includes(x.module_name)).map(x=>x.module_name)])];
+ if(!modules.has('@minecraft/server'))throw new Error('Source does not import @minecraft/server');
+ return {minimum,records,modules:imported.sort(),unsupported,realmsBlocked:/@minecraft\/(?:server-net|server-admin)/.test(texts.join('\n'))};
+}
+function exportsFrom(dts){const s=new Set();for(const m of dts.matchAll(/export\s+(?:declare\s+)?(?:abstract\s+)?(?:class|const|function|enum|interface|type|namespace)\s+([A-Za-z_$][\w$]*)/g))s.add(m[1]);for(const m of dts.matchAll(/export\s*\{([^}]+)\}/g))for(const x of m[1].split(',')){const n=x.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))s.add(n);}return s;}
+function importedNames(record,moduleName){const names=new Set();const re=new RegExp('import\\s+(?:type\\s+)?\\{([^}]+)\\}\\s+from\\s+[\\x27\\x22]'+moduleName+'[\\x27\\x22]','g');for(const m of record.text.matchAll(re))for(const raw of m[1].split(',')){const n=raw.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))names.add(n);}return [...names];}
+async function verify(source,pair){const failures=[];for(const mod of source.modules){const version=mod==='@minecraft/server'?pair.server:pair.serverUi;const dts=await getText('https://unpkg.com/'+mod+'@'+version+'/index.d.ts');const exp=exportsFrom(dts);for(const file of source.records){for(const name of importedNames(file,mod))if(!exp.has(name))failures.push(file.file+': '+mod+' missing export '+name+' in '+version);const nsRe=new RegExp('import\\s+\\*\\s+as\\s+([A-Za-z_$][\\w$]*)\\s+from\\s+[\\x27\\x22]'+mod+'[\\x27\\x22]','g');for(const ns of file.text.matchAll(nsRe))for(const use of file.text.matchAll(new RegExp('\\b'+ns[1]+'\\.([A-Za-z_$][\\w$]*)','g')))if(!exp.has(use[1]))failures.push(file.file+': '+mod+' missing export '+use[1]+' in '+version);}}return failures;}
+function cmp(a,b){const x=String(a).match(/^\d+\.\d+\.\d+/)?.[0].split('.').map(Number)||[0,0,0],y=String(b).match(/^\d+\.\d+\.\d+/)?.[0].split('.').map(Number)||[0,0,0];for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;}
+async function stableTargets(){
+ const url='https://jaylydev.github.io/scriptapi-docs/',html=await getText(url,'text/html'),index=new Map();
+ for(const m of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){const title=m[2].replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim(),v=title.match(/Script API\s*-\s*v(\d+\.\d+(?:\.\d+)?)/i)?.[1];if(!v||/preview|beta/i.test(title+m[1]))continue;const target=v.split('.').length===2?v+'.0':v,docUrl=new URL(m[1].replace(/&amp;/g,'&'),url).href;if(docUrl.startsWith(url))index.set(target,{target,track:'stable',docUrl:docUrl.endsWith('/')?docUrl:docUrl+'/'});}
+ if(!index.size)throw new Error('Stable Script API archive returned no targets');const out=[];
+ for(const c of index.values()){try{const [sh,uh]=await Promise.all([getText(new URL('modules/_minecraft_server.html',c.docUrl),'text/html'),getText(new URL('modules/_minecraft_server-ui.html',c.docUrl),'text/html')]);const norm=x=>x.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');const server=norm(sh).match(/Module\s+@minecraft\/server\s+-\s+v(\d+\.\d+\.\d+)/i)?.[1],serverUi=norm(uh).match(/Module\s+@minecraft\/server-ui\s+-\s+v(\d+\.\d+\.\d+)/i)?.[1];if(!server||!serverUi)throw new Error('Missing module versions');out.push({...c,server,serverUi,sourceUrl:c.docUrl});}catch(e){out.push({...c,statusHint:'SCAN_FAILED',reason:String(e.message||e)});}}
+ return out;
+}
+function targetFromBeta(v){const i=String(v).indexOf('-beta.');if(i<0)return null;let tail=String(v).slice(i+6);if(tail.endsWith('-stable'))tail=tail.slice(0,-7);else if(tail.endsWith('-preview'))tail=tail.slice(0,-8);return /^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(tail)?tail:null;}
+async function npmMeta(mod){const url='https://registry.npmjs.org/'+encodeURIComponent(mod).replace('%40','@').replace('%2F','%2f'),r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('NPM metadata unavailable for '+mod+' HTTP '+r.status);return r.json();}
+async function betaTargets(){
+ const [s,u]=await Promise.all([npmMeta('@minecraft/server'),npmMeta('@minecraft/server-ui')]),sv=Object.keys(s.versions||{}).filter(v=>v.includes('-beta.')),uv=Object.keys(u.versions||{}).filter(v=>v.includes('-beta.')),byTarget=new Map();
+ for(const server of sv){const target=targetFromBeta(server);if(!target)continue;const ui=uv.filter(v=>targetFromBeta(v)===target).sort(cmp).at(-1);if(!ui)continue;const prior=byTarget.get(target);if(!prior||cmp(server,prior.server)>0)byTarget.set(target,{target,track:'beta',server,serverUi:ui,sourceUrl:'https://registry.npmjs.org/@minecraft%2fserver',serverUiSourceUrl:'https://registry.npmjs.org/@minecraft%2fserver-ui'});}
+ return [...byTarget.values()].sort((a,b)=>cmp(b.target,a.target));
+}
+async function scanTrack(source,candidates){
+ const results=[];for(const c of candidates){if(!atLeast(c.target,source.minimum)){for(const platform of ['BDS','REALMS'])results.push({targetMinecraftVersion:c.target,apiTrack:c.track,platform,status:'UNAVAILABLE',scriptServerVersion:c.server||'',scriptServerUiVersion:c.serverUi||'',sourceUrl:c.sourceUrl||'',details:{reason:'Below source manifest min_engine_version',minEngineVersion:source.minimum.join('.')}});continue;}
+ let failures=[],error='';try{failures=source.unsupported.length?['Unsupported module(s): '+source.unsupported.join(', ')]:await verify(source,c);}catch(e){error=String(e.message||e).slice(0,500);}
+ for(const platform of ['BDS','REALMS']){let status='VERIFIED',reason='';if(c.track==='beta'&&platform==='REALMS'){status='UNAVAILABLE';reason='Beta Script API is not supported on Realms.';}else if(platform==='REALMS'&&source.realmsBlocked){status='UNAVAILABLE';reason='Source imports a BDS-only API module.';}else if(error){status='SCAN_FAILED';reason=error;}else if(failures.length){status='UNAVAILABLE';reason=failures.slice(0,50).join('\n');}
+ results.push({targetMinecraftVersion:c.target,apiTrack:c.track,platform,status,scriptServerVersion:c.server||'',scriptServerUiVersion:c.serverUi||'',sourceUrl:c.sourceUrl||'',details:{platform,apiTrack:c.track,importedModules:source.modules,minEngineVersion:source.minimum.join('.'),sourceManifestPreserved:true,typeDeclarationsChecked:!error&&!failures.length,reason:reason||undefined,serverUiSourceUrl:c.serverUiSourceUrl||c.sourceUrl||''}});}
+ }return results;
+}
+async function main(){
+ const source=await readSource(await locateBp()),results=[],errors=[];
+ try{results.push(...await scanTrack(source,await stableTargets()));}catch(e){errors.push('Stable: '+String(e.message||e).slice(0,700));}
+ try{results.push(...await scanTrack(source,await betaTargets()));}catch(e){errors.push('Beta: '+String(e.message||e).slice(0,700));}
+ if(!results.length)throw new Error('No compatibility candidates found: '+errors.join(' | '));
+ const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({action:'internal_admin_suite_v2_compatibility_matrix_upsert',buildSecret:SECRET,sourceId:SOURCE_ID,sourceCommit:SOURCE_COMMIT,results,scanErrors:errors}),signal:AbortSignal.timeout(30000)});
+ const payload=await r.json().catch(()=>({}));if(!r.ok||payload.status!=='success')throw new Error(payload.message||'Compatibility callback failed');
+ console.log(JSON.stringify({...payload,scanErrors:errors},null,2));if(!payload.verifiedTargets)throw new Error('No verified compatibility combination available');
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
