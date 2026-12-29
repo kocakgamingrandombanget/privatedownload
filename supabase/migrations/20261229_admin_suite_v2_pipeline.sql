@@ -78,7 +78,7 @@ create table if not exists public.admin_suite_v2_builds (
   started_at timestamptz,
   completed_at timestamptz,
   expires_at timestamptz not null default (now() + interval '24 hours'),
-  unique(member_id, source_id, target_minecraft_version, api_track, platform)
+  unique(member_id, source_id, gamertag, target_minecraft_version, api_track, platform)
 );
 create index if not exists idx_admin_suite_v2_builds_member_requested
   on public.admin_suite_v2_builds(member_id, requested_at desc);
