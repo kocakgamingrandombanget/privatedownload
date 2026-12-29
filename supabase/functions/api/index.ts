@@ -3194,6 +3194,11 @@ serve(async (req: Request) => {
     if (action === "get_admin_suite_v2_member_catalog") {
       const member = await requireMemberLogin(data);
       if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
+      // Failed personal builds are disposable attempt records, not useful build history.
+      // Purge only this member's FAILED rows; keep queued, building, and successful artifacts.
+      const { error: failedBuildCleanupError } = await supabase.from("admin_suite_v2_builds")
+        .delete().eq("member_id", member.id).eq("status", "FAILED");
+      if (failedBuildCleanupError) throw new Error("Could not clean failed personal build history: " + failedBuildCleanupError.message);
       const [{ data: sources, error: sourceError }, { data: jobs, error: jobError }] = await Promise.all([
         supabase.from("admin_suite_v2_sources")
           .select("id,version_name,revision_number,revision_kind,release_date,source_commit,status,notes_en,notes_id")
