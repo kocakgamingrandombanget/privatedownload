@@ -2293,6 +2293,10 @@ serve(async (req: Request) => {
           version_name: source.version_name,
           release_date: source.release_date,
           mc_version: String(metadata.mc_version ?? "1.21+"),
+          // Keep the old Library item but retire legacy direct package links.
+          download_link: "{}",
+          download_bds_url: "",
+          download_realms_url: "",
           special: metadata.special ?? "",
           added: metadata.added ?? "",
           fixed: metadata.fixed ?? "",
@@ -2958,12 +2962,15 @@ serve(async (req: Request) => {
 
     if (action === "admin_suite_v2_publish_source") {
       await requireAdminLogin(data);
-      const versionName = String(data.versionName ?? "").trim();
+      const versionName = String(data.versionName ?? "").trim().replace(/^v(?=\d)/i, "");
       const releaseDate = String(data.releaseDate ?? "").trim();
       const revisionKind = String(data.revisionKind ?? "RELEASE").toUpperCase();
       const uploadPath = String(data.uploadPath ?? "");
       if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z.");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) || !Number.isFinite(new Date(releaseDate + "T00:00:00Z").getTime())) {
+      const parsedReleaseDate = new Date(releaseDate + "T00:00:00.000Z");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ||
+          !Number.isFinite(parsedReleaseDate.getTime()) ||
+          parsedReleaseDate.toISOString().slice(0, 10) !== releaseDate) {
         throw new Error("Tanggal rilis tidak valid.");
       }
       if (!["RELEASE", "PATCH"].includes(revisionKind)) throw new Error("Jenis revisi tidak valid.");
