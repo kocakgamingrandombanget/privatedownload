@@ -3746,6 +3746,7 @@ select,
                         const rows = window.adminSuiteV2AdminSources;
                         history.innerHTML = rows.length ? rows.map(row => {
                             const status = String(row.status || "UNKNOWN");
+                            const id = HeraStore.escapeHtml(String(row.id));
                             const current = row.is_current === true;
                             const color = status === "READY" ? "#86efac" : ["SCAN_FAILED", "FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
                             return '<article class="release-admin-card" style="display:block;padding:12px;">' +
