@@ -101,7 +101,7 @@ function pruneServerAdminFilesForRealms(inputFiles, options = {}) {
 }
 
 function serverAdminPackageTarget(version) {
-  const match = String(version || "").trim().match(/-beta\.\d+\.(\d+\.\d+\.\d+)-(?:stable|preview)(?:\.\d+)?$/i);
+  const match = String(version || "").trim().match(/-beta\.(\d+\.\d+\.\d+)-(?:stable|preview)(?:\.\d+)?$/i);
   return match ? match[1] : null;
 }
 
