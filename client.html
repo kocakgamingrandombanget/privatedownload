@@ -3791,7 +3791,7 @@ select,
                     if (Array.isArray(result.history)) renderAdminDatabase(result.history);
                     msgBox.className = "msg-box msg-success";
                     msgBox.textContent = result.sourceImport === "QUEUED"
-                        ? t("Release metadata saved. Source ZIP is being validated and committed; compatibility scanning will start after the commit is pinned.", "Metadata rilis tersimpan. ZIP source sedang divalidasi dan di-commit; pemindaian kompatibilitas dimulai setelah commit dipatok.")
+                        ? t("Release metadata saved. The selected BP/RP folders are being imported and committed; compatibility scanning will start after the commit is pinned.", "Metadata rilis tersimpan. Folder BP/RP sedang diimpor dan di-commit; pemindaian kompatibilitas dimulai setelah commit dipatok.")
                         : t("Release metadata saved, but source import could not be queued: ", "Metadata rilis tersimpan, tetapi import source gagal masuk antrean: ") + (result.sourceImportError || "");
                     msgBox.style.display = "block";
                     if (result.releaseAnnouncement && !result.releaseAnnouncement.ok) showToast(t('Release saved, but Discord Forum post failed: ', 'Rilis tersimpan, tetapi post Discord Forum gagal: ') + (result.releaseAnnouncement.error || 'Unknown error'));
@@ -5794,7 +5794,7 @@ function switchTab(role, tabId, element) {
                 }).join("");
                 const releaseMeta = `${HeraStore.escapeHtml(date)} ${date ? "·" : ""} ${readyTargets.length} ${t("ready targets", "target siap")} ${builtCount ? "· " + builtCount + " " + t("built", "dibuild") : ""}`;
                 const sourceStateMessage = row.sourceStatus === "PENDING"
-                    ? t("Source ZIP is being imported and pinned to this release.", "ZIP source sedang diimpor dan dipatok untuk rilis ini.")
+                    ? t("The selected BP/RP folders are being imported and pinned to this release.", "Folder BP/RP sedang diimpor dan dipatok untuk rilis ini.")
                     : row.sourceStatus === "SCANNING"
                     ? t("Source commit is pinned. Compatibility verification is running.", "Source commit sudah dipatok. Verifikasi kompatibilitas sedang berjalan.")
                     : row.sourceStatus === "SCAN_FAILED"
@@ -5802,7 +5802,7 @@ function switchTab(role, tabId, element) {
                     : row.sourceStatus === "FAILED"
                     ? t("Source import failed. The administrator must review the upload and retry.", "Import source gagal. Admin perlu memeriksa upload dan mencoba lagi.")
                     : row.sourceStatus === "NEEDS_PIN"
-                    ? t("This legacy release needs a source ZIP upload before it can be built or updated.", "Rilis lama ini memerlukan upload ZIP source sebelum bisa di-build atau diperbarui.")
+                    ? t("This legacy release needs its BP and RP source folders imported before it can be built or updated.", "Rilis lama ini memerlukan import folder source BP dan RP sebelum bisa di-build atau diperbarui.")
                     : "";
                 const emptyState = `<div style="margin-top:10px;padding:12px;border:1px dashed rgba(255,255,255,.1);border-radius:10px;color:#8792a5;font-size:.76rem;">${sourceStateMessage || t("No Minecraft version is verified and ready for this release yet.", "Belum ada versi Minecraft yang terverifikasi dan siap untuk rilis ini.")}</div>`;
                 return `<section class="release-admin-card" style="display:block;margin-bottom:9px;padding:13px 14px;border-radius:13px;"><div style="display:flex;align-items:center;gap:10px;"><span style="width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(139,92,246,.14);color:#b69cff;flex:0 0 34px;"><i class="fa-solid fa-cube"></i></span><span style="flex:1;min-width:0;"><strong style="display:block;color:#fff;font-size:.9rem;">Admin Suite ${version}</strong><span style="display:block;color:#8792a5;font-size:.7rem;margin-top:3px;">${releaseMeta}</span></span></div>${readyTargets.length ? `<label style="display:block;margin-top:13px;font-size:.68rem;color:#9aa6b8;">${t("MINECRAFT VERSION", "VERSI MINECRAFT")}</label><select aria-label="${t("Minecraft version", "Versi Minecraft")}" onchange="updatePersonalAdminSuiteTarget(this)" style="width:100%;margin-top:5px;padding:11px 12px;border-radius:9px;border:1px solid rgba(167,139,250,.25);background:#151a2b;color:#f1f5f9;font:inherit;font-size:.82rem;outline:none;">${targetOptions}</select>${targetActions}` : emptyState}</section>`;
