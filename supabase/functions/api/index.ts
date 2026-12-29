@@ -472,6 +472,59 @@ async function dispatchAdminSuiteV2Workflow(workflow: string, inputs: Record<str
   }
 }
 
+type AdminSuiteV2StableApiTarget = {
+  minecraftVersion: string;
+  serverVersion: string;
+  serverUiVersion: string;
+  detectedAt: string;
+  source: string;
+};
+
+function isValidBedrockVersion(value: unknown): boolean {
+  return /^\d+\.\d+(?:\.\d+)?$/.test(String(value ?? "").trim());
+}
+
+function parseBedrockStableBetaPackageVersion(value: unknown): { apiVersion: string; minecraftVersion: string } | null {
+  const match = String(value ?? "").trim().match(/^(\d+\.\d+\.\d+)-beta\.\d+\.(\d+\.\d+(?:\.\d+)?)-stable$/i);
+  return match ? { apiVersion: match[1], minecraftVersion: match[2] } : null;
+}
+
+async function getLatestBedrockStableBetaApiTarget(): Promise<AdminSuiteV2StableApiTarget> {
+  const fetchBetaTag = async (packageName: string): Promise<string> => {
+    const url = "https://registry.npmjs.org/" + encodeURIComponent(packageName) + "?fields=dist-tags";
+    const response = await fetch(url, {
+      headers: { "Accept": "application/json" },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error("Tidak dapat membaca metadata npm " + packageName + " (" + response.status + ").");
+    const metadata = await response.json() as { "dist-tags"?: Record<string, unknown> };
+    const beta = String(metadata?.["dist-tags"]?.beta ?? "").trim();
+    if (!beta) throw new Error("Tag Beta untuk " + packageName + " tidak tersedia.");
+    return beta;
+  };
+
+  const [serverVersion, serverUiVersion] = await Promise.all([
+    fetchBetaTag("@minecraft/server"),
+    fetchBetaTag("@minecraft/server-ui"),
+  ]);
+  const server = parseBedrockStableBetaPackageVersion(serverVersion);
+  const serverUi = parseBedrockStableBetaPackageVersion(serverUiVersion);
+  if (!server || !serverUi) {
+    throw new Error("Tag Beta Script API tidak berformat rilis Minecraft Stable (-stable); Preview/RC ditolak.");
+  }
+  if (server.minecraftVersion !== serverUi.minecraftVersion) {
+    throw new Error("Target Minecraft Stable pada @minecraft/server dan @minecraft/server-ui tidak cocok.");
+  }
+
+  return {
+    minecraftVersion: server.minecraftVersion,
+    serverVersion,
+    serverUiVersion,
+    detectedAt: new Date().toISOString(),
+    source: "npm dist-tags.beta (@minecraft/server + @minecraft/server-ui; suffix -stable)",
+  };
+}
+
 async function signAdminSuiteV2Download(buildId: string, expires: number): Promise<string> {
   if (!ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Download signing is not configured.");
   const message = "ADMIN_SUITE_V2|" + buildId + "|" + expires;
@@ -2286,7 +2339,7 @@ serve(async (req: Request) => {
       if (jobError) throw new Error(jobError.message);
       if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) throw new Error("Build job is missing, expired, or already claimed.");
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit,version_name,revision_number,target_minecraft_version,is_current").eq("id", job.source_id).maybeSingle();
+        .select("id,status,source_commit,version_name,revision_number,target_minecraft_version,is_current,release_metadata").eq("id", job.source_id).maybeSingle();
       if (sourceError || !source || source.status !== "READY" || source.is_current !== true || source.source_commit !== job.source_commit) {
         await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Pinned source is no longer READY.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
         throw new Error("Pinned source is no longer available for build.");
@@ -2300,19 +2353,23 @@ serve(async (req: Request) => {
         throw new Error("Member access or registered gamertag changed before build.");
       }
       if (String(source.target_minecraft_version ?? "") !== String(job.target_minecraft_version ?? "") ||
-          !/^\d+\.\d+\.\d+$/.test(String(job.target_minecraft_version ?? ""))) {
-        throw new Error("The build target no longer matches the exact Minecraft version assigned to this source revision.");
+          !isValidBedrockVersion(job.target_minecraft_version)) {
+        throw new Error("The build target no longer matches the exact Minecraft Bedrock Stable version assigned to this source revision.");
       }
       const { data: claimed, error: claimError } = await supabase.from("admin_suite_v2_builds")
         .update({ status: "BUILDING", started_at: new Date().toISOString(), error_message: null })
         .eq("id", buildId).eq("status", "QUEUED").select("id").maybeSingle();
       if (claimError) throw new Error(claimError.message);
       if (!claimed) throw new Error("Build job has already been claimed.");
+      const sourceMetadata = source.release_metadata && typeof source.release_metadata === "object"
+        ? source.release_metadata as Record<string, unknown> : {};
+      const scriptApiBeta = sourceMetadata.script_api_beta && typeof sourceMetadata.script_api_beta === "object"
+        ? sourceMetadata.script_api_beta as Record<string, unknown> : {};
       return jsonResponse({
         status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token,
         sourceId: job.source_id, sourceCommit: job.source_commit, versionName: job.version_name,
         revisionNumber: source.revision_number, targetMinecraftVersion: job.target_minecraft_version,
-        platform: job.platform,
+        scriptApiBeta, platform: job.platform,
       }, origin);
     }
 
@@ -2329,13 +2386,31 @@ serve(async (req: Request) => {
           !Number.isSafeInteger(assetId) || assetId <= 0 || !Number.isSafeInteger(size) || size <= 0 ||
           !/^[A-Za-z0-9._-]{6,180}$/.test(tag) || !/^[a-f0-9]{64}$/.test(sha)) throw new Error("Invalid v2 build completion metadata.");
       const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
-        .select("id,source_commit,status,member_id,gamertag").eq("id", buildId).maybeSingle();
+        .select("id,source_commit,status,member_id,gamertag,version_name,target_minecraft_version,platform")
+        .eq("id", buildId).maybeSingle();
       if (jobError || !job) throw new Error("Admin Suite v2 build record not found.");
       if (job.source_commit !== sourceCommit) throw new Error("Builder source commit does not match the immutable build record.");
       if (job.status !== "BUILDING") return jsonResponse({ status: "success", staleBuildCallback: true }, origin);
+      const scriptApiVersions = data.scriptApiVersions && typeof data.scriptApiVersions === "object"
+        ? data.scriptApiVersions as Record<string, unknown> : {};
+      const serverVersion = String(scriptApiVersions.server ?? "").trim();
+      const serverUiVersion = String(scriptApiVersions.serverUi ?? "").trim();
+      const parsedServer = parseBedrockStableBetaPackageVersion(serverVersion);
+      const parsedServerUi = serverUiVersion ? parseBedrockStableBetaPackageVersion(serverUiVersion) : null;
+      if (!parsedServer || parsedServer.minecraftVersion !== String(job.target_minecraft_version) ||
+          (serverUiVersion && (!parsedServerUi || parsedServerUi.minecraftVersion !== String(job.target_minecraft_version)))) {
+        throw new Error("Build callback Script API Beta versions do not match the assigned Bedrock Stable target.");
+      }
+      const { error: archiveError } = await supabase.from("admin_suite_v2_builds").update({ is_downloadable: false })
+        .eq("member_id", job.member_id).eq("version_name", job.version_name).eq("platform", job.platform)
+        .eq("is_downloadable", true).neq("id", buildId)
+        .neq("target_minecraft_version", job.target_minecraft_version);
+      if (archiveError) throw new Error("Could not archive replaced personal builds: " + archiveError.message);
       const { error: finishError } = await supabase.from("admin_suite_v2_builds").update({
         status: "READY", github_release_tag: tag, github_asset_id: assetId,
-        artifact_sha256: sha, artifact_size: size,
+        artifact_sha256: sha, artifact_size: size, is_downloadable: true,
+        script_server_version: serverVersion,
+        script_server_ui_version: serverUiVersion || null,
         protection_metadata: data.protection && typeof data.protection === "object" ? data.protection : {},
         license_token: "[REDACTED]", error_message: null, completed_at: new Date().toISOString(),
       }).eq("id", buildId).eq("status", "BUILDING");
@@ -2845,10 +2920,107 @@ serve(async (req: Request) => {
     if (action === "admin_suite_v2_admin_catalog") {
       await requireAdminLogin(data);
       const { data: rows, error } = await supabase.from("admin_suite_v2_sources")
-        .select("id,version_name,revision_number,revision_kind,supersedes_source_id,is_current,release_date,target_minecraft_version,status,source_commit,error_message,created_at,updated_at,notes_en,notes_id")
+        .select("id,version_name,revision_number,revision_kind,supersedes_source_id,is_current,release_date,target_minecraft_version,status,source_commit,error_message,created_at,updated_at,notes_en,notes_id,release_metadata")
         .order("release_date", { ascending: false }).order("revision_number", { ascending: false });
       if (error) throw new Error(error.message);
-      return jsonResponse({ status: "success", sources: rows ?? [] }, origin);
+      let latestStableApi: AdminSuiteV2StableApiTarget | null = null;
+      let detectorError = "";
+      try {
+        latestStableApi = await getLatestBedrockStableBetaApiTarget();
+      } catch (detectError) {
+        detectorError = String((detectError as Error)?.message ?? detectError).slice(0, 500);
+      }
+      return jsonResponse({ status: "success", sources: rows ?? [], latestStableApi, detectorError }, origin);
+    }
+
+    if (action === "admin_suite_v2_patch_latest_target") {
+      await requireAdminLogin(data);
+      const sourceId = String(data.sourceId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
+      const latest = await getLatestBedrockStableBetaApiTarget();
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,release_id,version_name,revision_number,release_date,target_minecraft_version,status,is_current,release_metadata")
+        .eq("id", sourceId).maybeSingle();
+      if (sourceError || !source || source.status !== "READY" || source.is_current !== true) {
+        throw new Error("Patch hanya dapat diterapkan pada source READY yang aktif untuk versi addon tersebut.");
+      }
+      const oldTarget = String(source.target_minecraft_version ?? "").trim();
+      const oldMetadata = source.release_metadata && typeof source.release_metadata === "object"
+        ? source.release_metadata as Record<string, unknown> : {};
+      const oldBeta = oldMetadata.script_api_beta && typeof oldMetadata.script_api_beta === "object"
+        ? oldMetadata.script_api_beta as Record<string, unknown> : {};
+      if (oldTarget === latest.minecraftVersion &&
+          String(oldBeta.serverVersion ?? "") === latest.serverVersion &&
+          String(oldBeta.serverUiVersion ?? "") === latest.serverUiVersion) {
+        return jsonResponse({
+          status: "success", alreadyCurrent: true, versionName: source.version_name,
+          targetMinecraftVersion: latest.minecraftVersion, latestStableApi: latest,
+        }, origin);
+      }
+      const patchNumber = Math.max(0, Math.floor(Number(oldMetadata.bedrock_stable_patch_revision) || 0)) + 1;
+      const releaseMetadata = {
+        ...oldMetadata,
+        mc_version: latest.minecraftVersion,
+        script_api_beta: {
+          minecraftVersion: latest.minecraftVersion,
+          serverVersion: latest.serverVersion,
+          serverUiVersion: latest.serverUiVersion,
+          detectedAt: latest.detectedAt,
+          source: latest.source,
+        },
+        bedrock_stable_patch_revision: patchNumber,
+      };
+      const updatedAt = new Date().toISOString();
+      const { data: updatedSource, error: updateError } = await supabase.from("admin_suite_v2_sources")
+        .update({
+          target_minecraft_version: latest.minecraftVersion,
+          release_metadata: releaseMetadata,
+          updated_at: updatedAt,
+        })
+        .eq("id", sourceId).eq("status", "READY").eq("is_current", true)
+        .eq("target_minecraft_version", oldTarget)
+        .select("id,version_name,target_minecraft_version,revision_number,release_id")
+        .maybeSingle();
+      if (updateError) throw new Error(updateError.message);
+      if (!updatedSource) throw new Error("Source berubah saat patch diproses. Muat ulang daftar versi lalu coba lagi.");
+      if (Number(updatedSource.release_id) > 0) {
+        const { error: releaseUpdateError } = await supabase.from("releases").update({
+          mc_version: latest.minecraftVersion,
+        }).eq("id", updatedSource.release_id).eq("addon_id", "heraclaus-suite");
+        if (releaseUpdateError) console.error("Admin Suite Library Minecraft target update failed:", releaseUpdateError.message);
+      }
+      const { data: suiteProduct } = await supabase.from("addons")
+        .select("version").eq("id", "heraclaus-suite").maybeSingle();
+      if (suiteProduct && String(suiteProduct.version ?? "").replace(/^v/i, "") === String(source.version_name).replace(/^v/i, "")) {
+        const { error: productUpdateError } = await supabase.from("addons").update({
+          mc_version: latest.minecraftVersion, updated_at: updatedAt,
+        }).eq("id", "heraclaus-suite");
+        if (productUpdateError) console.error("Admin Suite product Minecraft target update failed:", productUpdateError.message);
+      }
+      let announcementDelivered = false;
+      try {
+        const announcement = await postReleaseAnnouncement({
+          productName: "Admin Suite Pro",
+          addonId: "heraclaus-suite",
+          version: String(source.version_name),
+          releaseDate: String(source.release_date),
+          minecraftVersion: latest.minecraftVersion,
+          maintenance: "Minecraft Bedrock Stable " + latest.minecraftVersion +
+            " · @minecraft/server Beta " + latest.serverVersion +
+            " · @minecraft/server-ui Beta " + latest.serverUiVersion,
+          revisionKind: "PATCH",
+          revisionNumber: patchNumber,
+        });
+        announcementDelivered = announcement.ok === true;
+        if (!announcementDelivered) console.error("Admin Suite Stable/Beta patch announcement was not delivered:", announcement.error);
+      } catch (announcementError) {
+        console.error("Admin Suite Stable/Beta patch announcement failed:", String(announcementError));
+      }
+      return jsonResponse({
+        status: "success", sourceId, versionName: source.version_name, patchNumber,
+        previousTargetMinecraftVersion: oldTarget, targetMinecraftVersion: latest.minecraftVersion,
+        latestStableApi: latest, announcementDelivered,
+      }, origin);
     }
 
     if (action === "admin_suite_v2_publish_source") {
@@ -2866,7 +3038,7 @@ serve(async (req: Request) => {
         throw new Error("Tanggal rilis tidak valid.");
       }
       if (!["RELEASE", "PATCH"].includes(revisionKind)) throw new Error("Jenis revisi tidak valid.");
-      if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) throw new Error("Versi Minecraft harus ditentukan dengan format tepat X.Y.Z, contoh 1.21.90.");
+      if (!isValidBedrockVersion(targetMinecraftVersion)) throw new Error("Versi Minecraft Bedrock harus memakai format X.Y atau X.Y.Z, contoh 26.71.");
       if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Upload BP dan RP melalui pemilih folder sebelum menyimpan source.");
       const { data: staged, error: stagedError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
         .list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
@@ -2931,6 +3103,11 @@ serve(async (req: Request) => {
           thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
         }
       }
+      const stableApiTarget = await getLatestBedrockStableBetaApiTarget();
+      if (stableApiTarget.minecraftVersion !== targetMinecraftVersion) {
+        throw new Error("Rilis baru harus memakai Minecraft Bedrock Stable terbaru (" + stableApiTarget.minecraftVersion +
+          "). Muat ulang panel agar versi target dan Script API Beta diperbarui.");
+      }
       const payload = {
         release_id: releaseId,
         version_name: versionName, revision_number: revisionNumber, revision_kind: revisionKind,
@@ -2945,6 +3122,13 @@ serve(async (req: Request) => {
           removed: sanitizeBilingualRichText(data.removed),
           maintenance: sanitizeBilingualRichText(data.maintenance),
           mc_version: targetMinecraftVersion,
+          script_api_beta: {
+            minecraftVersion: stableApiTarget.minecraftVersion,
+            serverVersion: stableApiTarget.serverVersion,
+            serverUiVersion: stableApiTarget.serverUiVersion,
+            detectedAt: stableApiTarget.detectedAt,
+            source: stableApiTarget.source,
+          },
           ...(thumbnailUrl ? { thumbnail_url: thumbnailUrl } : {}),
         },
         status: "IMPORTING", upload_path: uploadPath,
@@ -3042,7 +3226,7 @@ serve(async (req: Request) => {
       if (sourceError) throw new Error(sourceError.message);
       if (jobError) throw new Error(jobError.message);
       const candidateSources = (sources ?? [])
-        .filter(source => /^\d+\.\d+\.\d+$/.test(String(source.target_minecraft_version ?? "")));
+        .filter(source => isValidBedrockVersion(source.target_minecraft_version));
       const availableSources = candidateSources.map(source => ({
           id: source.id,
           versionName: source.version_name,
@@ -3105,8 +3289,8 @@ serve(async (req: Request) => {
         throw new Error("Rilis Admin Suite ini bukan revisi aktif yang sudah siap.");
       }
       const target = String(source.target_minecraft_version ?? "").trim();
-      if (!/^\d+\.\d+\.\d+$/.test(target)) {
-        throw new Error("Admin belum menetapkan versi Minecraft tepat untuk revisi ini.");
+      if (!isValidBedrockVersion(target)) {
+        throw new Error("Admin belum menetapkan target Minecraft Bedrock Stable yang valid untuk revisi ini.");
       }
       const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
         .select("id,status,github_asset_id,error_message,source_id")
