@@ -86,7 +86,17 @@ async function stableTargets(){
  }
  return out.sort((a,b)=>cmp(b.target,a.target));
 }
-function targetFromBeta(v){const i=String(v).indexOf('-beta.');if(i<0)return null;let tail=String(v).slice(i+6);if(tail.endsWith('-stable'))tail=tail.slice(0,-7);else if(tail.endsWith('-preview'))tail=tail.slice(0,-8);return /^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(tail)?tail:null;}
+function targetFromBeta(v){
+ const i=String(v).indexOf('-beta.');
+ if(i<0)return null;
+ let tail=String(v).slice(i+6);
+ // Keep the game engine on a Stable release. The Beta track describes
+ // Script API packages for that Stable engine; Preview-engine packages
+ // must not appear as member-selectable Minecraft targets.
+ if(!tail.endsWith('-stable'))return null;
+ tail=tail.slice(0,-7);
+ return /^\d+\.\d+\.\d+$/.test(tail)?tail:null;
+}
 async function npmMeta(mod){const url='https://registry.npmjs.org/'+encodeURIComponent(mod).replace('%40','@').replace('%2F','%2f'),r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('NPM metadata unavailable for '+mod+' HTTP '+r.status);return r.json();}
 async function betaTargets(){
  const [s,u]=await Promise.all([npmMeta('@minecraft/server'),npmMeta('@minecraft/server-ui')]),sv=Object.keys(s.versions||{}).filter(v=>v.includes('-beta.')),uv=Object.keys(u.versions||{}).filter(v=>v.includes('-beta.')),byTarget=new Map();
