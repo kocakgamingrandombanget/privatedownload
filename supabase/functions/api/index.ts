@@ -189,6 +189,20 @@ function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
   return major < 1 || (major === 1 && minor <= 66);
 }
 
+// Member downloads are restricted to the five newest Minecraft versions that
+// have a VERIFIED Stable Script API row for the selected immutable source.
+function latestFiveStableMinecraftTargets(rows: Array<Record<string, unknown>>): string[] {
+  const versions = [...new Set(rows
+    .filter((row) => String(row.api_track ?? "").toLowerCase() === "stable" &&
+      /^\d+\.\d+\.\d+$/.test(String(row.target_minecraft_version ?? "")))
+    .map((row) => String(row.target_minecraft_version)))];
+  return versions.sort((left, right) => {
+    const a = left.split(".").map(Number);
+    const b = right.split(".").map(Number);
+    return (b[0] - a[0]) || (b[1] - a[1]) || (b[2] - a[2]);
+  }).slice(0, 5);
+}
+
 const DISCORD_WEBHOOK = Deno.env.get("DISCORD_WEBHOOK") ?? "";
 const DISCORD_WEBHOOK_UPDATE = Deno.env.get("DISCORD_WEBHOOK_UPDATE") ?? "";
 const DISCORD_WEBHOOK_RELEASE = Deno.env.get("DISCORD_WEBHOOK_RELEASE") ?? "";
@@ -952,7 +966,7 @@ function releaseProductUrl(addonId: string): string {
 async function postReleaseAnnouncement(input: {
   productName: string; addonId: string; version: string; releaseDate: string;
   minecraftVersion?: string; special?: string; added?: string; fixed?: string;
-  removed?: string; maintenance?: string;
+  removed?: string; maintenance?: string; revisionKind?: string; revisionNumber?: number;
 }) {
   const fields = [
     { name: "⭐ Special Note", value: formatDiscordNotes(input.special ?? "") },
@@ -962,7 +976,10 @@ async function postReleaseAnnouncement(input: {
     { name: "🚧 Maintenance / Beta", value: formatDiscordNotes(input.maintenance ?? "") },
   ].filter((field) => field.value).map((field) => ({ ...field, value: field.value.slice(0, 1024) }));
   const productUrl = releaseProductUrl(input.addonId);
-  const postTitle = `🚀 ${input.productName} ${input.version}`.slice(0, 100);
+  const isPatch = String(input.revisionKind ?? "RELEASE").toUpperCase() === "PATCH";
+  const revisionNumber = Math.max(1, Math.floor(Number(input.revisionNumber) || 1));
+  const updateLabel = isPatch ? `PATCH · Revisi ${revisionNumber}` : "RILIS BARU";
+  const postTitle = `🚀 ${input.productName} ${input.version}${isPatch ? ` · Patch r${revisionNumber}` : ""}`.slice(0, 100);
   if (!DISCORD_WEBHOOK_RELEASE) {
     return { ok: false, configured: false, status: 0, error: "Secret DISCORD_WEBHOOK_RELEASE belum dikonfigurasi." };
   }
@@ -980,6 +997,7 @@ async function postReleaseAnnouncement(input: {
       title: postTitle,
       url: productUrl,
       description: [
+        `**Jenis update:** ${updateLabel}`,
         `**Tanggal rilis:** ${input.releaseDate || "-"}`,
         `**Minecraft:** ${input.minecraftVersion || "Tidak ditentukan"}`,
         "",
@@ -2371,23 +2389,24 @@ serve(async (req: Request) => {
         source_manifest: sourceManifest, error_message: null, updated_at: scannedAt,
       }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
       if (readyError) throw new Error(readyError.message);
-      if (isNewRelease) {
-        try {
-          await postReleaseAnnouncement({
-            productName: "Admin Suite Pro",
-            addonId: "heraclaus-suite",
-            version: String(release.version_name),
-            releaseDate: String(release.release_date),
-            minecraftVersion: String(release.mc_version ?? ""),
-            special: String(release.special ?? ""),
-            added: String(release.added ?? ""),
-            fixed: String(release.fixed ?? ""),
-            removed: String(release.removed ?? ""),
-            maintenance: String(release.maintenance ?? ""),
-          });
-        } catch (announcementError) {
-          console.error("Admin Suite v2 release announcement failed:", String(announcementError));
-        }
+      // Publish a Discord forum announcement after every verified RELEASE and PATCH.
+      try {
+        await postReleaseAnnouncement({
+          productName: "Admin Suite Pro",
+          addonId: "heraclaus-suite",
+          version: String(release.version_name),
+          releaseDate: String(release.release_date),
+          minecraftVersion: String(release.mc_version ?? ""),
+          special: String(release.special ?? ""),
+          added: String(release.added ?? ""),
+          fixed: String(release.fixed ?? ""),
+          removed: String(release.removed ?? ""),
+          maintenance: String(release.maintenance ?? ""),
+          revisionKind: String(source.revision_kind ?? "RELEASE"),
+          revisionNumber: Number(source.revision_number ?? 1),
+        });
+      } catch (announcementError) {
+        console.error("Admin Suite v2 release/patch announcement failed:", String(announcementError));
       }
       return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "READY" }, origin);
     }
@@ -3191,7 +3210,10 @@ serve(async (req: Request) => {
           .in("source_id", sourceIds).eq("status", "VERIFIED")
           .order("target_minecraft_version", { ascending: false });
         if (matrixError) throw new Error(matrixError.message);
-        matrix = (rows ?? []) as Array<Record<string, unknown>>;
+        matrix = ((rows ?? []) as Array<Record<string, unknown>>).filter((row) =>
+          String(row.api_track ?? "").toLowerCase() === "stable" &&
+          /^\d+\.\d+\.\d+$/.test(String(row.target_minecraft_version ?? ""))
+        );
       }
       const optionsBySource = new Map<string, Array<Record<string, unknown>>>();
       for (const row of matrix) {
@@ -3199,26 +3221,38 @@ serve(async (req: Request) => {
         if (!optionsBySource.has(key)) optionsBySource.set(key, []);
         optionsBySource.get(key)!.push(row);
       }
-      const availableSources = (sources ?? []).map(source => ({
-        id: source.id,
-        versionName: source.version_name,
-        revisionNumber: source.revision_number,
-        revisionKind: source.revision_kind,
-        releaseDate: source.release_date,
-        sourceCommit: source.source_commit,
-        status: source.status,
-        notesEn: source.notes_en,
-        notesId: source.notes_id,
-        compatibility: (optionsBySource.get(String(source.id)) ?? []).map(row => ({
-          minecraftVersion: row.target_minecraft_version,
-          apiTrack: row.api_track,
-          platform: row.platform,
-          serverVersion: row.script_server_version,
-          serverUiVersion: row.script_server_ui_version,
-          sourceUrl: row.source_url,
-          verifiedAt: row.scanned_at,
-        })),
-      }));
+      const availableSources = (sources ?? []).map(source => {
+        const sourceRows = optionsBySource.get(String(source.id)) ?? [];
+        const allowedTargets = new Set(latestFiveStableMinecraftTargets(sourceRows));
+        return {
+          id: source.id,
+          versionName: source.version_name,
+          revisionNumber: source.revision_number,
+          revisionKind: source.revision_kind,
+          releaseDate: source.release_date,
+          sourceCommit: source.source_commit,
+          status: source.status,
+          notesEn: source.notes_en,
+          notesId: source.notes_id,
+          compatibility: sourceRows
+            .filter(row => allowedTargets.has(String(row.target_minecraft_version)))
+            .sort((a, b) => {
+              const left = String(a.target_minecraft_version).split(".").map(Number);
+              const right = String(b.target_minecraft_version).split(".").map(Number);
+              return (right[0] - left[0]) || (right[1] - left[1]) || (right[2] - left[2]) ||
+                String(a.platform).localeCompare(String(b.platform));
+            })
+            .map(row => ({
+              minecraftVersion: row.target_minecraft_version,
+              apiTrack: "stable",
+              platform: row.platform,
+              serverVersion: row.script_server_version,
+              serverUiVersion: row.script_server_ui_version,
+              sourceUrl: row.source_url,
+              verifiedAt: row.scanned_at,
+            })),
+        };
+      });
       const historySourceIds = [...new Set((jobs ?? []).map(job => String(job.source_id)))];
       const revisionBySource = new Map<string, number>();
       if (historySourceIds.length) {
@@ -3255,20 +3289,27 @@ serve(async (req: Request) => {
       if (!gamertag || gamertag.length > 32 || /[\x00-\x1f\x7f]/.test(gamertag)) throw new Error("Gamertag akun tidak valid.");
       const sourceId = String(data.sourceId ?? "");
       const target = String(data.targetMinecraftVersion ?? "").trim();
-      const apiTrack = String(data.apiTrack ?? "").toLowerCase();
+      // The member never chooses an API channel. Every new build is Stable.
+      const apiTrack = "stable";
       const platform = String(data.platform ?? "").toUpperCase();
-      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) ||
-          !["stable", "beta"].includes(apiTrack) || !["BDS", "REALMS"].includes(platform)) {
-        throw new Error("Pilihan versi Minecraft, API track, platform, atau source tidak valid.");
-      }
-      if (platform === "REALMS" && apiTrack !== "stable") {
-        throw new Error("Realms hanya mendukung pilihan Stable Script API.");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^\d+\.\d+\.\d+$/.test(target) ||
+          !["BDS", "REALMS"].includes(platform)) {
+        throw new Error("Pilihan versi Minecraft, platform, atau source tidak valid. Hanya versi Minecraft Stable yang tersedia.");
       }
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
         .select("id,version_name,revision_number,source_commit,status,is_current")
         .eq("id", sourceId).maybeSingle();
       if (sourceError || !source || source.status !== "READY" || source.is_current !== true) {
         throw new Error("Rilis Admin Suite ini bukan revisi aktif yang sudah siap.");
+      }
+      const { data: stableRows, error: stableRowsError } = await supabase.from("admin_suite_v2_compatibility")
+        .select("target_minecraft_version,api_track")
+        .eq("source_id", sourceId).eq("source_commit", source.source_commit)
+        .eq("api_track", "stable").eq("status", "VERIFIED");
+      if (stableRowsError) throw new Error(stableRowsError.message);
+      const allowedTargets = latestFiveStableMinecraftTargets((stableRows ?? []) as Array<Record<string, unknown>>);
+      if (!allowedTargets.includes(target)) {
+        throw new Error("Versi Minecraft tidak termasuk lima versi Stable terbaru yang tersedia untuk rilis Admin Suite ini.");
       }
       const { data: verified, error: compatibilityError } = await supabase.from("admin_suite_v2_compatibility")
         .select("script_server_version,script_server_ui_version,source_url,scanned_at,source_commit")
