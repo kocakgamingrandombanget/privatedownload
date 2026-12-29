@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { pruneServerAdminFilesForRealms } = require('./protection/platform-source.cjs');
+const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require('./protection/platform-source.cjs');
 
 const API_URL=required('HERADIGITAL_API_URL'), SECRET=required('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
 const SOURCE_ID=required('ADMIN_SUITE_V2_SOURCE_ID'), SOURCE_COMMIT=required('ADMIN_SUITE_SOURCE_COMMIT').toLowerCase();
@@ -53,6 +53,7 @@ async function readSource(bp,rp){
  if(!modules.has('@minecraft/server'))throw new Error('Source does not import @minecraft/server');
  const serverAdminDependency=deps.find(dep=>dep&&dep.module_name==='@minecraft/server-admin');
  const serverAdminVersion=typeof serverAdminDependency?.version==='string'?serverAdminDependency.version.trim():'';
+ const serverAdminTarget=serverAdminPackageTarget(serverAdminVersion);
  const unsupported=[...modules].filter(x=>!['@minecraft/server','@minecraft/server-ui','@minecraft/server-admin'].includes(x));
  const sourceFiles=Object.fromEntries(records.map(record=>[record.file,record.text]));
  let realmsPruned={files:sourceFiles,removedFiles:[],removedCount:0};
@@ -77,6 +78,7 @@ async function readSource(bp,rp){
   unsupported,
   serverAdminImported:modules.has('@minecraft/server-admin'),
   serverAdminVersion,
+  serverAdminTarget,
   realms:{
    records:realmsRecords,
    modules:[...realmsModules].sort(),
@@ -193,8 +195,12 @@ async function scanTrack(source,candidates){
     status='UNAVAILABLE';reason='Beta Script API is not supported on Realms.';
    }else if(c.statusHint){
     status='SCAN_FAILED';reason=String(c.reason||'Stable API archive could not be read.');
-   }else if(platform==='BDS'&&source.serverAdminImported&&!source.serverAdminVersion){
-    status='UNAVAILABLE';reason='BDS source imports @minecraft/server-admin but its exact manifest dependency version is missing.';
+   }else if(platform==='BDS'&&source.serverAdminImported&&c.track!=='beta'){
+    status='UNAVAILABLE';reason='@minecraft/server-admin is pre-release; use the Beta Script API track on BDS.';
+   }else if(platform==='BDS'&&source.serverAdminImported&&(!source.serverAdminVersion||!source.serverAdminTarget)){
+    status='UNAVAILABLE';reason='BDS source imports @minecraft/server-admin but the exact preview/stable-engine package version is missing from its manifest.';
+   }else if(platform==='BDS'&&source.serverAdminImported&&source.serverAdminTarget!==c.target){
+    status='UNAVAILABLE';reason='The @minecraft/server-admin package targets Minecraft '+source.serverAdminTarget+', not '+c.target+'.';
    }else{
     try{
      const failures=targetSource.unsupported.length
@@ -213,6 +219,7 @@ async function scanTrack(source,candidates){
      platform,apiTrack:c.track,
      importedModules:targetSource.modules,
      serverAdminManifestVersion:platform==='BDS'?(source.serverAdminVersion||undefined):undefined,
+     serverAdminMinecraftTarget:platform==='BDS'?(source.serverAdminTarget||undefined):undefined,
      minEngineVersion:source.minimum.join('.'),
      sourceManifestPreserved:true,
      realmsManifestPrunesServerAdmin:platform==='REALMS',
