@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url);
 const { zipSync, strToU8, strFromU8 } = require('fflate');
 const { prepareEditableData } = require('./protection/editable.cjs');
 const { minifyStaticEsm } = require('./protection/static-esm.cjs');
+const { pruneServerAdminFilesForRealms } = require('./protection/platform-source.cjs');
 
 const API_URL = requiredEnv('HERADIGITAL_API_URL');
 const BUILD_SECRET = requiredEnv('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
@@ -54,9 +55,12 @@ function applyMinecraftCompatibility(files, compatibility, includeScriptDependen
   manifest.header.min_engine_version = target.match(/^\d+\.\d+\.\d+/)[0].split('.').map(Number);
   if (includeScriptDependencies) {
     const dependencies = (manifest.dependencies || []).filter(dep =>
-      dep && (dep.uuid || !['@minecraft/server-net', '@minecraft/server-admin'].includes(dep.module_name))
+      dep && (dep.uuid || dep.module_name !== '@minecraft/server-net')
     );
-    const retained = dependencies.filter(dep => !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name));
+    let retained = dependencies.filter(dep => !['@minecraft/server', '@minecraft/server-ui'].includes(dep.module_name));
+    if (platform === 'REALMS') {
+      retained = retained.filter(dep => dep.module_name !== '@minecraft/server-admin');
+    }
     manifest.dependencies = [...retained,
       { module_name: '@minecraft/server', version: compatibility.server },
       { module_name: '@minecraft/server-ui', version: compatibility.serverUi }];
@@ -447,11 +451,47 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   const uiVersionUpdate = applyReleaseVersionToJsonUi(rpFiles, releaseVersion);
   applyMinecraftCompatibility(bpFiles, compatibility, true, platform);
   applyMinecraftCompatibility(rpFiles, compatibility, false, platform);
-  const allScriptSources = Object.entries(bpFiles).filter(([name]) => /\.m?js$/i.test(name)).map(([name, bytes]) => [name, strFromU8(bytes)]);
-  if (allScriptSources.some(([name, source]) => /from\s+["']@minecraft\/server-admin["']|import\s*\(["']@minecraft\/server-admin["']/.test(source))) {
-    throw new Error('Source uses an unsupported Script API module and cannot be built for this compatibility target.');
-  }
+  const allScriptSources = Object.entries(bpFiles)
+    .filter(([name]) => /\.m?js$/i.test(name))
+    .map(([name, bytes]) => [name, strFromU8(bytes)]);
+  const usesServerAdmin = allScriptSources.some(([, source]) =>
+    /(?:from\s*|import\s*\(\s*)["']@minecraft\/server-admin["']/.test(source)
+  );
   injectLicense(bpFiles, token, platform, expectedOwner);
+
+  if (platform === 'BDS' && usesServerAdmin) {
+    const bdsManifest = JSON.parse(strFromU8(bpFiles['manifest.json']));
+    const serverAdminDependency = (bdsManifest.dependencies || [])
+      .find(dep => dep.module_name === '@minecraft/server-admin');
+    if (!serverAdminDependency?.version) {
+      throw new Error('BDS source imports @minecraft/server-admin but its exact manifest dependency is missing.');
+    }
+  }
+
+  let realmsPrunedFiles = [];
+  if (platform === 'REALMS') {
+    const sourceJs = Object.fromEntries(allScriptSources);
+    const pruned = pruneServerAdminFilesForRealms(sourceJs, { entry: 'scripts/.core.js' });
+    const retainedPaths = new Set(Object.keys(pruned.files));
+    for (const [name] of allScriptSources) {
+      if (!retainedPaths.has(name)) delete bpFiles[name];
+      else if (pruned.files[name] !== sourceJs[name]) bpFiles[name] = strToU8(pruned.files[name]);
+    }
+    realmsPrunedFiles = pruned.removedFiles;
+
+    const realmsManifest = JSON.parse(strFromU8(bpFiles['manifest.json']));
+    realmsManifest.dependencies = (realmsManifest.dependencies || []).filter(dep =>
+      dep.module_name !== '@minecraft/server-admin' && dep.module_name !== '@minecraft/server-net'
+    );
+    bpFiles['manifest.json'] = strToU8(JSON.stringify(realmsManifest, null, '\t') + '\n');
+    const remainingAdminImports = Object.entries(bpFiles)
+      .filter(([name]) => /\.m?js$/i.test(name))
+      .some(([, bytes]) => /(?:from\s*|import\s*\(\s*)["']@minecraft\/server-admin["']/.test(strFromU8(bytes)));
+    if (remainingAdminImports || realmsManifest.dependencies.some(dep => dep.module_name === '@minecraft/server-admin')) {
+      throw new Error('Realms build still references @minecraft/server-admin after platform pruning.');
+    }
+  }
+
   const editable = prepareEditableData(bpFiles, 'scripts/.core.js');
   const protectionResult = await minifyStaticEsm(bpFiles, editable.editablePaths);
 
@@ -464,6 +504,7 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     'AdminSuiteRP Pro.mcpack': rpMcpack,
   }, { level: 6 });
   console.log('[' + platform + '] Updated ' + uiVersionUpdate.updatedTextEntries + ' JSON UI version label(s) across ' + uiVersionUpdate.updatedUiFiles + ' file(s), including admin_form.json.');
+  if (platform === 'REALMS') console.log('[REALMS] Removed @minecraft/server-admin manifest dependency and pruned ' + realmsPrunedFiles.length + ' BDS-only JavaScript module(s).');
   return {
     bytes: mcaddon,
     protection: protectionResult,
