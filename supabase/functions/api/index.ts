@@ -3111,9 +3111,12 @@ serve(async (req: Request) => {
       const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
         .select("id,status,github_asset_id,error_message,source_id")
         .eq("member_id", member.id).eq("version_name", source.version_name).eq("gamertag", gamertag)
-        .eq("target_minecraft_version", target).eq("platform", platform).is("api_track", null).maybeSingle();
+        .eq("target_minecraft_version", target).eq("platform", platform).eq("is_downloadable", true).is("api_track", null).maybeSingle();
       if (existingError) throw new Error(existingError.message);
       if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
+        if (String(existing.source_id) !== sourceId) {
+          throw new Error("Versi addon ini sudah pernah dibuild untuk target Minecraft dan platform tersebut. Build lama hanya menjadi history; pilih target Minecraft yang lebih baru untuk membuat patch build.");
+        }
         return jsonResponse({
           status: "success", buildId: existing.id, buildStatus: "READY",
           downloadUrl: await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(existing.id)),
