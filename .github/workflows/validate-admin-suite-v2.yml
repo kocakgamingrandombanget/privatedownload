@@ -3,6 +3,7 @@ name: Validate Admin Suite v2 pipeline
 on:
   push:
     branches:
+      - main
       - admin-suite-v2-pipeline
   pull_request:
     branches:
