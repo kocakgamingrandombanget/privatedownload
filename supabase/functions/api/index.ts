@@ -2132,6 +2132,37 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", sourceId, sourceStatus: "FAILED" }, origin);
     }
 
+    if (action === "internal_admin_suite_v2_compatibility_scan_start") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility scan start." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) {
+        throw new Error("Invalid v2 scan start metadata.");
+      }
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
+      if (sourceError || !source) throw new Error("Admin Suite v2 source not found.");
+      if (String(source.source_commit ?? "").toLowerCase() !== sourceCommit) {
+        return jsonResponse({ status: "success", staleScan: true, sourceId, message: "Source commit has changed." }, origin);
+      }
+      const currentStatus = String(source.status);
+      if (currentStatus === "READY" || currentStatus === "DISABLED") {
+        return jsonResponse({ status: "success", staleScan: true, sourceId, sourceStatus: currentStatus }, origin);
+      }
+      if (!["SCAN_FAILED", "SCANNING"].includes(currentStatus)) {
+        throw new Error("Source is not eligible for a compatibility scan retry.");
+      }
+      if (currentStatus === "SCAN_FAILED") {
+        const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
+          status: "SCANNING", error_message: null, updated_at: new Date().toISOString(),
+        }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCAN_FAILED");
+        if (updateError) throw new Error("Could not reactivate source for compatibility scan: " + updateError.message);
+      }
+      return jsonResponse({ status: "success", sourceId, sourceCommit, sourceStatus: "SCANNING" }, origin);
+    }
+
     if (action === "internal_admin_suite_v2_compatibility_scan_failed") {
       if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
         return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility callback." }, origin, 401);
