@@ -3299,9 +3299,9 @@ serve(async (req: Request) => {
         throw new Error("Admin belum menetapkan target Minecraft Bedrock Stable yang valid untuk revisi ini.");
       }
       const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
-        .select("id,status,github_asset_id,error_message,source_id")
+        .select("id,status,github_asset_id,error_message,source_id,is_downloadable")
         .eq("member_id", member.id).eq("version_name", source.version_name).eq("gamertag", gamertag)
-        .eq("target_minecraft_version", target).eq("platform", platform).eq("is_downloadable", true).is("api_track", null).maybeSingle();
+        .eq("target_minecraft_version", target).eq("platform", platform).is("api_track", null).maybeSingle();
       if (existingError) throw new Error(existingError.message);
       if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
         if (String(existing.source_id) !== sourceId) {
@@ -3319,6 +3319,13 @@ serve(async (req: Request) => {
       const licenseToken = await generateAddonLicense(gamertag);
       let buildId = "";
       if (existing) {
+        // Reuse the unique build row even when its old artifact has been disabled.
+        // Disabled READY rows are history-only and must be rebuilt in place, not INSERTed.
+        const previousStatus = String(existing.status ?? "");
+        const previousDownloadable = existing.is_downloadable === true;
+        if (!(previousStatus === "FAILED" || (previousStatus === "READY" && !previousDownloadable))) {
+          throw new Error("Build dengan kombinasi versi, target Minecraft, dan platform ini sudah tercatat. Refresh riwayat build sebelum mencoba lagi.");
+        }
         const { data: reset, error: resetError } = await supabase.from("admin_suite_v2_builds").update({
           source_id: sourceId, gamertag, version_name: source.version_name, source_commit: source.source_commit,
           target_minecraft_version: target, api_track: null, is_downloadable: true,
@@ -3327,9 +3334,11 @@ serve(async (req: Request) => {
           github_release_tag: null, github_asset_id: null, artifact_sha256: null, artifact_size: null,
           protection_metadata: {}, requested_at: new Date().toISOString(), started_at: null, completed_at: null,
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        }).eq("id", existing.id).eq("member_id", member.id).eq("status", "FAILED").select("id").maybeSingle();
+        }).eq("id", existing.id).eq("member_id", member.id)
+          .eq("status", previousStatus).eq("is_downloadable", previousDownloadable)
+          .select("id").maybeSingle();
         if (resetError) throw new Error(resetError.message);
-        if (!reset) throw new Error("Build lama berubah status. Refresh daftar build lalu coba lagi.");
+        if (!reset) throw new Error("Build lama sedang berubah status. Refresh daftar build lalu coba lagi.");
         buildId = String(reset.id);
       } else {
         const { data: inserted, error: insertError } = await supabase.from("admin_suite_v2_builds").insert({
