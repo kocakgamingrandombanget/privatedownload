@@ -92,7 +92,7 @@ jobs:
           if (result.status !== "success" || !result.downloadUrl) throw new Error(result.message || "Source staging URL unavailable.");
           console.log("::add-mask::" + result.downloadUrl);
           const fs = await import("node:fs");
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "download_url=" + result.downloadUrl + "\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "download_url=" + result.downloadUrl + "\n");
           NODE
 
       - name: Download source ZIP
