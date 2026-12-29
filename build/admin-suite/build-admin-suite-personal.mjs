@@ -253,8 +253,9 @@ function injectLicense(files, token, platform, expectedOwner) {
   }
 
   files['scripts/license_embedded.js'] = strToU8(
-    `// Generated for one approved Heradigital member. Do not commit this file to source.\n` +
-    `export const EMBEDDED_LICENSE_TOKEN = ${JSON.stringify(token)};\n`
+    `// Generated for one approved Heradigital member. Do not commit this file to source.\\n` +
+    `export const EMBEDDED_LICENSE_TOKEN = ${JSON.stringify(token)};\\n` +
+    `export const LOCAL_TEST_GAMERTAG = "";\\n`
   );
 
   const manifest = JSON.parse(strFromU8(files['manifest.json']));
