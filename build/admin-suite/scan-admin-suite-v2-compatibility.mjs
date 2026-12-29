@@ -31,10 +31,37 @@ async function verify(source,pair){const failures=[];for(const mod of source.mod
 function cmp(a,b){const x=String(a).match(/^\d+\.\d+\.\d+/)?.[0].split('.').map(Number)||[0,0,0],y=String(b).match(/^\d+\.\d+\.\d+/)?.[0].split('.').map(Number)||[0,0,0];for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;}
 async function stableTargets(){
  const url='https://jaylydev.github.io/scriptapi-docs/',html=await getText(url,'text/html'),index=new Map();
- for(const m of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){const title=m[2].replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim(),v=title.match(/Script API\s*-\s*v(\d+\.\d+(?:\.\d+)?)/i)?.[1];if(!v||/preview|beta/i.test(title+m[1]))continue;const target=v.split('.').length===2?v+'.0':v,docUrl=new URL(m[1].replace(/&amp;/g,'&'),url).href;if(docUrl.startsWith(url))index.set(target,{target,track:'stable',docUrl:docUrl.endsWith('/')?docUrl:docUrl+'/'});}
- if(!index.size)throw new Error('Stable Script API archive returned no targets');const out=[];
- for(const c of index.values()){try{const [sh,uh]=await Promise.all([getText(new URL('modules/_minecraft_server.html',c.docUrl),'text/html'),getText(new URL('modules/_minecraft_server-ui.html',c.docUrl),'text/html')]);const norm=x=>x.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');const server=norm(sh).match(/Module\s+@minecraft\/server\s+-\s+v(\d+\.\d+\.\d+)/i)?.[1],serverUi=norm(uh).match(/Module\s+@minecraft\/server-ui\s+-\s+v(\d+\.\d+\.\d+)/i)?.[1];if(!server||!serverUi)throw new Error('Missing module versions');out.push({...c,server,serverUi,sourceUrl:c.docUrl});}catch(e){out.push({...c,statusHint:'SCAN_FAILED',reason:String(e.message||e)});}}
- return out;
+ for(const m of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  const title=m[2].replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
+  const parsed=title.match(/Script API\s*-\s*v(\d+)\.(\d+)(?:\.(\d+))?/i);
+  if(!parsed||/preview|beta/i.test(title+m[1]))continue;
+  const major=Number(parsed[1]),minor=Number(parsed[2]),patch=parsed[3]===undefined?null:Number(parsed[3]);
+  // Archive labels use modern Minecraft numbering (26.70) and legacy
+  // Bedrock numbering (1.21.130). Normalize both to the game version.
+  const target=major===1?'1.'+minor+'.'+(patch===null?'0':patch):'1.'+major+'.'+minor;
+  const docUrl=new URL(m[1].replace(/&amp;/g,'&'),url).href;
+  if(docUrl.startsWith(url))index.set(target,{target,track:'stable',docUrl:docUrl.endsWith('/')?docUrl:docUrl+'/'});
+ }
+ if(!index.size)throw new Error('Stable Script API archive returned no Minecraft targets.');
+ const out=[];
+ for(const candidate of index.values()){
+  try{
+   const [serverHtml,uiHtml]=await Promise.all([
+    getText(new URL('modules/_minecraft_server.html',candidate.docUrl),'text/html'),
+    getText(new URL('modules/_minecraft_server-ui.html',candidate.docUrl),'text/html')
+   ]);
+   const readVersion=(html,moduleName)=>{
+    const text=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');
+    return text.match(new RegExp('Module\\s+'+moduleName+'\\s+-\\s+v(\\d+\\.\\d+\\.\\d+)','i'))?.[1]||null;
+   };
+   const server=readVersion(serverHtml,'@minecraft/server'),serverUi=readVersion(uiHtml,'@minecraft/server-ui');
+   if(!server||!serverUi)throw new Error('Missing stable module versions in Script API archive.');
+   out.push({...candidate,server,serverUi,sourceUrl:candidate.docUrl});
+  }catch(error){
+   out.push({...candidate,statusHint:'SCAN_FAILED',reason:String(error?.message||error)});
+  }
+ }
+ return out.sort((a,b)=>cmp(b.target,a.target));
 }
 function targetFromBeta(v){const i=String(v).indexOf('-beta.');if(i<0)return null;let tail=String(v).slice(i+6);if(tail.endsWith('-stable'))tail=tail.slice(0,-7);else if(tail.endsWith('-preview'))tail=tail.slice(0,-8);return /^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(tail)?tail:null;}
 async function npmMeta(mod){const url='https://registry.npmjs.org/'+encodeURIComponent(mod).replace('%40','@').replace('%2F','%2f'),r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('NPM metadata unavailable for '+mod+' HTTP '+r.status);return r.json();}
