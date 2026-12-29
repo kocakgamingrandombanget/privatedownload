@@ -3833,33 +3833,7 @@ select,
                     btn.innerHTML = '<i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>';
                 }
             });
-            safelyAttachListener("btn-disable-all-admin-suite-releases", "click", async function () {
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin" || !session.adminToken) return logout();
-                const confirmed = window.confirm(t(
-                    "Disable member access to ALL existing Admin Suite releases, including the latest version? This blocks old package downloads/builds but preserves release history, source commits/tags and stored artifacts. This action is intended for the new-version upload test.",
-                    "Nonaktifkan akses member ke SEMUA rilis Admin Suite yang ada, termasuk versi terbaru? Ini memblokir unduhan/build paket lama tetapi tetap menyimpan riwayat, source commit/tag, dan file artifact. Tindakan ini untuk pengujian upload versi baru."
-                ));
-                if (!confirmed) return;
-                const btn = document.getElementById("btn-disable-all-admin-suite-releases");
-                const msg = document.getElementById("admin-suite-release-lock-msg");
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Disabling existing versions...", "Menonaktifkan versi yang ada...");
-                msg.style.display = "none";
-                try {
-                    const result = await HeraStore.apiPost({
-                        action: "admin_disable_all_admin_suite_releases",
-                        adminToken: session.adminToken,
-                        reason: "Temporarily disabled for new Admin Suite source upload testing."
-                    });
-                    if (result.status !== "success") throw new Error(result.message || "Could not disable existing releases.");
-                    msg.className = "msg-box msg-success";
-                    msg.textContent = t(
-                        "Member access disabled for " + Number(result.disabledCount || 0) + " existing release(s). History and artifacts were preserved. You can now publish the new test version.",
-                        "Akses member dinonaktifkan untuk " + Number(result.disabledCount || 0) + " rilis. Riwayat dan file tetap tersimpan. Sekarang kamu bisa menerbitkan versi baru untuk pengujian."
-                    );
-                    msg.style.display = "block";
-                    await window.loadAdminSuiteSourceReleases();
+            window.loadAdminSuiteSourceReleases();
                 } catch (error) {
                     msg.className = "msg-box msg-error";
                     msg.textContent = error.message || String(error);
