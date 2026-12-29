@@ -1918,7 +1918,7 @@ serve(async (req: Request) => {
           return new Response("Private artifact storage is not configured.", { status: 503 });
         }
         const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
-          .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,github_asset_id,source_id")
+          .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,github_asset_id,source_id")
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
         if (!job) return new Response("Build artifact not found.", { status: 404 });
