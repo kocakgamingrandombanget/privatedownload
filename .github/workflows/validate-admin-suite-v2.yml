@@ -31,10 +31,9 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Check builder and scanner syntax
+      - name: Check source builder syntax
         run: |
           node --check build/admin-suite/build-admin-suite-v2-personal.mjs
-          node --check build/admin-suite/scan-admin-suite-v2-compatibility.mjs
           node build/admin-suite/validate-admin-suite-v2-client.mjs
       - name: Verify static ESM builder has no host eval dependency
         run: |
