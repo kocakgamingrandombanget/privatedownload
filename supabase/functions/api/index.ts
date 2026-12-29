@@ -2936,6 +2936,7 @@ serve(async (req: Request) => {
 
       let revisionNumber = 1;
       let supersedesSourceId: string | null = null;
+      let retrySourceId: string | null = null;
       let baseSourceCommit = "";
       if (revisionKind === "PATCH") {
         supersedesSourceId = String(data.supersedesSourceId ?? "");
@@ -2958,7 +2959,7 @@ serve(async (req: Request) => {
           row.status === "FAILED" && !row.source_commit && Number(row.revision_number) === 1
         );
         if (failedImport) {
-          supersedesSourceId = String(failedImport.id);
+          retrySourceId = String(failedImport.id);
           revisionNumber = Number(failedImport.revision_number);
         } else if ((existing ?? []).length) {
           throw new Error("Versi ini sudah ada. Gunakan jenis PATCH untuk menerbitkan revisi, atau retry scan untuk source yang gagal dipindai.");
@@ -3000,13 +3001,13 @@ serve(async (req: Request) => {
       };
       let source: Record<string, unknown> | null = null;
       let insertError: { message: string } | null = null;
-      if (revisionKind === "RELEASE" && supersedesSourceId) {
+      if (revisionKind === "RELEASE" && retrySourceId) {
         const { data: updatedSource, error: updateError } = await supabase.from("admin_suite_v2_sources")
           .update({
             ...payload, source_commit: null, source_tag: null, source_manifest: {},
             updated_at: new Date().toISOString(),
           })
-          .eq("id", supersedesSourceId).eq("status", "FAILED")
+          .eq("id", retrySourceId).eq("status", "FAILED")
           .is("source_commit", null)
           .select("id,version_name,revision_number,revision_kind").maybeSingle();
         source = updatedSource as Record<string, unknown> | null;
