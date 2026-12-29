@@ -4015,6 +4015,7 @@ select,
 
             renderAdminDatabase(data.history || []);
             fetchAdminDatabase();
+            if (typeof window.loadAdminSuiteSourceReleases === "function") window.loadAdminSuiteSourceReleases();
             renderOwnerGoogleStatus(data);
             updateAdminAuthMode(!!data.ownerBound);
             if (!data.ownerBound && data.authMethod === 'bootstrap') {
