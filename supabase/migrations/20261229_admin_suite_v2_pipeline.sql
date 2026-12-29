@@ -50,7 +50,7 @@ create table if not exists public.admin_suite_v2_compatibility (
   scanned_at timestamptz not null default now(),
   primary key(source_id, target_minecraft_version, api_track, platform),
   constraint admin_suite_v2_compatibility_realms_stable_only
-    check (platform <> 'REALMS' or api_track = 'stable')
+    check (platform <> 'REALMS' or api_track = 'stable' or status <> 'VERIFIED')
 );
 create index if not exists idx_admin_suite_v2_compatibility_available
   on public.admin_suite_v2_compatibility(source_id, api_track, platform, status, target_minecraft_version desc);
