@@ -2499,6 +2499,21 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "READY" }, origin);
     }
 
+    if (action === "internal_admin_suite_v2_build_source_ref") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build source lookup." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
+      const { data: job, error } = await supabase.from("admin_suite_v2_builds")
+        .select("id,status,source_commit,expires_at").eq("id", buildId).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) {
+        throw new Error("Build is missing, expired, or no longer queued.");
+      }
+      return jsonResponse({ status: "success", buildId, sourceCommit: job.source_commit }, origin);
+    }
+
     if (action === "internal_admin_suite_v2_build_get") {
       if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
         return jsonResponse({ status: "error", message: "Unauthorized v2 build callback." }, origin, 401);
