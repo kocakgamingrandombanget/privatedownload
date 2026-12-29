@@ -499,6 +499,15 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     }
   }
 
+  // plugin2 is intentionally out of scope for Admin Suite v2 personal packages.
+  // Remove the whole directory before static ESM processing so no stale plugin2
+  // source file can be shipped or become a required dynamic module.
+  for (const fileName of Object.keys(bpFiles)) {
+    if (fileName === 'scripts/modules/plugin2' || fileName.startsWith('scripts/modules/plugin2/')) {
+      delete bpFiles[fileName];
+    }
+  }
+
   const editable = prepareEditableData(bpFiles, 'scripts/.core.js');
   const protectionResult = await minifyStaticEsm(bpFiles, editable.editablePaths);
 
