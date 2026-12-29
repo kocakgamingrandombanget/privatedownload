@@ -180,6 +180,21 @@ const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
 const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
 const ADMIN_SUITE_V2_BUILD_WORKFLOW = "build-admin-suite-v2-personal.yml";
+function compareAdminSuiteVersions(left: unknown, right: unknown): number {
+  const parse = (value: unknown): number[] | null => {
+    const match = String(value ?? "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/i);
+    return match ? match.slice(1).map(Number) : null;
+  };
+  const a = parse(left), b = parse(right);
+  if (!a && !b) return 0;
+  if (!a) return -1;
+  if (!b) return 1;
+  for (let index = 0; index < 3; index++) {
+    if (a[index] !== b[index]) return a[index] - b[index];
+  }
+  return 0;
+}
+
 function isAdminSuiteReleaseUnavailable(version: unknown): boolean {
   const match = String(version ?? "").trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?$/i);
   if (!match) return false;
@@ -1911,10 +1926,10 @@ serve(async (req: Request) => {
           return new Response("This personal build is not ready.", { status: 404 });
         }
         const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-          .select("id,status,source_commit,revision_number").eq("id", job.source_id).maybeSingle();
+          .select("id,status,source_commit,revision_number,is_current").eq("id", job.source_id).maybeSingle();
         if (sourceError) throw new Error(sourceError.message);
-        if (!source || source.status !== "READY" || source.source_commit !== job.source_commit) {
-          return new Response("This personal build no longer matches its immutable source revision.", { status: 403 });
+        if (!source || source.status !== "READY" || source.is_current !== true || source.source_commit !== job.source_commit) {
+          return new Response("This personal build belongs to an archived Admin Suite version or source revision.", { status: 403 });
         }
         const { data: member, error: memberError } = await supabase.from("members")
           .select("id,gamertag,account_tier,status").eq("id", job.member_id).maybeSingle();
@@ -2188,7 +2203,7 @@ serve(async (req: Request) => {
 
       const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
         .update({ is_current: false, updated_at: publishedAt })
-        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+        .eq("is_current", true).neq("id", sourceId);
       if (oldCurrentError) throw new Error(oldCurrentError.message);
       const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
         source_commit: sourceCommit, source_tag: sourceTag, release_id: releaseId,
@@ -2246,10 +2261,15 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
       const { data: job, error } = await supabase.from("admin_suite_v2_builds")
-        .select("id,status,source_commit,expires_at").eq("id", buildId).maybeSingle();
+        .select("id,status,source_commit,expires_at,source_id").eq("id", buildId).maybeSingle();
       if (error) throw new Error(error.message);
       if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) {
         throw new Error("Build is missing, expired, or no longer queued.");
+      }
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,is_current,source_commit").eq("id", job.source_id).maybeSingle();
+      if (sourceError || !source || source.status !== "READY" || source.is_current !== true || source.source_commit !== job.source_commit) {
+        throw new Error("This build belongs to an archived Admin Suite version or source revision.");
       }
       return jsonResponse({ status: "success", buildId, sourceCommit: job.source_commit }, origin);
     }
@@ -2266,8 +2286,8 @@ serve(async (req: Request) => {
       if (jobError) throw new Error(jobError.message);
       if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) throw new Error("Build job is missing, expired, or already claimed.");
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit,version_name,revision_number,target_minecraft_version").eq("id", job.source_id).maybeSingle();
-      if (sourceError || !source || source.status !== "READY" || source.source_commit !== job.source_commit) {
+        .select("id,status,source_commit,version_name,revision_number,target_minecraft_version,is_current").eq("id", job.source_id).maybeSingle();
+      if (sourceError || !source || source.status !== "READY" || source.is_current !== true || source.source_commit !== job.source_commit) {
         await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Pinned source is no longer READY.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
         throw new Error("Pinned source is no longer available for build.");
       }
@@ -2975,11 +2995,27 @@ serve(async (req: Request) => {
       const enabled = data.enabled === true;
       if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
       const { data: source, error } = await supabase.from("admin_suite_v2_sources")
-        .select("id,version_name,status,is_current").eq("id", sourceId).maybeSingle();
+        .select("id,version_name,revision_number,status,is_current").eq("id", sourceId).maybeSingle();
       if (error || !source) throw new Error("Source tidak ditemukan.");
       if (enabled) {
         if (source.status !== "READY") throw new Error("Hanya source READY yang dapat diaktifkan.");
-        await supabase.from("admin_suite_v2_sources").update({ is_current: false }).eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+        const { data: readySources, error: readyError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,version_name,revision_number").eq("status", "READY");
+        if (readyError) throw new Error(readyError.message);
+        const candidates = readySources ?? [];
+        const latestVersion = candidates.reduce((latest, row) =>
+          compareAdminSuiteVersions(row.version_name, latest) > 0 ? String(row.version_name) : latest, "");
+        const latestRevision = candidates
+          .filter(row => String(row.version_name) === latestVersion)
+          .reduce((latest, row) => Math.max(latest, Number(row.revision_number) || 0), 0);
+        if (compareAdminSuiteVersions(source.version_name, latestVersion) !== 0 ||
+            Number(source.revision_number) !== latestRevision) {
+          throw new Error("Akses versi lama telah dinonaktifkan. Hanya rilis dan revisi Admin Suite terbaru yang dapat diaktifkan.");
+        }
+        const { error: disableOtherError } = await supabase.from("admin_suite_v2_sources")
+          .update({ is_current: false, updated_at: new Date().toISOString() })
+          .eq("is_current", true).neq("id", sourceId);
+        if (disableOtherError) throw new Error(disableOtherError.message);
         const { error: enableError } = await supabase.from("admin_suite_v2_sources")
           .update({ is_current: true, updated_at: new Date().toISOString() }).eq("id", sourceId);
         if (enableError) throw new Error(enableError.message);
@@ -3010,8 +3046,16 @@ serve(async (req: Request) => {
       ]);
       if (sourceError) throw new Error(sourceError.message);
       if (jobError) throw new Error(jobError.message);
-      const availableSources = (sources ?? [])
-        .filter(source => /^\d+\.\d+\.\d+$/.test(String(source.target_minecraft_version ?? "")))
+      const candidateSources = (sources ?? [])
+        .filter(source => /^\d+\.\d+\.\d+$/.test(String(source.target_minecraft_version ?? "")));
+      const newestVersionName = candidateSources.reduce((latest, source) =>
+        compareAdminSuiteVersions(source.version_name, latest) > 0 ? String(source.version_name) : latest, "");
+      const latestRevision = candidateSources
+        .filter(source => String(source.version_name) === newestVersionName)
+        .reduce((latest, source) => Math.max(latest, Number(source.revision_number) || 0), 0);
+      const availableSources = candidateSources
+        .filter(source => String(source.version_name) === newestVersionName &&
+          Number(source.revision_number) === latestRevision)
         .map(source => ({
           id: source.id,
           versionName: source.version_name,
@@ -3026,17 +3070,21 @@ serve(async (req: Request) => {
         }));
       const historySourceIds = [...new Set((jobs ?? []).map(job => String(job.source_id)))];
       const revisionBySource = new Map<string, number>();
+      const currentSourceById = new Map<string, boolean>();
       if (historySourceIds.length) {
         const { data: revisionRows, error: revisionError } = await supabase.from("admin_suite_v2_sources")
-          .select("id,revision_number").in("id", historySourceIds);
+          .select("id,revision_number,is_current").in("id", historySourceIds);
         if (revisionError) throw new Error(revisionError.message);
-        for (const item of revisionRows ?? []) revisionBySource.set(String(item.id), Number(item.revision_number));
+        for (const item of revisionRows ?? []) {
+          revisionBySource.set(String(item.id), Number(item.revision_number));
+          currentSourceById.set(String(item.id), item.is_current === true);
+        }
       }
       const buildHistory = [];
       for (const job of jobs ?? []) {
         let downloadUrl: string | null = null;
         const gamertagMatches = String(job.gamertag ?? "").trim().toLowerCase() === String(member.gamertag ?? "").trim().toLowerCase();
-        if (job.status === "READY" && Number(job.github_asset_id) > 0 && gamertagMatches) {
+        if (job.status === "READY" && Number(job.github_asset_id) > 0 && gamertagMatches && currentSourceById.get(String(job.source_id)) === true) {
           downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
         }
         buildHistory.push({
