@@ -2215,22 +2215,44 @@ serve(async (req: Request) => {
         if (partialError) throw new Error(partialError.message);
         return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "SCAN_FAILED", partialScan: true }, origin);
       }
-      const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
-        .update({ is_current: false, updated_at: scannedAt })
-        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
-      if (oldCurrentError) throw new Error(oldCurrentError.message);
-      const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
-        status: "READY", is_current: true, source_manifest: sourceManifest,
-        error_message: null, updated_at: scannedAt,
-      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
-      if (readyError) throw new Error(readyError.message);
-      const releaseId = Number(source.release_id);
-      if (Number.isSafeInteger(releaseId) && releaseId > 0 && String(source.revision_kind) === "PATCH") {
-        const metadata = source.release_metadata && typeof source.release_metadata === "object"
-          ? source.release_metadata as Record<string, unknown> : {};
+      let releaseId = Number(source.release_id);
+      const metadata = source.release_metadata && typeof source.release_metadata === "object"
+        ? source.release_metadata as Record<string, unknown> : {};
+      const isNewRelease = String(source.revision_kind) === "RELEASE";
+      if (isNewRelease && (!Number.isSafeInteger(releaseId) || releaseId <= 0)) {
+        releaseId = Date.now();
+        const { error: releaseInsertError } = await supabase.from("releases").insert({
+          id: releaseId,
+          addon_id: "heraclaus-suite",
+          version_name: source.version_name,
+          mc_version: String(metadata.mc_version ?? "1.21+"),
+          release_date: source.release_date,
+          download_link: "{}",
+          download_realms_url: "",
+          download_bds_url: "",
+          special: metadata.special ?? "",
+          added: metadata.added ?? "",
+          fixed: metadata.fixed ?? "",
+          removed: metadata.removed ?? "",
+          maintenance: metadata.maintenance ?? "",
+          thumbnail_url: metadata.thumbnail_url ?? "",
+          downloads: 0,
+          sort_order: scannedAt,
+        });
+        if (releaseInsertError) throw new Error("Could not publish verified Admin Suite release record: " + releaseInsertError.message);
+        const { error: linkError } = await supabase.from("admin_suite_v2_sources")
+          .update({ release_id: releaseId, updated_at: scannedAt })
+          .eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
+        if (linkError) {
+          await supabase.from("releases").delete().eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+          throw new Error("Could not link verified release history: " + linkError.message);
+        }
+      } else if (!isNewRelease) {
+        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Patch source is not linked to an existing Library release.");
         const patchFields: Record<string, unknown> = {
           version_name: source.version_name,
           release_date: source.release_date,
+          mc_version: String(metadata.mc_version ?? "1.21+"),
           special: metadata.special ?? "",
           added: metadata.added ?? "",
           fixed: metadata.fixed ?? "",
@@ -2240,35 +2262,47 @@ serve(async (req: Request) => {
         if (typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url) patchFields.thumbnail_url = metadata.thumbnail_url;
         const { error: patchReleaseError } = await supabase.from("releases").update(patchFields)
           .eq("id", releaseId).eq("addon_id", "heraclaus-suite");
-        if (patchReleaseError) throw new Error(patchReleaseError.message);
+        if (patchReleaseError) throw new Error("Could not update verified patch changelog: " + patchReleaseError.message);
       }
-      if (Number.isSafeInteger(releaseId) && releaseId > 0) {
-        const { data: release, error: releaseError } = await supabase.from("releases")
-          .select("id,addon_id,version_name,mc_version,release_date,special,added,fixed,removed,maintenance,thumbnail_url")
-          .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
-        if (releaseError) throw new Error(releaseError.message);
-        if (release) {
-          const { error: productError } = await supabase.from("addons").update({
-            version: source.version_name,
-            mc_version: release.mc_version || "1.21+",
-            updated_at: scannedAt,
-            ...(release.thumbnail_url ? { image_url: release.thumbnail_url } : {}),
-          }).eq("id", "heraclaus-suite");
-          if (productError) throw new Error(productError.message);
-          if (String(source.revision_kind) === "RELEASE") {
-            await postReleaseAnnouncement({
-              productName: "Admin Suite Pro",
-              addonId: "heraclaus-suite",
-              version: String(release.version_name),
-              releaseDate: String(release.release_date),
-              minecraftVersion: String(release.mc_version ?? ""),
-              special: String(release.special ?? ""),
-              added: String(release.added ?? ""),
-              fixed: String(release.fixed ?? ""),
-              removed: String(release.removed ?? ""),
-              maintenance: String(release.maintenance ?? ""),
-            });
-          }
+
+      const { data: release, error: releaseError } = await supabase.from("releases")
+        .select("id,addon_id,version_name,mc_version,release_date,special,added,fixed,removed,maintenance,thumbnail_url")
+        .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (releaseError || !release) throw new Error("Verified Admin Suite Library release record is missing.");
+
+      const { error: productError } = await supabase.from("addons").update({
+        version: source.version_name,
+        mc_version: release.mc_version || "1.21+",
+        updated_at: scannedAt,
+        ...(release.thumbnail_url ? { image_url: release.thumbnail_url } : {}),
+      }).eq("id", "heraclaus-suite");
+      if (productError) throw new Error("Could not update Admin Suite Library product: " + productError.message);
+
+      const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
+        .update({ is_current: false, updated_at: scannedAt })
+        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+      if (oldCurrentError) throw new Error(oldCurrentError.message);
+      const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
+        status: "READY", is_current: true, release_id: releaseId,
+        source_manifest: sourceManifest, error_message: null, updated_at: scannedAt,
+      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
+      if (readyError) throw new Error(readyError.message);
+      if (isNewRelease) {
+        try {
+          await postReleaseAnnouncement({
+            productName: "Admin Suite Pro",
+            addonId: "heraclaus-suite",
+            version: String(release.version_name),
+            releaseDate: String(release.release_date),
+            minecraftVersion: String(release.mc_version ?? ""),
+            special: String(release.special ?? ""),
+            added: String(release.added ?? ""),
+            fixed: String(release.fixed ?? ""),
+            removed: String(release.removed ?? ""),
+            maintenance: String(release.maintenance ?? ""),
+          });
+        } catch (announcementError) {
+          console.error("Admin Suite v2 release announcement failed:", String(announcementError));
         }
       }
       return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "READY" }, origin);
