@@ -2062,6 +2062,92 @@ serve(async (req: Request) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
 
+      if (action === "download_admin_suite_v2_build") {
+        const buildId = String(url.searchParams.get("buildId") ?? "");
+        const expires = Number(url.searchParams.get("expires"));
+        const signature = String(url.searchParams.get("sig") ?? "");
+        const now = Math.floor(Date.now() / 1000);
+        if (!/^[0-9a-f-]{36}$/i.test(buildId) || !Number.isSafeInteger(expires) ||
+            expires <= now || expires > now + 960 || !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
+          return new Response("Invalid or expired download link.", { status: 403 });
+        }
+        const expected = await signAdminSuiteV2Download(buildId, expires);
+        if (!constantTimeSecretEqual(signature, expected)) return new Response("Invalid download signature.", { status: 403 });
+        if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_ARTIFACTS_REPOSITORY) {
+          return new Response("Private artifact storage is not configured.", { status: 503 });
+        }
+        const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
+          .select("id,member_id,gamertag,version_name,target_minecraft_version,api_track,platform,status,github_asset_id,source_id")
+          .eq("id", buildId).maybeSingle();
+        if (jobError) throw new Error(jobError.message);
+        if (!job) return new Response("Build artifact not found.", { status: 404 });
+        if (job.status !== "READY" || !Number.isSafeInteger(Number(job.github_asset_id))) {
+          return new Response("This personal build is not ready.", { status: 404 });
+        }
+        const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,status,source_commit").eq("id", job.source_id).maybeSingle();
+        if (sourceError) throw new Error(sourceError.message);
+        if (!source || source.status !== "READY") return new Response("This Admin Suite source is unavailable.", { status: 403 });
+        const { data: member, error: memberError } = await supabase.from("members")
+          .select("id,gamertag,account_tier,status").eq("id", job.member_id).maybeSingle();
+        if (memberError) throw new Error(memberError.message);
+        if (!member || member.status !== "APPROVED" || String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
+            String(member.gamertag || "").trim().toLowerCase() !== String(job.gamertag || "").trim().toLowerCase()) {
+          return new Response("Member access is no longer active.", { status: 403 });
+        }
+        const assetResponse = await fetch(
+          "https://api.github.com/repos/" + ADMIN_SUITE_ARTIFACTS_REPOSITORY + "/releases/assets/" + Number(job.github_asset_id),
+          {
+            headers: {
+              "Authorization": "Bearer " + ADMIN_SUITE_GITHUB_TOKEN,
+              "Accept": "application/octet-stream",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "Heradigital-AdminSuite-v2-PrivateDownload",
+            },
+            redirect: "manual",
+            signal: AbortSignal.timeout(20000),
+          },
+        );
+        let fileResponse: Response;
+        if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
+          const location = assetResponse.headers.get("location");
+          if (!location) return new Response("GitHub did not provide a download URL.", { status: 502 });
+          fileResponse = await fetch(location, {
+            headers: { "Accept": "application/octet-stream" },
+            signal: AbortSignal.timeout(120000),
+          });
+        } else if (assetResponse.ok && assetResponse.body) {
+          fileResponse = assetResponse;
+        } else {
+          console.error("Admin Suite v2 private asset fetch failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
+          return new Response("Private build download failed.", { status: 502 });
+        }
+        if (!fileResponse.ok || !fileResponse.body) return new Response("Private build artifact could not be retrieved.", { status: 502 });
+        const { error: eventError } = await supabase.from("admin_suite_v2_download_events").insert({
+          build_id: buildId, member_id: member.id,
+        });
+        if (eventError) {
+          console.error("Admin Suite v2 download tracking failed:", eventError.message);
+          return new Response("Download could not be recorded. Please retry.", { status: 503 });
+        }
+        const safe = (value: unknown) => String(value ?? "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 48);
+        const version = safe(job.version_name);
+        const target = safe(job.target_minecraft_version);
+        const track = safe(job.api_track);
+        const platform = safe(job.platform);
+        const filename = "AdminSuite-v" + version + "-MC-" + target + "-" + track + "-" + platform + ".mcaddon";
+        return new Response(fileResponse.body, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/zip",
+            "Content-Disposition": "attachment; filename=\"" + filename + "\"",
+            "Cache-Control": "private, no-store",
+            "Referrer-Policy": "no-referrer",
+            ...(fileResponse.headers.get("content-length") ? { "Content-Length": fileResponse.headers.get("content-length")! } : {}),
+          },
+        });
+      }
+
       if (action === "download_admin_suite_personal_build") {
         const buildId = String(url.searchParams.get("buildId") ?? "");
         const platform = String(url.searchParams.get("platform") ?? "").toUpperCase();
