@@ -35,6 +35,23 @@ jobs:
           node --check build/admin-suite/build-admin-suite-v2-personal.mjs
           node --check build/admin-suite/scan-admin-suite-v2-compatibility.mjs
           node build/admin-suite/validate-admin-suite-v2-client.mjs
+      - name: Verify static ESM builder has no host eval dependency
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const source = fs.readFileSync('build/admin-suite/build-admin-suite-v2-personal.mjs', 'utf8');
+          if (/\\bbinaryBuild\\b|\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(/.test(source)) {
+            throw new Error('The v2 builder must not call the legacy eval-based protection builder.');
+          }
+          if (!source.includes('static-esm-minified-no-eval') || !source.includes('makeStaticModuleImports')) {
+            throw new Error('The v2 static ESM builder entry points are incomplete.');
+          }
+          NODE
+      - name: Install static ESM builder dependencies
+        working-directory: build/admin-suite
+        run: |
+          npm install --no-audit --no-fund
+          node -e "require('esbuild'); require('./protection/editable.cjs'); console.log('Static ESM build dependencies ready.')"
       - name: Check source importer syntax
         run: python3 -m py_compile build/admin-suite/import-source-archive.py
       - name: Type-check Supabase Edge Function
