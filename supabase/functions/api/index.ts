@@ -2025,7 +2025,7 @@ serve(async (req: Request) => {
           .select("id, member_id, gamertag, status, release_version, target_minecraft_version, github_bds_asset_id, github_realms_asset_id")
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
-        if (!job || job.status !== "READY") return new Response("Build artifact not found.", { status: 404 });
+        if (!job) return new Response("Build artifact not found.", { status: 404 });
         const { data: member, error: memberError } = await supabase.from("members")
           .select("id, gamertag, account_tier, status").eq("id", job.member_id).maybeSingle();
         if (memberError) throw new Error(memberError.message);
@@ -3748,7 +3748,10 @@ serve(async (req: Request) => {
           const target = currentReleaseMatrix.find(item => String(item.target_minecraft_version) === targetVersion) ?? null;
           const job = jobsByReleaseTarget.get(String(release.id) + "|" + targetVersion);
           let downloads: Record<string, string> | null = null;
-          if (job?.status === "READY") {
+          const hasRetainedArtifact = Boolean(
+            Number(job?.github_bds_asset_id) > 0 && Number(job?.github_realms_asset_id) > 0
+          ) || Boolean(job?.bds_storage_path && job?.realms_storage_path);
+          if (job && hasRetainedArtifact) {
             let bdsAssetId = Number(job.github_bds_asset_id);
             let realmsAssetId = Number(job.github_realms_asset_id);
             if ((!Number.isSafeInteger(bdsAssetId) || bdsAssetId <= 0 || !Number.isSafeInteger(realmsAssetId) || realmsAssetId <= 0) && job.github_release_tag) {
@@ -3785,7 +3788,8 @@ serve(async (req: Request) => {
             compatibilitySourceUrl: target?.source_url ?? job?.compatibility_source_url ?? "",
             compatibilityVerifiedAt: target?.scanned_at ?? job?.compatibility_verified_at ?? null,
             buildId: job?.id ?? null,
-            buildStatus: job?.status ?? (target?.status === "VERIFIED" ? "NOT_BUILT" : "NOT_AVAILABLE"),
+            buildStatus: hasRetainedArtifact ? "READY" : job?.status ?? (target?.status === "VERIFIED" ? "NOT_BUILT" : "NOT_AVAILABLE"),
+            updateStatus: job?.status && job.status !== "READY" && hasRetainedArtifact ? String(job.status) : "",
             errorMessage: job?.status === "FAILED" ? String(job.error_message ?? "Build gagal.") : "",
             requestedAt: job?.requested_at ?? null,
             completedAt: job?.completed_at ?? null,
@@ -3890,9 +3894,6 @@ serve(async (req: Request) => {
         compatibility_source_url: compatibility.source_url,
         requested_at: new Date().toISOString(),
         started_at: null, completed_at: null, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        bds_storage_path: null, realms_storage_path: null, bds_sha256: null, realms_sha256: null, source_commit: null,
-        github_release_id: null, github_release_tag: null,
-        github_bds_asset_id: null, github_realms_asset_id: null,
       };
       if (existing?.id) {
         const { error: retryError } = await supabase.from("admin_suite_personal_builds")
@@ -3914,7 +3915,10 @@ serve(async (req: Request) => {
         await supabase.from("admin_suite_personal_builds").update({ status: "FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1500), completed_at: new Date().toISOString(), license_token: "[REDACTED]" }).eq("id", buildId);
         throw dispatchError;
       }
-      return jsonResponse({ status: "success", buildId, buildStatus: "QUEUED", versionName, sourceRef, targetMinecraftVersion }, origin);
+      return jsonResponse({
+        status: "success", buildId, buildStatus: "QUEUED", versionName, sourceRef, targetMinecraftVersion,
+        retainedPreviousPackage: Boolean(existing?.status === "READY" || existing?.status === "FAILED"),
+      }, origin);
     }
 
     if (action === "get_admin_suite_personal_build_status") {
