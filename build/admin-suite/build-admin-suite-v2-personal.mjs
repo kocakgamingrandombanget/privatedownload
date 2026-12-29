@@ -467,8 +467,26 @@ function applyReleaseVersionToJsonUi(files, releaseVersion) {
   return { updatedTextEntries, updatedUiFiles, adminFormUpdatedEntries };
 }
 
+function captureMinEngineVersion(files, packLabel) {
+  let manifest;
+  try { manifest = JSON.parse(strFromU8(files['manifest.json'])); }
+  catch { throw new Error('Could not read ' + packLabel + ' manifest.json to verify min_engine_version preservation.'); }
+  return JSON.stringify(manifest?.header?.min_engine_version);
+}
+
+function assertMinEngineVersionUnchanged(files, expected, packLabel) {
+  const actual = captureMinEngineVersion(files, packLabel);
+  if (actual !== expected) {
+    throw new Error(packLabel + ' min_engine_version changed during personal build. The source value must remain untouched.');
+  }
+}
+
 async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion, targetMinecraftVersion, pinnedBeta = {}) {
   const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory, { requirePersonalScripts: false })]);
+  const originalMinEngineVersion = {
+    bp: captureMinEngineVersion(bpFiles, 'Behavior Pack'),
+    rp: captureMinEngineVersion(rpFiles, 'Resource Pack'),
+  };
   applyReleaseVersionToManifest(bpFiles, releaseVersion);
   applyReleaseVersionToManifest(rpFiles, releaseVersion);
   const uiVersionUpdate = applyReleaseVersionToJsonUi(rpFiles, releaseVersion);
@@ -516,6 +534,10 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
 
   const editable = prepareEditableData(bpFiles, 'scripts/.core.js');
   const protectionResult = await minifyStaticEsm(bpFiles, editable.editablePaths);
+
+  // Fail the build if any packaging step ever changes source engine requirements.
+  assertMinEngineVersionUnchanged(bpFiles, originalMinEngineVersion.bp, 'Behavior Pack');
+  assertMinEngineVersionUnchanged(rpFiles, originalMinEngineVersion.rp, 'Resource Pack');
 
   // A .mcaddon is a container for individual .mcpack archives.
   // Keep each pack's manifest.json at the root of its own .mcpack.
