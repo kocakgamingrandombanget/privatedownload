@@ -2652,9 +2652,13 @@ select,
 <div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal Rilis</span></label><input id="p-date" required="" type="date"/></div>
 </div>
 <div class="form-group" style="padding:14px;border:1px solid rgba(139,92,246,.26);border-radius:12px;background:rgba(139,92,246,.055);">
-<label for="p-source-zip"><span class="lang-en">Admin Suite Source ZIP (BP + RP) *</span><span class="lang-id">ZIP Source Admin Suite (BP + RP) *</span></label>
-<input id="p-source-zip" type="file" accept=".zip,application/zip,application/x-zip-compressed" required/>
-<small class="thumbnail-helper"><span class="lang-en">Upload one ZIP containing the complete Behavior Pack and Resource Pack folders. Maximum 50 MB. Heradigital validates it, creates an immutable Git commit/tag, and pins this release to that commit. Member packages are refreshed individually from their own download page.</span><span class="lang-id">Unggah satu ZIP berisi folder Behavior Pack dan Resource Pack lengkap. Maksimal 50 MB. Heradigital akan memvalidasi, membuat commit/tag Git permanen, lalu mengunci rilis ini ke commit tersebut. Paket personal member diperbarui masing-masing melalui halaman unduhan mereka.</span></small>
+<label for="p-source-bp"><span class="lang-en">Behavior Pack folder *</span><span class="lang-id">Folder Behavior Pack *</span></label>
+<input id="p-source-bp" type="file" webkitdirectory directory multiple required/>
+<small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteBP Pro</code> folder, not a ZIP or individual files.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteBP Pro</code>, bukan ZIP atau file satu per satu.</span></small>
+<label for="p-source-rp" style="display:block;margin-top:12px;"><span class="lang-en">Resource Pack folder *</span><span class="lang-id">Folder Resource Pack *</span></label>
+<input id="p-source-rp" type="file" webkitdirectory directory multiple required/>
+<small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteRP Pro</code> folder. Both folders are packaged automatically for secure upload.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteRP Pro</code>. Kedua folder akan dikemas otomatis untuk upload aman.</span></small>
+<small class="thumbnail-helper"><span class="lang-en">Maximum 15,000 files and 500 MB combined before compression; generated upload archive must be 50 MB or smaller. Heradigital validates both packs, commits them, and pins this release to the exact commit.</span><span class="lang-id">Maksimal 15.000 file dan 500 MB total sebelum kompresi; arsip upload otomatis maksimal 50 MB. Heradigital memvalidasi kedua pack, melakukan commit, lalu mengunci rilis ke commit tersebut.</span></small>
 </div>
 <div class="license-guidance" style="margin-bottom:1rem;"><i class="fa-solid fa-shield-halved" style="color:#b69aff;margin-top:.18rem;"></i><div><span class="lang-en">Admin Suite downloads are generated as member-personal BDS and Realms packages from the Library. Direct public release links are disabled.</span><span class="lang-id">Unduhan Admin Suite dibuat sebagai paket BDS dan Realms personal untuk setiap member melalui Library. Tautan rilis publik langsung dinonaktifkan.</span></div></div>
 <input id="p-link-realms" type="hidden" value=""/><input id="p-link-bds" type="hidden" value=""/>
@@ -2719,8 +2723,8 @@ select,
 <section class="profile-field" style="max-width:48rem;margin-top:18px;padding:18px;border:1px solid rgba(139,92,246,.22);border-radius:14px;background:rgba(139,92,246,.035);">
   <h3 class="font-outfit" style="margin:0 0 7px;color:#fff;"><span class="lang-en">Patch an Existing Release</span><span class="lang-id">Patch Rilis yang Sudah Ada</span></h3>
   <p style="color:var(--text-secondary);font-size:.82rem;line-height:1.6;margin:0 0 14px;">
-    <span class="lang-en">Upload a complete BP + RP ZIP to patch one selected version. The patch starts from that release's pinned commit; it does not use the latest source of another version.</span>
-    <span class="lang-id">Unggah ZIP BP + RP lengkap untuk memperbaiki satu versi yang dipilih. Patch dimulai dari commit versi tersebut, bukan mengambil source terbaru versi lain.</span>
+    <span class="lang-en">Select the complete BP and RP folders to patch one selected version. The patch starts from that release's pinned commit; it does not use the latest source of another version.</span>
+    <span class="lang-id">Pilih folder BP dan RP lengkap untuk memperbaiki satu versi yang dipilih. Patch dimulai dari commit versi tersebut, bukan mengambil source terbaru versi lain.</span>
   </p>
   <form id="admin-suite-source-patch-form">
     <div class="form-group">
@@ -2731,9 +2735,12 @@ select,
       <small id="suite-source-patch-meta" class="thumbnail-helper"></small>
     </div>
     <div class="form-group">
-      <label for="suite-source-patch-zip"><span class="lang-en">Complete source ZIP (BP + RP)</span><span class="lang-id">ZIP source lengkap (BP + RP)</span></label>
-      <input id="suite-source-patch-zip" type="file" accept=".zip,application/zip,application/x-zip-compressed" required/>
-      <small class="thumbnail-helper"><span class="lang-en">Maximum 50 MB. Both packs must be included.</span><span class="lang-id">Maksimal 50 MB. Kedua pack wajib disertakan.</span></small>
+      <label for="suite-source-patch-bp"><span class="lang-en">Behavior Pack folder</span><span class="lang-id">Folder Behavior Pack</span></label>
+      <input id="suite-source-patch-bp" type="file" webkitdirectory directory multiple required/>
+      <small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteBP Pro</code> folder.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteBP Pro</code>.</span></small>
+      <label for="suite-source-patch-rp" style="display:block;margin-top:12px;"><span class="lang-en">Resource Pack folder</span><span class="lang-id">Folder Resource Pack</span></label>
+      <input id="suite-source-patch-rp" type="file" webkitdirectory directory multiple required/>
+      <small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteRP Pro</code> folder. Both packs are packaged automatically.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteRP Pro</code>. Kedua pack dikemas otomatis.</span></small>
     </div>
     <button class="btn btn-master w-full" id="btn-patch-suite-source" type="submit">
       <i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>
@@ -3607,13 +3614,70 @@ select,
             safelyAttachListener("btn-download-realms", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
             safelyAttachListener("btn-download-bds", "click", function () { window.openAddonDownloadModal("heraclaus-suite"); });
 
-            async function uploadAdminSuiteSourceZip(file) {
-                if (!file) throw new Error(t("Select a source ZIP first.", "Pilih file ZIP source terlebih dahulu."));
-                if (!/\.zip$/i.test(file.name || "") || file.size < 1 || file.size > 50 * 1024 * 1024) {
-                    throw new Error(t("Source ZIP must be a valid .zip file no larger than 50 MB.", "File source harus berupa .zip yang valid dan maksimal 50 MB."));
+            async function ensureAdminSuiteZipLibrary() {
+                if (window.JSZip) return window.JSZip;
+                if (!window.__heraAdminSuiteZipLibraryPromise) {
+                    window.__heraAdminSuiteZipLibraryPromise = new Promise((resolve, reject) => {
+                        const script = document.createElement("script");
+                        script.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+                        script.async = true;
+                        script.onload = () => window.JSZip ? resolve(window.JSZip) : reject(new Error("Folder packaging library did not initialize."));
+                        script.onerror = () => reject(new Error("Could not load the folder packaging library. Check your internet connection and retry."));
+                        document.head.appendChild(script);
+                    }).catch(error => {
+                        window.__heraAdminSuiteZipLibraryPromise = null;
+                        throw error;
+                    });
+                }
+                return window.__heraAdminSuiteZipLibraryPromise;
+            }
+
+            function collectAdminSuiteFolder(fileList, expectedFolderName) {
+                const files = Array.from(fileList || []);
+                if (!files.length) throw new Error(t("Select the ", "Pilih folder ") + expectedFolderName + t(" folder.", "."));
+                const firstRelativePath = String(files[0].webkitRelativePath || "");
+                const selectedRoot = firstRelativePath.split("/")[0];
+                if (!selectedRoot || !firstRelativePath.includes("/") || selectedRoot.toLowerCase() !== expectedFolderName.toLowerCase()) {
+                    throw new Error(t("Select the folder named ", "Pilih folder bernama ") + expectedFolderName + t(" using the folder picker.", " menggunakan pemilih folder."));
+                }
+
+                const entries = [];
+                const seen = new Set();
+                let totalBytes = 0;
+                for (const file of files) {
+                    const relativePath = String(file.webkitRelativePath || "");
+                    const parts = relativePath.split("/");
+                    if (parts.length < 2 || parts[0] !== selectedRoot) {
+                        throw new Error(t("Each pack input must contain exactly one selected root folder.", "Setiap input pack harus berasal dari tepat satu folder utama."));
+                    }
+                    const innerPath = parts.slice(1).join("/");
+                    if (!innerPath || innerPath.includes("\\") || parts.slice(1).some(part => !part || part === "." || part === "..")) {
+                        throw new Error(t("The selected folder contains an invalid file path.", "Folder yang dipilih memiliki jalur file tidak valid."));
+                    }
+                    if (/(^|\/)(?:\.git|node_modules|__MACOSX)(\/|$)/i.test(innerPath) ||
+                        /(?:^|\/)(?:\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(innerPath)) continue;
+                    if (file.size > 100 * 1024 * 1024) {
+                        throw new Error(t("A source file exceeds 100 MB: ", "Salah satu file source melebihi 100 MB: ") + innerPath);
+                    }
+                    totalBytes += file.size;
+                    if (seen.has(innerPath)) throw new Error(t("Duplicate file path found: ", "Jalur file duplikat ditemukan: ") + innerPath);
+                    seen.add(innerPath);
+                    entries.push({ path: innerPath, file });
+                }
+                if (!seen.has("manifest.json")) {
+                    throw new Error(t(expectedFolderName + " is missing a root manifest.json.", "Folder " + expectedFolderName + " tidak memiliki manifest.json pada root."));
+                }
+                return { entries, totalBytes };
+            }
+
+            async function uploadAdminSuiteSourceArchive(file) {
+                if (!file || file.size < 1 || file.size > 50 * 1024 * 1024) {
+                    throw new Error(t("The generated source archive must be no larger than 50 MB.", "Arsip source hasil pengemasan maksimal 50 MB."));
                 }
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin" || !session.adminToken) throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
+                if (!session || session.role !== "admin" || !session.adminToken) {
+                    throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
+                }
                 const ticket = await HeraStore.apiPost({
                     action: "admin_create_admin_suite_source_upload",
                     adminToken: session.adminToken,
@@ -3632,6 +3696,35 @@ select,
                     throw new Error(t("Private source upload failed: ", "Upload source privat gagal: ") + (detail || uploaded.status));
                 }
                 return ticket.uploadPath;
+            }
+
+            async function uploadAdminSuiteSourceFolders(bpFileList, rpFileList) {
+                const bp = collectAdminSuiteFolder(bpFileList, "AdminSuiteBP Pro");
+                const rp = collectAdminSuiteFolder(rpFileList, "AdminSuiteRP Pro");
+                const combinedEntries = bp.entries.length + rp.entries.length;
+                const combinedBytes = bp.totalBytes + rp.totalBytes;
+                if (combinedEntries > 15000) {
+                    throw new Error(t("The two source folders exceed the 15,000-file limit.", "Jumlah kedua folder source melebihi batas 15.000 file."));
+                }
+                if (combinedBytes > 500 * 1024 * 1024) {
+                    throw new Error(t("The two source folders exceed 500 MB combined.", "Ukuran kedua folder source melebihi 500 MB."));
+                }
+
+                const JSZip = await ensureAdminSuiteZipLibrary();
+                const archive = new JSZip();
+                for (const entry of bp.entries) archive.file("AdminSuiteBP Pro/" + entry.path, entry.file, { binary: true });
+                for (const entry of rp.entries) archive.file("AdminSuiteRP Pro/" + entry.path, entry.file, { binary: true });
+
+                const zipBlob = await archive.generateAsync({
+                    type: "blob",
+                    mimeType: "application/zip",
+                    compression: "DEFLATE",
+                    compressionOptions: { level: 6 }
+                });
+                if (zipBlob.size > 50 * 1024 * 1024) {
+                    throw new Error(t("The compressed source archive exceeds 50 MB. Reduce the source folder size and retry.", "Arsip source setelah dikompresi melebihi 50 MB. Kurangi ukuran folder source lalu coba lagi."));
+                }
+                return uploadAdminSuiteSourceArchive(zipBlob);
             }
 
             window.loadAdminSuiteSourceReleases = async function () {
@@ -3671,8 +3764,9 @@ select,
                 btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Uploading source & publishing...', 'Mengunggah source & menerbitkan...');
                 msgBox.style.display = "none";
                 try {
-                    const sourceFile = document.getElementById("p-source-zip")?.files?.[0];
-                    const sourceUploadPath = await uploadAdminSuiteSourceZip(sourceFile);
+                    const bpFiles = document.getElementById("p-source-bp")?.files;
+                    const rpFiles = document.getElementById("p-source-rp")?.files;
+                    const sourceUploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
                     const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
                     const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("p-special-en") : document.getElementById("p-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-special-id") : document.getElementById("p-special-id").value.trim());
                     const packedAdded = (window.HeraRichText ? HeraRichText.getValue("p-added-en") : document.getElementById("p-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-added-id") : document.getElementById("p-added-id").value.trim());
@@ -3724,8 +3818,9 @@ select,
                 try {
                     const releaseId = Number(document.getElementById("suite-source-patch-release").value);
                     if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error(t("Choose the release to patch.", "Pilih versi yang akan di-patch."));
-                    const sourceFile = document.getElementById("suite-source-patch-zip")?.files?.[0];
-                    const uploadPath = await uploadAdminSuiteSourceZip(sourceFile);
+                    const bpFiles = document.getElementById("suite-source-patch-bp")?.files;
+                    const rpFiles = document.getElementById("suite-source-patch-rp")?.files;
+                    const uploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
                     const result = await HeraStore.apiPost({
                         action: "admin_patch_admin_suite_release_source",
                         adminToken: session.adminToken,
