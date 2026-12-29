@@ -208,6 +208,40 @@ async function verifyImportedSymbols(source, apiVersions) {
   return failures;
 }
 
+async function discoverMicrosoftBetaTargets() {
+  const serverUrl = 'https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-experimental';
+  const serverUiUrl = 'https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/minecraft-server-ui?view=minecraft-bedrock-experimental';
+  const [serverHtml, serverUiHtml] = await Promise.all([
+    getText(serverUrl, 'text/html'),
+    getText(serverUiUrl, 'text/html'),
+  ]);
+  const readVersions = (html) => {
+    const text = html
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+    return [...new Set(text.match(/\b\d+\.\d+\.\d+-beta\.\d+\.\d+\.\d+-preview\.\d+\b/g) || [])];
+  };
+  const servers = readVersions(serverHtml);
+  const serverUis = readVersions(serverUiHtml);
+  const byMinecraftTarget = new Map();
+  for (const version of servers) {
+    const target = version.match(/-beta\.(\d+\.\d+\.\d+-preview\.\d+)$/)?.[1];
+    if (!target) continue;
+    const serverUi = serverUis.find(candidate => candidate.endsWith('-beta.' + target));
+    if (!serverUi) continue;
+    byMinecraftTarget.set(target, {
+      version: target,
+      engineVersion: target.split('-')[0],
+      server: version,
+      serverUi,
+      sourceUrl: serverUrl,
+      serverUiSourceUrl: serverUiUrl,
+    });
+  }
+  return [...byMinecraftTarget.values()];
+}
+
 async function scan() {
   const source = await readSource(await locateBp());
   const archives = await discoverJaylyArchives();
@@ -215,13 +249,13 @@ async function scan() {
   for (const doc of archives) {
     try {
       if (!isAtLeast(doc.version, source.minEngine)) {
-        results.push({ targetMinecraftVersion: doc.version, status: 'UNAVAILABLE', sourceUrl: doc.url, details: { reason: 'Below manifest min_engine_version', minEngineVersion: source.minEngine } });
+        results.push({ targetMinecraftVersion: doc.version, status: 'UNAVAILABLE', sourceUrl: doc.url, details: { apiTrack: 'stable', reason: 'Below manifest min_engine_version', minEngineVersion: source.minEngine } });
         continue;
       }
       const apis = await discoverJaylyStableApis(doc);
       const symbolFailures = await verifyImportedSymbols(source, apis);
       if (symbolFailures.length) {
-        results.push({ targetMinecraftVersion: doc.version, status: 'UNAVAILABLE', scriptServerVersion: apis.server, scriptServerUiVersion: apis.serverUi, sourceUrl: apis.sourceUrl, details: { symbolFailures: symbolFailures.slice(0, 100), importedModules: source.modules, minEngineVersion: source.minEngine } });
+        results.push({ targetMinecraftVersion: doc.version, status: 'UNAVAILABLE', scriptServerVersion: apis.server, scriptServerUiVersion: apis.serverUi, sourceUrl: apis.sourceUrl, details: { apiTrack: 'stable', symbolFailures: symbolFailures.slice(0, 100), importedModules: source.modules, minEngineVersion: source.minEngine } });
         continue;
       }
       results.push({
@@ -230,13 +264,47 @@ async function scan() {
         scriptServerUiVersion: apis.serverUi,
         status: 'VERIFIED',
         sourceUrl: apis.sourceUrl,
-        details: { importedModules: source.modules, minEngineVersion: source.minEngine, sourceManifestChecked: true, stableTypeExportsChecked: true, jaylyArchiveChecked: true },
+        details: { apiTrack: 'stable', importedModules: source.modules, minEngineVersion: source.minEngine, sourceManifestChecked: true, stableTypeExportsChecked: true, jaylyArchiveChecked: true },
       });
     } catch (error) {
-      results.push({ targetMinecraftVersion: doc.version, status: 'SCAN_FAILED', sourceUrl: doc.url, details: { reason: String(error?.message || error).slice(0, 500) } });
+      results.push({ targetMinecraftVersion: doc.version, status: 'SCAN_FAILED', sourceUrl: doc.url, details: { apiTrack: 'stable', reason: String(error?.message || error).slice(0, 500) } });
     }
   }
-  if (!results.length) throw new Error('Jayly Script API archive index returned no Minecraft targets.');
+
+  // Preview/Beta is an independent compatibility track. Never downgrade its
+  // manifest pins into stable values: each preview target gets the exact paired
+  // Microsoft beta module versions and its own verification row.
+  try {
+    const betaTargets = await discoverMicrosoftBetaTargets();
+    for (const candidate of betaTargets) {
+      try {
+        if (!isAtLeast(candidate.engineVersion, source.minEngine)) {
+          results.push({ targetMinecraftVersion: candidate.version, status: 'UNAVAILABLE', sourceUrl: candidate.sourceUrl, details: { apiTrack: 'beta', reason: 'Below manifest min_engine_version', minEngineVersion: source.minEngine } });
+          continue;
+        }
+        const apis = { server: candidate.server, serverUi: candidate.serverUi, sourceUrl: candidate.sourceUrl };
+        const symbolFailures = await verifyImportedSymbols(source, apis);
+        if (symbolFailures.length) {
+          results.push({ targetMinecraftVersion: candidate.version, status: 'UNAVAILABLE', scriptServerVersion: apis.server, scriptServerUiVersion: apis.serverUi, sourceUrl: apis.sourceUrl, details: { apiTrack: 'beta', serverUiSourceUrl: candidate.serverUiSourceUrl, symbolFailures: symbolFailures.slice(0, 100), importedModules: source.modules, minEngineVersion: source.minEngine } });
+          continue;
+        }
+        results.push({
+          targetMinecraftVersion: candidate.version,
+          scriptServerVersion: apis.server,
+          scriptServerUiVersion: apis.serverUi,
+          status: 'VERIFIED',
+          sourceUrl: apis.sourceUrl,
+          details: { apiTrack: 'beta', serverUiSourceUrl: candidate.serverUiSourceUrl, importedModules: source.modules, minEngineVersion: source.minEngine, sourceManifestChecked: true, betaTypeExportsChecked: true, microsoftPreviewDocsChecked: true },
+        });
+      } catch (error) {
+        results.push({ targetMinecraftVersion: candidate.version, status: 'SCAN_FAILED', sourceUrl: candidate.sourceUrl, details: { apiTrack: 'beta', reason: String(error?.message || error).slice(0, 500) } });
+      }
+    }
+  } catch (error) {
+    console.warn('Microsoft Beta API target discovery failed:', String(error?.message || error));
+  }
+
+  if (!results.length) throw new Error('No Minecraft compatibility targets were discovered from the official stable or beta documentation.');
   return results;
 }
 
