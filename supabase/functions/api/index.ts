@@ -3181,7 +3181,7 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
       const { data: job, error } = await supabase.from("admin_suite_v2_builds")
-        .select("id,member_id,gamertag,version_name,target_minecraft_version,platform,status,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
+        .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
         .eq("id", buildId).eq("member_id", member.id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
@@ -3191,7 +3191,7 @@ serve(async (req: Request) => {
         .select("status,is_current,source_commit").eq("id", job.source_id).maybeSingle();
       if (sourceError) throw new Error(sourceError.message);
       if (job.status === "READY" && Number(job.github_asset_id) > 0 && source?.status === "READY" &&
-          source.is_current === true && source.source_commit === (await supabase.from("admin_suite_v2_builds").select("source_commit").eq("id", job.id).maybeSingle()).data?.source_commit) {
+          source.is_current === true && source.source_commit === job.source_commit) {
         downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
       }
       return jsonResponse({
