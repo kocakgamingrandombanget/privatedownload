@@ -1,5 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { pruneServerAdminFilesForRealms } = require('./protection/platform-source.cjs');
+
 const API_URL=required('HERADIGITAL_API_URL'), SECRET=required('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
 const SOURCE_ID=required('ADMIN_SUITE_V2_SOURCE_ID'), SOURCE_COMMIT=required('ADMIN_SUITE_SOURCE_COMMIT').toLowerCase();
 const SOURCE_ROOT=path.resolve(required('ADMIN_SUITE_SOURCE_DIR')), UA='Heradigital-AdminSuite-V2-Scanner/1.0';
@@ -43,14 +47,67 @@ async function readSource(bp,rp){
  if(!rpManifest.header||!Array.isArray(rpManifest.modules))throw new Error('RP source manifest is invalid');
  const records=[],modules=new Set(),texts=[];
  async function walk(d){for(const e of await fs.readdir(d,{withFileTypes:true})){if(e.name==='node_modules'||(e.isDirectory()&&e.name.startsWith('.')))continue;const p=path.join(d,e.name);if(e.isDirectory())await walk(p);else if(e.isFile()&&/\.(?:mjs|cjs|js|ts)$/i.test(e.name)){const s=stripComments(await fs.readFile(p,'utf8'));records.push({file:path.relative(bp,p),text:s});texts.push(s);for(const m of s.matchAll(/(?:from\s*|import\s*\(\s*)['"](@minecraft\/[^'"]+)['"]/g))modules.add(m[1]);}}}
- await walk(bp);const imported=[...modules],deps=Array.isArray(manifest.dependencies)?manifest.dependencies:[];
- const unsupported=[...new Set([...imported.filter(x=>!['@minecraft/server','@minecraft/server-ui'].includes(x)),...deps.filter(x=>x&&x.module_name&&!['@minecraft/server','@minecraft/server-ui'].includes(x.module_name)).map(x=>x.module_name)])];
+ await walk(bp);
+ const deps=Array.isArray(manifest.dependencies)?manifest.dependencies:[];
+ for(const dep of deps)if(dep&&typeof dep.module_name==='string'&&dep.module_name.startsWith('@minecraft/'))modules.add(dep.module_name);
  if(!modules.has('@minecraft/server'))throw new Error('Source does not import @minecraft/server');
- return {manifest:{behaviorPack:manifest,resourcePack:rpManifest},minimum,records,modules:imported.sort(),unsupported,realmsBlocked:/@minecraft\/(?:server-net|server-admin)/.test(texts.join('\n'))};
+ const serverAdminDependency=deps.find(dep=>dep&&dep.module_name==='@minecraft/server-admin');
+ const serverAdminVersion=typeof serverAdminDependency?.version==='string'?serverAdminDependency.version.trim():'';
+ const unsupported=[...modules].filter(x=>!['@minecraft/server','@minecraft/server-ui','@minecraft/server-admin'].includes(x));
+ const sourceFiles=Object.fromEntries(records.map(record=>[record.file,record.text]));
+ const realmsPruned=pruneServerAdminFilesForRealms(sourceFiles,{entry:'scripts/.core.js'});
+ const realmsRecords=Object.entries(realmsPruned.files).map(([file,text])=>({file,text}));
+ const realmsModules=new Set();
+ for(const record of realmsRecords){
+  for(const m of record.text.matchAll(/(?:from\s*|import\s*\(\s*)['"](@minecraft\/[^'"]+)['"]/g))realmsModules.add(m[1]);
+ }
+ for(const dep of deps){
+  if(dep&&typeof dep.module_name==='string'&&dep.module_name.startsWith('@minecraft/')&&dep.module_name!=='@minecraft/server-admin')realmsModules.add(dep.module_name);
+ }
+ const realmsUnsupported=[...realmsModules].filter(x=>!['@minecraft/server','@minecraft/server-ui'].includes(x));
+ const realmsBlocked=realmsModules.has('@minecraft/server-net');
+ return {
+  manifest:{behaviorPack:manifest,resourcePack:rpManifest},
+  minimum,
+  records,
+  modules:[...modules].sort(),
+  unsupported,
+  serverAdminImported:modules.has('@minecraft/server-admin'),
+  serverAdminVersion,
+  realms:{
+   records:realmsRecords,
+   modules:[...realmsModules].sort(),
+   unsupported:realmsUnsupported,
+   prunedFiles:realmsPruned.removedFiles,
+   serverAdminDependencyRemoved:true,
+   realmsBlocked
+  }
+ };
 }
 function exportsFrom(dts){const s=new Set();for(const m of dts.matchAll(/export\s+(?:declare\s+)?(?:abstract\s+)?(?:class|const|function|enum|interface|type|namespace)\s+([A-Za-z_$][\w$]*)/g))s.add(m[1]);for(const m of dts.matchAll(/export\s*\{([^}]+)\}/g))for(const x of m[1].split(',')){const n=x.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))s.add(n);}return s;}
 function importedNames(record,moduleName){const names=new Set();const re=new RegExp('import\\s+(?:type\\s+)?\\{([^}]+)\\}\\s+from\\s+[\\x27\\x22]'+moduleName+'[\\x27\\x22]','g');for(const m of record.text.matchAll(re))for(const raw of m[1].split(',')){const n=raw.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))names.add(n);}return [...names];}
-async function verify(source,pair){const failures=[];for(const mod of source.modules){const version=mod==='@minecraft/server'?pair.server:pair.serverUi;const dts=await getText('https://unpkg.com/'+mod+'@'+version+'/index.d.ts');const exp=exportsFrom(dts);for(const file of source.records){for(const name of importedNames(file,mod))if(!exp.has(name))failures.push(file.file+': '+mod+' missing export '+name+' in '+version);const nsRe=new RegExp('import\\s+\\*\\s+as\\s+([A-Za-z_$][\\w$]*)\\s+from\\s+[\\x27\\x22]'+mod+'[\\x27\\x22]','g');for(const ns of file.text.matchAll(nsRe))for(const use of file.text.matchAll(new RegExp('\\b'+ns[1]+'\\.([A-Za-z_$][\\w$]*)','g')))if(!exp.has(use[1]))failures.push(file.file+': '+mod+' missing export '+use[1]+' in '+version);}}return failures;}
+async function verify(source,pair){
+ const failures=[];
+ for(const mod of source.modules){
+  let version='';
+  if(mod==='@minecraft/server')version=pair.server;
+  else if(mod==='@minecraft/server-ui')version=pair.serverUi;
+  else if(mod==='@minecraft/server-admin')version=source.serverAdminVersion||'';
+  if(!version){failures.push(mod+' has no exact compatible package version in the source manifest.');continue;}
+  const dts=await getText('https://unpkg.com/'+mod+'@'+version+'/index.d.ts');
+  const exp=exportsFrom(dts);
+  for(const file of source.records){
+   for(const name of importedNames(file,mod))if(!exp.has(name))failures.push(file.file+': '+mod+' missing export '+name+' in '+version);
+   const nsRe=new RegExp('import\\s+\\*\\s+as\\s+([A-Za-z_$][\\w$]*)\\s+from\\s+[\\x27\\x22]'+mod+'[\\x27\\x22]','g');
+   for(const ns of file.text.matchAll(nsRe)){
+    for(const use of file.text.matchAll(new RegExp('\\b'+ns[1]+'\\.([A-Za-z_$][\\w$]*)','g'))){
+     if(!exp.has(use[1]))failures.push(file.file+': '+mod+' missing export '+use[1]+' in '+version);
+    }
+   }
+  }
+ }
+ return failures;
+}
 function cmp(a,b){const x=String(a).match(/^\d+\.\d+\.\d+/)?.[0].split('.').map(Number)||[0,0,0],y=String(b).match(/^\d+\.\d+\.\d+/)?.[0].split('.').map(Number)||[0,0,0];for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;}
 async function stableTargets(){
  const url='https://jaylydev.github.io/scriptapi-docs/',html=await getText(url,'text/html'),index=new Map();
@@ -117,12 +174,51 @@ async function betaTargets(){
  return [...byTarget.values()].sort((a,b)=>cmp(b.target,a.target));
 }
 async function scanTrack(source,candidates){
- const results=[];for(const c of candidates){if(!atLeast(c.target,source.minimum)){for(const platform of ['BDS','REALMS'])results.push({targetMinecraftVersion:c.target,apiTrack:c.track,platform,status:'UNAVAILABLE',scriptServerVersion:c.server||'',scriptServerUiVersion:c.serverUi||'',sourceUrl:c.sourceUrl||'',details:{reason:'Below source manifest min_engine_version',minEngineVersion:source.minimum.join('.')}});continue;}
- if(c.statusHint){for(const platform of ['BDS','REALMS'])results.push({targetMinecraftVersion:c.target,apiTrack:c.track,platform,status:'SCAN_FAILED',scriptServerVersion:'',scriptServerUiVersion:'',sourceUrl:c.sourceUrl||'',details:{platform,apiTrack:c.track,importedModules:source.modules,minEngineVersion:source.minimum.join('.'),sourceManifestPreserved:true,typeDeclarationsChecked:false,reason:String(c.reason||'Stable API archive could not be read.')}});continue;}
- let failures=[],error='';try{failures=source.unsupported.length?['Unsupported module(s): '+source.unsupported.join(', ')]:await verify(source,c);}catch(e){error=String(e.message||e).slice(0,500);}
- for(const platform of ['BDS','REALMS']){let status='VERIFIED',reason='';if(c.track==='beta'&&platform==='REALMS'){status='UNAVAILABLE';reason='Beta Script API is not supported on Realms.';}else if(platform==='REALMS'&&source.realmsBlocked){status='UNAVAILABLE';reason='Source imports a BDS-only API module.';}else if(error){status='SCAN_FAILED';reason=error;}else if(failures.length){status='UNAVAILABLE';reason=failures.slice(0,50).join('\n');}
- results.push({targetMinecraftVersion:c.target,apiTrack:c.track,platform,status,scriptServerVersion:c.server||'',scriptServerUiVersion:c.serverUi||'',sourceUrl:c.sourceUrl||'',details:{platform,apiTrack:c.track,importedModules:source.modules,minEngineVersion:source.minimum.join('.'),sourceManifestPreserved:true,typeDeclarationsChecked:!error&&!failures.length,reason:reason||undefined,serverUiSourceUrl:c.serverUiSourceUrl||c.sourceUrl||''}});}
- }return results;
+ const results=[];
+ for(const c of candidates){
+  for(const platform of ['BDS','REALMS']){
+   let status='VERIFIED',reason='';
+   const targetSource=platform==='REALMS'?source.realms:source;
+   if(!atLeast(c.target,source.minimum)){
+    status='UNAVAILABLE';reason='Below source manifest min_engine_version';
+   }else if(platform==='REALMS'&&source.realms.realmsBlocked){
+    status='UNAVAILABLE';reason='Source requires another BDS-only Script API module that is not part of the Realms build.';
+   }else if(c.track==='beta'&&platform==='REALMS'){
+    status='UNAVAILABLE';reason='Beta Script API is not supported on Realms.';
+   }else if(c.statusHint){
+    status='SCAN_FAILED';reason=String(c.reason||'Stable API archive could not be read.');
+   }else if(platform==='BDS'&&source.serverAdminImported&&!source.serverAdminVersion){
+    status='UNAVAILABLE';reason='BDS source imports @minecraft/server-admin but its exact manifest dependency version is missing.';
+   }else{
+    try{
+     const failures=targetSource.unsupported.length
+      ? ['Unsupported module(s): '+targetSource.unsupported.join(', ')]
+      : await verify(targetSource,c);
+     if(failures.length){status='UNAVAILABLE';reason=failures.slice(0,50).join('\n');}
+    }catch(error){
+     status='SCAN_FAILED';reason=String(error?.message||error).slice(0,500);
+    }
+   }
+   results.push({
+    targetMinecraftVersion:c.target,apiTrack:c.track,platform,status,
+    scriptServerVersion:c.server||'',scriptServerUiVersion:c.serverUi||'',
+    sourceUrl:c.sourceUrl||'',
+    details:{
+     platform,apiTrack:c.track,
+     importedModules:targetSource.modules,
+     serverAdminManifestVersion:platform==='BDS'?(source.serverAdminVersion||undefined):undefined,
+     minEngineVersion:source.minimum.join('.'),
+     sourceManifestPreserved:true,
+     realmsManifestPrunesServerAdmin:platform==='REALMS',
+     realmsPrunedFiles:platform==='REALMS'?source.realms.prunedFiles:[],
+     typeDeclarationsChecked:status==='VERIFIED',
+     reason:reason||undefined,
+     serverUiSourceUrl:c.serverUiSourceUrl||c.sourceUrl||''
+    }
+   });
+  }
+ }
+ return results;
 }
 async function main(){
  const source=await readSource(await locateBp(),await locateRp()),results=[],errors=[];
