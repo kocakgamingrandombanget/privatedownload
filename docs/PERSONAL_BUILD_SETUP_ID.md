@@ -51,7 +51,8 @@ Gunakan token GitHub yang berbeda untuk workflow dispatch (Actions Read/Write pa
 - Di panel **Patch an Existing Release**, pilih versi tujuan dan upload ZIP BP + RP lengkap. Patch menggunakan source commit terpatok versi tersebut; untuk rilis lama yang sebelumnya menggunakan `main`, ZIP lengkap dipakai untuk menetapkan snapshot source pertama.
 - Ukuran ZIP maksimal 50 MB. Sistem memvalidasi ZIP dan kedua manifest, menolak path traversal/symlink, memeriksa tipe modul serta UUID dependency BP/RP, lalu mengganti folder pack pada source repo.
 - Workflow commit hanya membuat tag unik dan menyimpan SHA commit pada row rilis. Build personal dan compatibility scan selalu checkout SHA itu, bukan branch bergerak.
-- Patch memperbarui SHA hanya pada release ID yang dipilih. Rilis lain dan artifact lama tidak dihapus. Setelah commit, compatibility scan harus selesai sebelum build/update baru dibuka.
+- Patch memperbarui SHA hanya pada release ID yang dipilih. Rilis lain tidak ikut berubah. Personal build baru memakai tag artifact berdasarkan source commit agar artifact lama tidak tertimpa.
+- Ketika personal build diperbarui, metadata artifact dan source commit lama dipertahankan sampai build baru berhasil. Selama update berjalan atau gagal, tautan BDS/Realms lama tetap dapat digunakan. Setelah callback build baru sukses, metadata aktif diganti ke artifact baru.
 - Jika import ZIP gagal sebelum commit, rilis baru menjadi FAILED; patch yang gagal mempertahankan source commit sebelumnya. Jika callback setelah commit sempat gagal, workflow mencoba mengirim ulang callback untuk merekonsiliasi SHA yang sudah ter-push.
 
 ## Format ZIP
