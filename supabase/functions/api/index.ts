@@ -2186,6 +2186,36 @@ serve(async (req: Request) => {
     const action = String(data.action ?? "");
 
     // Private compatibility scanner callback. Only the GitHub Actions scanner knows this secret.
+    if (action === "internal_admin_suite_compatibility_scan_failed") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized compatibility failure callback." }, origin, 401);
+      }
+      const releaseId = Number(data.releaseId);
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      if (!Number.isSafeInteger(releaseId) || releaseId <= 0 || !/^[a-f0-9]{40}$/.test(sourceCommit)) {
+        throw new Error("Invalid compatibility failure callback metadata.");
+      }
+      const { data: release, error: releaseError } = await supabase.from("releases")
+        .select("id, source_commit, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (releaseError || !release) throw new Error("Admin Suite release was not found for failed compatibility scan.");
+      if (String(release.source_commit ?? "").toLowerCase() !== sourceCommit) {
+        return jsonResponse({ status: "success", staleScan: true, releaseId, sourceCommit }, origin);
+      }
+      const scannedAt = new Date().toISOString();
+      const failureMessage = String(data.errorMessage ?? "Compatibility scan workflow failed.").slice(0, 1000);
+      const { error: matrixError } = await supabase.from("admin_suite_release_compatibility").update({
+        status: "SCAN_FAILED",
+        scanned_at: scannedAt,
+      }).eq("release_id", releaseId).eq("source_commit", sourceCommit);
+      if (matrixError) throw new Error(matrixError.message);
+      const { error: statusError } = await supabase.from("releases").update({
+        source_status: "SCAN_FAILED",
+        source_error: failureMessage,
+      }).eq("id", releaseId).eq("source_commit", sourceCommit);
+      if (statusError) throw new Error(statusError.message);
+      return jsonResponse({ status: "success", releaseId, sourceCommit, sourceStatus: "SCAN_FAILED" }, origin);
+    }
+
     if (action === "internal_admin_suite_compatibility_matrix_upsert") {
       const suppliedSecret = String(data.buildSecret ?? "");
       if (!constantTimeSecretEqual(suppliedSecret, ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
