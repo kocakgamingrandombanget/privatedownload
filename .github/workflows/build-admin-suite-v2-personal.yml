@@ -64,6 +64,9 @@ jobs:
       - name: Install builder dependencies
         working-directory: build/admin-suite
         run: npm install --no-audit --no-fund
+      - name: Test static ESM packaging and removed optional module handling
+        working-directory: build/admin-suite
+        run: node test-static-esm-packaging.cjs
       - name: Build one selected platform .mcaddon
         working-directory: build/admin-suite
         env:
