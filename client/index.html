@@ -3651,7 +3651,7 @@ select,
                         const value = HeraStore.escapeHtml(String(row.id));
                         const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
                         const state = String(row.source_status || "NEEDS_PIN");
-                        const label = state === "READY" ? "Pinned" : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : "Needs source pin";
+                        const label = state === "READY" ? (row.sourceError ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
                         const busy = ["PENDING", "UPDATING", "SCANNING"].includes(state);
                         return '<option value="' + value + '"' + (busy ? " disabled" : "") + '>' + version + ' · ' + label + '</option>';
                     }).join("");
@@ -5684,10 +5684,10 @@ function switchTab(role, tabId, element) {
                         ? active ? t("Updating package · previous download remains available", "Paket sedang diperbarui · unduhan sebelumnya tetap tersedia")
                           : sourceChanged && row.sourceStatus === "READY" && target.compatibilityStatus === "VERIFIED" ? t("New source available · update ready", "Source baru tersedia · siap diperbarui")
                           : sourceChanged && row.sourceStatus === "READY" ? t("New source is not compatible with this Minecraft target · old package retained", "Source baru tidak kompatibel dengan target Minecraft ini · paket lama tetap tersedia")
-                          : sourceChanged ? t("Existing package available · source verification pending", "Paket lama tersedia · verifikasi source berlangsung")
                           : row.sourceStatus === "UPDATING" ? t("Source patch in progress · existing package remains available", "Patch source sedang diproses · paket lama tetap tersedia")
                           : row.sourceStatus === "SCANNING" ? t("Existing package available · new source is being verified", "Paket lama tersedia · source baru sedang diverifikasi")
                           : row.sourceStatus === "SCAN_FAILED" ? t("Source verification failed · existing package retained", "Verifikasi source gagal · paket lama tetap tersedia")
+                          : sourceChanged ? t("Existing package available · source verification pending", "Paket lama tersedia · verifikasi source berlangsung")
                           : t("Already built · source up to date", "Sudah dibuild · source terbaru")
                         : active ? t("Build in progress", "Build sedang berjalan")
                         : failed ? t("Previous build failed", "Build sebelumnya gagal")
