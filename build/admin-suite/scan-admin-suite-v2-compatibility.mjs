@@ -23,7 +23,7 @@ async function readSource(bp){
  await walk(bp);const imported=[...modules],deps=Array.isArray(manifest.dependencies)?manifest.dependencies:[];
  const unsupported=[...new Set([...imported.filter(x=>!['@minecraft/server','@minecraft/server-ui'].includes(x)),...deps.filter(x=>x&&x.module_name&&!['@minecraft/server','@minecraft/server-ui'].includes(x.module_name)).map(x=>x.module_name)])];
  if(!modules.has('@minecraft/server'))throw new Error('Source does not import @minecraft/server');
- return {minimum,records,modules:imported.sort(),unsupported,realmsBlocked:/@minecraft\/(?:server-net|server-admin)/.test(texts.join('\n'))};
+ return {manifest,minimum,records,modules:imported.sort(),unsupported,realmsBlocked:/@minecraft\/(?:server-net|server-admin)/.test(texts.join('\n'))};
 }
 function exportsFrom(dts){const s=new Set();for(const m of dts.matchAll(/export\s+(?:declare\s+)?(?:abstract\s+)?(?:class|const|function|enum|interface|type|namespace)\s+([A-Za-z_$][\w$]*)/g))s.add(m[1]);for(const m of dts.matchAll(/export\s*\{([^}]+)\}/g))for(const x of m[1].split(',')){const n=x.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))s.add(n);}return s;}
 function importedNames(record,moduleName){const names=new Set();const re=new RegExp('import\\s+(?:type\\s+)?\\{([^}]+)\\}\\s+from\\s+[\\x27\\x22]'+moduleName+'[\\x27\\x22]','g');for(const m of record.text.matchAll(re))for(const raw of m[1].split(',')){const n=raw.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))names.add(n);}return [...names];}
@@ -55,7 +55,7 @@ async function main(){
  try{results.push(...await scanTrack(source,await stableTargets()));}catch(e){errors.push('Stable: '+String(e.message||e).slice(0,700));}
  try{results.push(...await scanTrack(source,await betaTargets()));}catch(e){errors.push('Beta: '+String(e.message||e).slice(0,700));}
  if(!results.length)throw new Error('No compatibility candidates found: '+errors.join(' | '));
- const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({action:'internal_admin_suite_v2_compatibility_matrix_upsert',buildSecret:SECRET,sourceId:SOURCE_ID,sourceCommit:SOURCE_COMMIT,results,scanErrors:errors}),signal:AbortSignal.timeout(30000)});
+ const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({action:'internal_admin_suite_v2_compatibility_matrix_upsert',buildSecret:SECRET,sourceId:SOURCE_ID,sourceCommit:SOURCE_COMMIT,sourceManifest:source.manifest,results,scanErrors:errors}),signal:AbortSignal.timeout(30000)});
  const payload=await r.json().catch(()=>({}));if(!r.ok||payload.status!=='success')throw new Error(payload.message||'Compatibility callback failed');
  console.log(JSON.stringify({...payload,scanErrors:errors},null,2));if(!payload.verifiedTargets)throw new Error('No verified compatibility combination available');
 }
