@@ -4327,22 +4327,6 @@ select,
                 }).catch(error => console.warn("Could not load Admin Suite release history:", error));
         }
 
-        window.adminScanSuiteCompatibility = async function (releaseId) {
-            const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-            if (!session || session.role !== "admin" || !session.adminToken) {
-                showToast(t("Admin session is invalid. Please sign in again.", "Sesi admin tidak valid. Silakan login kembali."), true);
-                return;
-            }
-            if (!confirm(t("Run automatic Minecraft compatibility analysis for this Admin Suite release?", "Jalankan analisis kompatibilitas Minecraft otomatis untuk rilis Admin Suite ini?"))) return;
-            try {
-                const result = await HeraStore.apiPost({ action: "admin_scan_admin_suite_compatibility", adminToken: session.adminToken, releaseId: Number(releaseId) });
-                if (result.status !== "success") throw new Error(result.message || "Could not queue compatibility scan.");
-                showToast(t("Request accepted. The compatibility scan is still running; this is NOT a completion notice. Wait for the GitHub Actions run to finish before checking member downloads.", "Permintaan diterima. Pemindaian kompatibilitas masih berjalan; ini BUKAN notifikasi selesai. Tunggu GitHub Actions benar-benar selesai sebelum memeriksa panel unduhan member."), false, true);
-            } catch (error) {
-                showToast(error.message || String(error), true);
-            }
-        };
-
         function renderAdminDatabase(history) {
             const tbody = document.querySelector("#admin-history-table tbody"); tbody.innerHTML = "";
             if (history.length === 0) return tbody.innerHTML = `<tr><td colspan='5' style='text-align:center; padding: 2rem;'><span style='color: var(--text-muted); font-size: 0.85rem;'>${t("Database is empty.", "Daftar riwayat rilis masih kosong.")}</span></td></tr>`;
