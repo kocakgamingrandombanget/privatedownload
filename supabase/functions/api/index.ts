@@ -2922,13 +2922,12 @@ serve(async (req: Request) => {
         if ((existing ?? []).length) throw new Error("Versi ini sudah ada. Gunakan jenis PATCH untuk menerbitkan revisi.");
       }
 
-      let releaseId: number;
+      let releaseId: number | null = null;
       let thumbnailUrl = "";
       if (revisionKind === "RELEASE") {
         const { data: suiteProduct, error: suiteLookupError } = await supabase.from("addons")
           .select("id").eq("id", "heraclaus-suite").maybeSingle();
         if (suiteLookupError || !suiteProduct) throw new Error("Existing Admin Suite Library product was not found.");
-        releaseId = Date.now();
         thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
       } else {
         const { data: parent } = await supabase.from("admin_suite_v2_sources")
@@ -2951,28 +2950,14 @@ serve(async (req: Request) => {
           fixed: sanitizeBilingualRichText(data.fixed),
           removed: sanitizeBilingualRichText(data.removed),
           maintenance: sanitizeBilingualRichText(data.maintenance),
+          mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
           ...(thumbnailUrl ? { thumbnail_url: thumbnailUrl } : {}),
         },
         status: "IMPORTING", upload_path: uploadPath,
       };
-      if (revisionKind === "RELEASE") {
-        const { error: releaseInsertError } = await supabase.from("releases").insert({
-          id: releaseId, addon_id: "heraclaus-suite", version_name: versionName,
-          mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
-          release_date: releaseDate, download_link: "{}", download_realms_url: "", download_bds_url: "",
-          special: sanitizeBilingualRichText(data.special), added: sanitizeBilingualRichText(data.added),
-          fixed: sanitizeBilingualRichText(data.fixed), removed: sanitizeBilingualRichText(data.removed),
-          maintenance: sanitizeBilingualRichText(data.maintenance), thumbnail_url: thumbnailUrl,
-          downloads: 0, sort_order: new Date().toISOString(),
-        });
-        if (releaseInsertError) throw new Error(releaseInsertError.message);
-      }
       const { data: source, error: insertError } = await supabase.from("admin_suite_v2_sources")
         .insert(payload).select("id,version_name,revision_number,revision_kind").single();
-      if (insertError) {
-        if (revisionKind === "RELEASE") await supabase.from("releases").delete().eq("id", releaseId).eq("addon_id", "heraclaus-suite");
-        throw new Error(insertError.message);
-      }
+      if (insertError) throw new Error(insertError.message);
       try {
         await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_IMPORT_WORKFLOW, {
           source_id: String(source.id), version_name: versionName,
