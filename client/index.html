@@ -3677,7 +3677,7 @@ select,
                     throw new Error(ticket.message || t("Could not prepare secure source upload.", "Tidak dapat menyiapkan upload source yang aman."));
                 }
                 const uploaded = await fetch(ticket.uploadUrl, {
-                    method: "POST",
+                    method: "PUT",
                     headers: {
                         "Authorization": ticket.uploadAuthorization,
                         "apikey": ticket.uploadApiKey,
