@@ -3084,7 +3084,7 @@ serve(async (req: Request) => {
       for (const job of jobs ?? []) {
         let downloadUrl: string | null = null;
         const gamertagMatches = String(job.gamertag ?? "").trim().toLowerCase() === String(member.gamertag ?? "").trim().toLowerCase();
-        if (job.status === "READY" && Number(job.github_asset_id) > 0 && gamertagMatches && currentSourceById.get(String(job.source_id)) === true) {
+        if (job.status === "READY" && Number(job.github_asset_id) > 0 && gamertagMatches && currentSourceById.get(String(job.source_id)) === true && compareAdminSuiteVersions(job.version_name, newestVersionName) === 0) {
           downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
         }
         buildHistory.push({
