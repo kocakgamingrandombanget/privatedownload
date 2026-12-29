@@ -103,7 +103,7 @@ jobs:
           git push origin "refs/tags/$TAG"
           echo "source_commit=$SHA" >> "$GITHUB_OUTPUT"
           echo "source_tag=$TAG" >> "$GITHUB_OUTPUT"
-      - name: Save pinned commit and trigger scan
+      - name: Save pinned commit and publish source revision
         env:
           API_URL: ${{ secrets.HERADIGITAL_API_URL }}
           CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
@@ -120,7 +120,7 @@ jobs:
               const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
               const body=await r.text();if(!r.ok)throw new Error('HTTP '+r.status+': '+body.slice(0,500));
               const result=JSON.parse(body);if(result.status!=='success')throw new Error(result.message||'Source callback rejected.');
-              console.log('Pinned source '+process.env.SOURCE_COMMIT+'; status '+(result.sourceStatus||'already reconciled'));process.exit(0);
+              console.log('Pinned source '+process.env.SOURCE_COMMIT+'; publication status '+(result.sourceStatus||'already reconciled'));process.exit(0);
             }catch(error){lastError=error;console.error('Source callback attempt '+attempt+' failed: '+String(error));if(attempt<5)await new Promise(resolve=>setTimeout(resolve,attempt*5000));}
           }
           throw lastError||new Error('Source callback failed after retries.');
