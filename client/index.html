@@ -3660,11 +3660,7 @@ select,
                         ).join("");
                     }
                     if (history) {
-                        const activeSource = window.adminSuiteV2AdminSources.find(row => row.is_current === true && row.status === "READY");
-                        const activeVersion = String(activeSource?.version_name || "");
-                        const rows = activeVersion
-                            ? window.adminSuiteV2AdminSources.filter(row => String(row.version_name || "") === activeVersion)
-                            : [];
+                        const rows = window.adminSuiteV2AdminSources;
                         history.innerHTML = rows.length ? rows.map(row => {
                             const status = String(row.status || "UNKNOWN");
                             const current = row.is_current === true;
@@ -5601,10 +5597,7 @@ function switchTab(role, tabId, element) {
             if (result.status !== "success") throw new Error(result.message || t("Could not load the Admin Suite catalogue.", "Tidak dapat memuat katalog Admin Suite."));
             const sources = Array.isArray(result.sources) ? result.sources : [];
             const allBuilds = Array.isArray(result.builds) ? result.builds : [];
-            const currentVersionName = String(sources[0]?.versionName || "");
-            const history = currentVersionName
-                ? allBuilds.filter(job => String(job.versionName || "") === currentVersionName)
-                : [];
+            const history = allBuilds;
             window.adminSuiteV2MemberSources = Object.fromEntries(sources.map(source => [String(source.id), source]));
             const tag = HeraStore.escapeHtml(result.gamertag || "");
             let html = '<div class="suite-member-intro"><p>' +
@@ -5637,7 +5630,7 @@ function switchTab(role, tabId, element) {
                     '</div>';
             }
             html += '<section style="margin-top:18px;"><h4 style="margin:0 0 10px;color:#fff;">' +
-                t("Your personal build history", "Riwayat build personal") + '</h4>';
+                t("Your personal build history (previous builds are history-only)", "Riwayat build personal (build sebelumnya hanya menjadi history)") + '</h4>';
             if (history.length) {
                 html += '<div class="suite-history-grid">';
                 html += history.map(job => {
@@ -5657,7 +5650,7 @@ function switchTab(role, tabId, element) {
                 }).join("");
                 html += '</div>';
             } else {
-                html += '<div class="studio-section-intro">' + t("Personal builds for the current Admin Suite version will appear here.", "Build personal untuk versi Admin Suite aktif akan muncul di sini.") + '</div>';
+                html += '<div class="studio-section-intro">' + t("Personal builds for all released Admin Suite versions will appear here.", "Build personal untuk semua versi Admin Suite yang dirilis akan muncul di sini.") + '</div>';
             }
             html += '</section>';
             downloads.innerHTML = html;
