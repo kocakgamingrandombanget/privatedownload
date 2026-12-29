@@ -26,6 +26,8 @@ def safe_extract(archive, destination):
         normalized = rel.as_posix().rstrip("/")
         if rel.is_absolute() or any(part in ("", ".", "..") for part in rel.parts):
             fail("ZIP contains an unsafe path: " + info.filename[:180])
+        if any(part.lower() in (".git", "node_modules") for part in rel.parts):
+            fail("ZIP must contain pack files only; repository metadata and node_modules are not accepted.")
         if normalized in seen_paths:
             fail("ZIP contains duplicate paths: " + info.filename[:180])
         seen_paths.add(normalized)
