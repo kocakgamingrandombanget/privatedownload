@@ -123,3 +123,34 @@ alter table public.releases
   drop column if exists source_tag,
   drop column if exists source_status,
   drop column if exists source_error;
+
+-- Keep the existing Library download counter RPC functional after legacy-table archival.
+-- Aggregate archived historical downloads together with new V2 downloads.
+create or replace function public.get_admin_suite_personal_download_totals()
+returns table (release_id bigint, total_downloads bigint)
+language sql
+security definer
+set search_path = public
+as $
+  select totals.release_id, sum(totals.total_downloads)::bigint
+  from (
+    select source.release_id, count(event.id)::bigint as total_downloads
+    from public.admin_suite_v2_builds build
+    join public.admin_suite_v2_sources source on source.id = build.source_id
+    left join public.admin_suite_v2_download_events event on event.build_id = build.id
+    where source.release_id is not null
+    group by source.release_id
+
+    union all
+
+    select legacy.release_id, count(event.id)::bigint as total_downloads
+    from public.admin_suite_personal_builds_legacy_archive legacy
+    left join public.admin_suite_personal_build_download_events_legacy_archive event on event.build_id = legacy.id
+    where legacy.release_id is not null
+    group by legacy.release_id
+  ) totals
+  group by totals.release_id;
+$;
+revoke all on function public.get_admin_suite_personal_download_totals() from public, anon, authenticated;
+grant execute on function public.get_admin_suite_personal_download_totals() to service_role;
+
