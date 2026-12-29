@@ -2220,9 +2220,7 @@ serve(async (req: Request) => {
         ? source.release_metadata as Record<string, unknown> : {};
       const isNewRelease = String(source.revision_kind) === "RELEASE";
       if (isNewRelease && (!Number.isSafeInteger(releaseId) || releaseId <= 0)) {
-        releaseId = Date.now();
-        const { error: releaseInsertError } = await supabase.from("releases").insert({
-          id: releaseId,
+        const { data: insertedRelease, error: releaseInsertError } = await supabase.from("releases").insert({
           addon_id: "heraclaus-suite",
           version_name: source.version_name,
           mc_version: String(metadata.mc_version ?? "1.21+"),
@@ -2238,8 +2236,14 @@ serve(async (req: Request) => {
           thumbnail_url: metadata.thumbnail_url ?? "",
           downloads: 0,
           sort_order: scannedAt,
-        });
-        if (releaseInsertError) throw new Error("Could not publish verified Admin Suite release record: " + releaseInsertError.message);
+        }).select("id").single();
+        if (releaseInsertError || !insertedRelease) {
+          throw new Error("Could not publish verified Admin Suite release record: " + (releaseInsertError?.message || "database did not return a release ID"));
+        }
+        releaseId = Number(insertedRelease.id);
+        if (!Number.isSafeInteger(releaseId) || releaseId <= 0) {
+          throw new Error("The Library release table returned an invalid generated ID.");
+        }
         const { error: linkError } = await supabase.from("admin_suite_v2_sources")
           .update({ release_id: releaseId, updated_at: scannedAt })
           .eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
