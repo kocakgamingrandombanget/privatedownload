@@ -1922,7 +1922,7 @@ serve(async (req: Request) => {
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
         if (!job) return new Response("Build artifact not found.", { status: 404 });
-        if (job.status !== "READY" || !Number.isSafeInteger(Number(job.github_asset_id))) {
+        if (job.status !== "READY" || job.is_downloadable !== true || !Number.isSafeInteger(Number(job.github_asset_id))) {
           return new Response("This personal build is not ready.", { status: 404 });
         }
         const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
@@ -2203,7 +2203,7 @@ serve(async (req: Request) => {
 
       const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
         .update({ is_current: false, updated_at: publishedAt })
-        .eq("is_current", true).neq("id", sourceId);
+        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
       if (oldCurrentError) throw new Error(oldCurrentError.message);
       const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
         source_commit: sourceCommit, source_tag: sourceTag, release_id: releaseId,
@@ -3000,21 +3000,16 @@ serve(async (req: Request) => {
       if (enabled) {
         if (source.status !== "READY") throw new Error("Hanya source READY yang dapat diaktifkan.");
         const { data: readySources, error: readyError } = await supabase.from("admin_suite_v2_sources")
-          .select("id,version_name,revision_number").eq("status", "READY");
+          .select("id,version_name,revision_number").eq("status", "READY").eq("version_name", source.version_name);
         if (readyError) throw new Error(readyError.message);
-        const candidates = readySources ?? [];
-        const latestVersion = candidates.reduce((latest, row) =>
-          compareAdminSuiteVersions(row.version_name, latest) > 0 ? String(row.version_name) : latest, "");
-        const latestRevision = candidates
-          .filter(row => String(row.version_name) === latestVersion)
-          .reduce((latest, row) => Math.max(latest, Number(row.revision_number) || 0), 0);
-        if (compareAdminSuiteVersions(source.version_name, latestVersion) !== 0 ||
-            Number(source.revision_number) !== latestRevision) {
-          throw new Error("Akses versi lama telah dinonaktifkan. Hanya rilis dan revisi Admin Suite terbaru yang dapat diaktifkan.");
+        const latestRevision = (readySources ?? []).reduce((latest, row) =>
+          Math.max(latest, Number(row.revision_number) || 0), 0);
+        if (Number(source.revision_number) !== latestRevision) {
+          throw new Error("Hanya revisi READY terbaru dari versi addon yang sama yang dapat diaktifkan.");
         }
         const { error: disableOtherError } = await supabase.from("admin_suite_v2_sources")
           .update({ is_current: false, updated_at: new Date().toISOString() })
-          .eq("is_current", true).neq("id", sourceId);
+          .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
         if (disableOtherError) throw new Error(disableOtherError.message);
         const { error: enableError } = await supabase.from("admin_suite_v2_sources")
           .update({ is_current: true, updated_at: new Date().toISOString() }).eq("id", sourceId);
@@ -3041,22 +3036,14 @@ serve(async (req: Request) => {
           .eq("status", "READY").eq("is_current", true)
           .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
         supabase.from("admin_suite_v2_builds")
-          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
+          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
           .eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (sourceError) throw new Error(sourceError.message);
       if (jobError) throw new Error(jobError.message);
       const candidateSources = (sources ?? [])
         .filter(source => /^\d+\.\d+\.\d+$/.test(String(source.target_minecraft_version ?? "")));
-      const newestVersionName = candidateSources.reduce((latest, source) =>
-        compareAdminSuiteVersions(source.version_name, latest) > 0 ? String(source.version_name) : latest, "");
-      const latestRevision = candidateSources
-        .filter(source => String(source.version_name) === newestVersionName)
-        .reduce((latest, source) => Math.max(latest, Number(source.revision_number) || 0), 0);
-      const availableSources = candidateSources
-        .filter(source => String(source.version_name) === newestVersionName &&
-          Number(source.revision_number) === latestRevision)
-        .map(source => ({
+      const availableSources = candidateSources.map(source => ({
           id: source.id,
           versionName: source.version_name,
           revisionNumber: source.revision_number,
@@ -3084,7 +3071,7 @@ serve(async (req: Request) => {
       for (const job of jobs ?? []) {
         let downloadUrl: string | null = null;
         const gamertagMatches = String(job.gamertag ?? "").trim().toLowerCase() === String(member.gamertag ?? "").trim().toLowerCase();
-        if (job.status === "READY" && Number(job.github_asset_id) > 0 && gamertagMatches && currentSourceById.get(String(job.source_id)) === true && compareAdminSuiteVersions(job.version_name, newestVersionName) === 0) {
+        if (job.status === "READY" && job.is_downloadable === true && Number(job.github_asset_id) > 0 && gamertagMatches && currentSourceById.get(String(job.source_id)) === true) {
           downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
         }
         buildHistory.push({
@@ -3122,8 +3109,8 @@ serve(async (req: Request) => {
         throw new Error("Admin belum menetapkan versi Minecraft tepat untuk revisi ini.");
       }
       const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
-        .select("id,status,github_asset_id,error_message")
-        .eq("member_id", member.id).eq("source_id", sourceId).eq("gamertag", gamertag)
+        .select("id,status,github_asset_id,error_message,source_id")
+        .eq("member_id", member.id).eq("version_name", source.version_name).eq("gamertag", gamertag)
         .eq("target_minecraft_version", target).eq("platform", platform).is("api_track", null).maybeSingle();
       if (existingError) throw new Error(existingError.message);
       if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
@@ -3140,8 +3127,8 @@ serve(async (req: Request) => {
       let buildId = "";
       if (existing) {
         const { data: reset, error: resetError } = await supabase.from("admin_suite_v2_builds").update({
-          gamertag, version_name: source.version_name, source_commit: source.source_commit,
-          target_minecraft_version: target, api_track: null,
+          source_id: sourceId, gamertag, version_name: source.version_name, source_commit: source.source_commit,
+          target_minecraft_version: target, api_track: null, is_downloadable: true,
           script_server_version: null, script_server_ui_version: null,
           license_token: licenseToken, status: "QUEUED", error_message: null,
           github_release_tag: null, github_asset_id: null, artifact_sha256: null, artifact_size: null,
@@ -3154,7 +3141,7 @@ serve(async (req: Request) => {
       } else {
         const { data: inserted, error: insertError } = await supabase.from("admin_suite_v2_builds").insert({
           source_id: sourceId, member_id: member.id, gamertag, version_name: source.version_name,
-          source_commit: source.source_commit, target_minecraft_version: target, api_track: null,
+          source_commit: source.source_commit, target_minecraft_version: target, api_track: null, is_downloadable: true,
           platform, script_server_version: null, script_server_ui_version: null, license_token: licenseToken,
         }).select("id").single();
         if (insertError) throw new Error(insertError.message);
@@ -3181,7 +3168,7 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
       const { data: job, error } = await supabase.from("admin_suite_v2_builds")
-        .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
+        .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,error_message,github_asset_id,artifact_sha256,artifact_size,source_id")
         .eq("id", buildId).eq("member_id", member.id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
@@ -3190,7 +3177,7 @@ serve(async (req: Request) => {
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
         .select("status,is_current,source_commit").eq("id", job.source_id).maybeSingle();
       if (sourceError) throw new Error(sourceError.message);
-      if (job.status === "READY" && Number(job.github_asset_id) > 0 && source?.status === "READY" &&
+      if (job.status === "READY" && job.is_downloadable === true && Number(job.github_asset_id) > 0 && source?.status === "READY" &&
           source.is_current === true && source.source_commit === job.source_commit) {
         downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
       }
