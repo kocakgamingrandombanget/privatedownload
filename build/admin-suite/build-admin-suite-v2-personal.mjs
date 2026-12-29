@@ -9,7 +9,7 @@ const { binaryBuild } = require('./protection/binary.cjs');
 
 const API_URL = requiredEnv('HERADIGITAL_API_URL');
 const BUILD_SECRET = requiredEnv('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
-const GITHUB_TOKEN = requiredEnv('ADMIN_SUITE_ARTIFACTS_TOKEN');
+const GITHUB_TOKEN = requiredEnv('ADMIN_SUITE_GITHUB_TOKEN');
 const GITHUB_REPOSITORY = requiredEnv('ADMIN_SUITE_ARTIFACTS_REPOSITORY');
 const BUILD_ID = requiredEnv('ADMIN_SUITE_BUILD_ID');
 const SOURCE_ROOT = path.resolve(requiredEnv('ADMIN_SUITE_SOURCE_DIR'));
