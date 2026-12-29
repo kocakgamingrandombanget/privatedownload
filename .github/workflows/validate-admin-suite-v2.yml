@@ -52,7 +52,7 @@ jobs:
         working-directory: build/admin-suite
         run: |
           npm install --no-audit --no-fund
-          node -e "require('esbuild'); require('./protection/editable.cjs'); console.log('Static ESM build dependencies ready.')"
+          node -e "require('esbuild'); require('./protection/editable.cjs'); require('./protection/platform-source.cjs'); console.log('Static ESM and platform-specific build dependencies ready.')"
       - name: Test static ESM source packaging
         working-directory: build/admin-suite
         run: node test-static-esm-packaging.cjs
