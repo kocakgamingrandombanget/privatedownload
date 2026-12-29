@@ -3694,12 +3694,17 @@ select,
                     adminToken: session.adminToken,
                     fileSize: file.size
                 });
-                if (ticket.status !== "success" || !ticket.uploadUrl || !ticket.uploadPath) {
+                if (ticket.status !== "success" || !ticket.uploadUrl || !ticket.uploadPath || !ticket.uploadAuthorization || !ticket.uploadApiKey) {
                     throw new Error(ticket.message || t("Could not prepare secure source upload.", "Tidak dapat menyiapkan upload source yang aman."));
                 }
                 const uploaded = await fetch(ticket.uploadUrl, {
                     method: "POST",
-                    headers: { "Content-Type": "application/zip", "x-upsert": "false" },
+                    headers: {
+                        "Authorization": ticket.uploadAuthorization,
+                        "apikey": ticket.uploadApiKey,
+                        "Content-Type": "application/zip",
+                        "x-upsert": "false"
+                    },
                     body: file
                 });
                 if (!uploaded.ok) {
