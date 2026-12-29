@@ -41,7 +41,7 @@ function makeStaticModuleImports(files, entry, arrayName, loaderName) {
     '(' + loaderName + '[modulePath] ? ' + loaderName + '[modulePath]() : Promise.reject(new Error("Unregistered module path: " + modulePath)))'
   );
   files[entry] = strToU8(rewritten);
-  return modules.length;
+  return availableModules.length;
 }
 
 function connectEditableDataModules(files, editablePaths) {
