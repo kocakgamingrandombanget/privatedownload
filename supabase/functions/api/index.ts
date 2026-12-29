@@ -1002,7 +1002,7 @@ async function postReleaseAnnouncement(input: {
         `**Minecraft:** ${input.minecraftVersion || "Tidak ditentukan"}`,
         "",
         `[Lihat halaman produk](<${productUrl}>)`,
-      ].join("\\n").slice(0, 4096),
+      ].join("\n").slice(0, 4096),
       color: 9133311,
       fields: fields.slice(0, 25),
       timestamp: new Date().toISOString(),
@@ -2391,7 +2391,7 @@ serve(async (req: Request) => {
       if (readyError) throw new Error(readyError.message);
       // Publish a Discord forum announcement after every verified RELEASE and PATCH.
       try {
-        await postReleaseAnnouncement({
+        const announcement = await postReleaseAnnouncement({
           productName: "Admin Suite Pro",
           addonId: "heraclaus-suite",
           version: String(release.version_name),
@@ -2405,6 +2405,9 @@ serve(async (req: Request) => {
           revisionKind: String(source.revision_kind ?? "RELEASE"),
           revisionNumber: Number(source.revision_number ?? 1),
         });
+        if (!announcement.ok) {
+          console.error("Admin Suite v2 release/patch announcement was not delivered:", announcement.error);
+        }
       } catch (announcementError) {
         console.error("Admin Suite v2 release/patch announcement failed:", String(announcementError));
       }
