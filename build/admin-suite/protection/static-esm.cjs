@@ -12,15 +12,28 @@ function makeStaticModuleImports(files, entry, arrayName, loaderName) {
   if (!modules.length || new Set(modules).size !== modules.length) {
     throw new Error('Dynamic module list ' + arrayName + ' is empty or contains duplicate paths.');
   }
+  // This module was deliberately removed from the pinned Admin Suite source.
+  // Keep the source revision immutable, but omit its stale optional loader entry
+  // from the generated personal package. All other missing modules remain fatal.
+  const intentionallyRemoved = new Set([
+    'scripts/.core.js:./modules/plugin2/plugin.js',
+  ]);
+  const availableModules = [];
   for (const specifier of modules) {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(entry), specifier));
-    if (!files[target]) throw new Error('Dynamic module ' + specifier + ' from ' + entry + ' is missing (' + target + ').');
+    if (!files[target]) {
+      if (intentionallyRemoved.has(entry + ':' + specifier)) continue;
+      throw new Error('Dynamic module ' + specifier + ' from ' + entry + ' is missing (' + target + ').');
+    }
+    availableModules.push(specifier);
   }
-  const entries = modules.map(specifier =>
+  if (!availableModules.length) throw new Error('No available dynamic modules remain in ' + entry + '.');
+  const entries = availableModules.map(specifier =>
     JSON.stringify(specifier) + ': () => import(' + JSON.stringify(specifier) + ')'
   );
   const dispatch = '\nconst ' + loaderName + ' = Object.freeze({' + entries.join(',') + '});';
-  let rewritten = original.replace(match[1], match[1] + dispatch);
+  const rewrittenDeclaration = 'const ' + arrayName + ' = [' + availableModules.map(JSON.stringify).join(',') + '];';
+  let rewritten = original.replace(match[1], rewrittenDeclaration + dispatch);
   const dynamicCall = /\bimport\s*\(\s*modulePath\s*\)/g;
   const callCount = [...rewritten.matchAll(dynamicCall)].length;
   if (callCount !== 1) throw new Error('Expected one import(modulePath) call in ' + entry + ', found ' + callCount + '.');
