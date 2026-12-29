@@ -167,10 +167,18 @@
             place-items: center;
         }
 
-        /* Navbar */
-        .navbar {
+        /* Keep the promo strip and navigation pinned as one compact header stack. */
+        .site-top-stack {
             position: sticky;
             top: 0;
+            z-index: 70;
+            isolation: isolate;
+        }
+
+        /* Navbar */
+        .navbar {
+            position: relative;
+            top: auto;
             z-index: 50;
             background: rgba(6, 10, 19, 0.84);
             backdrop-filter: blur(18px);
@@ -1803,6 +1811,219 @@
             }
         }
 
+        .promo-announcement-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 12000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(3, 7, 18, 0.58);
+            backdrop-filter: blur(5px);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity .22s ease, visibility .22s ease;
+        }
+
+        .promo-announcement-layer.show {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .promo-dialog-panel {
+            width: min(100%, 430px);
+            max-height: min(78vh, 640px);
+            overflow-y: auto;
+            padding: 23px;
+            border: 1px solid rgba(165, 180, 252, .28);
+            border-radius: 20px;
+            color: #f8fafc;
+            background:
+                radial-gradient(circle at 100% 0%, rgba(124, 58, 237, .22), transparent 42%),
+                linear-gradient(145deg, #111b32, #090f1d 72%);
+            box-shadow: 0 24px 80px rgba(0, 0, 0, .52);
+            transform: translateY(12px) scale(.985);
+            transition: transform .22s ease;
+        }
+
+        .promo-announcement-layer.show .promo-dialog-panel {
+            transform: translateY(0) scale(1);
+        }
+
+        .promo-dialog-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 15px;
+        }
+
+        .promo-dialog-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: #c4b5fd;
+            font-size: .7rem;
+            font-weight: 800;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+        }
+
+        .promo-dialog-close {
+            width: 34px;
+            height: 34px;
+            flex: 0 0 auto;
+            border: 1px solid rgba(255, 255, 255, .14);
+            border-radius: 10px;
+            color: #cbd5e1;
+            background: rgba(255, 255, 255, .06);
+            cursor: pointer;
+        }
+
+        .promo-dialog-close:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, .12);
+        }
+
+        .promo-dialog-title {
+            margin-bottom: 6px;
+            color: #fff;
+            font-size: 1.55rem;
+            line-height: 1.18;
+            letter-spacing: -.035em;
+        }
+
+        .promo-dialog-subtitle {
+            margin-bottom: 17px;
+            color: #aab6ca;
+            font-size: .84rem;
+            line-height: 1.55;
+        }
+
+        .promo-dialog-vouchers {
+            display: grid;
+            gap: 10px;
+        }
+
+        .promo-dialog-voucher {
+            padding: 13px;
+            border: 1px solid rgba(148, 163, 184, .2);
+            border-radius: 13px;
+            background: rgba(255, 255, 255, .045);
+        }
+
+        .promo-dialog-voucher-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 7px;
+        }
+
+        .promo-dialog-discount {
+            color: #fde68a;
+            font-size: .88rem;
+            font-weight: 800;
+        }
+
+        .promo-dialog-copy {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 9px;
+            border: 1px dashed rgba(196, 181, 253, .6);
+            border-radius: 8px;
+            color: #ede9fe;
+            background: rgba(124, 58, 237, .16);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .78rem;
+            font-weight: 800;
+            letter-spacing: .04em;
+            cursor: pointer;
+        }
+
+        .promo-dialog-copy:hover {
+            background: rgba(124, 58, 237, .3);
+        }
+
+        .promo-dialog-description {
+            margin: 0;
+            color: #dbe4f0;
+            font-size: .8rem;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .promo-dialog-terms {
+            margin-top: 5px;
+            color: #91a1bb;
+            font-size: .72rem;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+
+        .promo-dialog-more {
+            margin-top: 12px;
+            color: #a5b4fc;
+            font-size: .76rem;
+            text-align: center;
+        }
+
+        .promo-dialog-actions {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-top: 18px;
+        }
+
+        .promo-dialog-actions .btn {
+            flex: 1;
+            min-height: 40px;
+        }
+
+        .promo-dialog-later {
+            border: 1px solid rgba(255, 255, 255, .14);
+            border-radius: 9px;
+            color: #cbd5e1;
+            background: rgba(255, 255, 255, .045);
+            font: inherit;
+            font-size: .8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .promo-dialog-later:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, .1);
+        }
+
+        @media (max-width:560px) {
+            .promo-announcement-layer {
+                padding: 14px;
+            }
+
+            .promo-dialog-panel {
+                padding: 19px;
+                max-height: min(82dvh, 620px);
+            }
+
+            .promo-dialog-title {
+                font-size: 1.38rem;
+            }
+
+            .promo-dialog-actions {
+                flex-direction: column;
+            }
+
+            .promo-dialog-actions .btn {
+                width: 100%;
+                flex: auto;
+            }
+        }
+
         .badge-disc {
             background: linear-gradient(135deg, #f43f5e, #e11d48);
             color: #fff;
@@ -1897,9 +2118,25 @@ select,
     <link href="mobile-responsive.css?v=20261221-mobile-1" rel="stylesheet" />
 
 <link rel="stylesheet" href="mobile-popups.css?v=20261227" />
+<style>
+    /* Keep this offer panel compact on mobile instead of applying the site's full-width modal defaults. */
+    @media (max-width:700px) {
+        #promoPopup {
+            align-items: center !important;
+            padding: 14px !important;
+        }
+        #promoPopup .promo-dialog-panel {
+            width: min(100%, 430px) !important;
+            max-width: 430px !important;
+            max-height: min(82dvh, 620px) !important;
+            margin: auto !important;
+        }
+    }
+</style>
 </head>
 
 <body>
+    <div class="site-top-stack">
     <div class="promo-bar" id="promoBar" style="display:none;">
         <span id="promoText"><i class="fa-solid fa-fire"></i> PROMO AKTIF</span>
         <div class="promo-voucher-list" id="promoVoucherList"></div>
@@ -1949,6 +2186,31 @@ select,
             <a href="/docs">Docs</a>
         </div>
     </header>
+    </div>
+    <div class="promo-announcement-layer" id="promoPopup" role="dialog" aria-modal="true"
+        aria-labelledby="promoPopupTitle" aria-describedby="promoPopupSubtitle" aria-hidden="true" tabindex="-1">
+        <section class="promo-dialog-panel">
+            <div class="promo-dialog-top">
+                <span class="promo-dialog-kicker"><i class="fa-solid fa-ticket"></i> <span id="promoPopupKicker">ACTIVE VOUCHERS</span></span>
+                <button type="button" class="promo-dialog-close" id="promoPopupClose"
+                    aria-label="Close promotion" onclick="closeActivePromoPopup()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <h2 class="promo-dialog-title" id="promoPopupTitle">Special offers are waiting</h2>
+            <p class="promo-dialog-subtitle" id="promoPopupSubtitle">Copy an active voucher code and apply it at checkout.</p>
+            <div class="promo-dialog-vouchers" id="promoPopupVoucherList"></div>
+            <p class="promo-dialog-more" id="promoPopupMore" hidden></p>
+            <div class="promo-dialog-actions">
+                <a href="#katalog" class="btn btn-primary btn-sm" id="promoPopupCta" onclick="closeActivePromoPopup()">
+                    Browse Addons <i class="fa-solid fa-arrow-right"></i>
+                </a>
+                <button type="button" class="btn promo-dialog-later" id="promoPopupLater" onclick="closeActivePromoPopup()">
+                    Maybe Later
+                </button>
+            </div>
+        </section>
+    </div>
     <main class="container">
         <!-- Hero Banner Carousel -->
         <section class="hero-wrap">
@@ -2314,6 +2576,7 @@ select,
             if (!vouchers.length) {
                 bar.style.display = "none";
                 list.innerHTML = "";
+                renderActivePromoPopupContent();
                 return;
             }
             const isEn = HeraStore.getLang() === "en";
@@ -2345,6 +2608,104 @@ select,
                     <span class="promo-voucher-description" style="opacity:.82;">${HeraStore.escapeHtml(scopeText)}</span>
                 </div>`;
             }).join("");
+            renderActivePromoPopupContent();
+        }
+
+        function renderActivePromoPopupContent() {
+            const popup = $("promoPopup");
+            const title = $("promoPopupTitle");
+            const subtitle = $("promoPopupSubtitle");
+            const kicker = $("promoPopupKicker");
+            const list = $("promoPopupVoucherList");
+            const more = $("promoPopupMore");
+            if (!popup || !title || !subtitle || !kicker || !list || !more) return;
+
+            const isEn = HeraStore.getLang() === "en";
+            const validVouchers = activePromoVouchers.filter(v => String(v.code || "").replace(/[^A-Z0-9_-]/gi, ""));
+            const visibleVouchers = validVouchers.slice(0, 3);
+            kicker.textContent = isEn ? "ACTIVE VOUCHERS" : "VOUCHER AKTIF";
+            title.textContent = isEn ? "A special offer is waiting" : "Ada promo spesial untukmu";
+            subtitle.textContent = isEn
+                ? "Copy a voucher code and apply it at checkout. Offers are subject to each voucher's terms."
+                : "Salin kode voucher dan gunakan saat checkout. Setiap promo mengikuti ketentuan voucher masing-masing.";
+
+            list.innerHTML = visibleVouchers.map(v => {
+                const code = String(v.code || "").replace(/[^A-Z0-9_-]/gi, "").toUpperCase();
+                const desc = isEn ? String(v.description_en || "") : String(v.description_id || "");
+                const idrDiscount = formatPromoDiscount(v, "IDR");
+                const usdDiscount = formatPromoDiscount(v, "USD");
+                const discountValue = Number(v.discount_value_idr || v.discount_value_usd || 0);
+                const discountText = String(v.discount_type || "").toUpperCase() === "PERCENT"
+                    ? (discountValue > 0 ? `-${discountValue}%` : "")
+                    : [idrDiscount && `${idrDiscount} IDR`, usdDiscount && `${usdDiscount} USD`].filter(Boolean).join(" · ");
+
+                const minIdr = Number(v.min_purchase_idr || 0);
+                const minUsd = Number(v.min_purchase_usd || 0);
+                const minimums = [];
+                if (minIdr > 0) minimums.push(`IDR min. ${HeraStore.formatIdr(minIdr)}`);
+                if (minUsd > 0) minimums.push(`USD min. ${HeraStore.formatUsd(minUsd)}`);
+
+                const scopeNames = Array.isArray(v.scope_addons)
+                    ? v.scope_addons.map(addon => isEn
+                        ? (addon.title_en || addon.title || addon.id)
+                        : (addon.title_id || addon.title || addon.id)).filter(Boolean)
+                    : [];
+                const scopeText = String(v.scope_type || "ALL").toUpperCase() === "SPECIFIC"
+                    ? (isEn ? `Valid for: ${scopeNames.join(", ") || "selected addons"}` : `Berlaku untuk: ${scopeNames.join(", ") || "addon terpilih"}`)
+                    : (isEn ? "Valid for all addons" : "Berlaku untuk semua addon");
+                const terms = [...minimums, scopeText].filter(Boolean).join(" · ");
+
+                return `<article class="promo-dialog-voucher">
+                    <div class="promo-dialog-voucher-head">
+                        <span class="promo-dialog-discount">${HeraStore.escapeHtml(discountText || (isEn ? "ACTIVE OFFER" : "PROMO AKTIF"))}</span>
+                        <button type="button" class="promo-dialog-copy" data-promo-code="${HeraStore.escapeHtml(code)}"
+                            aria-label="${isEn ? "Copy voucher code" : "Salin kode voucher"}">
+                            ${HeraStore.escapeHtml(code)} <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                    ${desc ? `<p class="promo-dialog-description">${HeraStore.escapeHtml(desc)}</p>` : ""}
+                    <p class="promo-dialog-terms">${HeraStore.escapeHtml(terms)}</p>
+                </article>`;
+            }).join("");
+
+            const remaining = Math.max(0, validVouchers.length - visibleVouchers.length);
+            more.hidden = remaining === 0;
+            more.textContent = isEn ? `+${remaining} more active voucher(s) available in the promo bar.` : `+${remaining} voucher aktif lainnya tersedia di banner promo.`;
+
+            const cta = $("promoPopupCta");
+            const later = $("promoPopupLater");
+            if (cta) cta.innerHTML = isEn ? 'Browse Addons <i class="fa-solid fa-arrow-right"></i>' : 'Lihat Addon <i class="fa-solid fa-arrow-right"></i>';
+            if (later) later.textContent = isEn ? "Maybe Later" : "Nanti Saja";
+        }
+
+        function maybeShowActivePromoPopup() {
+            const popup = $("promoPopup");
+            if (!popup || !activePromoVouchers.length) return;
+            if (new URLSearchParams(window.location.search).has("product")) return;
+
+            try {
+                if (sessionStorage.getItem("hera_active_voucher_popup_seen_v1") === "1") return;
+            } catch { /* Continue without session storage. */ }
+
+            renderActivePromoPopupContent();
+            if (!$("promoPopupVoucherList")?.children.length) return;
+
+            popup.classList.add("show");
+            popup.setAttribute("aria-hidden", "false");
+            try {
+                sessionStorage.setItem("hera_active_voucher_popup_seen_v1", "1");
+            } catch { /* The popup remains usable when storage is unavailable. */ }
+            document.body.style.overflow = "hidden";
+            const closeButton = $("promoPopupClose");
+            if (closeButton) closeButton.focus({ preventScroll: true });
+        }
+
+        function closeActivePromoPopup() {
+            const popup = $("promoPopup");
+            if (!popup || !popup.classList.contains("show")) return;
+            popup.classList.remove("show");
+            popup.setAttribute("aria-hidden", "true");
+            document.body.style.overflow = "";
         }
 
         async function loadActivePromoVouchers() {
@@ -2355,6 +2716,7 @@ select,
                 activePromoVouchers = [];
             }
             renderActivePromoBar();
+            maybeShowActivePromoPopup();
         }
 
         function showToast(msg) {
@@ -3094,7 +3456,23 @@ select,
 
         window.addEventListener("keydown", (event) => {
             if (event.key === "Escape" && $("detailModal").classList.contains("open")) closeOverlays();
+            if (event.key === "Escape" && $("promoPopup")?.classList.contains("show")) closeActivePromoPopup();
         });
+
+        const promoPopupElement = $("promoPopup");
+        if (promoPopupElement) {
+            promoPopupElement.addEventListener("click", event => {
+                if (event.target === promoPopupElement) closeActivePromoPopup();
+            });
+            const promoPopupList = $("promoPopupVoucherList");
+            if (promoPopupList) {
+                promoPopupList.addEventListener("click", event => {
+                    const button = event.target.closest("[data-promo-code]");
+                    if (!button) return;
+                    copyPromoCode(button.dataset.promoCode || "");
+                });
+            }
+        }
 
         window.addEventListener("hera:cart-updated", () => { renderCart(); renderCatalog(); });
 
