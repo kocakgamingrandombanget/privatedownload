@@ -3220,7 +3220,7 @@ serve(async (req: Request) => {
           .eq("status", "READY").eq("is_current", true)
           .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
         supabase.from("admin_suite_v2_builds")
-          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
+          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,script_server_version,script_server_ui_version,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
           .eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (sourceError) throw new Error(sourceError.message);
@@ -3262,6 +3262,7 @@ serve(async (req: Request) => {
           buildId: job.id, sourceId: job.source_id, versionName: job.version_name,
           revisionNumber: revisionBySource.get(String(job.source_id)) ?? 1,
           sourceCommit: job.source_commit, targetMinecraftVersion: job.target_minecraft_version,
+          scriptServerVersion: job.script_server_version, scriptServerUiVersion: job.script_server_ui_version,
           platform: job.platform, status: job.status,
           gamertagMatches,
           errorMessage: job.error_message, requestedAt: job.requested_at,
