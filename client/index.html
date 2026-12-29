@@ -3651,7 +3651,7 @@ select,
                         const value = HeraStore.escapeHtml(String(row.id));
                         const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
                         const state = String(row.source_status || "NEEDS_PIN");
-                        const label = state === "READY" ? (row.sourceError ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
+                        const label = state === "READY" ? (row.source_error ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
                         const busy = ["PENDING", "UPDATING", "SCANNING"].includes(state);
                         return '<option value="' + value + '"' + (busy ? " disabled" : "") + '>' + version + ' · ' + label + '</option>';
                     }).join("");
