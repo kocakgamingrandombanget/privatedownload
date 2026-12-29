@@ -3746,6 +3746,7 @@ select,
                         const rows = window.adminSuiteV2AdminSources;
                         history.innerHTML = rows.length ? rows.map(row => {
                             const status = String(row.status || "UNKNOWN");
+                            const id = HeraStore.escapeHtml(String(row.id));
                             const current = row.is_current === true;
                             const color = status === "READY" ? "#86efac" : ["SCAN_FAILED", "FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
                             return '<article class="release-admin-card" style="display:block;padding:12px;">' +
@@ -3757,6 +3758,8 @@ select,
                                 '<span>' + HeraStore.escapeHtml(String(row.revision_kind || "RELEASE")) + '</span>' +
                                 '<span>' + HeraStore.escapeHtml(String(row.source_commit || "").slice(0,12) || "No commit") + '</span></div>' +
                                 (row.error_message ? '<p style="font-size:.74rem;color:#fda4af;margin:7px 0 0;">' + HeraStore.escapeHtml(String(row.error_message)) + '</p>' : '') +
+                                (status === "SCAN_FAILED" && /^[a-f0-9]{40}$/i.test(String(row.source_commit || "")) ?
+                                  '<button type="button" class="studio-btn secondary" onclick="retryAdminSuiteV2Scan(\'' + id + '\')" style="margin-top:9px;"><i class="fa-solid fa-rotate"></i> Retry compatibility scan</button>' : '') +
                                 '</article>';
                         }).join("") : '<div class="studio-section-intro">No source revisions yet.</div>';
                     }
@@ -3764,6 +3767,33 @@ select,
                 } catch (error) {
                     if (select) select.innerHTML = '<option value="">Could not load active versions</option>';
                     if (history) history.textContent = error.message || String(error);
+                }
+            };
+
+            window.retryAdminSuiteV2Scan = async function (sourceId) {
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin" || !session.adminToken) return logout();
+                try {
+                    const result = await HeraStore.apiPost({
+                        action: "admin_suite_v2_retry_scan",
+                        adminToken: session.adminToken,
+                        sourceId: String(sourceId)
+                    });
+                    if (result.status !== "success") throw new Error(result.message || "Could not retry compatibility scan.");
+                    const box = document.getElementById("publish-msg");
+                    if (box) {
+                        box.className = "msg-box msg-success";
+                        box.textContent = "Compatibility scan restarted for source " + String(sourceId).slice(0, 8) + ".";
+                        box.style.display = "block";
+                    }
+                    await window.loadAdminSuiteSourceReleases();
+                } catch (error) {
+                    const box = document.getElementById("publish-msg");
+                    if (box) {
+                        box.className = "msg-box msg-error";
+                        box.textContent = error.message || String(error);
+                        box.style.display = "block";
+                    }
                 }
             };
 
