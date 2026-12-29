@@ -74,8 +74,10 @@ async function stableTargets(){
     getText(new URL('modules/_minecraft_server-ui.html',candidate.docUrl),'text/html')
    ]);
    const readVersion=(html,moduleName)=>{
-    const text=html.replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ');
-    return text.match(new RegExp('Module\\s+'+moduleName+'\\s+-\\s+v(\\d+\\.\\d+\\.\\d+)','i'))?.[1]||null;
+    const text=html.replace(/<script[\\s\\S]*?<\\/script>/gi,' ').replace(/<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' ');
+    const declared=text.match(new RegExp('Module\\\\s+'+moduleName+'\\\\s+-\\\\s+v(\\\\d+\\\\.\\\\d+\\\\.\\\\d+(?:-[A-Za-z0-9.]+)?)','i'))?.[1]||'';
+    // Stable archives must not leak a Beta/Preview module version.
+    return /^\\d+\\.\\d+\\.\\d+$/.test(declared)?declared:null;
    };
    const server=readVersion(serverHtml,'@minecraft/server'),serverUi=readVersion(uiHtml,'@minecraft/server-ui');
    if(!server||!serverUi)throw new Error('Missing stable module versions in Script API archive.');
@@ -85,6 +87,16 @@ async function stableTargets(){
   }
  }
  return out.sort((a,b)=>cmp(b.target,a.target));
+}
+function compareBetaPackageVersions(a,b){
+ const parse=value=>{
+  const m=String(value).match(/^(\\d+)\\.(\\d+)\\.(\\d+)-beta\\.(\\d+)\\.(\\d+)\\.(\\d+)-stable$/);
+  return m?m.slice(1).map(Number):null;
+ };
+ const x=parse(a),y=parse(b);
+ if(!x||!y)return String(a).localeCompare(String(b),undefined,{numeric:true});
+ for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];
+ return 0;
 }
 function targetFromBeta(v){
  const i=String(v).indexOf('-beta.');
@@ -100,7 +112,7 @@ function targetFromBeta(v){
 async function npmMeta(mod){const url='https://registry.npmjs.org/'+encodeURIComponent(mod).replace('%40','@').replace('%2F','%2f'),r=await fetch(url,{headers:{'User-Agent':UA,Accept:'application/json'},signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('NPM metadata unavailable for '+mod+' HTTP '+r.status);return r.json();}
 async function betaTargets(){
  const [s,u]=await Promise.all([npmMeta('@minecraft/server'),npmMeta('@minecraft/server-ui')]),sv=Object.keys(s.versions||{}).filter(v=>v.includes('-beta.')),uv=Object.keys(u.versions||{}).filter(v=>v.includes('-beta.')),byTarget=new Map();
- for(const server of sv){const target=targetFromBeta(server);if(!target)continue;const ui=uv.filter(v=>targetFromBeta(v)===target).sort(cmp).at(-1);if(!ui)continue;const prior=byTarget.get(target);if(!prior||cmp(server,prior.server)>0)byTarget.set(target,{target,track:'beta',server,serverUi:ui,sourceUrl:'https://registry.npmjs.org/@minecraft%2fserver',serverUiSourceUrl:'https://registry.npmjs.org/@minecraft%2fserver-ui'});}
+ for(const server of sv){const target=targetFromBeta(server);if(!target)continue;const ui=uv.filter(v=>targetFromBeta(v)===target).sort(compareBetaPackageVersions).at(-1);if(!ui)continue;const prior=byTarget.get(target);if(!prior||compareBetaPackageVersions(server,prior.server)>0)byTarget.set(target,{target,track:'beta',server,serverUi:ui,sourceUrl:'https://registry.npmjs.org/@minecraft%2fserver',serverUiSourceUrl:'https://registry.npmjs.org/@minecraft%2fserver-ui'});}
  return [...byTarget.values()].sort((a,b)=>cmp(b.target,a.target));
 }
 async function scanTrack(source,candidates){
