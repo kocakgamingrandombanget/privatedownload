@@ -2672,7 +2672,12 @@ select,
 <div class="studio-field"><label><span class="lang-en">Minecraft Compatibility</span><span class="lang-id">Kompatibilitas Minecraft</span></label><input id="ar-mcversion" placeholder="1.21+" type="text"/></div>
 <div class="studio-field"><label><span class="lang-en">Release Date *</span><span class="lang-id">Tanggal Rilis *</span></label><input id="ar-date" required="" type="date"/></div>
 <div class="studio-field"><label><span class="lang-en">Realms Download (Optional)</span><span class="lang-id">Unduhan Realms (Opsional)</span></label><input id="ar-link-realms" placeholder="https://..." type="url"/></div>
-<div class="studio-field"><label><span class="lang-en">BDS Download (Optional)</span><span class="lang-id">Unduhan BDS (Opsional)</span></label><input id="ar-link-bds" placeholder="https://..." type="url"/></div>
+<div class="studio-field"><label><span class="lang-en">BDS Download Link (Optional)</span><span class="lang-id">Link Unduhan BDS (Opsional)</span></label><input id="ar-link-bds" placeholder="https://..." type="url"/></div>
+<div class="studio-field full" style="padding:12px;border:1px solid rgba(99,102,241,.22);border-radius:12px;background:rgba(99,102,241,.055);">
+  <label for="ar-package-file"><span class="lang-en">Addon Package Upload (Optional)</span><span class="lang-id">Upload Paket Addon (Opsional)</span></label>
+  <input id="ar-package-file" accept=".mcpack,.mcaddon,application/octet-stream" type="file"/>
+  <small class="thumbnail-helper"><span class="lang-en">Upload one .mcpack or .mcaddon file (max 100 MB), or keep using external download links above. You may provide both a package and platform-specific links.</span><span class="lang-id">Unggah satu file .mcpack atau .mcaddon (maks. 100 MB), atau tetap gunakan link unduhan eksternal di atas. Paket dan link per platform boleh diisi bersamaan.</span></small>
+</div>
 <div class="studio-field full thumbnail-field">
 <div>
 <label for="ar-thumbnail-url"><span class="lang-en">Release Thumbnail (Optional)</span><span class="lang-id">Thumbnail Rilis (Opsional)</span></label>
@@ -5740,7 +5745,7 @@ function switchTab(role, tabId, element) {
                         <div class="release-admin-downloads"><i class="fa-solid fa-download"></i>${dlCount.toLocaleString(locale)} ${t("downloads", "unduhan")}</div>
                         <div class="release-platform-links">
                             <a class="studio-btn" href="/changelog?addon=${encodeURIComponent(r.addonSlug || r.addonId)}" target="_blank" style="text-decoration:none;"><i class="fa-solid fa-list-ul"></i>${t("Changelog", "Riwayat")}</a>
-                            <button class="studio-btn danger" type="button" onclick="deleteAdminAddonRelease('${HeraStore.escapeHtml(r.addonId)}', ${Number(r.id)})"><i class="fa-solid fa-trash"></i>${t("Delete", "Hapus")}</button>
+                            <span class="studio-badge owned">${t("History retained", "Riwayat dipertahankan")}</span>
                         </div>
                     </div>
                 </article>`;
@@ -5749,6 +5754,55 @@ function switchTab(role, tabId, element) {
             listBox.innerHTML = `<div style="color:#fda4af;">${HeraStore.escapeHtml(err.message || String(err))}</div>`;
         }
     };
+
+    async function uploadAddonReleasePackage(file, addonId) {
+        if (!file || !(file instanceof File)) throw new Error(t("Select an addon package first.", "Pilih paket addon terlebih dahulu."));
+        if (!addonId || addonId === "heraclaus-suite") throw new Error(t("Choose a regular addon, not Admin Suite.", "Pilih addon biasa, bukan Admin Suite."));
+        const fileName = String(file.name || "").trim();
+        const extension = fileName.toLowerCase().split(".").pop();
+        if (!["mcpack", "mcaddon"].includes(extension)) {
+            throw new Error(t("Only .mcpack and .mcaddon files are supported.", "Hanya file .mcpack dan .mcaddon yang didukung."));
+        }
+        if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > 100 * 1024 * 1024) {
+            throw new Error(t("Addon packages must be between 1 byte and 100 MB.", "Paket addon harus berukuran 1 byte hingga 100 MB."));
+        }
+        const signature = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+        const isZip = signature.length >= 4 && signature[0] === 0x50 && signature[1] === 0x4b &&
+            ((signature[2] === 0x03 && signature[3] === 0x04) ||
+             (signature[2] === 0x05 && signature[3] === 0x06) ||
+             (signature[2] === 0x07 && signature[3] === 0x08));
+        if (!isZip) throw new Error(t("The selected file is not a valid ZIP-based Minecraft package.", "File yang dipilih bukan paket Minecraft berbasis ZIP yang valid."));
+
+        const session = getLegacySess();
+        if (!session || session.role !== "admin" || !session.adminToken) {
+            throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
+        }
+        const ticket = await HeraStore.apiPost({
+            action: "admin_prepare_addon_release_upload",
+            adminToken: session.adminToken,
+            addonId,
+            fileName,
+            fileSize: file.size
+        });
+        if (ticket.status !== "success" || !ticket.uploadUrl || !ticket.uploadPath || !ticket.uploadAuthorization || !ticket.uploadApiKey) {
+            throw new Error(ticket.message || t("Could not prepare the addon package upload.", "Tidak dapat menyiapkan upload paket addon."));
+        }
+        const uploaded = await fetch(ticket.uploadUrl, {
+            method: "PUT",
+            headers: {
+                "Authorization": ticket.uploadAuthorization,
+                "apikey": ticket.uploadApiKey,
+                "Content-Type": "application/octet-stream",
+                "x-upsert": "false"
+            },
+            body: file
+        });
+        if (!uploaded.ok) {
+            const detail = (await uploaded.text()).slice(0, 300);
+            throw new Error(t("Addon package upload failed: ", "Upload paket addon gagal: ") + (detail || uploaded.status));
+        }
+        return { path: ticket.uploadPath, fileName, fileSize: file.size };
+    }
 
     const addonReleaseForm = document.getElementById("admin-addon-release-form");
     if (addonReleaseForm) {
@@ -5762,10 +5816,21 @@ function switchTab(role, tabId, element) {
             btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i>${t("Publishing...", "Menerbitkan...")}`;
             msg.style.display = "none";
             try {
+                const selectedAddonId = document.getElementById("ar-addon-id").value;
+                const selectedPackage = document.getElementById("ar-package-file")?.files?.[0] || null;
+                let uploadedPackage = null;
+                if (selectedPackage) {
+                    btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i>${t("Uploading package...", "Mengunggah paket...")}`;
+                    uploadedPackage = await uploadAddonReleasePackage(selectedPackage, selectedAddonId);
+                }
+                btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i>${t("Publishing...", "Menerbitkan...")}`;
                 const result = await HeraStore.apiPost({
                     action: "admin_publish_addon_release",
                     adminToken: sess.adminToken,
-                    addonId: document.getElementById("ar-addon-id").value,
+                    addonId: selectedAddonId,
+                    downloadFilePath: uploadedPackage?.path || "",
+                    downloadFileName: uploadedPackage?.fileName || "",
+                    downloadFileSize: uploadedPackage?.fileSize || 0,
                     versionName: document.getElementById("ar-version").value.trim(),
                     mcVersion: document.getElementById("ar-mcversion").value.trim(),
                     date: document.getElementById("ar-date").value,
@@ -5859,6 +5924,10 @@ function switchTab(role, tabId, element) {
                 }
                 const realmsUrl = String(r.downloadRealms || legacyLinks.realms || "").trim();
                 const bdsUrl = String(r.downloadBds || legacyLinks.bds || "").trim();
+                const packageUrl = String(r.downloadFileUrl || "").trim();
+                if (packageUrl) {
+                    platforms.push(`<a class="studio-btn primary" href="${HeraStore.escapeHtml(packageUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-box-open"></i> ${t("Download Package", "Unduh Paket")}</a>`);
+                }
                 if (realmsUrl) {
                     platforms.push(`<a class="studio-btn primary" href="${HeraStore.escapeHtml(realmsUrl)}" rel="noopener" download><i class="fa-solid fa-cube"></i> Realms</a>`);
                 }

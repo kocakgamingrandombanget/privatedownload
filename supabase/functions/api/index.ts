@@ -229,6 +229,7 @@ const ALLOWED_ORIGINS = new Set(
 const RECEIPT_BUCKET = "receipts";
 const MEMBER_AVATAR_BUCKET = "member-avatars";
 const ADDON_THUMBNAIL_BUCKET = "addon-thumbnails";
+const ADDON_RELEASE_FILE_BUCKET = "addon-release-files";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -712,6 +713,12 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
     }
     const rawRealms = String(r.download_realms_url || legacyLinks.realms || "");
     const rawBds = String(r.download_bds_url || legacyLinks.bds || "");
+    const downloadFilePath = String(r.download_file_path ?? "").trim();
+    const downloadFileName = String(r.download_file_name ?? "").trim();
+    const downloadFileUrl = downloadFilePath
+      ? supabase.storage.from(ADDON_RELEASE_FILE_BUCKET).getPublicUrl(downloadFilePath).data.publicUrl +
+        `?download=${encodeURIComponent(downloadFileName || "addon-release.mcpack")}`
+      : "";
     const hideLegacySuiteDownloads = addonIdValue === "heraclaus-suite" && !includeSuiteDownloads;
     const realms = hideLegacySuiteDownloads ? "" : rawRealms;
     const bds = hideLegacySuiteDownloads ? "" : rawBds;
@@ -729,6 +736,9 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
       link: JSON.stringify({ realms, bds }),
       downloadRealms: realms,
       downloadBds: bds,
+      downloadFileUrl,
+      downloadFileName,
+      downloadFileSize: Math.max(0, Number(r.download_file_size ?? 0)),
       special: r.special ?? "",
       added: r.added ?? "",
       fixed: r.fixed ?? "",
@@ -4709,6 +4719,41 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", orderId, manualPaymentStatus: "submitted" }, origin);
     }
 
+    if (action === "admin_prepare_addon_release_upload") {
+      await requireAdminLogin(data);
+      const addonId = String(data.addonId ?? "").trim();
+      if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
+        throw new Error("Pilih addon biasa yang valid. Admin Suite memakai sistem upload terpisah.");
+      }
+      const { data: addon, error: addonError } = await supabase
+        .from("addons").select("id").eq("id", addonId).maybeSingle();
+      if (addonError || !addon) throw new Error("Addon tidak ditemukan di Library.");
+      const fileSize = Number(data.fileSize ?? 0);
+      if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 100 * 1024 * 1024) {
+        throw new Error("Paket addon harus berukuran antara 1 byte dan 100 MB.");
+      }
+      const fileName = String(data.fileName ?? "").trim();
+      if (!fileName || fileName.length > 180 || /[\\/\u0000-\u001f\u007f]/.test(fileName)) {
+        throw new Error("Nama file addon tidak valid.");
+      }
+      const extension = fileName.toLowerCase().match(/\.(mcpack|mcaddon)$/)?.[1] ?? "";
+      if (!extension) throw new Error("Format upload harus .mcpack atau .mcaddon.");
+      const uploadPath = `${addonId}/releases/${crypto.randomUUID()}.${extension}`;
+      const { data: signed, error } = await supabase.storage.from(ADDON_RELEASE_FILE_BUCKET)
+        .createSignedUploadUrl(uploadPath, { upsert: false });
+      if (error || !signed?.signedUrl) {
+        throw new Error("Gagal menyiapkan upload paket addon: " + (error?.message ?? "signed upload unavailable"));
+      }
+      if (!SUPABASE_ANON_KEY) throw new Error("Supabase anon key is not configured.");
+      return jsonResponse({
+        status: "success",
+        uploadPath,
+        uploadUrl: new URL(String(signed.signedUrl), SUPABASE_URL).toString(),
+        uploadAuthorization: "Bearer " + SUPABASE_ANON_KEY,
+        uploadApiKey: SUPABASE_ANON_KEY,
+      }, origin);
+    }
+
     if (action === "admin_get_addon_releases") {
       await requireAdminLogin(data);
       const addonId = String(data.addonId ?? "").trim();
@@ -4730,8 +4775,37 @@ serve(async (req: Request) => {
       const versionName = String(data.versionName ?? "").trim();
       const releaseDate = String(data.date ?? "").trim();
       if (!versionName || !releaseDate) throw new Error("Versi dan tanggal rilis wajib diisi.");
-      const realms = String(data.downloadRealms ?? "").trim();
-      const bds = String(data.downloadBds ?? "").trim();
+      const realms = validateOptionalHttpUrl(data.downloadRealms, "Realms download URL");
+      const bds = validateOptionalHttpUrl(data.downloadBds, "BDS download URL");
+      const downloadFilePath = String(data.downloadFilePath ?? "").trim();
+      const downloadFileName = String(data.downloadFileName ?? "").trim();
+      const downloadFileSize = Number(data.downloadFileSize ?? 0);
+      if (downloadFilePath) {
+        const pathMatch = downloadFilePath.match(/^([a-z0-9][a-z0-9_-]{0,79})\/releases\/([0-9a-f-]{36})\.(mcpack|mcaddon)$/i);
+        if (!pathMatch || pathMatch[1] !== addonId) {
+          throw new Error("Path paket addon tidak valid atau bukan milik addon yang dipilih.");
+        }
+        if (!downloadFileName || downloadFileName.length > 180 ||
+            /[\\/\u0000-\u001f\u007f]/.test(downloadFileName) ||
+            !downloadFileName.toLowerCase().endsWith("." + pathMatch[3].toLowerCase())) {
+          throw new Error("Nama file paket tidak valid atau ekstensi tidak cocok.");
+        }
+        if (!Number.isSafeInteger(downloadFileSize) || downloadFileSize < 1 || downloadFileSize > 100 * 1024 * 1024) {
+          throw new Error("Ukuran paket addon tidak valid.");
+        }
+        const objectName = downloadFilePath.split("/").pop() || "";
+        const { data: uploadedFiles, error: fileListError } = await supabase.storage
+          .from(ADDON_RELEASE_FILE_BUCKET)
+          .list(`${addonId}/releases`, { limit: 100, search: objectName });
+        if (fileListError) throw new Error("Tidak dapat memeriksa upload paket: " + fileListError.message);
+        const storedFile = (uploadedFiles ?? []).find((entry) =>
+          entry.name === objectName &&
+          Number(entry.metadata?.size ?? entry.metadata?.contentLength ?? -1) === downloadFileSize
+        );
+        if (!storedFile) throw new Error("File paket belum berhasil diunggah atau ukuran file tidak cocok.");
+      } else if (downloadFileName || downloadFileSize > 0) {
+        throw new Error("Metadata paket diterima tanpa path file yang valid.");
+      }
       const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, `${addonId}/releases`, "Addon release thumbnail");
       const id = Date.now();
       const { error: insertError } = await supabase.from("releases").insert({
@@ -4743,6 +4817,10 @@ serve(async (req: Request) => {
         download_link: JSON.stringify({ realms, bds }),
         download_realms_url: realms,
         download_bds_url: bds,
+        download_file_path: downloadFilePath || null,
+        download_file_name: downloadFilePath ? downloadFileName : null,
+        download_file_size: downloadFilePath ? downloadFileSize : null,
+        download_file_mime: downloadFilePath ? "application/octet-stream" : null,
         special: sanitizeBilingualRichText(data.special),
         added: sanitizeBilingualRichText(data.added),
         fixed: sanitizeBilingualRichText(data.fixed),
@@ -4778,15 +4856,10 @@ serve(async (req: Request) => {
 
     if (action === "admin_delete_addon_release") {
       await requireAdminLogin(data);
-      const releaseId = Number(data.releaseId ?? 0);
-      const addonId = String(data.addonId ?? "").trim();
-      if (!releaseId || !addonId || addonId === "heraclaus-suite") {
-        throw new Error("Rilis tidak valid atau termasuk Admin Suite.");
-      }
-      const { error } = await supabase.from("releases").delete()
-        .eq("id", releaseId).eq("addon_id", addonId);
-      if (error) throw new Error(error.message);
-      return jsonResponse({ status: "success", history: await getAddonHistory(addonId) }, origin);
+      return jsonResponse({
+        status: "error",
+        message: "Riwayat changelog bersifat permanen dan tidak dapat dihapus. Nonaktifkan tautan unduhan tanpa menghapus catatan rilis.",
+      }, origin, 409);
     }
 
     if (action === "admin_get_addons") {
