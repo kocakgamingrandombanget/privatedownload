@@ -148,10 +148,10 @@ def validate_and_install(zip_path, source_root):
     embedded_license = normalized / "AdminSuiteBP Pro" / "scripts" / "license_embedded.js"
     embedded_license.parent.mkdir(parents=True, exist_ok=True)
     embedded_license.write_text(
-        "// Empty in the pinned release source. The personal builder injects a signed token per member.\\n"
-        "// Local testing gamertags are never committed into distributable source.\\n"
-        'export const EMBEDDED_LICENSE_TOKEN = "";\\n'
-        'export const LOCAL_TEST_GAMERTAG = "";\\n',
+        "// Empty in the pinned release source. The personal builder injects a signed token per member.\n"
+        "// Local testing gamertags are never committed into distributable source.\n"
+        'export const EMBEDDED_LICENSE_TOKEN = "";\n'
+        'export const LOCAL_TEST_GAMERTAG = "";\n',
         encoding="utf-8",
     )
 
