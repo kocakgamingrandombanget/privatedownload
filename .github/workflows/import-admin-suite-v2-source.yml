@@ -40,8 +40,8 @@ jobs:
       - name: Validate configuration
         env:
           SOURCE_REPOSITORY: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
-          SOURCE_READ_TOKEN: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
-          SOURCE_WRITE_TOKEN: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
+          SOURCE_READ_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_WRITE_TOKEN }}
+          SOURCE_WRITE_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_WRITE_TOKEN }}
           API_URL: ${{ secrets.HERADIGITAL_API_URL }}
           CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
         run: |
@@ -59,7 +59,7 @@ jobs:
         with:
           repository: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
           ref: ${{ inputs.base_source_commit || 'main' }}
-          token: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
+          token: ${{ secrets.ADMIN_SUITE_SOURCE_WRITE_TOKEN }}
           path: private-admin-suite
           fetch-depth: 0
       - name: Request short-lived source URL
