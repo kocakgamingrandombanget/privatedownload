@@ -3665,6 +3665,14 @@ serve(async (req: Request) => {
           verifiedAt: row.scanned_at,
         })),
       }));
+      const historySourceIds = [...new Set((jobs ?? []).map(job => String(job.source_id)))];
+      const revisionBySource = new Map<string, number>();
+      if (historySourceIds.length) {
+        const { data: revisionRows, error: revisionError } = await supabase.from("admin_suite_v2_sources")
+          .select("id,revision_number").in("id", historySourceIds);
+        if (revisionError) throw new Error(revisionError.message);
+        for (const item of revisionRows ?? []) revisionBySource.set(String(item.id), Number(item.revision_number));
+      }
       const buildHistory = [];
       for (const job of jobs ?? []) {
         let downloadUrl: string | null = null;
@@ -3673,6 +3681,7 @@ serve(async (req: Request) => {
         }
         buildHistory.push({
           buildId: job.id, sourceId: job.source_id, versionName: job.version_name,
+          revisionNumber: revisionBySource.get(String(job.source_id)) ?? 1,
           sourceCommit: job.source_commit, targetMinecraftVersion: job.target_minecraft_version,
           apiTrack: job.api_track, platform: job.platform, status: job.status,
           errorMessage: job.error_message, requestedAt: job.requested_at,
