@@ -2970,14 +2970,20 @@ serve(async (req: Request) => {
         bedrock_stable_patch_revision: patchNumber,
       };
       const updatedAt = new Date().toISOString();
-      const { data: updatedSource, error: updateError } = await supabase.from("admin_suite_v2_sources")
+      const sourceUpdateQuery = supabase.from("admin_suite_v2_sources")
         .update({
           target_minecraft_version: latest.minecraftVersion,
           release_metadata: releaseMetadata,
           updated_at: updatedAt,
         })
-        .eq("id", sourceId).eq("status", "READY").eq("is_current", true)
-        .eq("target_minecraft_version", oldTarget)
+        .eq("id", sourceId).eq("status", "READY").eq("is_current", true);
+      // A source imported before Stable target tracking was added has NULL here.
+      // Use IS NULL for that first patch; retain optimistic concurrency checks
+      // for sources that already have a Minecraft target.
+      const guardedSourceUpdateQuery = source.target_minecraft_version == null
+        ? sourceUpdateQuery.is("target_minecraft_version", null)
+        : sourceUpdateQuery.eq("target_minecraft_version", oldTarget);
+      const { data: updatedSource, error: updateError } = await guardedSourceUpdateQuery
         .select("id,version_name,target_minecraft_version,revision_number,release_id")
         .maybeSingle();
       if (updateError) throw new Error(updateError.message);
