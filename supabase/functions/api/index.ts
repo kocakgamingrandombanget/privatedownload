@@ -2337,7 +2337,6 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", buildId, buildStatus: "FAILED" }, origin);
     }
 
-    // Private compatibility scanner callback. Only the GitHub Actions scanner knows this secret.
     // Private GitHub Actions callback channel. These actions never accept a member token.
     if (action === "admin_get_changelog") {
       await requireAdminLogin(data);
