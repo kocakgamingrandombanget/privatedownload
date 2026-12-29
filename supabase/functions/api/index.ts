@@ -3324,49 +3324,6 @@ serve(async (req: Request) => {
       }, origin);
     }
 
-        if (action === "admin_edit_release") {
-      await requireAdminLogin(data);
-      const versionName = String(data.versionName ?? "").trim();
-      const releaseDate = String(data.date ?? "").trim();
-      if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
-      const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
-      const { error: editError } = await supabase.from("releases").update({
-        addon_id: "heraclaus-suite",
-        version_name: versionName,
-        mc_version: String(data.mcVersion ?? ""),
-        release_date: releaseDate,
-        download_link: "{}",
-        download_realms_url: "",
-        download_bds_url: "",
-        special: sanitizeBilingualRichText(data.special),
-        added: sanitizeBilingualRichText(data.added),
-        fixed: sanitizeBilingualRichText(data.fixed),
-        removed: sanitizeBilingualRichText(data.removed),
-        maintenance: sanitizeBilingualRichText(data.maintenance),
-        thumbnail_url: thumbnailUrl,
-      }).eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
-      if (editError) throw new Error(editError.message);
-      if (thumbnailUrl) {
-        const { data: latestRelease } = await supabase.from("releases").select("id").eq("addon_id", "heraclaus-suite").order("sort_order", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
-        if (Number(latestRelease?.id) === Number(data.logId)) {
-          const { error: imageUpdateError } = await supabase.from("addons").update({ image_url: thumbnailUrl }).eq("id", "heraclaus-suite");
-          if (imageUpdateError) throw new Error(imageUpdateError.message);
-        }
-      }
-      return jsonResponse({
-        status: "success",
-        message: "Release updated successfully!",
-        history: await getAddonHistory("heraclaus-suite"),
-      }, origin);
-    }
-
-    if (action === "admin_delete_release") {
-      await requireAdminLogin(data);
-      const { error: deleteReleaseError } = await supabase.from("releases").delete().eq("id", Number(data.logId)).eq("addon_id", "heraclaus-suite");
-      if (deleteReleaseError) throw new Error(deleteReleaseError.message);
-      return jsonResponse({ status: "success", history: await getAddonHistory("heraclaus-suite") }, origin);
-    }
-
     // ---- Member Servers ----
     if (action === "get_servers") {
       const role = String(data.role ?? "");
