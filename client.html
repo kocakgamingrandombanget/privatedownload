@@ -1533,6 +1533,202 @@ select,
     <link href="mobile-responsive.css?v=20261221-mobile-1" rel="stylesheet" />
 
 <link rel="stylesheet" href="mobile-popups.css?v=20261227" />
+
+<style id="suite-member-download-layout-fix">
+/* Member Admin Suite cards must not inherit the admin release-thumbnail grid. */
+#personal-suite-build-downloads,
+#personal-suite-build-downloads * { box-sizing: border-box; }
+
+#personal-suite-build-downloads .suite-member-intro {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+#personal-suite-build-downloads .suite-member-intro p { min-width: 0; line-height: 1.5; }
+#personal-suite-build-downloads .suite-source-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    align-items: stretch;
+    gap: 12px;
+}
+#personal-suite-build-downloads .release-admin-card.suite-source-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 11px;
+    min-width: 0;
+    height: 100%;
+    padding: 14px;
+}
+#personal-suite-build-downloads .suite-source-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+#personal-suite-build-downloads .suite-source-title { min-width: 0; }
+#personal-suite-build-downloads .suite-source-title strong {
+    color: #f8fafc;
+    font-size: .96rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+#personal-suite-build-downloads .suite-source-meta { margin-top: 4px; font-size: .72rem; line-height: 1.4; }
+#personal-suite-build-downloads .suite-source-head > .studio-badge { flex: 0 0 auto; }
+#personal-suite-build-downloads .suite-source-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+    padding: 9px 10px;
+    border: 1px solid rgba(129, 140, 248, .2);
+    border-radius: 9px;
+    background: rgba(99, 102, 241, .075);
+    color: #cbd5e1;
+    font-size: .75rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+#personal-suite-build-downloads .suite-source-info strong { color: #fff; }
+#personal-suite-build-downloads .suite-source-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    margin-top: auto;
+}
+#personal-suite-build-downloads .suite-source-platform-label {
+    color: #94a3b8;
+    font-size: .68rem;
+    font-weight: 750;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+}
+#personal-suite-build-downloads .suite-source-button-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+#personal-suite-build-downloads .suite-source-button-row .studio-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100% !important;
+    min-width: 0;
+    min-height: 42px;
+    padding: 0 10px;
+    font-size: .8rem;
+    white-space: nowrap;
+}
+#personal-suite-build-downloads .suite-source-status {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+    color: #cbd5e1;
+    font-size: .72rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+#personal-suite-build-downloads .suite-source-status:empty { display: none; }
+
+#personal-suite-build-downloads .suite-history-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    align-items: stretch;
+    gap: 10px;
+}
+#personal-suite-build-downloads .release-admin-card.suite-history-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 100%;
+    padding: 12px;
+}
+#personal-suite-build-downloads .suite-history-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+#personal-suite-build-downloads .suite-history-main strong {
+    color: #f8fafc;
+    font-size: .83rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+#personal-suite-build-downloads .suite-history-meta {
+    margin-top: 0;
+    font-size: .7rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+#personal-suite-build-downloads .suite-history-error { margin-top: 2px; line-height: 1.45; }
+#personal-suite-build-downloads .suite-history-card > div:last-child {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+}
+#personal-suite-build-downloads .suite-history-card .studio-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto !important;
+    min-width: 122px;
+    max-width: 100%;
+    min-height: 38px;
+    padding: 0 11px;
+    font-size: .75rem;
+    white-space: nowrap;
+}
+#personal-suite-build-downloads .suite-history-card .studio-badge {
+    max-width: 150px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.35;
+}
+@media (max-width: 600px) {
+    #personal-suite-build-downloads .suite-member-intro {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+    #personal-suite-build-downloads .suite-source-grid,
+    #personal-suite-build-downloads .suite-history-grid { grid-template-columns: minmax(0, 1fr); }
+    #personal-suite-build-downloads .release-admin-card.suite-source-card { padding: 12px; }
+    #personal-suite-build-downloads .release-admin-card.suite-history-card {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 9px;
+    }
+    #personal-suite-build-downloads .suite-history-card .studio-btn {
+        min-width: 112px;
+        padding: 0 9px;
+        font-size: .72rem;
+    }
+}
+@media (max-width: 340px) {
+    #personal-suite-build-downloads .suite-history-card .studio-btn {
+        min-width: 0;
+        padding: 0 7px;
+        font-size: .68rem;
+    }
+}
+</style>
+
 </head>
 <body class="lang-id">
 <div class="ambient-bg">
@@ -5711,12 +5907,15 @@ function switchTab(role, tabId, element) {
                         '<span class="studio-badge">' + kind + '</span></div>' +
                         '<div class="suite-source-info">' + t("Minecraft target", "Target Minecraft") + ' <strong> ' + target + '</strong> · ' +
                         t("assigned by admin", "ditetapkan admin") + '</div>' +
-                        '<div class="suite-source-actions">' +
-                        '<button class="studio-btn primary" type="button" data-suite-v2-build="BDS" onclick="createAdminSuiteV2Build(\'' + id + '\',\'BDS\')">' +
+                                                '<div class="suite-source-actions">' +
+                        '<div class="suite-source-platform-label">' + t("Choose your platform", "Pilih platform") + '</div>' +
+                        '<div class="suite-source-button-row">' +
+'<button class="studio-btn primary" type="button" data-suite-v2-build="BDS" onclick="createAdminSuiteV2Build(\'' + id + '\',\'BDS\')">' +
                         '<i class="fa-solid fa-server"></i> BDS</button>' +
                         '<button class="studio-btn" type="button" data-suite-v2-build="REALMS" onclick="createAdminSuiteV2Build(\'' + id + '\',\'REALMS\')">' +
                         '<i class="fa-solid fa-cube"></i> Realms</button>' +
-                        '<div data-suite-v2-status class="suite-source-status" aria-live="polite"></div></div>' +
+                                                '</div>' +
+'<div data-suite-v2-status class="suite-source-status" aria-live="polite"></div></div>' +
                         '</article>';
                 }).join("");
                 html += '</div>';
