@@ -71,7 +71,6 @@ async function applyBetaScriptApiDependencies(files, targetMinecraftVersion, pin
   for (const dependency of manifest.dependencies) {
     if (!dependency || typeof dependency !== 'object' || typeof dependency.module_name !== 'string') continue;
     const moduleName = dependency.module_name.trim();
-    if (!moduleName.startsWith('@minecraft/') || moduleName === '@minecraft/server-net') continue;
     if (moduleName === '@minecraft/server') {
       dependency.version = serverVersion;
       applied[moduleName] = serverVersion;
@@ -80,16 +79,11 @@ async function applyBetaScriptApiDependencies(files, targetMinecraftVersion, pin
       dependency.version = serverUiVersion;
       applied[moduleName] = serverUiVersion;
       betaDependencies.push(moduleName);
-    } else if (String(dependency.version || '').toLowerCase().includes('beta')) {
-      const betaVersion = await fetchLatestBetaPackageVersion(moduleName);
-      const parsed = parseBedrockStableBetaPackageVersion(betaVersion);
-      if (!parsed || parsed.minecraftVersion !== target) {
-        throw new Error('Beta dependency ' + moduleName + ' does not publish a matching Minecraft Stable ' + target + ' package. Refusing to mix API targets.');
-      }
-      dependency.version = betaVersion;
-      applied[moduleName] = betaVersion;
-      betaDependencies.push(moduleName);
     }
+    // Leave BDS-only @minecraft/server-admin and @minecraft/server-net exactly
+    // as uploaded. They have independent/pre-release version streams and do
+    // not publish a matching Stable-target Beta package for every Bedrock
+    // client update. Realms pruning still removes its unsupported BDS modules.
   }
 
   if (!applied['@minecraft/server']) {
