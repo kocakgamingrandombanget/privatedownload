@@ -3187,7 +3187,11 @@ serve(async (req: Request) => {
       if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
       if (String(job.gamertag).trim().toLowerCase() !== String(member.gamertag).trim().toLowerCase()) throw new Error("Gamertag akun berubah setelah build dibuat.");
       let downloadUrl: string | null = null;
-      if (job.status === "READY" && Number(job.github_asset_id) > 0) {
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("status,is_current,source_commit").eq("id", job.source_id).maybeSingle();
+      if (sourceError) throw new Error(sourceError.message);
+      if (job.status === "READY" && Number(job.github_asset_id) > 0 && source?.status === "READY" &&
+          source.is_current === true && source.source_commit === (await supabase.from("admin_suite_v2_builds").select("source_commit").eq("id", job.id).maybeSingle()).data?.source_commit) {
         downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
       }
       return jsonResponse({
