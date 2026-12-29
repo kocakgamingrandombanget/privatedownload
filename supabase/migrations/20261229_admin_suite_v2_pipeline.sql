@@ -27,6 +27,7 @@ create table if not exists public.admin_suite_v2_compatibility (
   source_commit text not null,
   target_minecraft_version text not null,
   api_track text not null check (api_track in ('stable','beta')),
+  platform text not null check (platform in ('BDS','REALMS')),
   script_server_version text not null,
   script_server_ui_version text not null,
   min_engine_version text not null,
@@ -64,7 +65,8 @@ create table if not exists public.admin_suite_v2_builds (
   started_at timestamptz,
   completed_at timestamptz,
   expires_at timestamptz not null default (now() + interval '24 hours'),
-  unique(member_id, source_id, target_minecraft_version, api_track)
+  unique(member_id, source_id, target_minecraft_version, api_track, platform),
+  check (platform <> 'REALMS' or api_track = 'stable')
 );
 create index if not exists idx_admin_suite_v2_builds_member_requested
   on public.admin_suite_v2_builds(member_id, requested_at desc);
