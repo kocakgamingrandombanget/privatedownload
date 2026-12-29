@@ -1264,6 +1264,28 @@
     .studio-card-actions > * { flex:1 1 105px; min-width:0; max-width:100%; box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; justify-content:center; }
     .studio-card-actions > button[title] { flex:0 0 40px; }
     .studio-lib-card, .studio-lib-body { min-width:0; }
+
+.suite-member-intro{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;margin:0 0 11px;border:1px solid var(--border-light);border-radius:10px;background:rgba(148,163,184,.025)}
+.suite-member-intro p{margin:0;font-size:.74rem;line-height:1.4;color:var(--text-secondary)}
+.suite-source-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:9px}
+.suite-source-card{display:flex;flex-direction:column;gap:9px;padding:11px!important;border-radius:12px}
+.suite-source-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.suite-source-title{min-width:0}.suite-source-title strong{display:block;font-size:.88rem;line-height:1.3}
+.suite-source-meta{font-size:.68rem;color:var(--text-muted);margin-top:3px}
+.suite-source-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.suite-source-fields label{min-width:0;margin:0;font-size:.66rem}
+.suite-source-fields select{width:100%;min-width:0;margin-top:4px;padding:8px!important;border-radius:8px!important;font-size:.76rem}
+.suite-source-info{min-height:15px;font-size:.67rem;color:var(--text-muted);line-height:1.35}
+.suite-source-actions{display:flex;align-items:center;gap:8px}
+.suite-source-actions .studio-btn{width:auto!important;min-height:33px;padding:0 11px;font-size:.74rem;white-space:nowrap}
+.suite-source-status{flex:1;min-width:0;margin:0!important;font-size:.68rem;line-height:1.35}
+.suite-history-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+.suite-history-card{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:9px 10px!important;border-radius:10px}
+.suite-history-main{min-width:0;flex:1}.suite-history-main strong{display:block;font-size:.77rem;line-height:1.3}
+.suite-history-meta{font-size:.66rem;color:var(--text-muted);margin-top:3px}
+.suite-history-card .studio-btn{min-height:29px;padding:0 9px;font-size:.68rem;white-space:nowrap}
+.suite-history-error{font-size:.67rem;color:#fda4af;margin-top:4px;overflow-wrap:anywhere}
+@media(max-width:520px){.suite-member-intro{flex-direction:column;gap:4px}.suite-source-grid,.suite-history-grid{grid-template-columns:1fr}.suite-source-card{padding:10px!important}.suite-source-actions{align-items:stretch;flex-direction:column}.suite-source-actions .studio-btn{width:100%!important}.suite-history-card{align-items:flex-start}}
 </style>
 <script src="config.js"></script>
 <script src="store-utils.js"></script>
@@ -5621,13 +5643,11 @@ function switchTab(role, tabId, element) {
             const history = Array.isArray(result.builds) ? result.builds : [];
             window.adminSuiteV2MemberSources = Object.fromEntries(sources.map(source => [String(source.id), source]));
             const tag = HeraStore.escapeHtml(result.gamertag || "");
-            let html = '<div style="margin-bottom:14px;padding:12px 14px;border:1px solid var(--border-light);border-radius:12px;background:rgba(148,163,184,.035);">' +
-                '<div style="font-size:.82rem;color:var(--text-secondary);">' +
-                t("Choose a verified source revision, then select a Minecraft version and destination platform.", "Pilih revisi source terverifikasi, lalu tentukan versi Minecraft dan platform tujuan.") +
-                '</div><div style="font-size:.76rem;color:var(--text-muted);margin-top:6px;">' +
-                t("All packages are automatically bound to", "Semua paket otomatis terikat pada") + ' <b>' + tag + '</b>.</div></div>';
+            let html = '<div class="suite-member-intro"><p>' +
+                t("Choose a verified revision, Minecraft version and destination platform.", "Pilih revisi terverifikasi, versi Minecraft, dan platform tujuan.") +
+                '</p><p>' + t("Bound to", "Terikat ke") + ' <b>' + tag + '</b></p></div>';
             if (sources.length) {
-                html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">';
+                html += '<div class="suite-source-grid">';
                 html += sources.map(source => {
                     const id = HeraStore.escapeHtml(String(source.id));
                     const opts = Array.isArray(source.compatibility) ? source.compatibility.filter(option =>
@@ -5643,25 +5663,20 @@ function switchTab(role, tabId, element) {
                         '</option>'
                     ).join("");
                     const kind = String(source.revisionKind || "RELEASE") === "PATCH" ? "PATCH" : "RELEASE";
-                    return '<article class="release-admin-card" style="display:block;padding:14px;min-width:0;">' +
-                        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">' +
-                        '<div><strong style="color:#fff;font-size:.98rem;">Admin Suite ' + HeraStore.escapeHtml(String(source.versionName || "Unknown")) + '</strong>' +
-                        '<div style="font-size:.76rem;color:var(--text-muted);margin-top:3px;">r' + Number(source.revisionNumber || 1) +
-                        ' · ' + HeraStore.escapeHtml(formatReleaseDate(source.releaseDate || "")) + '</div></div>' +
+                    return '<article class="release-admin-card suite-source-card" style="min-width:0;">' +
+                        '<div class="suite-source-head"><div class="suite-source-title"><strong>Admin Suite ' + HeraStore.escapeHtml(String(source.versionName || "Unknown")) + '</strong>' +
+                        '<div class="suite-source-meta">r' + Number(source.revisionNumber || 1) + ' · ' + HeraStore.escapeHtml(formatReleaseDate(source.releaseDate || "")) + '</div></div>' +
                         '<span class="studio-badge">' + kind + '</span></div>' +
                         (opts.length ? (
-                          '<div style="display:grid;grid-template-columns:1fr;gap:9px;margin-top:13px;">' +
-                          '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Minecraft version", "Versi Minecraft") +
-                          '<select data-suite-v2-minecraft="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + mcHtml + '</select></label>' +
-                          '<label style="font-size:.76rem;color:var(--text-secondary);">' + t("Platform", "Platform") +
-                          '<select data-suite-v2-platform="' + id + '" onchange="updateAdminSuiteV2Selectors(\'' + id + '\')" style="display:block;width:100%;margin-top:5px;padding:10px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid var(--border-light);">' + platformHtml + '</select></label>' +
-                          '</div><div data-suite-v2-combination="' + id + '" style="font-size:.72rem;color:var(--text-muted);margin-top:9px;"></div>' +
-                          '<button class="studio-btn primary" type="button" data-suite-v2-build="' + id + '" onclick="createAdminSuiteV2Build(\'' + id + '\')" style="width:100%;margin-top:11px;">' +
-                          '<i class="fa-solid fa-shield-halved"></i> ' + t("Build personal .mcaddon", "Build .mcaddon personal") + '</button>' +
-                          '<div data-suite-v2-status="' + id + '" class="studio-section-intro" style="margin-top:8px;" aria-live="polite"></div>'
-                        ) : '<div class="studio-section-intro" style="margin-top:12px;">' +
-                            t("No Stable Minecraft/platform combination passed verification for this source revision.", "Tidak ada kombinasi Minecraft/platform Stable yang lolos verifikasi untuk revisi source ini.") +
-                          '</div>') +
+                          '<div class="suite-source-fields">' +
+                          '<label>' + t("Minecraft version", "Versi Minecraft") +
+                          '<select data-suite-v2-minecraft="' + id + '" onchange="updateAdminSuiteV2Selectors(\\'' + id + '\\')">' + mcHtml + '</select></label>' +
+                          '<label>' + t("Platform", "Platform") +
+                          '<select data-suite-v2-platform="' + id + '" onchange="updateAdminSuiteV2Selectors(\\'' + id + '\\')">' + platformHtml + '</select></label>' +
+                          '</div><div data-suite-v2-combination="' + id + '" class="suite-source-info"></div>' +
+                          '<div class="suite-source-actions"><button class="studio-btn primary" type="button" data-suite-v2-build="' + id + '" onclick="createAdminSuiteV2Build(\\'' + id + '\\')">' +
+                          '<i class="fa-solid fa-shield-halved"></i> ' + t("Build .mcaddon", "Build .mcaddon") + '</button>' +
+                          '<div data-suite-v2-status="' + id + '" class="suite-source-status" aria-live="polite"></div></div>'
                         '</article>';
                 }).join("");
                 html += '</div>';
@@ -5673,7 +5688,7 @@ function switchTab(role, tabId, element) {
             html += '<section style="margin-top:18px;"><h4 style="margin:0 0 10px;color:#fff;">' +
                 t("Your personal build history", "Riwayat build personal") + '</h4>';
             if (history.length) {
-                html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px;">';
+                html += '<div class="suite-history-grid">';
                 html += history.map(job => {
                     const ready = String(job.status) === "READY" && job.downloadUrl;
                     const state = String(job.status || "UNKNOWN");
@@ -5682,15 +5697,12 @@ function switchTab(role, tabId, element) {
                         : (state === "READY" && job.gamertagMatches === false
                             ? '<span class="studio-badge" title="' + t("This build belongs to a previous gamertag. Create a new personal build.", "Build ini terikat pada gamertag sebelumnya. Buat personal build baru.") + '">' + t("Gamertag changed · rebuild", "Gamertag berubah · build ulang") + '</span>'
                             : '<span class="studio-badge">' + HeraStore.escapeHtml(state) + '</span>');
-                    return '<div class="release-admin-card" style="display:block;padding:11px;">' +
-                        '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) +
-                        ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
-                        '<div style="font-size:.74rem;color:var(--text-muted);margin:5px 0 9px;">MC ' +
-                        HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
-                        HeraStore.escapeHtml(String(job.platform || "")) + '</div>' +
-                        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + button + '</div>' +
-                        (job.errorMessage ? '<div style="font-size:.72rem;color:#fda4af;margin-top:7px;">' + HeraStore.escapeHtml(String(job.errorMessage)) + '</div>' : '') +
-                        '</div>';
+                    return '<div class="release-admin-card suite-history-card"><div class="suite-history-main">' +
+                        '<strong>' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) + ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
+                        '<div class="suite-history-meta">MC ' + HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
+                        HeraStore.escapeHtml(String(job.platform || "")) + ' · ' + HeraStore.escapeHtml(state) + '</div>' +
+                        (job.errorMessage ? '<div class="suite-history-error">' + HeraStore.escapeHtml(String(job.errorMessage)) + '</div>' : '') +
+                        '</div><div>' + button + '</div></div>';
                 }).join("");
                 html += '</div>';
             } else {
