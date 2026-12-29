@@ -732,7 +732,13 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
     return [];
   }
 
-  const addonIds = Array.from(new Set((data ?? []).map((r) => String(r.addon_id || "heraclaus-suite"))));
+  // Hide Admin Suite releases older than 1.67 everywhere this shared history mapper is used.
+  // This affects display/API output only; historical release records remain stored.
+  const visibleRows = (data ?? []).filter((r) => {
+    const rowAddonId = String(r.addon_id || "heraclaus-suite");
+    return rowAddonId !== "heraclaus-suite" || !isAdminSuiteReleaseUnavailable(r.version_name);
+  });
+  const addonIds = Array.from(new Set(visibleRows.map((r) => String(r.addon_id || "heraclaus-suite"))));
   const { data: addons } = addonIds.length
     ? await supabase.from("addons").select("id, slug, title, title_en, title_id, category, image_url").in("id", addonIds)
     : { data: [] };
@@ -746,7 +752,7 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
     ]),
   );
 
-  return (data ?? []).map((r) => {
+  return visibleRows.map((r) => {
     const addonIdValue = String(r.addon_id || "heraclaus-suite");
     const addon = addonMap.get(addonIdValue);
     let legacyLinks: Record<string, string> = {};
@@ -3055,7 +3061,8 @@ serve(async (req: Request) => {
         .eq("addon_id", "heraclaus-suite")
         .order("release_date", { ascending: false }).order("id", { ascending: false });
       if (error) throw new Error(error.message);
-      return jsonResponse({ status: "success", releases: rows ?? [] }, origin);
+      const visibleReleases = (rows ?? []).filter((row) => !isAdminSuiteReleaseUnavailable(row.version_name));
+      return jsonResponse({ status: "success", releases: visibleReleases }, origin);
     }
 
     if (action === "admin_disable_all_admin_suite_releases") {
@@ -3836,7 +3843,9 @@ serve(async (req: Request) => {
       }
       const builds: Array<Record<string, unknown>> = [];
       for (const release of releases ?? []) {
-        const unavailable = isAdminSuiteReleaseUnavailable(release.version_name) || String(release.source_status ?? "") === "DISABLED";
+        // Versions below 1.67 are omitted entirely instead of shown as NOT AVAILABLE.
+        if (isAdminSuiteReleaseUnavailable(release.version_name)) continue;
+        const unavailable = String(release.source_status ?? "") === "DISABLED";
         const targets: Array<Record<string, unknown>> = [];
         const pinnedSourceCommit = String(release.source_commit ?? "").toLowerCase();
         const currentReleaseMatrix = (matrixByRelease.get(String(release.id)) ?? []).filter(item =>
