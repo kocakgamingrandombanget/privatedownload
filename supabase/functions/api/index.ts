@@ -2455,18 +2455,6 @@ serve(async (req: Request) => {
 
     // Private compatibility scanner callback. Only the GitHub Actions scanner knows this secret.
     // Private GitHub Actions callback channel. These actions never accept a member token.
-    if (action.startsWith("internal_admin_suite_personal_build_")) {
-      const suppliedSecret = String(data.buildSecret ?? "");
-      if (!constantTimeSecretEqual(suppliedSecret, ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
-        return jsonResponse({ status: "error", message: "Unauthorized build callback." }, origin, 401);
-      }
-      const buildId = String(data.buildId ?? "");
-      if (!/^[0-9a-f-]{36}$/i.test(buildId)) {
-        return jsonResponse({ status: "error", message: "Invalid build ID." }, origin, 400);
-      }
-
-      }
-
     if (action === "admin_get_changelog") {
       await requireAdminLogin(data);
       return jsonResponse({
