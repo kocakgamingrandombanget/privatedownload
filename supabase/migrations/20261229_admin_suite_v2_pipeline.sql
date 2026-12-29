@@ -4,6 +4,10 @@
 create table if not exists public.admin_suite_v2_sources (
   id uuid primary key default gen_random_uuid(),
   version_name text not null check (char_length(btrim(version_name)) between 1 and 40),
+  revision_number integer not null default 1 check (revision_number >= 1),
+  revision_kind text not null default 'RELEASE' check (revision_kind in ('RELEASE','PATCH')),
+  supersedes_source_id uuid references public.admin_suite_v2_sources(id) on delete restrict,
+  is_current boolean not null default true,
   release_date date not null default current_date,
   notes_en text not null default '',
   notes_id text not null default '',
@@ -19,6 +23,12 @@ create table if not exists public.admin_suite_v2_sources (
 );
 create index if not exists idx_admin_suite_v2_sources_status_created
   on public.admin_suite_v2_sources(status, release_date desc, created_at desc);
+create unique index if not exists idx_admin_suite_v2_sources_version_revision
+  on public.admin_suite_v2_sources(version_name, revision_number);
+create unique index if not exists idx_admin_suite_v2_sources_one_current_revision
+  on public.admin_suite_v2_sources(version_name) where is_current;
+create index if not exists idx_admin_suite_v2_sources_revision_history
+  on public.admin_suite_v2_sources(version_name, revision_number desc);
 create unique index if not exists idx_admin_suite_v2_sources_commit
   on public.admin_suite_v2_sources(source_commit) where source_commit is not null;
 
@@ -36,7 +46,7 @@ create table if not exists public.admin_suite_v2_compatibility (
   source_url text,
   verification_details jsonb not null default '{}'::jsonb,
   scanned_at timestamptz not null default now(),
-  primary key(source_id, target_minecraft_version, api_track)
+  primary key(source_id, target_minecraft_version, api_track, platform)
 );
 create index if not exists idx_admin_suite_v2_compatibility_available
   on public.admin_suite_v2_compatibility(source_id, api_track, platform, status, target_minecraft_version desc);
@@ -50,6 +60,7 @@ create table if not exists public.admin_suite_v2_builds (
   source_commit text not null,
   target_minecraft_version text not null,
   api_track text not null check (api_track in ('stable','beta')),
+  platform text not null check (platform in ('BDS','REALMS')),
   script_server_version text not null,
   script_server_ui_version text not null,
   license_token text not null,
