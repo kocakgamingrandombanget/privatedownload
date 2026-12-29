@@ -36,7 +36,7 @@ jobs:
           test -n "$ARTIFACT_TOKEN"
           test -n "$API_URL"
           test -n "$CALLBACK_SECRET"
-      - name: Read and claim build job
+      - name: Read immutable source commit
         id: job
         env:
           API_URL: ${{ secrets.HERADIGITAL_API_URL }}
@@ -44,7 +44,7 @@ jobs:
           BUILD_ID: ${{ inputs.build_id }}
         run: |
           node --input-type=module <<'NODE'
-          const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'internal_admin_suite_v2_build_get',buildSecret:process.env.CALLBACK_SECRET,buildId:process.env.BUILD_ID}),signal:AbortSignal.timeout(30000)});
+          const r=await fetch(process.env.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'internal_admin_suite_v2_build_source_ref',buildSecret:process.env.CALLBACK_SECRET,buildId:process.env.BUILD_ID}),signal:AbortSignal.timeout(30000)});
           const body=await r.text();if(!r.ok)throw new Error('Build job rejected: '+body.slice(0,500));const j=JSON.parse(body);
           if(j.status!=='success'||!j.sourceCommit)throw new Error(j.message||'Pinned source commit missing');
           console.log('::add-mask::'+j.licenseToken);
