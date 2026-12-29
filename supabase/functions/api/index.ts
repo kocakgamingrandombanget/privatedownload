@@ -3162,7 +3162,7 @@ serve(async (req: Request) => {
       if (!verified) throw new Error("Kombinasi Minecraft/API/platform ini belum lolos verifikasi source.");
       const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
         .select("id,status,github_asset_id,error_message")
-        .eq("member_id", member.id).eq("source_id", sourceId)
+        .eq("member_id", member.id).eq("source_id", sourceId).eq("gamertag", gamertag)
         .eq("target_minecraft_version", target).eq("api_track", apiTrack).eq("platform", platform).maybeSingle();
       if (existingError) throw new Error(existingError.message);
       if (existing?.status === "READY" && Number(existing.github_asset_id) > 0) {
