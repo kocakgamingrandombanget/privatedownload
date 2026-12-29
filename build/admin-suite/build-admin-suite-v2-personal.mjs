@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const { zipSync, strToU8, strFromU8 } = require('fflate');
 const { prepareEditableData } = require('./protection/editable.cjs');
 const { minifyStaticEsm } = require('./protection/static-esm.cjs');
-const { pruneServerAdminFilesForRealms } = require('./protection/platform-source.cjs');
+const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require('./protection/platform-source.cjs');
 
 const API_URL = requiredEnv('HERADIGITAL_API_URL');
 const BUILD_SECRET = requiredEnv('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
@@ -463,8 +463,15 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
     const bdsManifest = JSON.parse(strFromU8(bpFiles['manifest.json']));
     const serverAdminDependency = (bdsManifest.dependencies || [])
       .find(dep => dep.module_name === '@minecraft/server-admin');
-    if (!serverAdminDependency?.version) {
-      throw new Error('BDS source imports @minecraft/server-admin but its exact manifest dependency is missing.');
+    const adminTarget = serverAdminPackageTarget(serverAdminDependency?.version);
+    if (!serverAdminDependency?.version || !adminTarget) {
+      throw new Error('BDS source imports @minecraft/server-admin but its exact Beta package target is missing from manifest.json.');
+    }
+    if (compatibility.apiTrack !== 'beta') {
+      throw new Error('@minecraft/server-admin is pre-release. Select Beta Script API for BDS builds that use this module.');
+    }
+    if (adminTarget !== compatibility.targetVersion) {
+      throw new Error('@minecraft/server-admin targets Minecraft ' + adminTarget + ', not the selected ' + compatibility.targetVersion + '.');
     }
   }
 
