@@ -5,7 +5,8 @@ import { promises as fs } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { zipSync, strToU8, strFromU8 } = require('fflate');
-const { binaryBuild } = require('./protection/binary.cjs');
+const esbuild = require('esbuild');
+const { prepareEditableData } = require('./protection/editable.cjs');
 
 const API_URL = requiredEnv('HERADIGITAL_API_URL');
 const BUILD_SECRET = requiredEnv('ADMIN_SUITE_BUILD_CALLBACK_SECRET');
@@ -227,11 +228,114 @@ function injectLicense(files, token, platform, expectedOwner) {
     manifest.dependencies = manifest.dependencies.filter(dep => dep.module_name !== '@minecraft/server-admin');
     manifest.header.description = `${String(manifest.header.description || 'Admin Suite')} | Realms-compatible personal build`;
   }
-  // The supplied Protection Builder's Hybrid loader uses eval() to reconstruct
-  // the bundled program. Its original UI explicitly requires this capability.
-  manifest.capabilities = [...new Set([...(manifest.capabilities || []), 'script_eval'])];
+  // Never request script_eval: personal builds use ordinary ESM modules and do not
+  // depend on host allow_eval settings that portal users cannot configure.
+  manifest.capabilities = (manifest.capabilities || []).filter(capability => capability !== 'script_eval');
   files['manifest.json'] = strToU8(JSON.stringify(manifest, null, '\t') + '\n');
   return manifest;
+}
+
+
+function makeStaticModuleImports(files, entry, arrayName, loaderName) {
+  const original = strFromU8(files[entry]);
+  const declaration = new RegExp('(const\\s+' + arrayName + '\\s*=\\s*\\[[\\s\\S]*?\\]\\s*;)');
+  const match = original.match(declaration);
+  if (!match) throw new Error('Dynamic module list ' + arrayName + ' was not found in ' + entry + '.');
+  const modules = [...match[1].matchAll(/["'](\.\/[^"']+\.js)["']/g)].map(item => item[1]);
+  if (!modules.length || new Set(modules).size !== modules.length) {
+    throw new Error('Dynamic module list ' + arrayName + ' is empty or contains duplicate paths.');
+  }
+  for (const specifier of modules) {
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(entry), specifier));
+    if (!files[target]) throw new Error('Dynamic module ' + specifier + ' from ' + entry + ' is missing (' + target + ').');
+  }
+  const entries = modules.map(specifier =>
+    JSON.stringify(specifier) + ': () => import(' + JSON.stringify(specifier) + ')'
+  );
+  const dispatch = '\\nconst ' + loaderName + ' = Object.freeze({' + entries.join(',') + '});';
+  let rewritten = original.replace(match[1], match[1] + dispatch);
+  const dynamicCall = /\bimport\s*\(\s*modulePath\s*\)/g;
+  const callCount = [...rewritten.matchAll(dynamicCall)].length;
+  if (callCount !== 1) throw new Error('Expected one import(modulePath) call in ' + entry + ', found ' + callCount + '.');
+  rewritten = rewritten.replace(dynamicCall,
+    '(' + loaderName + '[modulePath] ? ' + loaderName + '[modulePath]() : Promise.reject(new Error("Unregistered module path: " + modulePath)))'
+  );
+  files[entry] = strToU8(rewritten);
+  return modules.length;
+}
+
+function connectEditableDataModules(files, editablePaths) {
+  const mappings = new Map([
+    ['scripts/modules/npc/cosmeticDatabase.js', 'scripts/editable/cosmeticDatabase.js'],
+    ['scripts/modules/npc/questDatabase.js', 'scripts/editable/questDatabase.js'],
+  ]);
+  const editableSet = new Set(editablePaths);
+  let rewrites = 0;
+  for (const [fileName, bytes] of Object.entries(files)) {
+    if (!/\.m?js$/i.test(fileName)) continue;
+    let source = strFromU8(bytes);
+    let changed = false;
+    if (fileName === 'scripts/modules/shop/shopData.js' && source.includes("'@hera/editable-shop'")) {
+      const relative = path.posix.relative(path.posix.dirname(fileName), 'scripts/editable/shopDefaults.js');
+      source = source.replaceAll("'@hera/editable-shop'", "'" + (relative.startsWith('.') ? relative : './' + relative) + "'");
+      changed = true;
+    }
+    source = source.replace(/((?:from\s*|import\s*)["'])(\.{1,2}\/[^"']+)(["'])/g, (whole, prefix, specifier, suffix) => {
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(fileName), specifier));
+      const editableTarget = mappings.get(target);
+      if (!editableTarget) return whole;
+      let relative = path.posix.relative(path.posix.dirname(fileName), editableTarget);
+      if (!relative.startsWith('.')) relative = './' + relative;
+      changed = true;
+      rewrites += 1;
+      return prefix + relative + suffix;
+    });
+    if (changed) files[fileName] = strToU8(source);
+  }
+  for (const sourcePath of mappings.keys()) delete files[sourcePath];
+  for (const fileName of editableSet) {
+    if (fileName.endsWith('.js') && !files[fileName]) throw new Error('Editable source module was not generated: ' + fileName);
+  }
+  return rewrites;
+}
+
+async function minifyStaticEsm(files, editablePaths) {
+  const editableSet = new Set(editablePaths);
+  const candidates = Object.keys(files).filter(name => /\.m?js$/i.test(name));
+  let minified = 0;
+  let dynamicModules = 0;
+  dynamicModules += makeStaticModuleImports(files, 'scripts/.core.js', 'modulesToLoad', '__heraCoreModuleLoaders');
+  dynamicModules += makeStaticModuleImports(files, 'scripts/modules/npc/npcSystem.js', 'npcTypeModules', '__heraNpcModuleLoaders');
+  const editableRewrites = connectEditableDataModules(files, editablePaths);
+  for (const name of candidates) {
+    if (editableSet.has(name)) continue;
+    const source = strFromU8(files[name]);
+    if (/\bimport\s*\(\s*(?!["'])/.test(source)) {
+      throw new Error('Unmapped variable-based dynamic import remains in ' + name + '.');
+    }
+    const result = await esbuild.transform(source, {
+      loader: 'js', format: 'esm', target: 'es2020', minify: true,
+      legalComments: 'none', charset: 'utf8',
+    });
+    if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(result.code)) {
+      throw new Error('Static no-eval build rejected executable eval/Function usage in ' + name + '.');
+    }
+    files[name] = strToU8(result.code);
+    minified += 1;
+  }
+  for (const name of Object.keys(files).filter(file => /\.m?js$/i.test(file))) {
+    const code = strFromU8(files[name]);
+    if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(code)) {
+      throw new Error('The final package still contains eval/Function in ' + name + '.');
+    }
+  }
+  return {
+    securityMode: 'static-esm-minified-no-eval',
+    minifiedFiles: minified,
+    editableFiles: editableSet.size,
+    dynamicModules,
+    editableImportRewrites: editableRewrites,
+  };
 }
 
 function parseReleaseVersion(value) {
@@ -449,13 +553,9 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   if (allScriptSources.some(([name, source]) => /from\s+["']@minecraft\/server-admin["']|import\s*\(["']@minecraft\/server-admin["']/.test(source))) {
     throw new Error('Source uses an unsupported Script API module and cannot be built for this compatibility target.');
   }
-  const manifest = injectLicense(bpFiles, token, platform, expectedOwner);
-  const protectionResult = await binaryBuild(
-    bpFiles,
-    'scripts/.core.js',
-    undefined,
-    manifest.dependencies || [],
-  );
+  injectLicense(bpFiles, token, platform, expectedOwner);
+  const editable = prepareEditableData(bpFiles, 'scripts/.core.js');
+  const protectionResult = await minifyStaticEsm(bpFiles, editable.editablePaths);
 
   // A .mcaddon is a container for individual .mcpack archives.
   // Keep each pack's manifest.json at the root of its own .mcpack.
@@ -585,7 +685,11 @@ try {
     artifactSize: uploaded.size, artifactSha256: result.sha256,
     sourceCommit: process.env.ADMIN_SUITE_SOURCE_COMMIT || '',
     protection: {
-      payloadParts: result.protection.payloadParts, sourceBytes: result.protection.sourceBytes,
+      securityMode: result.protection.securityMode,
+      minifiedFiles: result.protection.minifiedFiles,
+      editableFiles: result.protection.editableFiles,
+      dynamicModules: result.protection.dynamicModules,
+      editableImportRewrites: result.protection.editableImportRewrites,
       apiTrack, platform, targetMinecraftVersion,
       scriptServerVersion: compatibility.server, scriptServerUiVersion: compatibility.serverUi,
     },
