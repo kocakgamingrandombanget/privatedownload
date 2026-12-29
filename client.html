@@ -2748,6 +2748,17 @@ select,
     <div class="msg-box" id="suite-source-patch-msg" aria-live="polite"></div>
   </form>
 </section>
+<section class="profile-field" style="max-width:48rem;margin-top:18px;padding:18px;border:1px solid rgba(244,63,94,.25);border-radius:14px;background:rgba(244,63,94,.045);">
+  <h3 class="font-outfit" style="margin:0 0 7px;color:#fecaca;"><span class="lang-en">Temporarily Disable Existing Releases</span><span class="lang-id">Nonaktifkan Rilis yang Sudah Ada</span></h3>
+  <p style="color:var(--text-secondary);font-size:.82rem;line-height:1.6;margin:0 0 14px;">
+    <span class="lang-en">Disable member access to every existing Admin Suite version, including the latest one. This blocks build, update, and new downloads. Release records, source commits/tags, and stored build files are preserved. Use this before publishing the new test version.</span>
+    <span class="lang-id">Nonaktifkan akses member ke semua versi Admin Suite yang sudah ada, termasuk versi terbaru. Build, update, dan unduhan baru akan diblokir. Data rilis, source commit/tag, serta file build tetap disimpan. Gunakan sebelum menerbitkan versi baru untuk pengujian.</span>
+  </p>
+  <button class="btn w-full" id="btn-disable-all-admin-suite-releases" type="button" style="background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.4);color:#fecaca;">
+    <i class="fa-solid fa-lock"></i><span class="lang-en">Disable All Existing Versions</span><span class="lang-id">Nonaktifkan Semua Versi Lama</span>
+  </button>
+  <div class="msg-box" id="admin-suite-release-lock-msg" aria-live="polite"></div>
+</section>
 </div>
 <div class="tab-content" id="tab-admin-announcement">
 <h2 class="section-title font-outfit">
@@ -3744,7 +3755,7 @@ select,
                         const value = HeraStore.escapeHtml(String(row.id));
                         const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
                         const state = String(row.source_status || "NEEDS_PIN");
-                        const label = state === "READY" ? (row.source_error ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
+                        const label = state === "DISABLED" ? "Disabled for test" : state === "READY" ? (row.source_error ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
                         const busy = ["PENDING", "UPDATING", "SCANNING"].includes(state);
                         return '<option value="' + value + '"' + (busy ? " disabled" : "") + '>' + version + ' · ' + label + '</option>';
                     }).join("");
@@ -3842,6 +3853,43 @@ select,
                     btn.innerHTML = '<i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>';
                 }
             });
+            safelyAttachListener("btn-disable-all-admin-suite-releases", "click", async function () {
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin" || !session.adminToken) return logout();
+                const confirmed = window.confirm(t(
+                    "Disable member access to ALL existing Admin Suite releases, including the latest version? This blocks old package downloads/builds but preserves release history, source commits/tags and stored artifacts. This action is intended for the new-version upload test.",
+                    "Nonaktifkan akses member ke SEMUA rilis Admin Suite yang ada, termasuk versi terbaru? Ini memblokir unduhan/build paket lama tetapi tetap menyimpan riwayat, source commit/tag, dan file artifact. Tindakan ini untuk pengujian upload versi baru."
+                ));
+                if (!confirmed) return;
+                const btn = document.getElementById("btn-disable-all-admin-suite-releases");
+                const msg = document.getElementById("admin-suite-release-lock-msg");
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Disabling existing versions...", "Menonaktifkan versi yang ada...");
+                msg.style.display = "none";
+                try {
+                    const result = await HeraStore.apiPost({
+                        action: "admin_disable_all_admin_suite_releases",
+                        adminToken: session.adminToken,
+                        reason: "Temporarily disabled for new Admin Suite source upload testing."
+                    });
+                    if (result.status !== "success") throw new Error(result.message || "Could not disable existing releases.");
+                    msg.className = "msg-box msg-success";
+                    msg.textContent = t(
+                        "Member access disabled for " + Number(result.disabledCount || 0) + " existing release(s). History and artifacts were preserved. You can now publish the new test version.",
+                        "Akses member dinonaktifkan untuk " + Number(result.disabledCount || 0) + " rilis. Riwayat dan file tetap tersimpan. Sekarang kamu bisa menerbitkan versi baru untuk pengujian."
+                    );
+                    msg.style.display = "block";
+                    await window.loadAdminSuiteSourceReleases();
+                } catch (error) {
+                    msg.className = "msg-box msg-error";
+                    msg.textContent = error.message || String(error);
+                    msg.style.display = "block";
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-lock"></i><span class="lang-en">Disable All Existing Versions</span><span class="lang-id">Nonaktifkan Semua Versi Lama</span>';
+                }
+            });
+
             window.loadAdminSuiteSourceReleases();
 
             safelyAttachListener("admin-announcement-form", "submit", function (e) {
