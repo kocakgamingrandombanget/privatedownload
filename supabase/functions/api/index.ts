@@ -461,7 +461,7 @@ async function dispatchAdminSuiteV2Workflow(workflow: string, inputs: Record<str
   if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
     throw new Error("Admin Suite v2 GitHub Actions belum dikonfigurasi.");
   }
-  if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
     throw new Error("Konfigurasi repository GitHub Admin Suite tidak valid.");
   }
   const endpoint = "https://api.github.com/repos/" + ADMIN_SUITE_GITHUB_REPOSITORY +
