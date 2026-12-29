@@ -12,9 +12,74 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Apply Admin Suite v2 database migration before API deployment
+        if: hashFiles('supabase/migrations/20261229_admin_suite_v2_pipeline.sql') != ''
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const token = process.env.SUPABASE_ACCESS_TOKEN;
+          const project = process.env.PROJECT_ID;
+          if (!token || !project) {
+            throw new Error("SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF must be configured.");
+          }
+
+          const endpoint = `https://api.supabase.com/v1/projects/${encodeURIComponent(project)}/database/migrations`;
+          const headers = {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          };
+          const readHistory = async () => {
+            const response = await fetch(endpoint, {
+              headers,
+              signal: AbortSignal.timeout(60000)
+            });
+            const body = await response.text();
+            if (!response.ok) {
+              throw new Error(`Could not read Supabase migration history (HTTP ${response.status}): ${body.slice(0, 600)}`);
+            }
+            const rows = JSON.parse(body);
+            if (!Array.isArray(rows)) {
+              throw new Error("Supabase returned an unexpected migration-history response.");
+            }
+            return rows;
+          };
+
+          const migrationName = "admin_suite_v2_pipeline";
+          let history = await readHistory();
+          if (history.some(row => row.name === migrationName)) {
+            console.log("Admin Suite v2 database migration is already applied; skipping.");
+          } else {
+            const query = fs.readFileSync(
+              "supabase/migrations/20261229_admin_suite_v2_pipeline.sql",
+              "utf8"
+            );
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ name: migrationName, query }),
+              signal: AbortSignal.timeout(180000)
+            });
+            const body = await response.text();
+            if (!response.ok) {
+              throw new Error(`Admin Suite v2 migration failed (HTTP ${response.status}): ${body.slice(0, 1000)}`);
+            }
+            console.log("Supabase accepted the Admin Suite v2 database migration.");
+            history = await readHistory();
+            if (!history.some(row => row.name === migrationName)) {
+              throw new Error("Migration request succeeded but its version was not found in Supabase migration history; API deployment is stopped.");
+            }
+            console.log("Admin Suite v2 migration is recorded in Supabase migration history.");
+          }
+          NODE
 
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
@@ -27,4 +92,3 @@ jobs:
           PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
           supabase functions deploy api --remote="$PROJECT_ID" --no-verify-jwt --yes
-
