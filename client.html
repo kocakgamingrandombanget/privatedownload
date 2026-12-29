@@ -2650,6 +2650,20 @@ select,
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
 <div><label><span class="lang-en">Version Name</span><span class="lang-id">Nama Versi</span></label><input id="p-version" placeholder="e.g. v1.69.14" required="" type="text"/></div>
 <div><label><span class="lang-en">Release Date</span><span class="lang-id">Tanggal Rilis</span></label><input id="p-date" required="" type="date"/></div>
+</div></div>
+<div class="form-group" style="margin-bottom:1rem;">
+<label for="p-revision-kind"><span class="lang-en">Publication type</span><span class="lang-id">Jenis publikasi</span></label>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+<select id="p-revision-kind" style="width:100%;padding:11px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid rgba(167,139,250,.25);">
+<option value="RELEASE">New release / Rilis baru</option><option value="PATCH">Patch current release / Patch rilis aktif</option>
+</select>
+<div id="p-supersedes-wrap" style="display:none;">
+<select id="p-supersedes-source" style="width:100%;padding:11px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid rgba(167,139,250,.25);">
+<option value="">Loading active versions...</option>
+</select>
+</div>
+</div>
+<small class="thumbnail-helper" id="p-revision-help"><span class="lang-en">A new release creates a new Library history entry. A patch creates a new immutable source revision under the selected version.</span><span class="lang-id">Rilis baru membuat entri riwayat Library baru. Patch membuat revisi source immutable di bawah versi yang dipilih.</span></small>
 </div>
 <div class="form-group" style="padding:14px;border:1px solid rgba(139,92,246,.26);border-radius:12px;background:rgba(139,92,246,.055);">
 <label for="p-source-bp"><span class="lang-en">Behavior Pack folder *</span><span class="lang-id">Folder Behavior Pack *</span></label>
@@ -2714,50 +2728,15 @@ select,
 
 <button class="btn btn-master w-full" id="btn-publish-release" style="margin-top: 0.5rem;" type="submit">
 <i class="fa-solid fa-cloud-arrow-up"></i>
-<span class="lang-en">Publish &amp; Update All</span><span class="lang-id">Terbitkan &amp;
-                                    Perbarui Semua</span>
+<span class="lang-en">Commit Source &amp; Verify</span><span class="lang-id">Commit Source &amp; Verifikasi</span>
 </button>
 <div class="msg-box" id="publish-msg"></div>
 </form>
-</div>
-<section class="profile-field" style="max-width:48rem;margin-top:18px;padding:18px;border:1px solid rgba(139,92,246,.22);border-radius:14px;background:rgba(139,92,246,.035);">
-  <h3 class="font-outfit" style="margin:0 0 7px;color:#fff;"><span class="lang-en">Patch an Existing Release</span><span class="lang-id">Patch Rilis yang Sudah Ada</span></h3>
-  <p style="color:var(--text-secondary);font-size:.82rem;line-height:1.6;margin:0 0 14px;">
-    <span class="lang-en">Select the complete BP and RP folders to patch one selected version. The patch starts from that release's pinned commit; it does not use the latest source of another version.</span>
-    <span class="lang-id">Pilih folder BP dan RP lengkap untuk memperbaiki satu versi yang dipilih. Patch dimulai dari commit versi tersebut, bukan mengambil source terbaru versi lain.</span>
-  </p>
-  <form id="admin-suite-source-patch-form">
-    <div class="form-group">
-      <label for="suite-source-patch-release"><span class="lang-en">Target release</span><span class="lang-id">Versi tujuan patch</span></label>
-      <select id="suite-source-patch-release" required style="width:100%;padding:11px;border-radius:9px;background:#151a2b;color:#fff;border:1px solid rgba(167,139,250,.25);">
-        <option value="">Loading releases...</option>
-      </select>
-      <small id="suite-source-patch-meta" class="thumbnail-helper"></small>
-    </div>
-    <div class="form-group">
-      <label for="suite-source-patch-bp"><span class="lang-en">Behavior Pack folder</span><span class="lang-id">Folder Behavior Pack</span></label>
-      <input id="suite-source-patch-bp" type="file" webkitdirectory directory multiple required/>
-      <small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteBP Pro</code> folder.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteBP Pro</code>.</span></small>
-      <label for="suite-source-patch-rp" style="display:block;margin-top:12px;"><span class="lang-en">Resource Pack folder</span><span class="lang-id">Folder Resource Pack</span></label>
-      <input id="suite-source-patch-rp" type="file" webkitdirectory directory multiple required/>
-      <small class="thumbnail-helper"><span class="lang-en">Select the complete <code>AdminSuiteRP Pro</code> folder. Both packs are packaged automatically.</span><span class="lang-id">Pilih seluruh folder <code>AdminSuiteRP Pro</code>. Kedua pack dikemas otomatis.</span></small>
-    </div>
-    <button class="btn btn-master w-full" id="btn-patch-suite-source" type="submit">
-      <i class="fa-solid fa-code-commit"></i><span class="lang-en">Commit Patch to Selected Version</span><span class="lang-id">Commit Patch ke Versi Terpilih</span>
-    </button>
-    <div class="msg-box" id="suite-source-patch-msg" aria-live="polite"></div>
-  </form>
-</section>
-<section class="profile-field" style="max-width:48rem;margin-top:18px;padding:18px;border:1px solid rgba(244,63,94,.25);border-radius:14px;background:rgba(244,63,94,.045);">
-  <h3 class="font-outfit" style="margin:0 0 7px;color:#fecaca;"><span class="lang-en">Temporarily Disable Existing Releases</span><span class="lang-id">Nonaktifkan Rilis yang Sudah Ada</span></h3>
-  <p style="color:var(--text-secondary);font-size:.82rem;line-height:1.6;margin:0 0 14px;">
-    <span class="lang-en">Disable member access to every existing Admin Suite version, including the latest one. This blocks build, update, and new downloads. Release records, source commits/tags, and stored build files are preserved. Use this before publishing the new test version.</span>
-    <span class="lang-id">Nonaktifkan akses member ke semua versi Admin Suite yang sudah ada, termasuk versi terbaru. Build, update, dan unduhan baru akan diblokir. Data rilis, source commit/tag, serta file build tetap disimpan. Gunakan sebelum menerbitkan versi baru untuk pengujian.</span>
-  </p>
-  <button class="btn w-full" id="btn-disable-all-admin-suite-releases" type="button" style="background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.4);color:#fecaca;">
-    <i class="fa-solid fa-lock"></i><span class="lang-en">Disable All Existing Versions</span><span class="lang-id">Nonaktifkan Semua Versi Lama</span>
-  </button>
-  <div class="msg-box" id="admin-suite-release-lock-msg" aria-live="polite"></div>
+</div><section class="profile-field" id="admin-suite-v2-source-history" style="margin-top:18px;padding:18px;">
+  <h3 class="font-outfit" style="margin:0 0 12px;color:#fff;"><span class="lang-en">Source Revision History</span><span class="lang-id">Riwayat Revisi Source</span></h3>
+  <div id="admin-suite-v2-source-history-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
+    <div class="studio-section-intro">Loading source revisions...</div>
+  </div>
 </section>
 </div>
 <div class="tab-content" id="tab-admin-announcement">
@@ -3690,7 +3669,7 @@ select,
                     throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
                 }
                 const ticket = await HeraStore.apiPost({
-                    action: "admin_create_admin_suite_source_upload",
+                    action: "admin_suite_v2_prepare_upload",
                     adminToken: session.adminToken,
                     fileSize: file.size
                 });
@@ -3744,73 +3723,96 @@ select,
             }
 
             window.loadAdminSuiteSourceReleases = async function () {
-                const select = document.getElementById("suite-source-patch-release");
-                const meta = document.getElementById("suite-source-patch-meta");
-                if (!select) return;
+                const select = document.getElementById("p-supersedes-source");
+                const history = document.getElementById("admin-suite-v2-source-history-list");
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
                 if (!session || session.role !== "admin" || !session.adminToken) {
-                    select.innerHTML = '<option value="">Admin sign-in required</option>';
+                    if (select) select.innerHTML = '<option value="">Admin sign-in required</option>';
+                    if (history) history.textContent = "Admin sign-in required.";
                     return;
                 }
                 try {
-                    const result = await HeraStore.apiPost({ action: "admin_get_admin_suite_source_releases", adminToken: session.adminToken });
-                    if (result.status !== "success") throw new Error(result.message || "Could not load Admin Suite releases.");
-                    const rows = Array.isArray(result.releases) ? result.releases : [];
-                    select.innerHTML = '<option value="">— Select release —</option>' + rows.map(row => {
-                        const value = HeraStore.escapeHtml(String(row.id));
-                        const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
-                        const state = String(row.source_status || "NEEDS_PIN");
-                        const label = state === "DISABLED" ? "Disabled for test" : state === "READY" ? (row.source_error ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
-                        const busy = ["PENDING", "UPDATING", "SCANNING", "DISABLED"].includes(state);
-                        return '<option value="' + value + '"' + (busy ? " disabled" : "") + '>' + version + ' · ' + label + '</option>';
-                    }).join("");
-                    if (meta) meta.textContent = t("Choose only the version that should receive this patch.", "Pilih hanya versi yang akan menerima patch ini.");
-                } catch (error) {
-                    select.innerHTML = '<option value="">Could not load releases</option>';
-                    if (meta) meta.textContent = error.message || String(error);
-                }
-            };
-
-            safelyAttachListener("admin-publish-form", "submit", async function (e) {
+                    const result = await HeraStore.apiPost({ action: "admin_suite_v2_admin_catalog", adminToken: session.adminToken });
+                    if (result.status !== "success") throw new Error(result.message || "Could not load source revisions.");
+                    window.adminSuiteV2AdminSources = Array.isArray(result.sources) ? result.sources : [];
+                    if (select) {
+                        const active = window.adminSuiteV2AdminSources.filter(row => row.is_current === true && row.status === "READY");
+                        select.innerHTML = '<option value="">— Select current version —</option>' + active.map(row =>
+                            '<option value="' + HeraStore.escapeHtml(String(row.id)) + '" data-version="' + HeraStore.escapeHtml(String(row.version_name)) + '">' +
+                            HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</option>'
+                        ).join("");
+                    }
+                    if (history) {
+                        const rows = window.adminSuiteV2AdminSources;
+                        history.innerHTML = rows.length ? rows.map(row => {
+                            const status = String(row.status || "UNKNOWN");
+                            const current = row.is_current === true;
+                            const stateColor = status === "READY" ? "#86efac" : status === "SCAN_FAILED" || status === "FAILED" ? "#fda4af" : "#fcd34d";
+                            return '<div class="release-admin-card" style="display:block;padding:12px;">' +
+                                '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
+                                    safelyAttachListener("admin-publish-form", "submit", async function (e) {
                 e.preventDefault();
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin") return logout();
-                const btn = document.getElementById("btn-publish-release"), msgBox = document.getElementById("publish-msg");
+                if (!session || session.role !== "admin" || !session.adminToken) return logout();
+                const btn = document.getElementById("btn-publish-release");
+                const msgBox = document.getElementById("publish-msg");
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Uploading source & publishing...', 'Mengunggah source & menerbitkan...');
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading source & verifying...", "Mengunggah source & memverifikasi...");
                 msgBox.style.display = "none";
                 try {
+                    const revisionKind = String(document.getElementById("p-revision-kind")?.value || "RELEASE").toUpperCase();
+                    const parentSelect = document.getElementById("p-supersedes-source");
+                    const supersedesSourceId = revisionKind === "PATCH" ? String(parentSelect?.value || "") : "";
+                    if (revisionKind === "PATCH" && !supersedesSourceId) throw new Error(t("Choose the current release that will receive this patch.", "Pilih rilis aktif yang akan menerima patch ini."));
+                    const versionName = String(document.getElementById("p-version").value || "").trim();
                     const bpFiles = document.getElementById("p-source-bp")?.files;
                     const rpFiles = document.getElementById("p-source-rp")?.files;
-                    const sourceUploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
+                    const uploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
                     const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
-                    const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("p-special-en") : document.getElementById("p-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-special-id") : document.getElementById("p-special-id").value.trim());
-                    const packedAdded = (window.HeraRichText ? HeraRichText.getValue("p-added-en") : document.getElementById("p-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-added-id") : document.getElementById("p-added-id").value.trim());
-                    const packedFixed = (window.HeraRichText ? HeraRichText.getValue("p-fixed-en") : document.getElementById("p-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-fixed-id") : document.getElementById("p-fixed-id").value.trim());
-                    const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("p-removed-en") : document.getElementById("p-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-removed-id") : document.getElementById("p-removed-id").value.trim());
-                    const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("p-maintenance-en") : document.getElementById("p-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("p-maintenance-id") : document.getElementById("p-maintenance-id").value.trim());
+                    const splitValue = function (id) {
+                        const node = document.getElementById(id);
+                        return window.HeraRichText ? window.HeraRichText.getValue(id) : (node ? node.value.trim() : "");
+                    };
+                    const bilingual = function (enId, idId) { return splitValue(enId) + "|||" + splitValue(idId); };
+                    const notesEn = [
+                        "Special: " + splitValue("p-special-en"),
+                        "Added: " + splitValue("p-added-en"),
+                        "Fixed: " + splitValue("p-fixed-en"),
+                        "Removed: " + splitValue("p-removed-en"),
+                        "Maintenance: " + splitValue("p-maintenance-en")
+                    ].filter(line => line.trim().length > 10).join("\n\n");
+                    const notesId = [
+                        "Khusus: " + splitValue("p-special-id"),
+                        "Ditambahkan: " + splitValue("p-added-id"),
+                        "Diperbaiki: " + splitValue("p-fixed-id"),
+                        "Dihapus: " + splitValue("p-removed-id"),
+                        "Pemeliharaan: " + splitValue("p-maintenance-id")
+                    ].filter(line => line.trim().length > 12).join("\n\n");
                     const result = await HeraStore.apiPost({
-                        action: "admin_publish_release", adminToken: session.adminToken,
-                        versionName: document.getElementById("p-version").value.trim(),
-                        date: document.getElementById("p-date").value,
-                        mcVersion: document.getElementById("p-mc-version")?.value || "",
-                        sourceUploadPath,
-                        thumbnailUrl: document.getElementById("p-thumbnail-url").value.trim(),
-                        thumbnailDataUrl,
-                        special: packedSpecial, added: packedAdded, fixed: packedFixed,
-                        removed: packedRemoved, maintenance: packedMaintenance
+                        action: "admin_suite_v2_publish_source",
+                        adminToken: session.adminToken,
+                        versionName,
+                        releaseDate: document.getElementById("p-date").value,
+                        revisionKind,
+                        supersedesSourceId,
+                        uploadPath,
+                        mcVersion: document.getElementById("p-mc-version")?.value || "1.21+",
+                        notesEn, notesId,
+                        special: bilingual("p-special-en", "p-special-id"),
+                        added: bilingual("p-added-en", "p-added-id"),
+                        fixed: bilingual("p-fixed-en", "p-fixed-id"),
+                        removed: bilingual("p-removed-en", "p-removed-id"),
+                        maintenance: bilingual("p-maintenance-en", "p-maintenance-id"),
+                        thumbnailUrl: document.getElementById("p-thumbnail-url")?.value.trim() || "",
+                        thumbnailDataUrl
                     });
-                    if (result.status !== "success") throw new Error(result.message || "Could not publish this release.");
+                    if (result.status !== "success") throw new Error(result.message || "Could not queue Admin Suite source.");
                     window.resetAdminContentForm("admin-publish-form", { dateIds: ["p-date"], previewIds: ["p-thumbnail-preview"] });
-                    session.history = result.history || session.history || [];
-                    localStorage.setItem("heraclaus_auth", JSON.stringify(session));
-                    if (Array.isArray(result.history)) renderAdminDatabase(result.history);
+                    const revLabel = result.versionName + " · r" + Number(result.revisionNumber || 1);
                     msgBox.className = "msg-box msg-success";
-                    msgBox.textContent = result.sourceImport === "QUEUED"
-                        ? t("Release metadata saved. The selected BP/RP folders are being imported and committed; compatibility scanning will start after the commit is pinned.", "Metadata rilis tersimpan. Folder BP/RP sedang diimpor dan di-commit; pemindaian kompatibilitas dimulai setelah commit dipatok.")
-                        : t("Release metadata saved, but source import could not be queued: ", "Metadata rilis tersimpan, tetapi import source gagal masuk antrean: ") + (result.sourceImportError || "");
+                    msgBox.textContent = t("Source ", "Source ") + revLabel +
+                        t(" is importing. Stable/Beta API and BDS/Realms compatibility will be verified before members can select it.", " sedang diimpor. Kompatibilitas Stable/Beta API dan BDS/Realms diverifikasi sebelum member dapat memilihnya.");
                     msgBox.style.display = "block";
-                    if (result.releaseAnnouncement && !result.releaseAnnouncement.ok) showToast(t('Release saved, but Discord Forum post failed: ', 'Rilis tersimpan, tetapi post Discord Forum gagal: ') + (result.releaseAnnouncement.error || 'Unknown error'));
                     await window.loadAdminSuiteSourceReleases();
                 } catch (error) {
                     msgBox.className = "msg-box msg-error";
@@ -3818,37 +3820,10 @@ select,
                     msgBox.style.display = "block";
                 } finally {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Version</span><span class="lang-id">Terbitkan Versi</span>';
+                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Commit Source & Verify</span><span class="lang-id">Commit Source & Verifikasi</span>';
                 }
             });
-
-            safelyAttachListener("admin-suite-source-patch-form", "submit", async function (e) {
-                e.preventDefault();
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
-                if (!session || session.role !== "admin") return logout();
-                const btn = document.getElementById("btn-patch-suite-source");
-                const msg = document.getElementById("suite-source-patch-msg");
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Uploading & committing patch...", "Mengunggah & commit patch...");
-                msg.style.display = "none";
-                try {
-                    const releaseId = Number(document.getElementById("suite-source-patch-release").value);
-                    if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error(t("Choose the release to patch.", "Pilih versi yang akan di-patch."));
-                    const bpFiles = document.getElementById("suite-source-patch-bp")?.files;
-                    const rpFiles = document.getElementById("suite-source-patch-rp")?.files;
-                    const uploadPath = await uploadAdminSuiteSourceFolders(bpFiles, rpFiles);
-                    const result = await HeraStore.apiPost({
-                        action: "admin_patch_admin_suite_release_source",
-                        adminToken: session.adminToken,
-                        releaseId,
-                        uploadPath
-                    });
-                    if (result.status !== "success") throw new Error(result.message || "Could not queue source patch.");
-                    document.getElementById("admin-suite-source-patch-form").reset();
-                    msg.className = "msg-box msg-success";
-                    msg.textContent = t("Patch queued for ", "Patch masuk antrean untuk ") + result.versionName + t(". Only this release will receive the new source commit. Compatibility will be rescanned before member updates become available.", ". Hanya rilis ini yang menerima source commit baru. Kompatibilitas akan dipindai ulang sebelum update member tersedia.");
-                    msg.style.display = "block";
-                    await window.loadAdminSuiteSourceReleases();
+            window.loadAdminSuiteSourceReleases();
                 } catch (error) {
                     msg.className = "msg-box msg-error";
                     msg.textContent = error.message || String(error);
