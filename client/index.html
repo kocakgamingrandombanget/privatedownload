@@ -5710,6 +5710,10 @@ function switchTab(role, tabId, element) {
                 html += history.map(job => {
                     const ready = String(job.status) === "READY" && job.downloadUrl;
                     const state = String(job.status || "UNKNOWN");
+                    const scriptApiText = job.scriptServerVersion
+                        ? '<div class="suite-history-meta">Script API Beta · server ' + HeraStore.escapeHtml(String(job.scriptServerVersion)) +
+                          (job.scriptServerUiVersion ? ' · server-ui ' + HeraStore.escapeHtml(String(job.scriptServerUiVersion)) : '') + '</div>'
+                        : '';
                     const button = ready
                         ? '<a class="studio-btn primary" href="' + HeraStore.escapeHtml(job.downloadUrl) + '" rel="noopener" download><i class="fa-solid fa-download"></i> ' + t("Download .mcaddon", "Unduh .mcaddon") + '</a>'
                         : (state === "READY" && job.gamertagMatches === false
@@ -5719,8 +5723,9 @@ function switchTab(role, tabId, element) {
                                 : '<span class="studio-badge">' + HeraStore.escapeHtml(state) + '</span>'));
                     return '<div class="release-admin-card suite-history-card"><div class="suite-history-main">' +
                         '<strong>' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) + ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
-                        '<div class="suite-history-meta">MC ' + HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
+                        '<div class="suite-history-meta">Minecraft Bedrock Stable ' + HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
                         HeraStore.escapeHtml(String(job.platform || "")) + ' · ' + HeraStore.escapeHtml(state) + '</div>' +
+                        scriptApiText +
                         (job.errorMessage ? '<div class="suite-history-error">' + HeraStore.escapeHtml(String(job.errorMessage)) + '</div>' : '') +
                         '</div><div>' + button + '</div></div>';
                 }).join("");
