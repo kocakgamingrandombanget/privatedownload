@@ -67,6 +67,9 @@ jobs:
       - name: Test static ESM packaging and removed optional module handling
         working-directory: build/admin-suite
         run: node test-static-esm-packaging.cjs
+      - name: Validate builder JavaScript syntax
+        working-directory: build/admin-suite
+        run: node --check build-admin-suite-v2-personal.mjs
       - name: Build one selected platform .mcaddon
         working-directory: build/admin-suite
         env:
