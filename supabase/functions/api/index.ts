@@ -3103,7 +3103,7 @@ serve(async (req: Request) => {
           .eq("status", "READY").eq("is_current", true)
           .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
         supabase.from("admin_suite_v2_builds")
-          .select("id,source_id,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
+          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
           .eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (sourceError) throw new Error(sourceError.message);
@@ -3155,7 +3155,8 @@ serve(async (req: Request) => {
       const buildHistory = [];
       for (const job of jobs ?? []) {
         let downloadUrl: string | null = null;
-        if (job.status === "READY" && Number(job.github_asset_id) > 0) {
+        const gamertagMatches = String(job.gamertag ?? "").trim().toLowerCase() === String(member.gamertag ?? "").trim().toLowerCase();
+        if (job.status === "READY" && Number(job.github_asset_id) > 0 && gamertagMatches) {
           downloadUrl = await createAdminSuiteV2DownloadLink(SUPABASE_API_ENDPOINT, String(job.id));
         }
         buildHistory.push({
@@ -3163,6 +3164,7 @@ serve(async (req: Request) => {
           revisionNumber: revisionBySource.get(String(job.source_id)) ?? 1,
           sourceCommit: job.source_commit, targetMinecraftVersion: job.target_minecraft_version,
           apiTrack: job.api_track, platform: job.platform, status: job.status,
+          gamertagMatches,
           errorMessage: job.error_message, requestedAt: job.requested_at,
           completedAt: job.completed_at, artifactSha256: job.artifact_sha256,
           artifactSize: job.artifact_size, downloadUrl,
