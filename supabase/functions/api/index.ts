@@ -2947,11 +2947,10 @@ serve(async (req: Request) => {
       const oldTarget = String(source.target_minecraft_version ?? "").trim();
       const oldMetadata = source.release_metadata && typeof source.release_metadata === "object"
         ? source.release_metadata as Record<string, unknown> : {};
-      const oldBeta = oldMetadata.script_api_beta && typeof oldMetadata.script_api_beta === "object"
-        ? oldMetadata.script_api_beta as Record<string, unknown> : {};
-      if (oldTarget === latest.minecraftVersion &&
-          String(oldBeta.serverVersion ?? "") === latest.serverVersion &&
-          String(oldBeta.serverUiVersion ?? "") === latest.serverUiVersion) {
+      // A new personal artifact is allowed only when the Minecraft Stable
+      // target itself changes. Script API Beta versions are then refreshed as
+      // the matching dependency pair for that new Stable target.
+      if (oldTarget === latest.minecraftVersion) {
         return jsonResponse({
           status: "success", alreadyCurrent: true, versionName: source.version_name,
           targetMinecraftVersion: latest.minecraftVersion, latestStableApi: latest,
