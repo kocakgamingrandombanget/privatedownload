@@ -17,10 +17,19 @@ function rewriteDynamicImports(source,files,entry,arrayName){
   const modules=[...list[1].matchAll(/["'](\.\/[^"']+\.js)["']/g)].map(m=>m[1]);
   if(!modules.length)throw Error('Daftar modul dinamis tidak terbaca.');
   if(!source.includes('import(modulePath)'))throw Error('Pola import(modulePath) berubah: '+entry);
-  const existing=modules.filter(n=>files[path.posix.normalize(path.posix.join(path.posix.dirname(entry),n))]);
-  const missing=modules.filter(n=>!existing.includes(n));
-  const mapping='require.importModule(modulePath,()=>({' + existing.map(n=>JSON.stringify(n)+':()=>import('+JSON.stringify(n)+')').join(',')+'}[modulePath]?.()))';
-  return {source:source.replace('import(modulePath)',`(${mapping})`),dynamicCount:existing.length,missing};
+  const existing=modules.map(specifier=>({
+    specifier,
+    resolved:path.posix.normalize(path.posix.join(path.posix.dirname(entry),specifier))
+  })).filter(item=>Boolean(files[item.resolved]));
+  const missing=modules.filter(specifier=>!existing.some(item=>item.specifier===specifier));
+  // Each literal import is guarded below using its normalized source path.
+  const mapping='({' + existing.map(item=>JSON.stringify(item.specifier)+':()=>import('+JSON.stringify(item.specifier)+')').join(',')+'}[modulePath]?.())';
+  return {
+    source:source.replace('import(modulePath)',mapping),
+    dynamicCount:existing.length,
+    dynamicModules:existing.map(item=>item.resolved),
+    missing
+  };
 }
 function isModuleImportChain(node){
   if(node?.type!=='CallExpression')return false;
@@ -30,25 +39,36 @@ function isModuleImportChain(node){
   return ['then','catch','finally'].includes(callee.property.name)&&isModuleImportChain(callee.object);
 }
 function guardDynamicImports(source,entry,files){
-  const ast=parser.parse(source,{sourceType:'unambiguous'});
+  const ast=parser.parse(source,{sourceType:'unambiguous',createImportExpressions:true});
+  function rewriteImport(p,specifier){
+    if(!specifier.startsWith('.'))return;
+    const candidate=path.posix.normalize(path.posix.join(path.posix.dirname(entry),specifier));
+    const resolved=files[candidate]?candidate:files[candidate+'.js']?candidate+'.js':candidate;
+    const args=[t.stringLiteral(resolved)];
+    if(files[resolved])args.push(t.arrowFunctionExpression([],p.node));
+    p.replaceWith(t.callExpression(t.memberExpression(t.identifier('require'),t.identifier('importModule')),args));
+    p.skip();
+  }
   traverse(ast,{
     ImportExpression(p){
       const specifier=p.node.source;
-      if(specifier.type!=='StringLiteral'||!specifier.value.startsWith('.'))return;
-      const candidate=path.posix.normalize(path.posix.join(path.posix.dirname(entry),specifier.value));
-      const resolved=files[candidate]?candidate:files[candidate+'.js']?candidate+'.js':candidate;
-      const args=[t.stringLiteral(resolved)];
-      if(files[resolved])args.push(t.arrowFunctionExpression([],p.node));
-      p.replaceWith(t.callExpression(t.memberExpression(t.identifier('require'),t.identifier('importModule')),args));
-      p.skip();
+      if(specifier.type==='StringLiteral')rewriteImport(p,specifier.value);
     },
-    CallExpression:{exit(p){
-      const callee=p.node.callee;
-      if(callee.type!=='MemberExpression'||callee.computed||callee.property.name!=='then'||!isModuleImportChain(callee.object))return;
-      const callback=p.node.arguments[0];
-      if(!callback||callback.type==='SpreadElement')return;
-      p.node.arguments[0]=t.callExpression(t.memberExpression(t.identifier('require'),t.identifier('onModuleLoaded')),[callback]);
-    }}
+    CallExpression:{
+      enter(p){
+        // Babel 7 may represent import("./file.js") as CallExpression(Import).
+        if(p.node.callee.type==='Import'&&p.node.arguments[0]?.type==='StringLiteral'){
+          rewriteImport(p,p.node.arguments[0].value);
+        }
+      },
+      exit(p){
+        const callee=p.node.callee;
+        if(callee.type!=='MemberExpression'||callee.computed||callee.property.name!=='then'||!isModuleImportChain(callee.object))return;
+        const callback=p.node.arguments[0];
+        if(!callback||callback.type==='SpreadElement')return;
+        p.node.arguments[0]=t.callExpression(t.memberExpression(t.identifier('require'),t.identifier('onModuleLoaded')),[callback]);
+      }
+    }
   });
   return generator(ast,{comments:false}).code;
 }
@@ -130,7 +150,9 @@ function checksum(chunks){
 async function binaryBuild(files,entry,preprocess,manifestDependencies=[]){
   const editable=prepareEditableData(files,entry);
   const original=files[entry];
-  const {source:rewritten,dynamicCount}=rewriteDynamicImports(strFromU8(original),files,entry,'modulesToLoad');
+  const coreRewrite=rewriteDynamicImports(strFromU8(original),files,entry,'modulesToLoad');
+  const {source:rewritten,dynamicCount}=coreRewrite;
+  const expectedDynamicModules=new Set(coreRewrite.dynamicModules);
   files[entry]=strToU8(rewritten);
   const missing=[];
   const plugin={name:'heraclaus-zip',setup(build){
@@ -152,7 +174,9 @@ async function binaryBuild(files,entry,preprocess,manifestDependencies=[]){
     build.onLoad({filter:/.*/,namespace:'hera-zip'},args=>{
       let contents=strFromU8(files[args.path]);
       if(args.path.endsWith('/modules/npc/npcSystem.js')){
-        contents=rewriteDynamicImports(contents,files,args.path,'npcTypeModules').source;
+        const nestedRewrite=rewriteDynamicImports(contents,files,args.path,'npcTypeModules');
+        for(const modulePath of nestedRewrite.dynamicModules)expectedDynamicModules.add(modulePath);
+        contents=nestedRewrite.source;
       }
       return {contents:guardDynamicImports(contents,args.path,files),loader:'js',resolveDir:path.resolve(VROOT,...path.posix.dirname(args.path).split('/'))};
     });
@@ -189,7 +213,9 @@ async function binaryBuild(files,entry,preprocess,manifestDependencies=[]){
     payloadImports.push(`import ${alias} from ${JSON.stringify('./'+filename)};`);
   }
   const imports=Object.keys(output.metafile.inputs);
-  if(imports.length<dynamicCount+4)throw Error('Sebagian besar modul dinamis tidak ikut terbundel.');
+  const bundledInputs=new Set(imports.map(name=>path.posix.normalize(name.replace(/^hera-zip:/,''))));
+  const notBundled=[...expectedDynamicModules].filter(name=>!bundledInputs.has(path.posix.normalize(name)));
+  if(notBundled.length)throw Error('Modul dinamis tidak ikut terbundel: '+notBundled.join(', '));
   const dependencyMap=nativeDependencies(output.metafile.inputs);
   const nativeNames=[...new Set(Object.values(dependencyMap).flat())].sort();
   const declaredNames=new Set(manifestDependencies.map(dependency=>dependency?.module_name));
