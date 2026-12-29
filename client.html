@@ -1586,94 +1586,6 @@ select,
 <div class="modal-body" id="addon-download-list"></div>
 </div>
 </div>
-<div class="modal-overlay" id="edit-release-modal">
-<div class="modal-card" style="max-width: 48rem;">
-<div class="modal-header">
-<h2 class="font-outfit" style="margin: 0; font-size: 1.35rem; color: #fff;">
-<i class="fa-solid fa-pen-to-square text-gradient" style="margin-right: 0.5rem;"></i>
-<span class="lang-en">Edit Release</span>
-<span class="lang-id">Edit Versi Rilis</span>
-</h2>
-<button class="btn-icon danger" onclick="closeEditReleaseModal()" style="width: 2rem; height: 2rem; border: none; background: transparent;"><i class="fa-solid fa-xmark"></i></button>
-</div>
-<div class="modal-body">
-<form id="edit-release-form">
-<input id="e-logid" type="hidden"/>
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-<div>
-<label><span class="lang-en">Version Name</span><span class="lang-id">Nama
-                                    Versi</span></label>
-<input id="e-version" required="" type="text"/>
-</div>
-<div>
-<label><span class="lang-en">Release Date</span><span class="lang-id">Tgl
-                                    Rilis</span></label>
-<input id="e-date" required="" type="date"/>
-</div>
-</div>
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-<div class="license-guidance"><i class="fa-solid fa-shield-halved"></i><div><span class="lang-en">Direct release links are disabled. Members download personalized BDS and Realms packages from the portal.</span><span class="lang-id">Tautan rilis langsung dinonaktifkan. Member mengunduh paket BDS dan Realms personal melalui portal.</span></div></div>
-<input id="e-link-realms" type="hidden" value=""/><input id="e-link-bds" type="hidden" value=""/>
-</div>
-<div class="form-group suite-thumb-field">
-<div>
-<label for="e-thumbnail-url"><span class="lang-en">Release Thumbnail (Optional)</span><span class="lang-id">Thumbnail Rilis (Opsional)</span></label>
-<input id="e-thumbnail-url" placeholder="https://image-url..." type="url"/>
-<label for="e-thumbnail-file" style="display:block;margin-top:.65rem;"><span class="lang-en">Or upload image</span><span class="lang-id">Atau unggah gambar</span></label>
-<input accept="image/png,image/jpeg,image/webp" class="thumbnail-upload-input" id="e-thumbnail-file" type="file"/>
-<small class="thumbnail-helper"><span class="lang-en">Uploaded file takes priority over URL. The latest release image also updates the Library card.</span><span class="lang-id">File yang diunggah diprioritaskan daripada URL. Gambar rilis terbaru juga memperbarui kartu Library.</span></small>
-</div>
-<img alt="Release thumbnail preview" class="suite-thumb-preview" id="e-thumbnail-preview"/>
-</div>
-<div class="form-group">
-<label style="color: #f59e0b;"><i class="fa-solid fa-star" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-special-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-special-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #10b981;"><i class="fa-solid fa-rocket" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-added-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-added-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #3b82f6;"><i class="fa-solid fa-bug" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-fixed-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-fixed-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #f43f5e;"><i class="fa-solid fa-trash-can" style="margin-right: 0.3rem;"></i> <span class="lang-en">Removed</span><span class="lang-id">Dihapus</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-removed-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-removed-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
-</label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="e-maintenance-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="e-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<button class="btn btn-master w-full" id="btn-save-edit" style="margin-top: 0.5rem;" type="submit">
-<i class="fa-solid fa-floppy-disk"></i>
-<span class="lang-en">Save</span><span class="lang-id">Simpan</span>
-</button>
-<div class="msg-box" id="edit-msg"></div>
-</form>
-</div>
-</div>
-</div>
 <nav class="navbar" id="main-navbar">
 <div class="nav-container">
 <a class="font-outfit" href="/index" style="font-size: 1.15rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -0.02em;">
@@ -3962,41 +3874,6 @@ select,
                     });
             });
 
-            safelyAttachListener("edit-release-form", "submit", async function (e) {
-                e.preventDefault();
-                const session = JSON.parse(localStorage.getItem("heraclaus_auth"));
-                if (!session || session.role !== 'admin') return;
-                const btn = document.getElementById("btn-save-edit"), msgBox = document.getElementById("edit-msg");
-                btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t('Saving...', 'Menyimpan...'); msgBox.style.display = "none";
-
-                const linkObj = { realms: "", bds: "" };
-                let thumbnailDataUrl = "";
-                try { thumbnailDataUrl = await readOptionalImageDataUrl("e-thumbnail-file"); } catch (error) { msgBox.className = "msg-box msg-error"; msgBox.textContent = error.message; msgBox.style.display = "block"; btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save', 'Simpan'); return; }
-
-                const packedSpecial = (window.HeraRichText ? HeraRichText.getValue("e-special-en") : document.getElementById("e-special-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-special-id") : document.getElementById("e-special-id").value.trim());
-                const packedAdded = (window.HeraRichText ? HeraRichText.getValue("e-added-en") : document.getElementById("e-added-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-added-id") : document.getElementById("e-added-id").value.trim());
-                const packedFixed = (window.HeraRichText ? HeraRichText.getValue("e-fixed-en") : document.getElementById("e-fixed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-fixed-id") : document.getElementById("e-fixed-id").value.trim());
-                const packedRemoved = (window.HeraRichText ? HeraRichText.getValue("e-removed-en") : document.getElementById("e-removed-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-removed-id") : document.getElementById("e-removed-id").value.trim());
-                const packedMaintenance = (window.HeraRichText ? HeraRichText.getValue("e-maintenance-en") : document.getElementById("e-maintenance-en").value.trim()) + "|||" + (window.HeraRichText ? HeraRichText.getValue("e-maintenance-id") : document.getElementById("e-maintenance-id").value.trim());
-
-                fetch(HERA_API_URL, {
-                    method: "POST",
-                    headers: { "Content-Type": "text/plain;charset=utf-8" },
-                    redirect: "follow",
-                    body: JSON.stringify({
-                        action: "admin_edit_release", adminToken: session.adminToken, logId: document.getElementById("e-logid").value,
-                        versionName: document.getElementById("e-version").value.trim(),
-                        date: document.getElementById("e-date").value, link: JSON.stringify(linkObj),
-                        thumbnailUrl: document.getElementById("e-thumbnail-url").value.trim(),
-                        thumbnailDataUrl,
-                        special: packedSpecial, added: packedAdded, fixed: packedFixed, removed: packedRemoved, maintenance: packedMaintenance
-                    })
-                })
-                    .then(res => res.json()).then(data => { if (data.status === "success") { window.resetAdminContentForm("edit-release-form", { previewIds: ["e-thumbnail-preview"] }); session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); closeEditReleaseModal(); showToast(t('Release updated successfully!', 'Riwayat rilis berhasil diubah!')); } else throw new Error(data.message); })
-                    .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
-                    .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + t('Save', 'Simpan'); });
-            });
-
             safelyAttachListener("change-pwd-form", "submit", function (e) {
                 e.preventDefault(); const session = JSON.parse(localStorage.getItem("heraclaus_auth")); if (!session) return logout();
                 const btn = document.getElementById("btn-change-pwd"), msgBox = document.getElementById("cp-msg");
@@ -4435,47 +4312,6 @@ select,
             }));
         });
 
-        window.openEditReleaseModal = function (id) {
-            const session = JSON.parse(localStorage.getItem("heraclaus_auth")); const release = session.history.find(h => h.id === id); if (!release) return;
-            document.getElementById("e-logid").value = release.id; document.getElementById("e-version").value = release.versionName;
-            document.getElementById("e-date").value = release.date;
-            let linkData = { realms: '', bds: '' }; try { linkData = JSON.parse(release.link); } catch (e) { linkData = { realms: release.link, bds: release.link }; }
-            document.getElementById("e-link-realms").value = ""; document.getElementById("e-link-bds").value = "";
-            document.getElementById("e-thumbnail-url").value = release.thumbnailUrl || "";
-            document.getElementById("e-thumbnail-file").value = "";
-            updateThumbnailPreview("e-thumbnail-url", "e-thumbnail-file", "e-thumbnail-preview");
-
-            const splitText = (text) => {
-                if (!text) return ["", ""];
-                const raw = String(text);
-                const p = raw.split("|||");
-                return p.length === 1 ? [raw, raw] : [p[0] || "", p[1] || ""];
-            };
-
-            const [spEn, spId] = splitText(release.special);
-            if (window.HeraRichText) HeraRichText.setValue("e-special-en", spEn.trim()); else document.getElementById("e-special-en").value = spEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-special-id", spId.trim()); else document.getElementById("e-special-id").value = spId.trim();
-
-            const [addEn, addId] = splitText(release.added);
-            if (window.HeraRichText) HeraRichText.setValue("e-added-en", addEn.trim()); else document.getElementById("e-added-en").value = addEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-added-id", addId.trim()); else document.getElementById("e-added-id").value = addId.trim();
-
-            const [fixEn, fixId] = splitText(release.fixed);
-            if (window.HeraRichText) HeraRichText.setValue("e-fixed-en", fixEn.trim()); else document.getElementById("e-fixed-en").value = fixEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-fixed-id", fixId.trim()); else document.getElementById("e-fixed-id").value = fixId.trim();
-
-            const [rmEn, rmId] = splitText(release.removed);
-            if (window.HeraRichText) HeraRichText.setValue("e-removed-en", rmEn.trim()); else document.getElementById("e-removed-en").value = rmEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-removed-id", rmId.trim()); else document.getElementById("e-removed-id").value = rmId.trim();
-
-            const [maintEn, maintId] = splitText(release.maintenance);
-            if (window.HeraRichText) HeraRichText.setValue("e-maintenance-en", maintEn.trim()); else document.getElementById("e-maintenance-en").value = maintEn.trim();
-            if (window.HeraRichText) HeraRichText.setValue("e-maintenance-id", maintId.trim()); else document.getElementById("e-maintenance-id").value = maintId.trim();
-
-            document.getElementById("edit-release-modal").classList.add("show");
-        }
-        window.closeEditReleaseModal = function () { document.getElementById("edit-release-modal").classList.remove("show"); }
-
         function fetchAdminMembers() {
             const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
             if (!session || session.role !== 'admin') return Promise.resolve(null);
@@ -4886,8 +4722,6 @@ function switchTab(role, tabId, element) {
         }
 
         function convertDriveLink(url) { const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/); return (match && match[1]) ? `https://drive.google.com/uc?export=download&confirm=t&id=${match[1]}` : url; }
-
-        window.deleteRelease = function (id) { if (!confirm(t("Delete this release permanently?", "Hapus rilis pembaruan ini selamanya?"))) return; const session = JSON.parse(localStorage.getItem("heraclaus_auth")); fetch(HERA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow", body: JSON.stringify({ action: "admin_delete_release", adminToken: session.adminToken, logId: id }) }).then(res => res.json()).then(data => { if (data.status === "success") { session.history = data.history; localStorage.setItem("heraclaus_auth", JSON.stringify(session)); renderAdminDatabase(data.history); showToast(t('Release deleted.', 'File rilis berhasil dihapus dari database.')); } else alert(data.message); }); }
 
         window.toggleSidebar = function (sidebarId) {
             const sidebar = document.getElementById(sidebarId);
