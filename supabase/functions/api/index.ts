@@ -2004,21 +2004,37 @@ serve(async (req: Request) => {
             signal: AbortSignal.timeout(20000),
           },
         );
-        let fileResponse: Response;
+        let redirectUrl: string | null = null;
+        let fileResponse: Response | null = null;
         if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
           const location = assetResponse.headers.get("location");
           if (!location) return new Response("GitHub did not provide a download URL.", { status: 502 });
-          fileResponse = await fetch(location, {
-            headers: { "Accept": "application/octet-stream" },
-            signal: AbortSignal.timeout(120000),
-          });
+          let assetUrl: URL;
+          try {
+            assetUrl = new URL(location);
+          } catch {
+            return new Response("GitHub returned an invalid download URL.", { status: 502 });
+          }
+          // GitHub private release assets are served from short-lived HTTPS URLs.
+          // Only redirect to GitHub's asset CDN; never turn this endpoint into an open redirect.
+          if (assetUrl.protocol !== "https:" ||
+              !assetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
+              assetUrl.username || assetUrl.password ||
+              (assetUrl.port && assetUrl.port !== "443")) {
+            console.error("Admin Suite v2 returned an unexpected private asset host:", assetUrl.hostname);
+            return new Response("GitHub returned an untrusted download host.", { status: 502 });
+          }
+          redirectUrl = assetUrl.toString();
         } else if (assetResponse.ok && assetResponse.body) {
+          // Compatibility fallback if GitHub returns the asset body instead of a CDN redirect.
           fileResponse = assetResponse;
         } else {
           console.error("Admin Suite v2 private asset fetch failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
           return new Response("Private build download failed.", { status: 502 });
         }
-        if (!fileResponse.ok || !fileResponse.body) return new Response("Private build artifact could not be retrieved.", { status: 502 });
+        if (!redirectUrl && (!fileResponse?.ok || !fileResponse.body)) {
+          return new Response("Private build artifact could not be retrieved.", { status: 502 });
+        }
         const { error: eventError } = await supabase.from("admin_suite_v2_download_events").insert({
           build_id: buildId, member_id: member.id,
         });
@@ -2026,20 +2042,32 @@ serve(async (req: Request) => {
           console.error("Admin Suite v2 download tracking failed:", eventError.message);
           return new Response("Download could not be recorded. Please retry.", { status: 503 });
         }
+        if (redirectUrl) {
+          // The browser downloads directly from GitHub's temporary CDN URL.
+          // This removes Supabase from the multi-megabyte file-transfer path.
+          return new Response(null, {
+            status: 302,
+            headers: {
+              "Location": redirectUrl,
+              "Cache-Control": "private, no-store, max-age=0",
+              "Referrer-Policy": "no-referrer",
+            },
+          });
+        }
         const safe = (value: unknown) => String(value ?? "").replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 48);
         const version = safe(job.version_name);
         const target = safe(job.target_minecraft_version);
         const platform = safe(job.platform);
         const revision = Math.max(1, Number(source.revision_number) || 1);
         const filename = "AdminSuite-v" + version + "-r" + revision + "-MC-" + target + "-" + platform + ".mcaddon";
-        return new Response(fileResponse.body, {
+        return new Response(fileResponse!.body, {
           status: 200,
           headers: {
             "Content-Type": "application/zip",
             "Content-Disposition": "attachment; filename=\"" + filename + "\"",
             "Cache-Control": "private, no-store",
             "Referrer-Policy": "no-referrer",
-            ...(fileResponse.headers.get("content-length") ? { "Content-Length": fileResponse.headers.get("content-length")! } : {}),
+            ...(fileResponse!.headers.get("content-length") ? { "Content-Length": fileResponse!.headers.get("content-length")! } : {}),
           },
         });
       }
