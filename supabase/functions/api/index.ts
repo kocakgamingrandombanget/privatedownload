@@ -2450,6 +2450,8 @@ serve(async (req: Request) => {
       }
       const results = Array.isArray(data.results) ? data.results.slice(0, 2000) : [];
       const scannedAt = new Date().toISOString();
+      const scanErrors = Array.isArray(data.scanErrors) ? data.scanErrors.map((item: unknown) => String(item).slice(0, 700)).slice(0, 10) : [];
+      const sourceManifest = data.sourceManifest && typeof data.sourceManifest === "object" ? data.sourceManifest : {};
       const rows = results.map((item: Record<string, unknown>) => {
         const target = String(item.targetMinecraftVersion ?? "").trim();
         const apiTrack = String(item.apiTrack ?? "").toLowerCase();
@@ -2482,18 +2484,29 @@ serve(async (req: Request) => {
       const verifiedTargets = rows.filter(row => row.status === "VERIFIED").length;
       if (!verifiedTargets) {
         const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
-          status: "SCAN_FAILED", error_message: "No Minecraft/API/platform combination passed compatibility verification.",
+          status: "SCAN_FAILED", source_manifest: sourceManifest,
+          error_message: "No Minecraft/API/platform combination passed compatibility verification. " + scanErrors.join(" | "),
           updated_at: scannedAt,
         }).eq("id", sourceId).eq("source_commit", sourceCommit);
         if (updateError) throw new Error(updateError.message);
         return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets: 0, sourceStatus: "SCAN_FAILED" }, origin);
+      }
+      if (scanErrors.length) {
+        const { error: partialError } = await supabase.from("admin_suite_v2_sources").update({
+          status: "SCAN_FAILED", source_manifest: sourceManifest,
+          error_message: "Compatibility scan was incomplete: " + scanErrors.join(" | "),
+          updated_at: scannedAt,
+        }).eq("id", sourceId).eq("source_commit", sourceCommit);
+        if (partialError) throw new Error(partialError.message);
+        return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "SCAN_FAILED", partialScan: true }, origin);
       }
       const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
         .update({ is_current: false, updated_at: scannedAt })
         .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
       if (oldCurrentError) throw new Error(oldCurrentError.message);
       const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
-        status: "READY", is_current: true, error_message: null, updated_at: scannedAt,
+        status: "READY", is_current: true, source_manifest: sourceManifest,
+        error_message: null, updated_at: scannedAt,
       }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
       if (readyError) throw new Error(readyError.message);
       const releaseId = Number(source.release_id);
