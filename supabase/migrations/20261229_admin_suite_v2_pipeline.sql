@@ -39,7 +39,7 @@ create table if not exists public.admin_suite_v2_compatibility (
   primary key(source_id, target_minecraft_version, api_track)
 );
 create index if not exists idx_admin_suite_v2_compatibility_available
-  on public.admin_suite_v2_compatibility(source_id, api_track, status, target_minecraft_version desc);
+  on public.admin_suite_v2_compatibility(source_id, api_track, platform, status, target_minecraft_version desc);
 
 create table if not exists public.admin_suite_v2_builds (
   id uuid primary key default gen_random_uuid(),
@@ -65,8 +65,7 @@ create table if not exists public.admin_suite_v2_builds (
   started_at timestamptz,
   completed_at timestamptz,
   expires_at timestamptz not null default (now() + interval '24 hours'),
-  unique(member_id, source_id, target_minecraft_version, api_track, platform),
-  check (platform <> 'REALMS' or api_track = 'stable')
+  unique(member_id, source_id, target_minecraft_version, api_track, platform)
 );
 create index if not exists idx_admin_suite_v2_builds_member_requested
   on public.admin_suite_v2_builds(member_id, requested_at desc);
