@@ -81,10 +81,10 @@ jobs:
           }
           NODE
 
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install pinned Supabase CLI
+        run: |
+          npm install --global supabase@3.8.0
+          supabase --version
 
       - name: Link & Deploy Edge Function
         env:
