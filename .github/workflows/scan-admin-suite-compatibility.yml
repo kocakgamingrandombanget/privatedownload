@@ -63,3 +63,40 @@ jobs:
           ADMIN_SUITE_SOURCE_COMMIT: ${{ steps.source-meta.outputs.source_commit }}
           ADMIN_SUITE_BP_PATH: ${{ vars.ADMIN_SUITE_BP_PATH }}
         run: node build/admin-suite/scan-compatibility-matrix.mjs
+
+      - name: Report compatibility scan failure
+        if: failure()
+        env:
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          SOURCE_COMMIT: ${{ steps.source-meta.outputs.source_commit || inputs.source_ref }}
+        run: |
+          node --input-type=module <<'NODE'
+          const sourceCommit = String(process.env.SOURCE_COMMIT || "").trim().toLowerCase();
+          if (!/^[a-f0-9]{40}$/.test(sourceCommit)) {
+            console.error("Cannot report scanner failure because the pinned source SHA is unavailable.");
+            process.exit(0);
+          }
+          try {
+            const response = await fetch(process.env.API_URL, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                action: "internal_admin_suite_compatibility_scan_failed",
+                buildSecret: process.env.CALLBACK_SECRET,
+                releaseId: process.env.RELEASE_ID,
+                sourceCommit,
+                errorMessage: "Compatibility scanner workflow failed. Check the GitHub Actions run for the exact step error."
+              }),
+              signal: AbortSignal.timeout(30000)
+            });
+            const body = await response.text();
+            if (!response.ok) throw new Error("Failure callback returned HTTP " + response.status + ": " + body.slice(0, 500));
+            const result = JSON.parse(body);
+            if (result.status !== "success") throw new Error(result.message || "Heradigital rejected the scan failure callback.");
+            console.log(result.staleScan ? "Ignored failure from an outdated source scan." : "Marked the current pinned source as SCAN_FAILED.");
+          } catch (error) {
+            console.error("Could not report compatibility scan failure:", String(error));
+          }
+          NODE
