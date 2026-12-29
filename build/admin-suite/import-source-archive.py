@@ -19,11 +19,16 @@ def safe_extract(archive, destination):
     if not infos or len(infos) > MAX_FILES:
         fail("ZIP file count is empty or exceeds the 15,000-file limit.")
     total = 0
+    seen_paths = set()
     for info in infos:
         raw = info.filename.replace("\\", "/")
         rel = PurePosixPath(raw)
+        normalized = rel.as_posix().rstrip("/")
         if rel.is_absolute() or any(part in ("", ".", "..") for part in rel.parts):
             fail("ZIP contains an unsafe path: " + info.filename[:180])
+        if normalized in seen_paths:
+            fail("ZIP contains duplicate paths: " + info.filename[:180])
+        seen_paths.add(normalized)
         mode = (info.external_attr >> 16) & 0xFFFF
         if stat.S_ISLNK(mode):
             fail("ZIP symbolic links are not accepted.")
@@ -92,8 +97,12 @@ def validate_and_install(zip_path, source_root):
 
     bp_uuid = str(bp.get("header", {}).get("uuid", "")).strip()
     rp_uuid = str(rp.get("header", {}).get("uuid", "")).strip()
-    if not bp_uuid or not rp_uuid or bp_uuid.lower() == rp_uuid.lower():
-        fail("BP/RP manifest header UUIDs are missing or duplicated.")
+    import re
+    uuid_pattern = r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    if not re.match(uuid_pattern, bp_uuid, re.I) or not re.match(uuid_pattern, rp_uuid, re.I):
+        fail("BP/RP manifest header UUIDs must be valid UUID values.")
+    if bp_uuid.lower() == rp_uuid.lower():
+        fail("BP/RP manifest header UUIDs must be different.")
 
     bp_deps = {str(dep.get("uuid", "")).lower() for dep in bp.get("dependencies", []) if isinstance(dep, dict) and dep.get("uuid")}
     rp_deps = {str(dep.get("uuid", "")).lower() for dep in rp.get("dependencies", []) if isinstance(dep, dict) and dep.get("uuid")}
@@ -105,16 +114,28 @@ def validate_and_install(zip_path, source_root):
     if not bp_version or not rp_version or bp_version != rp_version:
         fail("BP and RP header versions must be valid and identical.")
 
+    script_modules = []
     for module in bp.get("modules", []):
         if not isinstance(module, dict):
             continue
+        if version_tuple(module.get("version")) != bp_version:
+            fail("Every Behavior Pack module version must match its header version.")
         entry = module.get("entry")
+        if str(module.get("type", "")).lower() == "script":
+            script_modules.append(module)
         if entry:
             relative = Path(str(entry))
             if relative.is_absolute() or ".." in relative.parts:
                 fail("Behavior Pack module entry contains an unsafe path.")
             if not (bp_dir / relative).is_file():
                 fail("Behavior Pack module entry is missing: " + str(entry))
+    for module in rp.get("modules", []):
+        if not isinstance(module, dict) or version_tuple(module.get("version")) != rp_version:
+            fail("Every Resource Pack module version must match its header version.")
+    if not script_modules:
+        fail("Behavior Pack must contain a Script API module.")
+    if not any(str(module.get("entry", "")).replace("\\", "/").endswith("scripts/.core.js") for module in script_modules):
+        fail("Behavior Pack must include scripts/.core.js as its Script API entry point.")
 
     shutil.copytree(bp_dir, normalized / "AdminSuiteBP Pro")
     shutil.copytree(rp_dir, normalized / "AdminSuiteRP Pro")
