@@ -176,11 +176,7 @@ const ADMIN_SUITE_BUILD_CALLBACK_SECRET = Deno.env.get("ADMIN_SUITE_BUILD_CALLBA
 const ADMIN_SUITE_GITHUB_TOKEN = Deno.env.get("ADMIN_SUITE_GITHUB_TOKEN") ?? "";
 const ADMIN_SUITE_GITHUB_REPOSITORY = Deno.env.get("ADMIN_SUITE_GITHUB_REPOSITORY") ?? "";
 const ADMIN_SUITE_ARTIFACTS_REPOSITORY = Deno.env.get("ADMIN_SUITE_ARTIFACTS_REPOSITORY") ?? "kocakgamingrandombanget/admin-suite-personal-builds";
-const ADMIN_SUITE_GITHUB_WORKFLOW = Deno.env.get("ADMIN_SUITE_GITHUB_WORKFLOW") ?? "build-admin-suite-personal.yml";
-const ADMIN_SUITE_SOURCE_IMPORT_WORKFLOW = Deno.env.get("ADMIN_SUITE_SOURCE_IMPORT_WORKFLOW") ?? "import-admin-suite-source.yml";
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
-const ADMIN_SUITE_BUILD_STORAGE_BUCKET = "admin-suite-personal-builds";
-const ADMIN_SUITE_SOURCE_UPLOAD_BUCKET = "admin-suite-source-uploads";
 const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
 const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
 const ADMIN_SUITE_V2_SCAN_WORKFLOW = "scan-admin-suite-v2-compatibility.yml";
@@ -430,18 +426,7 @@ async function archiveLegacyKey(gamertag: string, oldKey: string): Promise<void>
   });
 }
 
-async function signAdminSuiteDownload(buildId: string, platform: "BDS" | "REALMS", expires: number): Promise<string> {
-  if (!ADMIN_SUITE_BUILD_CALLBACK_SECRET) throw new Error("Download signing is not configured.");
-  const message = `${buildId}|${platform}|${expires}`;
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(ADMIN_SUITE_BUILD_CALLBACK_SECRET),
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
-  return bytesToBase64Url(signature);
-}
-
-async function resolveAdminSuiteReleaseAssetIds(tagName: string): Promise<{ bds: number; realms: number } | null> {
+ | null> {
   if (!tagName || !ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_ARTIFACTS_REPOSITORY) return null;
   const response = await fetch(
     `https://api.github.com/repos/${ADMIN_SUITE_ARTIFACTS_REPOSITORY}/releases/tags/${encodeURIComponent(tagName)}`,
@@ -471,24 +456,6 @@ async function resolveAdminSuiteReleaseAssetIds(tagName: string): Promise<{ bds:
   if (!Number.isSafeInteger(bdsId) || bdsId <= 0 || !Number.isSafeInteger(realmsId) || realmsId <= 0) return null;
   return { bds: bdsId, realms: realmsId };
 }
-
-async function createAdminSuiteDownloadLinks(baseUrl: string, buildId: string, hasBds: boolean, hasRealms: boolean): Promise<Record<string, string>> {
-  const expires = Math.floor(Date.now() / 1000) + 900;
-  const links: Record<string, string> = {};
-  for (const [platform, enabled] of [["BDS", hasBds], ["REALMS", hasRealms]] as const) {
-    if (!enabled) continue;
-    const sig = await signAdminSuiteDownload(buildId, platform, expires);
-    const link = new URL(baseUrl);
-    link.searchParams.set("action", "download_admin_suite_personal_build");
-    link.searchParams.set("buildId", buildId);
-    link.searchParams.set("platform", platform);
-    link.searchParams.set("expires", String(expires));
-    link.searchParams.set("sig", sig);
-    links[platform.toLowerCase()] = link.toString();
-  }
-  return links;
-}
-
 
 async function dispatchAdminSuiteV2Workflow(workflow: string, inputs: Record<string, string>): Promise<void> {
   if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
@@ -543,90 +510,7 @@ function constantTimeSecretEqual(a: string, b: string): boolean {
   return result === 0;
 }
 
-async function dispatchAdminSuiteCompatibilityScan(releaseId: number, sourceRef: string): Promise<void> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
-    throw new Error("Compatibility scanner belum dikonfigurasi.");
-  }
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
-    throw new Error("Konfigurasi repository scanner GitHub tidak valid.");
-  }
-  const workflow = "scan-admin-suite-compatibility.yml";
-  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Accept": "application/vnd.github+json",
-      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      "User-Agent": "Heradigital-AdminSuite-CompatibilityScanner",
-    },
-    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs: { release_id: String(releaseId), source_ref: sourceRef } }),
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 400);
-    throw new Error(`GitHub compatibility scan tidak dapat dimulai (${response.status}). ${detail}`);
-  }
-}
-
-async function getAdminSuiteSourceCommit(sourceRef: string): Promise<string> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY) {
-    throw new Error("Private Admin Suite source repository is not configured.");
-  }
-  const response = await fetch(
-    `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/commits/${encodeURIComponent(sourceRef)}`,
-    {
-      headers: {
-        "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "Heradigital-AdminSuite-SourceVersionCheck",
-      },
-      signal: AbortSignal.timeout(15000),
-    },
-  );
-  if (!response.ok) {
-    const detail = (await response.text()).slice(0, 300);
-    throw new Error(`Could not verify current Admin Suite source ref (${response.status}): ${detail}`);
-  }
-  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
-  const sha = String(payload.sha ?? "");
-  if (!/^[a-f0-9]{40}$/i.test(sha)) throw new Error("GitHub returned an invalid source commit SHA.");
-  return sha;
-}
-
-async function dispatchAdminSuitePersonalBuild(buildId: string, sourceRef: string): Promise<void> {
-  if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
-    throw new Error("Personal build service belum dikonfigurasi. Hubungi administrator Heradigital.");
-  }
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(ADMIN_SUITE_GITHUB_REPOSITORY)) {
-    throw new Error("Konfigurasi repository build GitHub tidak valid.");
-  }
-  const endpoint = `https://api.github.com/repos/${ADMIN_SUITE_GITHUB_REPOSITORY}/actions/workflows/${encodeURIComponent(ADMIN_SUITE_GITHUB_WORKFLOW)}/dispatches`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Accept": "application/vnd.github+json",
-      "Authorization": `Bearer ${ADMIN_SUITE_GITHUB_TOKEN}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      "User-Agent": "Heradigital-AdminSuite-PersonalBuilder",
-    },
-    body: JSON.stringify({ ref: ADMIN_SUITE_GITHUB_REF, inputs: { build_id: buildId, source_ref: sourceRef } }),
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 400);
-    throw new Error(`GitHub Actions tidak dapat dimulai (${response.status}). ${detail}`);
-  }
-}
-
-async function dispatchAdminSuiteSourceImport(args: {
-  releaseId: number;
-  mode: "NEW" | "PATCH";
-  versionName: string;
-  baseSourceCommit: string;
-  uploadPath: string;
-}): Promise<void> {
+): Promise<void> {
   if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY || !ADMIN_SUITE_BUILD_CALLBACK_SECRET) {
     throw new Error("Admin Suite source importer is not configured.");
   }
@@ -3380,79 +3264,7 @@ serve(async (req: Request) => {
       }, origin);
     }
 
-    if (action === "admin_publish_release") {
-      await requireAdminLogin(data);
-      const versionName = String(data.versionName ?? "").trim();
-      const releaseDate = String(data.date ?? "").trim();
-      const uploadPath = String(data.sourceUploadPath ?? "");
-      if (!versionName || !releaseDate) throw new Error("Admin Suite version and release date are required.");
-      if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z, contoh 1.69.14.");
-      if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Upload file ZIP berisi BP dan RP sebelum menerbitkan versi.");
-      const { data: sourceUploadExists, error: sourceUploadCheckError } = await supabase.storage
-        .from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
-      if (sourceUploadCheckError || !(sourceUploadExists ?? []).some(item => item.name === uploadPath.split("/").pop())) {
-        throw new Error("Uploaded source ZIP was not found in private staging storage. Please upload it again.");
-      }
-      const { data: suiteProduct, error: suiteLookupError } = await supabase
-        .from("addons").select("id").eq("id", "heraclaus-suite").maybeSingle();
-      if (suiteLookupError || !suiteProduct) throw new Error("The existing Admin Suite Library product could not be found.");
-
-      const id = Date.now();
-      const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, "heraclaus-suite/releases", "Admin Suite thumbnail");
-      const { error: releaseInsertError } = await supabase.from("releases").insert({
-        id,
-        addon_id: "heraclaus-suite",
-        version_name: versionName,
-        source_ref: null,
-        source_commit: null,
-        source_tag: null,
-        source_status: "PENDING",
-        source_error: null,
-        mc_version: String(data.mcVersion ?? "").trim() || "1.21+",
-        release_date: releaseDate,
-        download_link: "{}",
-        download_realms_url: "",
-        download_bds_url: "",
-        special: sanitizeBilingualRichText(data.special),
-        added: sanitizeBilingualRichText(data.added),
-        fixed: sanitizeBilingualRichText(data.fixed),
-        removed: sanitizeBilingualRichText(data.removed),
-        maintenance: sanitizeBilingualRichText(data.maintenance),
-        thumbnail_url: thumbnailUrl,
-        downloads: 0,
-        sort_order: new Date().toISOString(),
-      });
-      if (releaseInsertError) throw new Error(releaseInsertError.message);
-
-      let sourceImport = "QUEUED";
-      let sourceImportError = "";
-      try {
-        await dispatchAdminSuiteSourceImport({
-          releaseId: id, mode: "NEW", versionName,
-          baseSourceCommit: "",
-          uploadPath,
-        });
-      } catch (sourceError) {
-        sourceImport = "NOT_QUEUED";
-        sourceImportError = String(sourceError?.message ?? sourceError).slice(0, 700);
-        await supabase.from("releases").update({
-          source_status: "FAILED", source_error: sourceImportError,
-        }).eq("id", id);
-        await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
-        console.error("Admin Suite source import dispatch failed:", sourceError);
-      }
-      return jsonResponse({
-        status: "success",
-        message: sourceImport === "QUEUED" ? "Release created. Source ZIP import is processing." : "Release metadata saved, but source import could not be queued.",
-        sourceImport,
-        sourceImportError,
-        releaseId: id,
-        releaseAnnouncement: { ok: true, pending: true },
-        history: await getAddonHistory("heraclaus-suite"),
-      }, origin);
-    }
-
-    if (action === "admin_edit_release") {
+        if (action === "admin_edit_release") {
       await requireAdminLogin(data);
       const versionName = String(data.versionName ?? "").trim();
       const releaseDate = String(data.date ?? "").trim();
