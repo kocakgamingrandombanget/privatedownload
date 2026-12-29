@@ -5857,7 +5857,9 @@ function switchTab(role, tabId, element) {
                     const state = String(job.status || "UNKNOWN");
                     const button = ready
                         ? '<a class="studio-btn primary" href="' + HeraStore.escapeHtml(job.downloadUrl) + '" rel="noopener" download><i class="fa-solid fa-download"></i> ' + t("Download .mcaddon", "Unduh .mcaddon") + '</a>'
-                        : '<span class="studio-badge">' + HeraStore.escapeHtml(state) + '</span>';
+                        : (state === "READY" && job.gamertagMatches === false
+                            ? '<span class="studio-badge" title="' + t("This build belongs to a previous gamertag. Create a new personal build.", "Build ini terikat pada gamertag sebelumnya. Buat personal build baru.") + '">' + t("Gamertag changed · rebuild", "Gamertag berubah · build ulang") + '</span>'
+                            : '<span class="studio-badge">' + HeraStore.escapeHtml(state) + '</span>');
                     return '<div class="release-admin-card" style="display:block;padding:11px;">' +
                         '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) +
                         ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
