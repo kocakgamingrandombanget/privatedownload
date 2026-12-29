@@ -54,6 +54,7 @@ Gunakan token GitHub yang berbeda untuk workflow dispatch (Actions Read/Write pa
 - Patch memperbarui SHA hanya pada release ID yang dipilih. Rilis lain tidak ikut berubah. Personal build baru memakai tag artifact berdasarkan source commit agar artifact lama tidak tertimpa.
 - Ketika personal build diperbarui, metadata artifact dan source commit lama dipertahankan sampai build baru berhasil. Selama update berjalan atau gagal, tautan BDS/Realms lama tetap dapat digunakan. Setelah callback build baru sukses, metadata aktif diganti ke artifact baru.
 - Jika import ZIP gagal sebelum commit, rilis baru menjadi FAILED; patch yang gagal mempertahankan source commit sebelumnya. Jika callback setelah commit sempat gagal, workflow mencoba mengirim ulang callback untuk merekonsiliasi SHA yang sudah ter-push.
+- Jika compatibility scanner gagal, callback menandai hanya SHA yang sedang dipindai sebagai SCAN_FAILED. Callback dari scan lama akan diabaikan; build/update baru ditahan sampai scan ulang untuk SHA aktif berhasil.
 
 ## Format ZIP
 ```text
