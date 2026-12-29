@@ -12,17 +12,15 @@ function makeStaticModuleImports(files, entry, arrayName, loaderName) {
   if (!modules.length || new Set(modules).size !== modules.length) {
     throw new Error('Dynamic module list ' + arrayName + ' is empty or contains duplicate paths.');
   }
-  // This module was deliberately removed from the pinned Admin Suite source.
-  // Keep the source revision immutable, but omit its stale optional loader entry
-  // from the generated personal package. All other missing modules remain fatal.
-  const intentionallyRemoved = new Set([
-    'scripts/.core.js:./modules/plugin2/plugin.js',
-  ]);
+  // The entire plugin2 feature folder is intentionally excluded from Admin Suite.
+  // Ignore every plugin2 loader entry, whether its file exists or not; do not
+  // restore, bundle, or require any plugin2 module in member builds.
   const availableModules = [];
   for (const specifier of modules) {
+    const normalizedSpecifier = path.posix.normalize(specifier).replace(/^\.\//, '');
+    if (normalizedSpecifier === 'modules/plugin2' || normalizedSpecifier.startsWith('modules/plugin2/')) continue;
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(entry), specifier));
     if (!files[target]) {
-      if (intentionallyRemoved.has(entry + ':' + specifier)) continue;
       throw new Error('Dynamic module ' + specifier + ' from ' + entry + ' is missing (' + target + ').');
     }
     availableModules.push(specifier);
