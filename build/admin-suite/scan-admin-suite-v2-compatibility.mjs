@@ -12,18 +12,41 @@ async function locateBp(){
  const found=[];async function walk(d,n){if(n>4||found.length>1)return;for(const e of await fs.readdir(d,{withFileTypes:true}).catch(()=>[])){if(!e.isDirectory()||['.git','node_modules','.github'].includes(e.name))continue;const p=path.join(d,e.name);if(e.name==='AdminSuiteBP Pro'){try{await fs.access(path.join(p,'manifest.json'));found.push(p);}catch{}}else await walk(p,n+1);}}
  await walk(SOURCE_ROOT,0);if(found.length!==1)throw new Error('Could not uniquely locate AdminSuiteBP Pro');return found[0];
 }
+async function locateRp(){
+ const configured=process.env.ADMIN_SUITE_RP_PATH?.trim();
+ if(configured){
+  const p=path.resolve(SOURCE_ROOT,configured);
+  if(!p.startsWith(SOURCE_ROOT+path.sep))throw new Error('RP path escapes source root');
+  await fs.access(path.join(p,'manifest.json'));return p;
+ }
+ const direct=path.join(SOURCE_ROOT,'AdminSuiteRP Pro');
+ try{await fs.access(path.join(direct,'manifest.json'));return direct;}catch{}
+ const found=[];async function walk(d,n){
+  if(n>4||found.length>1)return;
+  for(const e of await fs.readdir(d,{withFileTypes:true}).catch(()=>[])){
+   if(!e.isDirectory()||['.git','node_modules','.github'].includes(e.name))continue;
+   const p=path.join(d,e.name);
+   if(e.name==='AdminSuiteRP Pro'){try{await fs.access(path.join(p,'manifest.json'));found.push(p);}catch{}}
+   else await walk(p,n+1);
+  }
+ }
+ await walk(SOURCE_ROOT,0);if(found.length!==1)throw new Error('Could not uniquely locate AdminSuiteRP Pro');return found[0];
+}
+
 function tuple(v){return String(v).match(/^\s*(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number)||null;}
 function atLeast(v,min){const a=tuple(v);if(!a||!min)return false;for(let i=0;i<3;i++)if(a[i]!==min[i])return a[i]>min[i];return true;}
 function stripComments(s){return String(s).replace(/\/\*[\s\S]*?\*\//g,' ').replace(/(^|[^:])\/\/.*$/gm,'$1 ');}
-async function readSource(bp){
+async function readSource(bp,rp){
  const manifest=JSON.parse(await fs.readFile(path.join(bp,'manifest.json'),'utf8'));
+ const rpManifest=JSON.parse(await fs.readFile(path.join(rp,'manifest.json'),'utf8'));
  const minimum=tuple((manifest.header?.min_engine_version||[]).join('.'));if(!minimum)throw new Error('BP manifest min_engine_version invalid');
+ if(!rpManifest.header||!Array.isArray(rpManifest.modules))throw new Error('RP source manifest is invalid');
  const records=[],modules=new Set(),texts=[];
  async function walk(d){for(const e of await fs.readdir(d,{withFileTypes:true})){if(e.name.startsWith('.')||e.name==='node_modules')continue;const p=path.join(d,e.name);if(e.isDirectory())await walk(p);else if(e.isFile()&&/\.(?:mjs|cjs|js|ts)$/i.test(e.name)){const s=stripComments(await fs.readFile(p,'utf8'));records.push({file:path.relative(bp,p),text:s});texts.push(s);for(const m of s.matchAll(/(?:from\s*|import\s*\(\s*)['"](@minecraft\/[^'"]+)['"]/g))modules.add(m[1]);}}}
  await walk(bp);const imported=[...modules],deps=Array.isArray(manifest.dependencies)?manifest.dependencies:[];
  const unsupported=[...new Set([...imported.filter(x=>!['@minecraft/server','@minecraft/server-ui'].includes(x)),...deps.filter(x=>x&&x.module_name&&!['@minecraft/server','@minecraft/server-ui'].includes(x.module_name)).map(x=>x.module_name)])];
  if(!modules.has('@minecraft/server'))throw new Error('Source does not import @minecraft/server');
- return {manifest,minimum,records,modules:imported.sort(),unsupported,realmsBlocked:/@minecraft\/(?:server-net|server-admin)/.test(texts.join('\n'))};
+ return {manifest:{behaviorPack:manifest,resourcePack:rpManifest},minimum,records,modules:imported.sort(),unsupported,realmsBlocked:/@minecraft\/(?:server-net|server-admin)/.test(texts.join('\n'))};
 }
 function exportsFrom(dts){const s=new Set();for(const m of dts.matchAll(/export\s+(?:declare\s+)?(?:abstract\s+)?(?:class|const|function|enum|interface|type|namespace)\s+([A-Za-z_$][\w$]*)/g))s.add(m[1]);for(const m of dts.matchAll(/export\s*\{([^}]+)\}/g))for(const x of m[1].split(',')){const n=x.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))s.add(n);}return s;}
 function importedNames(record,moduleName){const names=new Set();const re=new RegExp('import\\s+(?:type\\s+)?\\{([^}]+)\\}\\s+from\\s+[\\x27\\x22]'+moduleName+'[\\x27\\x22]','g');for(const m of record.text.matchAll(re))for(const raw of m[1].split(',')){const n=raw.trim().replace(/^type\s+/,'').split(/\s+as\s+/i)[0].trim();if(/^[A-Za-z_$][\w$]*$/.test(n))names.add(n);}return [...names];}
@@ -78,7 +101,7 @@ async function scanTrack(source,candidates){
  }return results;
 }
 async function main(){
- const source=await readSource(await locateBp()),results=[],errors=[];
+ const source=await readSource(await locateBp(),await locateRp()),results=[],errors=[];
  try{results.push(...await scanTrack(source,await stableTargets()));}catch(e){errors.push('Stable: '+String(e.message||e).slice(0,700));}
  try{results.push(...await scanTrack(source,await betaTargets()));}catch(e){errors.push('Beta: '+String(e.message||e).slice(0,700));}
  if(!results.length)throw new Error('No compatibility candidates found: '+errors.join(' | '));
