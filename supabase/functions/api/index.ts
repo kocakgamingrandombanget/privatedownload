@@ -2467,12 +2467,22 @@ serve(async (req: Request) => {
         const githubReleaseTag = String(data.githubReleaseTag ?? "");
         const bdsSha256 = String(data.bdsSha256 ?? "");
         const realmsSha256 = String(data.realmsSha256 ?? "");
+        const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
         if (!Number.isSafeInteger(githubReleaseId) || githubReleaseId <= 0 ||
             !Number.isSafeInteger(githubBdsAssetId) || githubBdsAssetId <= 0 ||
             !Number.isSafeInteger(githubRealmsAssetId) || githubRealmsAssetId <= 0 ||
-            !new RegExp("^personal-build-" + buildId + "(?:-retry-[0-9]+)?$").test(githubReleaseTag) ||
+            !/^[a-f0-9]{40}$/.test(sourceCommit) ||
+            !new RegExp("^personal-build-" + buildId + "-" + sourceCommit.slice(0, 12) + "(?:-retry-[0-9]+)?$").test(githubReleaseTag) ||
             !/^[a-f0-9]{64}$/i.test(bdsSha256) || !/^[a-f0-9]{64}$/i.test(realmsSha256)) {
-          throw new Error("Invalid GitHub Release artifact metadata.");
+          throw new Error("Invalid GitHub Release artifact metadata or source commit.");
+        }
+        const { data: finishingJob, error: finishingJobError } = await supabase.from("admin_suite_personal_builds")
+          .select("source_ref, status").eq("id", buildId).maybeSingle();
+        if (finishingJobError) throw new Error(finishingJobError.message);
+        if (!finishingJob || finishingJob.status !== "BUILDING") throw new Error("Personal build job is not in BUILDING state.");
+        const requestedSource = String(finishingJob.source_ref ?? "").trim().toLowerCase();
+        if (/^[a-f0-9]{40}$/.test(requestedSource) && requestedSource !== sourceCommit) {
+          throw new Error("Builder source commit does not match the commit pinned to this personal build job.");
         }
         const compatibility = data.compatibility && typeof data.compatibility === "object"
           ? data.compatibility as Record<string, unknown>
@@ -2487,7 +2497,7 @@ serve(async (req: Request) => {
           github_realms_asset_id: githubRealmsAssetId,
           bds_sha256: bdsSha256,
           realms_sha256: realmsSha256,
-          source_commit: String(data.sourceCommit ?? "").slice(0, 64),
+          source_commit: sourceCommit,
           protection_metadata: data.protection ?? {},
           script_server_version: String(compatibility.server ?? ""),
           script_server_ui_version: String(compatibility.serverUi ?? ""),
