@@ -1898,7 +1898,7 @@ serve(async (req: Request) => {
           return new Response("Private artifact storage is not configured.", { status: 503 });
         }
         const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
-          .select("id,member_id,gamertag,version_name,target_minecraft_version,api_track,platform,status,github_asset_id,source_id")
+          .select("id,member_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,status,github_asset_id,source_id")
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
         if (!job) return new Response("Build artifact not found.", { status: 404 });
@@ -1906,9 +1906,11 @@ serve(async (req: Request) => {
           return new Response("This personal build is not ready.", { status: 404 });
         }
         const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-          .select("id,status,source_commit").eq("id", job.source_id).maybeSingle();
+          .select("id,status,source_commit,revision_number").eq("id", job.source_id).maybeSingle();
         if (sourceError) throw new Error(sourceError.message);
-        if (!source || source.status !== "READY") return new Response("This Admin Suite source is unavailable.", { status: 403 });
+        if (!source || source.status !== "READY" || source.source_commit !== job.source_commit) {
+          return new Response("This personal build no longer matches its immutable source revision.", { status: 403 });
+        }
         const { data: member, error: memberError } = await supabase.from("members")
           .select("id,gamertag,account_tier,status").eq("id", job.member_id).maybeSingle();
         if (memberError) throw new Error(memberError.message);
@@ -1956,7 +1958,8 @@ serve(async (req: Request) => {
         const target = safe(job.target_minecraft_version);
         const track = safe(job.api_track);
         const platform = safe(job.platform);
-        const filename = "AdminSuite-v" + version + "-MC-" + target + "-" + track + "-" + platform + ".mcaddon";
+        const revision = Math.max(1, Number(source.revision_number) || 1);
+        const filename = "AdminSuite-v" + version + "-r" + revision + "-MC-" + target + "-" + track + "-" + platform + ".mcaddon";
         return new Response(fileResponse.body, {
           status: 200,
           headers: {
@@ -2178,6 +2181,9 @@ serve(async (req: Request) => {
         if (!/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) || !["stable", "beta"].includes(apiTrack) ||
             !["BDS", "REALMS"].includes(platform) || !["VERIFIED", "UNAVAILABLE", "SCAN_FAILED"].includes(status)) {
           throw new Error("Scanner returned an invalid target, API track, platform, or status.");
+        }
+        if (status === "VERIFIED" && platform === "REALMS" && apiTrack !== "stable") {
+          throw new Error("Realms compatibility rows can only be VERIFIED on the Stable Script API track.");
         }
         if (status === "VERIFIED" && (!server || !serverUi || !/^https:\/\/(jaylydev\.github\.io|registry\.npmjs\.org|unpkg\.com)\//i.test(sourceUrl))) {
           throw new Error("Verified scanner row is missing exact API versions or trusted source metadata.");
@@ -3220,6 +3226,9 @@ serve(async (req: Request) => {
       if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) ||
           !["stable", "beta"].includes(apiTrack) || !["BDS", "REALMS"].includes(platform)) {
         throw new Error("Pilihan versi Minecraft, API track, platform, atau source tidak valid.");
+      }
+      if (platform === "REALMS" && apiTrack !== "stable") {
+        throw new Error("Realms hanya mendukung pilihan Stable Script API.");
       }
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
         .select("id,version_name,revision_number,source_commit,status,is_current")
