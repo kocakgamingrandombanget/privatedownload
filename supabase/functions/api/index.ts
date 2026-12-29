@@ -2443,7 +2443,7 @@ serve(async (req: Request) => {
       const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
       if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 compatibility metadata.");
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,status,source_commit,version_name,revision_number").eq("id", sourceId).maybeSingle();
+        .select("id,status,source_commit,version_name,revision_number,release_id,revision_kind").eq("id", sourceId).maybeSingle();
       if (sourceError || !source) throw new Error("Admin Suite v2 source not found.");
       if (source.status !== "SCANNING" || String(source.source_commit).toLowerCase() !== sourceCommit) {
         return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
@@ -2496,6 +2496,36 @@ serve(async (req: Request) => {
         status: "READY", is_current: true, error_message: null, updated_at: scannedAt,
       }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
       if (readyError) throw new Error(readyError.message);
+      const releaseId = Number(source.release_id);
+      if (Number.isSafeInteger(releaseId) && releaseId > 0) {
+        const { data: release, error: releaseError } = await supabase.from("releases")
+          .select("id,addon_id,version_name,mc_version,release_date,special,added,fixed,removed,maintenance,thumbnail_url")
+          .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+        if (releaseError) throw new Error(releaseError.message);
+        if (release) {
+          const { error: productError } = await supabase.from("addons").update({
+            version: source.version_name,
+            mc_version: release.mc_version || "1.21+",
+            updated_at: scannedAt,
+            ...(release.thumbnail_url ? { image_url: release.thumbnail_url } : {}),
+          }).eq("id", "heraclaus-suite");
+          if (productError) throw new Error(productError.message);
+          if (String(source.revision_kind) === "RELEASE") {
+            await postReleaseAnnouncement({
+              productName: "Admin Suite Pro",
+              addonId: "heraclaus-suite",
+              version: String(release.version_name),
+              releaseDate: String(release.release_date),
+              minecraftVersion: String(release.mc_version ?? ""),
+              special: String(release.special ?? ""),
+              added: String(release.added ?? ""),
+              fixed: String(release.fixed ?? ""),
+              removed: String(release.removed ?? ""),
+              maintenance: String(release.maintenance ?? ""),
+            });
+          }
+        }
+      }
       return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "READY" }, origin);
     }
 
