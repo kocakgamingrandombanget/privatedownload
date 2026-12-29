@@ -7,7 +7,7 @@ const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require("./
 
 (async () => {
   const files = {
-    "scripts/.core.js": strToU8("const modulesToLoad = [\"./modules/admin/main.js\"]; (async () => { for (const modulePath of modulesToLoad) await import(modulePath); })();"),
+    "scripts/.core.js": strToU8("const modulesToLoad = [\"./modules/admin/main.js\", \"./modules/plugin2/plugin.js\"]; (async () => { for (const modulePath of modulesToLoad) await import(modulePath); })();"),
     "scripts/modules/admin/main.js": strToU8("export const mainReady = true;"),
     "scripts/modules/npc/npcSystem.js": strToU8("const npcTypeModules = [\"./commandNpc.js\"]; (async () => { for (const modulePath of npcTypeModules) await import(modulePath); })();"),
     "scripts/modules/npc/commandNpc.js": strToU8("export const npcReady = true;"),
@@ -38,6 +38,7 @@ const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require("./
   const questNpc = strFromU8(files["scripts/modules/npc/questNpc.js"]);
 
   assert.ok(core.includes("import(\"./modules/admin/main.js\")"));
+  assert.ok(!core.includes("./modules/plugin2/plugin.js"), "The deliberately removed plugin2 module must not be included in the personal build.");
   assert.ok(npc.includes("import(\"./commandNpc.js\")"));
   assert.ok(shop.includes("../../editable/shopDefaults.js"));
   assert.ok(cosmeticNpc.includes("../../editable/cosmeticDatabase.js"));
