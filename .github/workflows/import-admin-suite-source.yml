@@ -120,8 +120,9 @@ jobs:
           git config user.name "Heraclaus Source Publisher"
           git config user.email "source-publisher@heradigital.my.id"
           git add --all -- "AdminSuiteBP Pro" "AdminSuiteRP Pro"
-          git diff --cached --quiet && { echo "Uploaded ZIP contains no source changes relative to the selected release base."; exit 1; }
-          git commit -m "Admin Suite ${VERSION_NAME} ${MODE} source upload"
+          # Create a release-specific commit even when the uploaded source bytes
+          # match the selected base. The immutable SHA still identifies this upload.
+          git commit --allow-empty -m "Admin Suite ${VERSION_NAME} ${MODE} source upload"
           COMMIT="$(git rev-parse HEAD)"
           SAFE_VERSION="$(printf '%s' "$VERSION_NAME" | tr -c 'A-Za-z0-9._-' '-')"
           TAG="heradigital/admin-suite/release-${RELEASE_ID}/${SAFE_VERSION}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
