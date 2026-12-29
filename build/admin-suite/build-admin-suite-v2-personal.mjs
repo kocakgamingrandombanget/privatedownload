@@ -26,7 +26,8 @@ async function resolveScriptApis(targetVersion, apiTrack, expected) {
     if (!/^\d+\.\d+\.\d+$/.test(server) || !/^\d+\.\d+\.\d+$/.test(serverUi)) throw new Error('Stable API track contains non-stable module versions.');
   } else {
     const targetPattern = String(targetVersion).replaceAll('.', '\\.');
-    const paired = new RegExp('-beta\\.' + targetPattern + '-stable('-beta.') || !serverUi.includes('-beta.') || !paired.test(server) || !paired.test(serverUi)) {
+    const paired = new RegExp('-beta\\.' + targetPattern + '-stable$');
+    if (!server.includes('-beta.') || !serverUi.includes('-beta.') || !paired.test(server) || !paired.test(serverUi)) {
       throw new Error('Beta Script API packages do not match the selected Minecraft target.');
     }
   }
