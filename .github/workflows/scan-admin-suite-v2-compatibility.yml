@@ -44,6 +44,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Reactivate the exact pinned source for this scan attempt
+        env:
+          HERADIGITAL_API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          ADMIN_SUITE_BUILD_CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          SOURCE_ID: ${{ inputs.source_id }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          node --input-type=module <<'NODE'
+          const response = await fetch(process.env.HERADIGITAL_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "internal_admin_suite_v2_compatibility_scan_start",
+              buildSecret: process.env.ADMIN_SUITE_BUILD_CALLBACK_SECRET,
+              sourceId: process.env.SOURCE_ID,
+              sourceCommit: process.env.SOURCE_COMMIT
+            }),
+            signal: AbortSignal.timeout(30000)
+          });
+          const raw = await response.text();
+          if (!response.ok) throw new Error("Could not activate compatibility scan: " + raw.slice(0, 600));
+          const result = JSON.parse(raw);
+          if (result.status !== "success" || result.staleScan || result.sourceStatus !== "SCANNING") {
+            throw new Error(result.message || "Pinned source is stale or is not eligible for scan.");
+          }
+          console.log("Pinned source is active for this compatibility scan.");
+          NODE
       - name: Scan Stable/Beta tracks and BDS/Realms independently
         env:
           HERADIGITAL_API_URL: ${{ secrets.HERADIGITAL_API_URL }}
