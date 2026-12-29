@@ -2565,8 +2565,8 @@ select,
 </div>
 <div class="form-group" style="margin-bottom:1rem;">
 <label for="p-mc-version"><span class="lang-en">Target Minecraft Version *</span><span class="lang-id">Target Versi Minecraft *</span></label>
-<input id="p-mc-version" type="text" inputmode="decimal" pattern="[0-9]+\.[0-9]+\.[0-9]+" placeholder="1.21.90" required aria-describedby="p-mc-version-help"/>
-<small class="thumbnail-helper" id="p-mc-version-help"><span class="lang-en">Enter one exact version in X.Y.Z format. This value is assigned to every personal build from this release or patch.</span><span class="lang-id">Masukkan satu versi tepat dengan format X.Y.Z. Nilai ini digunakan untuk seluruh personal build dari rilis atau patch ini.</span></small>
+<input id="p-mc-version" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){1,2}" placeholder="26.71" required aria-describedby="p-mc-version-help"/>
+<small class="thumbnail-helper" id="p-mc-version-help"><span class="lang-en">Uses the latest Minecraft Bedrock Stable version detected from the matching Script API Beta packages. Patching never changes min_engine_version.</span><span class="lang-id">Mengikuti versi Minecraft Bedrock Stable terbaru yang terdeteksi dari paket Script API Beta yang sesuai. Patch tidak pernah mengubah min_engine_version.</span></small>
 </div>
 <div class="form-group" style="margin-bottom:1rem;">
 <label for="p-revision-kind"><span class="lang-en">Publication type</span><span class="lang-id">Jenis publikasi</span></label>
@@ -2651,6 +2651,7 @@ select,
 </form>
 </div><section class="profile-field" id="admin-suite-v2-source-history" style="margin-top:18px;padding:18px;">
   <h3 class="font-outfit" style="margin:0 0 12px;color:#fff;"><span class="lang-en">Source Revision History</span><span class="lang-id">Riwayat Revisi Source</span></h3>
+  <div id="admin-suite-v2-stable-detector" class="admin-managed-note" style="margin:0 0 14px;"><span class="lang-en">Detecting the latest Minecraft Bedrock Stable and matching Script API Beta packages...</span><span class="lang-id">Mendeteksi Minecraft Bedrock Stable terbaru dan paket Script API Beta yang sesuai...</span></div>
   <div id="admin-suite-v2-source-history-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
     <div class="studio-section-intro">Loading source revisions...</div>
   </div>
@@ -3652,6 +3653,25 @@ select,
                     const result = await HeraStore.apiPost({ action: "admin_suite_v2_admin_catalog", adminToken: session.adminToken });
                     if (result.status !== "success") throw new Error(result.message || "Could not load source revisions.");
                     window.adminSuiteV2AdminSources = Array.isArray(result.sources) ? result.sources : [];
+                    window.adminSuiteV2LatestStableApi = result.latestStableApi || null;
+                    const detector = document.getElementById("admin-suite-v2-stable-detector");
+                    const targetInput = document.getElementById("p-mc-version");
+                    if (detector) {
+                        if (window.adminSuiteV2LatestStableApi) {
+                            const latest = window.adminSuiteV2LatestStableApi;
+                            detector.innerHTML = '<div><b>Minecraft Bedrock Stable ' + HeraStore.escapeHtml(String(latest.minecraftVersion)) + '</b></div>' +
+                                '<div style="font-size:.78rem;margin-top:5px;">@minecraft/server Beta: <code>' + HeraStore.escapeHtml(String(latest.serverVersion)) +
+                                '</code><br>@minecraft/server-ui Beta: <code>' + HeraStore.escapeHtml(String(latest.serverUiVersion)) + '</code></div>' +
+                                '<div style="font-size:.72rem;color:#94a3b8;margin-top:5px;">' +
+                                t("Detected from npm Beta tags ending in -stable. Preview/RC tags are ignored.", "Dideteksi dari tag npm Beta berakhiran -stable. Tag Preview/RC diabaikan.") +
+                                '</div>';
+                            if (targetInput && !targetInput.value) targetInput.value = String(latest.minecraftVersion);
+                        } else {
+                            detector.innerHTML = '<span style="color:#fda4af;">' +
+                                HeraStore.escapeHtml(result.detectorError || t("Stable/Beta version detection is unavailable.", "Deteksi versi Stable/Beta tidak tersedia.")) +
+                                '</span>';
+                        }
+                    }
                     if (select) {
                         const active = window.adminSuiteV2AdminSources.filter(row => row.is_current === true && row.status === "READY");
                         select.innerHTML = '<option value="">— Select current version —</option>' + active.map(row =>
@@ -3665,6 +3685,16 @@ select,
                             const status = String(row.status || "UNKNOWN");
                             const current = row.is_current === true;
                             const color = status === "READY" ? "#86efac" : status === "FAILED" ? "#fda4af" : "#fcd34d";
+                            const latest = window.adminSuiteV2LatestStableApi;
+                            const patchNeeded = current && status === "READY" && latest &&
+                                String(row.target_minecraft_version || "") !== String(latest.minecraftVersion || "");
+                            const targetPatchAction = patchNeeded
+                                ? '<button class="studio-btn primary" type="button" data-suite-v2-stable-patch="' + HeraStore.escapeHtml(String(row.id)) +
+                                  '" onclick="patchAdminSuiteV2ToLatest(\'' + HeraStore.escapeHtml(String(row.id)) + '\')">' +
+                                  '<i class="fa-solid fa-rotate"></i> Patch to Stable ' + HeraStore.escapeHtml(String(latest.minecraftVersion)) + '</button>'
+                                : (current && latest && status === "READY"
+                                    ? '<span class="studio-badge" style="color:#86efac;">STABLE UP TO DATE</span>' : '');
+                            const patchNumber = Number(row.release_metadata?.bedrock_stable_patch_revision || 0);
                             return '<article class="release-admin-card" style="display:block;padding:12px;">' +
                                 '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
                                 '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</strong>' +
@@ -3673,8 +3703,10 @@ select,
                                 '<span style="color:' + color + ';">' + HeraStore.escapeHtml(status) + '</span>' +
                                 '<span>' + HeraStore.escapeHtml(String(row.revision_kind || "RELEASE")) + '</span>' +
                                 '<span>MC ' + HeraStore.escapeHtml(String(row.target_minecraft_version || "—")) + '</span>' +
-                                '<span>' + HeraStore.escapeHtml(String(row.source_commit || "").slice(0,12) || "No commit") + '</span></div>' +
+                                '<span>' + HeraStore.escapeHtml(String(row.source_commit || "").slice(0,12) || "No commit") + '</span>' +
+                                (patchNumber ? '<span>Stable patch #' + patchNumber + '</span>' : '') + '</div>' +
                                 (row.error_message ? '<p style="font-size:.74rem;color:#fda4af;margin:7px 0 0;">' + HeraStore.escapeHtml(String(row.error_message)) + '</p>' : '') +
+                                (targetPatchAction ? '<div style="margin-top:10px;">' + targetPatchAction + '</div>' : '') +
                                 '</article>';
                         }).join("") : '<div class="studio-section-intro">No source revisions yet.</div>';
                     }
@@ -3682,6 +3714,48 @@ select,
                 } catch (error) {
                     if (select) select.innerHTML = '<option value="">Could not load active versions</option>';
                     if (history) history.textContent = error.message || String(error);
+                }
+            };
+
+            window.patchAdminSuiteV2ToLatest = async function (sourceId) {
+                const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
+                if (!session || session.role !== "admin" || !session.adminToken) return logout();
+                const source = (window.adminSuiteV2AdminSources || []).find(row => String(row.id) === String(sourceId));
+                const latest = window.adminSuiteV2LatestStableApi;
+                if (!source || !latest) {
+                    showToast(t("Stable/Beta detection is unavailable. Refresh the panel first.", "Deteksi Stable/Beta tidak tersedia. Muat ulang panel terlebih dahulu."), true);
+                    return;
+                }
+                const confirmed = window.confirm(t(
+                    "Patch Admin Suite " + source.version_name + " to Minecraft Bedrock Stable " + latest.minecraftVersion +
+                    " and matching Script API Beta dependencies? min_engine_version will remain unchanged.",
+                    "Patch Admin Suite " + source.version_name + " ke Minecraft Bedrock Stable " + latest.minecraftVersion +
+                    " dan dependency Script API Beta yang sesuai? min_engine_version tidak akan diubah."
+                ));
+                if (!confirmed) return;
+                const button = document.querySelector('[data-suite-v2-stable-patch="' + sourceId + '"]');
+                if (button) {
+                    button.disabled = true;
+                    button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Patching...", "Mem-patch...");
+                }
+                try {
+                    const result = await HeraStore.apiPost({
+                        action: "admin_suite_v2_patch_latest_target",
+                        adminToken: session.adminToken,
+                        sourceId: String(sourceId)
+                    });
+                    if (result.status !== "success") throw new Error(result.message || t("Stable/Beta patch failed.", "Patch Stable/Beta gagal."));
+                    showToast(result.alreadyCurrent
+                        ? t("This Admin Suite version is already up to date.", "Versi Admin Suite ini sudah terbaru.")
+                        : t("Admin Suite " + result.versionName + " now targets Minecraft Stable " + result.targetMinecraftVersion + ".", "Admin Suite " + result.versionName + " sekarang menargetkan Minecraft Stable " + result.targetMinecraftVersion + ".") +
+                          (result.announcementDelivered ? "" : t(" Discord announcement could not be confirmed.", " Pengumuman Discord belum dapat dikonfirmasi.")));
+                    await window.loadAdminSuiteSourceReleases();
+                } catch (error) {
+                    showToast(error.message || String(error), true);
+                    if (button) {
+                        button.disabled = false;
+                        button.innerHTML = '<i class="fa-solid fa-rotate"></i> Patch to Stable ' + HeraStore.escapeHtml(String(latest.minecraftVersion));
+                    }
                 }
             };
 
@@ -3722,7 +3796,7 @@ select,
                     const versionName = String(document.getElementById("p-version")?.value || "").trim();
                     if (!versionName) throw new Error(t("Enter the Admin Suite version.", "Masukkan versi Admin Suite."));
                     const targetMinecraftVersion = String(document.getElementById("p-mc-version")?.value || "").trim();
-                    if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) throw new Error(t("Enter an exact Minecraft version in X.Y.Z format, such as 1.21.90.", "Masukkan versi Minecraft tepat dengan format X.Y.Z, contoh 1.21.90."));
+                    if (!/^\d+\.\d+(?:\.\d+)?$/.test(targetMinecraftVersion)) throw new Error(t("Enter a Minecraft Bedrock Stable version in X.Y or X.Y.Z format, such as 26.71.", "Masukkan versi Minecraft Bedrock Stable dengan format X.Y atau X.Y.Z, contoh 26.71."));
                     const uploadPath = await uploadAdminSuiteSourceFolders(
                         document.getElementById("p-source-bp")?.files,
                         document.getElementById("p-source-rp")?.files
