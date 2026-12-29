@@ -105,12 +105,12 @@ jobs:
           echo "source_tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Save pinned commit and trigger scan
         env:
-          API_URL: \${{ secrets.HERADIGITAL_API_URL }}
-          CALLBACK_SECRET: \${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
-          SOURCE_ID: \${{ inputs.source_id }}
-          SOURCE_COMMIT: \${{ steps.source.outputs.source_commit }}
-          SOURCE_TAG: \${{ steps.source.outputs.source_tag }}
-          UPLOAD_PATH: \${{ inputs.upload_path }}
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          SOURCE_ID: ${{ inputs.source_id }}
+          SOURCE_COMMIT: ${{ steps.source.outputs.source_commit }}
+          SOURCE_TAG: ${{ steps.source.outputs.source_tag }}
+          UPLOAD_PATH: ${{ inputs.upload_path }}
         run: |
           node --input-type=module <<'NODE'
           const payload={action:'internal_admin_suite_v2_source_import_finish',buildSecret:process.env.CALLBACK_SECRET,sourceId:process.env.SOURCE_ID,sourceCommit:process.env.SOURCE_COMMIT,sourceTag:process.env.SOURCE_TAG,uploadPath:process.env.UPLOAD_PATH};
@@ -128,12 +128,12 @@ jobs:
       - name: Report import failure or reconcile a pinned commit
         if: failure()
         env:
-          API_URL: \${{ secrets.HERADIGITAL_API_URL }}
-          CALLBACK_SECRET: \${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
-          SOURCE_ID: \${{ inputs.source_id }}
-          SOURCE_COMMIT: \${{ steps.source.outputs.source_commit }}
-          SOURCE_TAG: \${{ steps.source.outputs.source_tag }}
-          UPLOAD_PATH: \${{ inputs.upload_path }}
+          API_URL: ${{ secrets.HERADIGITAL_API_URL }}
+          CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
+          SOURCE_ID: ${{ inputs.source_id }}
+          SOURCE_COMMIT: ${{ steps.source.outputs.source_commit }}
+          SOURCE_TAG: ${{ steps.source.outputs.source_tag }}
+          UPLOAD_PATH: ${{ inputs.upload_path }}
         run: |
           node --input-type=module <<'NODE'
           try{
