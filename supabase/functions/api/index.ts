@@ -3779,7 +3779,7 @@ serve(async (req: Request) => {
           }
           targets.push({
             targetMinecraftVersion: targetVersion,
-            compatibilityStatus: target?.status === "VERIFIED" ? "VERIFIED" : job?.status === "READY" ? "STALE_BUILD" : target?.status ?? "NOT_AVAILABLE",
+            compatibilityStatus: target?.status ?? (job?.status === "READY" ? "STALE_BUILD" : "NOT_AVAILABLE"),
             scriptServerVersion: target?.script_server_version ?? job?.script_server_version ?? "",
             scriptServerUiVersion: target?.script_server_ui_version ?? job?.script_server_ui_version ?? "",
             compatibilitySourceUrl: target?.source_url ?? job?.compatibility_source_url ?? "",
