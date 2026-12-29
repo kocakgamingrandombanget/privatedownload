@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { strToU8, strFromU8 } = require("fflate");
 const { prepareEditableData } = require("./protection/editable.cjs");
 const { minifyStaticEsm } = require("./protection/static-esm.cjs");
-const { pruneServerAdminFilesForRealms } = require("./protection/platform-source.cjs");
+const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require("./protection/platform-source.cjs");
 
 (async () => {
   const files = {
@@ -66,7 +66,10 @@ const { pruneServerAdminFilesForRealms } = require("./protection/platform-source
   assert.ok(originalBdsSource["scripts/modules/admin/serverAdmin.js"].includes("@minecraft/server-admin"));
   assert.ok(originalBdsSource["scripts/.core.js"].includes("./modules/admin/serverAdmin.js"));
 
-  console.log("Static ESM fixture passed: no-eval output, editable data modules, BDS preservation, and Realms server-admin pruning.");
+  assert.equal(serverAdminPackageTarget("1.0.0-beta.1.26.71-stable"), "1.26.71");
+  assert.equal(serverAdminPackageTarget("1.0.0-beta.1.26.70-preview.23"), "1.26.70");
+  assert.equal(serverAdminPackageTarget("1.0.0"), null);
+  console.log("Static ESM fixture passed: no-eval output, editable data modules, BDS preservation, Realms server-admin pruning, and server-admin target parsing.");
 
 })().catch(error => {
   console.error(error);
