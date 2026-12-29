@@ -35,25 +35,26 @@ jobs:
         run: |
           node --check build/admin-suite/build-admin-suite-v2-personal.mjs
           node build/admin-suite/validate-admin-suite-v2-client.mjs
-      - name: Verify static ESM builder has no host eval dependency
+      - name: Verify restored v1.69 binary protection is wired into v2
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const source = fs.readFileSync('build/admin-suite/build-admin-suite-v2-personal.mjs', 'utf8');
-          const packager = fs.readFileSync('build/admin-suite/protection/static-esm.cjs', 'utf8');
-          if (source.includes('binaryBuild') || /\beval\s*\(/.test(source) || /\bnew\s+Function\s*\(/.test(source)) {
-            throw new Error('The v2 builder must not call the legacy eval-based protection builder.');
+          const packager = fs.readFileSync('build/admin-suite/protection/binary.cjs', 'utf8');
+          if (!source.includes("require('./protection/binary.cjs')") || !source.includes('binaryBuild(')) {
+            throw new Error('The v2 builder is not using the restored binary protection engine.');
           }
-          if (!source.includes('minifyStaticEsm') || !packager.includes('static-esm-minified-no-eval') || !packager.includes('makeStaticModuleImports')) {
-            throw new Error('The v2 static ESM packaging module is incomplete.');
+          for (const marker of ['binary-obfuscated-encoded-chunked', 'adaptivePaths', 'splitGroups', 'encode(source,key)', 'sourceRemoved']) {
+            if (!packager.includes(marker)) throw new Error('Binary protection component is missing: ' + marker);
           }
+          if (!source.includes("'script_eval'")) throw new Error('The protected runtime capability is not declared in the BP manifest.');
           NODE
-      - name: Install static ESM builder dependencies
+      - name: Install binary builder dependencies
         working-directory: build/admin-suite
         run: |
           npm install --no-audit --no-fund
-          node -e "require('esbuild'); require('./protection/editable.cjs'); require('./protection/platform-source.cjs'); console.log('Static ESM and platform-specific build dependencies ready.')"
-      - name: Test static ESM source packaging
+          node -e "require('esbuild'); require('./protection/binary.cjs'); require('./protection/editable.cjs'); require('./protection/platform-source.cjs'); console.log('Binary protection and platform-specific build dependencies ready.')"
+      - name: Test binary protection and platform packaging
         working-directory: build/admin-suite
         run: node test-static-esm-packaging.cjs
       - name: Check source importer syntax
