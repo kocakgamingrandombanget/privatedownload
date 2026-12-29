@@ -55,7 +55,10 @@ async function readSource(bp,rp){
  const serverAdminVersion=typeof serverAdminDependency?.version==='string'?serverAdminDependency.version.trim():'';
  const unsupported=[...modules].filter(x=>!['@minecraft/server','@minecraft/server-ui','@minecraft/server-admin'].includes(x));
  const sourceFiles=Object.fromEntries(records.map(record=>[record.file,record.text]));
- const realmsPruned=pruneServerAdminFilesForRealms(sourceFiles,{entry:'scripts/.core.js'});
+ let realmsPruned={files:sourceFiles,removedFiles:[],removedCount:0};
+ let realmsPruneError='';
+ try{realmsPruned=pruneServerAdminFilesForRealms(sourceFiles,{entry:'scripts/.core.js'});}
+ catch(error){realmsPruneError=String(error?.message||error);}
  const realmsRecords=Object.entries(realmsPruned.files).map(([file,text])=>({file,text}));
  const realmsModules=new Set();
  for(const record of realmsRecords){
@@ -79,6 +82,7 @@ async function readSource(bp,rp){
    modules:[...realmsModules].sort(),
    unsupported:realmsUnsupported,
    prunedFiles:realmsPruned.removedFiles,
+   pruneError:realmsPruneError,
    serverAdminDependencyRemoved:true,
    realmsBlocked
   }
@@ -181,6 +185,8 @@ async function scanTrack(source,candidates){
    const targetSource=platform==='REALMS'?source.realms:source;
    if(!atLeast(c.target,source.minimum)){
     status='UNAVAILABLE';reason='Below source manifest min_engine_version';
+   }else if(platform==='REALMS'&&source.realms.pruneError){
+    status='UNAVAILABLE';reason='Realms source pruning is unsafe for this module dependency graph: '+source.realms.pruneError;
    }else if(platform==='REALMS'&&source.realms.realmsBlocked){
     status='UNAVAILABLE';reason='Source requires another BDS-only Script API module that is not part of the Realms build.';
    }else if(c.track==='beta'&&platform==='REALMS'){
