@@ -2250,6 +2250,255 @@ serve(async (req: Request) => {
     const data: Record<string, unknown> = rawBody ? JSON.parse(rawBody) : {};
     const action = String(data.action ?? "");
 
+    // ---------------- Admin Suite v2 private workflow callbacks ----------------
+    if (action === "internal_admin_suite_v2_source_upload_sign") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 source upload request." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
+        throw new Error("Invalid v2 source staging request.");
+      }
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,upload_path").eq("id", sourceId).maybeSingle();
+      if (error || !source || source.status !== "IMPORTING" || source.upload_path !== uploadPath) {
+        throw new Error("Source is not waiting for this staged upload.");
+      }
+      const { data: listed, error: listError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
+        .list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
+      if (listError || !(listed ?? []).some(item => item.name === uploadPath.split("/").pop())) {
+        throw new Error("Staged Admin Suite source archive was not found.");
+      }
+      const { data: signed, error: signedError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
+        .createSignedUrl(uploadPath, 900);
+      if (signedError || !signed?.signedUrl) throw new Error("Could not sign staged source URL: " + (signedError?.message ?? "unknown error"));
+      return jsonResponse({ status: "success", downloadUrl: new URL(String(signed.signedUrl), SUPABASE_URL).toString(), expiresInSeconds: 900 }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_source_import_finish") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 source import callback." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      const sourceTag = String(data.sourceTag ?? "").trim();
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit) ||
+          !/^heradigital\/admin-suite\/v2\/[0-9a-f-]{36}\/r[0-9]+-[0-9]+-[0-9]+$/.test(sourceTag) ||
+          !/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Invalid source import completion metadata.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,upload_path,source_commit,version_name,revision_number").eq("id", sourceId).maybeSingle();
+      if (error || !source) throw new Error("Admin Suite v2 source record not found.");
+      if (source.status !== "IMPORTING" || source.upload_path !== uploadPath) {
+        return jsonResponse({ status: "success", staleImport: true, sourceId }, origin);
+      }
+      const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
+        source_commit: sourceCommit,
+        source_tag: sourceTag,
+        status: "SCANNING",
+        error_message: null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", sourceId).eq("status", "IMPORTING");
+      if (updateError) throw new Error(updateError.message);
+      await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+      try {
+        await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_SCAN_WORKFLOW, { source_id: sourceId, source_commit: sourceCommit });
+      } catch (scanError) {
+        const message = String(scanError?.message ?? scanError).slice(0, 1000);
+        await supabase.from("admin_suite_v2_sources").update({ status: "SCAN_FAILED", error_message: message, updated_at: new Date().toISOString() }).eq("id", sourceId).eq("source_commit", sourceCommit);
+        throw scanError;
+      }
+      return jsonResponse({ status: "success", sourceId, sourceCommit, sourceStatus: "SCANNING" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_source_import_failed") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 source import failure callback." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const uploadPath = String(data.uploadPath ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Invalid v2 source ID.");
+      const message = String(data.errorMessage ?? "Source import failed.").slice(0, 1000);
+      const { error } = await supabase.from("admin_suite_v2_sources").update({
+        status: "FAILED", error_message: message, updated_at: new Date().toISOString(),
+      }).eq("id", sourceId).in("status", ["IMPORT_QUEUED", "IMPORTING"]);
+      if (error) throw new Error(error.message);
+      if (/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+      return jsonResponse({ status: "success", sourceId, sourceStatus: "FAILED" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_compatibility_scan_failed") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility callback." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 scan failure metadata.");
+      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit").eq("id", sourceId).maybeSingle();
+      if (error || !source) throw new Error("Admin Suite v2 source not found.");
+      if (source.source_commit !== sourceCommit || source.status !== "SCANNING") {
+        return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
+      }
+      const message = String(data.errorMessage ?? "Compatibility scan failed.").slice(0, 1000);
+      const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
+        status: "SCAN_FAILED", error_message: message, updated_at: new Date().toISOString(),
+      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
+      if (updateError) throw new Error(updateError.message);
+      return jsonResponse({ status: "success", sourceId, sourceStatus: "SCAN_FAILED" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_compatibility_matrix_upsert") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 compatibility scanner callback." }, origin, 401);
+      }
+      const sourceId = String(data.sourceId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(sourceId) || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("Invalid v2 compatibility metadata.");
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit,version_name,revision_number").eq("id", sourceId).maybeSingle();
+      if (sourceError || !source) throw new Error("Admin Suite v2 source not found.");
+      if (source.status !== "SCANNING" || String(source.source_commit).toLowerCase() !== sourceCommit) {
+        return jsonResponse({ status: "success", staleScan: true, sourceId }, origin);
+      }
+      const results = Array.isArray(data.results) ? data.results.slice(0, 2000) : [];
+      const scannedAt = new Date().toISOString();
+      const rows = results.map((item: Record<string, unknown>) => {
+        const target = String(item.targetMinecraftVersion ?? "").trim();
+        const apiTrack = String(item.apiTrack ?? "").toLowerCase();
+        const platform = String(item.platform ?? "").toUpperCase();
+        const server = String(item.scriptServerVersion ?? "").trim();
+        const serverUi = String(item.scriptServerUiVersion ?? "").trim();
+        const status = String(item.status ?? "SCAN_FAILED").toUpperCase();
+        const sourceUrl = String(item.sourceUrl ?? "").trim();
+        if (!/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(target) || !["stable", "beta"].includes(apiTrack) ||
+            !["BDS", "REALMS"].includes(platform) || !["VERIFIED", "UNAVAILABLE", "SCAN_FAILED"].includes(status)) {
+          throw new Error("Scanner returned an invalid target, API track, platform, or status.");
+        }
+        if (status === "VERIFIED" && (!server || !serverUi || !/^https:\/\/(jaylydev\.github\.io|registry\.npmjs\.org|unpkg\.com)\//i.test(sourceUrl))) {
+          throw new Error("Verified scanner row is missing exact API versions or trusted source metadata.");
+        }
+        return {
+          source_id: sourceId, source_commit: sourceCommit, target_minecraft_version: target,
+          api_track: apiTrack, platform, script_server_version: server || "unknown",
+          script_server_ui_version: serverUi || "unknown",
+          min_engine_version: String((item.details as Record<string, unknown> | undefined)?.minEngineVersion ?? ""),
+          status, source_url: sourceUrl || null,
+          verification_details: item.details && typeof item.details === "object" ? item.details : {},
+          scanned_at: scannedAt,
+        };
+      });
+      if (!rows.length) throw new Error("Compatibility scanner returned an empty matrix.");
+      const { error: upsertError } = await supabase.from("admin_suite_v2_compatibility")
+        .upsert(rows, { onConflict: "source_id,target_minecraft_version,api_track,platform" });
+      if (upsertError) throw new Error(upsertError.message);
+      const verifiedTargets = rows.filter(row => row.status === "VERIFIED").length;
+      if (!verifiedTargets) {
+        const { error: updateError } = await supabase.from("admin_suite_v2_sources").update({
+          status: "SCAN_FAILED", error_message: "No Minecraft/API/platform combination passed compatibility verification.",
+          updated_at: scannedAt,
+        }).eq("id", sourceId).eq("source_commit", sourceCommit);
+        if (updateError) throw new Error(updateError.message);
+        return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets: 0, sourceStatus: "SCAN_FAILED" }, origin);
+      }
+      const { error: oldCurrentError } = await supabase.from("admin_suite_v2_sources")
+        .update({ is_current: false, updated_at: scannedAt })
+        .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
+      if (oldCurrentError) throw new Error(oldCurrentError.message);
+      const { error: readyError } = await supabase.from("admin_suite_v2_sources").update({
+        status: "READY", is_current: true, error_message: null, updated_at: scannedAt,
+      }).eq("id", sourceId).eq("source_commit", sourceCommit).eq("status", "SCANNING");
+      if (readyError) throw new Error(readyError.message);
+      return jsonResponse({ status: "success", sourceId, scannedTargets: rows.length, verifiedTargets, sourceStatus: "READY" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_build_get") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build callback." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
+      const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
+        .select("id,source_id,member_id,gamertag,version_name,source_commit,target_minecraft_version,api_track,platform,script_server_version,script_server_ui_version,license_token,status,expires_at")
+        .eq("id", buildId).maybeSingle();
+      if (jobError) throw new Error(jobError.message);
+      if (!job || job.status !== "QUEUED" || new Date(job.expires_at).getTime() <= Date.now()) throw new Error("Build job is missing, expired, or already claimed.");
+      const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
+        .select("id,status,source_commit,version_name,revision_number").eq("id", job.source_id).maybeSingle();
+      if (sourceError || !source || source.status !== "READY" || source.source_commit !== job.source_commit) {
+        await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Pinned source is no longer READY.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
+        throw new Error("Pinned source is no longer available for build.");
+      }
+      const { data: member, error: memberError } = await supabase.from("members")
+        .select("id,gamertag,account_tier,status").eq("id", job.member_id).maybeSingle();
+      if (memberError) throw new Error(memberError.message);
+      if (!member || member.status !== "APPROVED" || String(member.account_tier || "FREE").toUpperCase() !== "SUITE" ||
+          String(member.gamertag || "").trim().toLowerCase() !== String(job.gamertag || "").trim().toLowerCase()) {
+        await supabase.from("admin_suite_v2_builds").update({ status: "FAILED", error_message: "Member access or registered gamertag changed before build.", license_token: "[REDACTED]", completed_at: new Date().toISOString() }).eq("id", buildId).eq("status", "QUEUED");
+        throw new Error("Member access or registered gamertag changed before build.");
+      }
+      const { data: verified, error: verifiedError } = await supabase.from("admin_suite_v2_compatibility")
+        .select("status,source_commit,script_server_version,script_server_ui_version")
+        .eq("source_id", job.source_id).eq("source_commit", job.source_commit)
+        .eq("target_minecraft_version", job.target_minecraft_version).eq("api_track", job.api_track)
+        .eq("platform", job.platform).eq("status", "VERIFIED").maybeSingle();
+      if (verifiedError || !verified) throw new Error("Selected compatibility row is no longer verified.");
+      const { data: claimed, error: claimError } = await supabase.from("admin_suite_v2_builds")
+        .update({ status: "BUILDING", started_at: new Date().toISOString(), error_message: null })
+        .eq("id", buildId).eq("status", "QUEUED").select("id").maybeSingle();
+      if (claimError) throw new Error(claimError.message);
+      if (!claimed) throw new Error("Build job has already been claimed.");
+      return jsonResponse({
+        status: "success", buildId, gamertag: job.gamertag, licenseToken: job.license_token,
+        sourceId: job.source_id, sourceCommit: job.source_commit, versionName: job.version_name,
+        revisionNumber: source.revision_number, targetMinecraftVersion: job.target_minecraft_version,
+        apiTrack: job.api_track, platform: job.platform,
+        scriptServerVersion: verified.script_server_version, scriptServerUiVersion: verified.script_server_ui_version,
+      }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_build_finish") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build completion callback." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      const sourceCommit = String(data.sourceCommit ?? "").trim().toLowerCase();
+      const assetId = Number(data.assetId), size = Number(data.artifactSize);
+      const tag = String(data.githubReleaseTag ?? "").trim();
+      const sha = String(data.artifactSha256 ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/i.test(buildId) || !/^[a-f0-9]{40}$/.test(sourceCommit) ||
+          !Number.isSafeInteger(assetId) || assetId <= 0 || !Number.isSafeInteger(size) || size <= 0 ||
+          !/^[A-Za-z0-9._-]{6,180}$/.test(tag) || !/^[a-f0-9]{64}$/.test(sha)) throw new Error("Invalid v2 build completion metadata.");
+      const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
+        .select("id,source_commit,status,member_id,gamertag").eq("id", buildId).maybeSingle();
+      if (jobError || !job) throw new Error("Admin Suite v2 build record not found.");
+      if (job.source_commit !== sourceCommit) throw new Error("Builder source commit does not match the immutable build record.");
+      if (job.status !== "BUILDING") return jsonResponse({ status: "success", staleBuildCallback: true }, origin);
+      const { error: finishError } = await supabase.from("admin_suite_v2_builds").update({
+        status: "READY", github_release_tag: tag, github_asset_id: assetId,
+        artifact_sha256: sha, artifact_size: size,
+        protection_metadata: data.protection && typeof data.protection === "object" ? data.protection : {},
+        license_token: "[REDACTED]", error_message: null, completed_at: new Date().toISOString(),
+      }).eq("id", buildId).eq("status", "BUILDING");
+      if (finishError) throw new Error(finishError.message);
+      return jsonResponse({ status: "success", buildId, buildStatus: "READY" }, origin);
+    }
+
+    if (action === "internal_admin_suite_v2_build_fail") {
+      if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
+        return jsonResponse({ status: "error", message: "Unauthorized v2 build failure callback." }, origin, 401);
+      }
+      const buildId = String(data.buildId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
+      const message = String(data.errorMessage ?? "Personal build failed.").slice(0, 1500);
+      const { error } = await supabase.from("admin_suite_v2_builds").update({
+        status: "FAILED", error_message: message, license_token: "[REDACTED]", completed_at: new Date().toISOString(),
+      }).eq("id", buildId).in("status", ["QUEUED", "BUILDING"]);
+      if (error) throw new Error(error.message);
+      return jsonResponse({ status: "success", buildId, buildStatus: "FAILED" }, origin);
+    }
+
     // Private compatibility scanner callback. Only the GitHub Actions scanner knows this secret.
     if (action === "internal_admin_suite_compatibility_scan_failed") {
       if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
