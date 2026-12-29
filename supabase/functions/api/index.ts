@@ -2022,10 +2022,17 @@ serve(async (req: Request) => {
           return new Response("Private artifact storage is not configured.", { status: 503 });
         }
         const { data: job, error: jobError } = await supabase.from("admin_suite_personal_builds")
-          .select("id, member_id, gamertag, status, release_version, target_minecraft_version, github_bds_asset_id, github_realms_asset_id")
+          .select("id, member_id, gamertag, status, release_id, release_version, target_minecraft_version, github_bds_asset_id, github_realms_asset_id")
           .eq("id", buildId).maybeSingle();
         if (jobError) throw new Error(jobError.message);
         if (!job) return new Response("Build artifact not found.", { status: 404 });
+        if (!job.release_id) return new Response("Legacy Admin Suite builds are temporarily unavailable.", { status: 403 });
+        const { data: linkedRelease, error: linkedReleaseError } = await supabase.from("releases")
+          .select("id, source_status").eq("id", job.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
+        if (linkedReleaseError) throw new Error(linkedReleaseError.message);
+        if (!linkedRelease || String(linkedRelease.source_status || "") !== "READY") {
+          return new Response("This Admin Suite release is temporarily unavailable.", { status: 403 });
+        }
         const { data: member, error: memberError } = await supabase.from("members")
           .select("id, gamertag, account_tier, status").eq("id", job.member_id).maybeSingle();
         if (memberError) throw new Error(memberError.message);
@@ -2196,10 +2203,11 @@ serve(async (req: Request) => {
         throw new Error("Invalid compatibility failure callback metadata.");
       }
       const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id, source_commit, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+        .select("id, source_commit, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
       if (releaseError || !release) throw new Error("Admin Suite release was not found for failed compatibility scan.");
-      if (String(release.source_commit ?? "").toLowerCase() !== sourceCommit) {
-        return jsonResponse({ status: "success", staleScan: true, releaseId, sourceCommit }, origin);
+      if (String(release.source_commit ?? "").toLowerCase() !== sourceCommit ||
+          String(release.source_status ?? "") !== "SCANNING") {
+        return jsonResponse({ status: "success", staleScan: true, disabled: String(release.source_status ?? "") === "DISABLED", releaseId, sourceCommit }, origin);
       }
       const scannedAt = new Date().toISOString();
       const failureMessage = String(data.errorMessage ?? "Compatibility scan workflow failed.").slice(0, 1000);
@@ -2211,7 +2219,7 @@ serve(async (req: Request) => {
       const { error: statusError } = await supabase.from("releases").update({
         source_status: "SCAN_FAILED",
         source_error: failureMessage,
-      }).eq("id", releaseId).eq("source_commit", sourceCommit);
+      }).eq("id", releaseId).eq("source_commit", sourceCommit).eq("source_status", "SCANNING");
       if (statusError) throw new Error(statusError.message);
       return jsonResponse({ status: "success", releaseId, sourceCommit, sourceStatus: "SCAN_FAILED" }, origin);
     }
@@ -2224,13 +2232,14 @@ serve(async (req: Request) => {
       const releaseId = Number(data.releaseId);
       if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Invalid compatibility release ID.");
       const { data: release, error: releaseError } = await supabase.from("releases")
-        .select("id, version_name, addon_id, source_commit").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+        .select("id, version_name, addon_id, source_commit, source_status").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
       if (releaseError || !release) throw new Error("Admin Suite release was not found for compatibility scan.");
       const scannedAt = new Date().toISOString();
       const sourceCommit = String(data.sourceCommit ?? "").slice(0, 64);
       if (!/^[a-f0-9]{40}$/i.test(sourceCommit)) throw new Error("Compatibility scanner did not return an immutable source commit.");
-      if (String(release.source_commit ?? "").toLowerCase() !== sourceCommit.toLowerCase()) {
-        return jsonResponse({ status: "success", staleScan: true, releaseId, sourceCommit }, origin);
+      if (String(release.source_commit ?? "").toLowerCase() !== sourceCommit.toLowerCase() ||
+          String(release.source_status ?? "") !== "SCANNING") {
+        return jsonResponse({ status: "success", staleScan: true, disabled: String(release.source_status ?? "") === "DISABLED", releaseId, sourceCommit }, origin);
       }
       const results = Array.isArray(data.results) ? data.results.slice(0, 100) : [];
       const { error: staleError } = await supabase.from("admin_suite_release_compatibility")
@@ -2272,7 +2281,7 @@ serve(async (req: Request) => {
       const { error: releaseScanStatusError } = await supabase.from("releases").update({
         source_status: scanFailed ? "SCAN_FAILED" : "READY",
         source_error: scanFailed ? "Compatibility verification failed for the pinned source commit." : null,
-      }).eq("id", releaseId).eq("source_commit", sourceCommit);
+      }).eq("id", releaseId).eq("source_commit", sourceCommit).eq("source_status", "SCANNING");
       if (releaseScanStatusError) throw new Error(releaseScanStatusError.message);
       return jsonResponse({ status: "success", releaseId, scannedTargets: rows.length, verifiedTargets }, origin);
     }
@@ -2323,9 +2332,13 @@ serve(async (req: Request) => {
         throw new Error("Invalid source import completion metadata.");
       }
       const { data: release, error: releaseLookupError } = await supabase.from("releases")
-        .select("id, source_commit, source_tag, addon_id, version_name, release_date, mc_version, special, added, fixed, removed, maintenance, thumbnail_url")
+        .select("id, source_commit, source_tag, source_status, addon_id, version_name, release_date, mc_version, special, added, fixed, removed, maintenance, thumbnail_url")
         .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
       if (releaseLookupError || !release) throw new Error("Source import release was not found.");
+      if (String(release.source_status ?? "") === "DISABLED") {
+        await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+        return jsonResponse({ status: "success", ignored: true, disabled: true, releaseId, sourceCommit }, origin);
+      }
       const alreadyPinned = String(release.source_commit ?? "").toLowerCase() === sourceCommit &&
         String(release.source_tag ?? "") === sourceTag;
       if (!alreadyPinned) {
@@ -2335,7 +2348,7 @@ serve(async (req: Request) => {
           source_tag: sourceTag,
           source_status: "SCANNING",
           source_error: null,
-        }).eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+        }).eq("id", releaseId).eq("addon_id", "heraclaus-suite").in("source_status", ["PENDING", "UPDATING"]);
         if (pinError) throw new Error("Could not persist immutable source commit: " + pinError.message);
       }
       await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
@@ -2397,8 +2410,14 @@ serve(async (req: Request) => {
       const uploadPath = String(data.uploadPath ?? "");
       if (!Number.isSafeInteger(releaseId) || releaseId <= 0) throw new Error("Invalid source import release ID.");
       const { data: release, error: releaseLookupError } = await supabase.from("releases")
-        .select("id, source_commit, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
+        .select("id, source_commit, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
       if (releaseLookupError || !release) throw new Error("Source import release was not found.");
+      if (String(release.source_status ?? "") === "DISABLED") {
+        if (/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) {
+          await supabase.storage.from(ADMIN_SUITE_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
+        }
+        return jsonResponse({ status: "success", ignored: true, disabled: true, releaseId }, origin);
+      }
       const sourceError = String(data.errorMessage ?? "Source import failed.").slice(0, 1000);
       const failedMode = String(data.mode ?? "NEW").toUpperCase();
       const restoredStatus = String(release.source_commit ?? "").trim() ? "READY" : failedMode === "PATCH" ? "NEEDS_PIN" : "FAILED";
@@ -3015,6 +3034,23 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", releases: rows ?? [] }, origin);
     }
 
+    if (action === "admin_disable_all_admin_suite_releases") {
+      await requireAdminLogin(data);
+      const reason = String(data.reason ?? "Temporarily disabled for new source upload testing").trim().slice(0, 300);
+      const { data: disabledRows, error: disableError } = await supabase.from("releases")
+        .update({ source_status: "DISABLED", source_error: reason })
+        .eq("addon_id", "heraclaus-suite")
+        .neq("source_status", "DISABLED")
+        .select("id, version_name");
+      if (disableError) throw new Error("Could not disable existing Admin Suite releases: " + disableError.message);
+      return jsonResponse({
+        status: "success",
+        disabledCount: disabledRows?.length ?? 0,
+        disabledVersions: (disabledRows ?? []).map(row => String(row.version_name ?? "Unknown")),
+        message: "All existing Admin Suite releases are disabled for member access. Source history and build artifacts were preserved.",
+      }, origin);
+    }
+
     if (action === "admin_patch_admin_suite_release_source") {
       await requireAdminLogin(data);
       const releaseId = Number(data.releaseId);
@@ -3026,6 +3062,7 @@ serve(async (req: Request) => {
         .eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
       if (releaseError || !release) throw new Error("Rilis Admin Suite tidak ditemukan.");
       if (isAdminSuiteReleaseUnavailable(release.version_name)) throw new Error("Rilis ini tidak tersedia untuk personal build.");
+      if (String(release.source_status ?? "") === "DISABLED") throw new Error("Rilis ini sedang dinonaktifkan untuk pengujian. Buat rilis versi baru untuk menguji upload source.");
       if (!ADMIN_SUITE_GITHUB_TOKEN || !ADMIN_SUITE_GITHUB_REPOSITORY) throw new Error("Private source repository is not configured.");
       const currentSourceStatus = String(release.source_status ?? "NEEDS_PIN");
       if (["PENDING", "UPDATING", "SCANNING"].includes(currentSourceStatus)) {
@@ -3074,6 +3111,7 @@ serve(async (req: Request) => {
         .select("id, version_name, source_ref, source_commit, source_status, addon_id").eq("id", releaseId).eq("addon_id", "heraclaus-suite").maybeSingle();
       if (error || !release) throw new Error("Rilis Admin Suite tidak ditemukan.");
       if (isAdminSuiteReleaseUnavailable(release.version_name)) throw new Error("Admin Suite versi 1.66.x ke bawah tidak dapat dipindai untuk personal build.");
+      if (String(release.source_status ?? "") === "DISABLED") throw new Error("Rilis ini sedang dinonaktifkan untuk pengujian dan tidak dapat dipindai.");
       const sourceRef = String(release.source_commit || "").trim();
       if (!/^[a-f0-9]{40}$/i.test(sourceRef)) throw new Error("Source rilis belum dipatok. Upload ZIP BP/RP terlebih dahulu.");
       await supabase.from("releases").update({ source_status: "SCANNING", source_error: null }).eq("id", releaseId);
@@ -3768,12 +3806,13 @@ serve(async (req: Request) => {
         if (job.release_id !== null && job.release_id !== undefined && job.target_minecraft_version) {
           jobsByReleaseTarget.set(String(job.release_id) + "|" + String(job.target_minecraft_version), job as Record<string, unknown>);
         } else if (job.status === "READY" && (job.release_id === null || job.release_id === undefined)) {
-          legacy.push(job as Record<string, unknown>);
+          // Legacy builds have no release record to gate. Keep artifacts stored,
+          // but do not expose old legacy downloads during the release reset.
         }
       }
       const builds: Array<Record<string, unknown>> = [];
       for (const release of releases ?? []) {
-        const unavailable = isAdminSuiteReleaseUnavailable(release.version_name);
+        const unavailable = isAdminSuiteReleaseUnavailable(release.version_name) || String(release.source_status ?? "") === "DISABLED";
         const targets: Array<Record<string, unknown>> = [];
         const pinnedSourceCommit = String(release.source_commit ?? "").toLowerCase();
         const currentReleaseMatrix = (matrixByRelease.get(String(release.id)) ?? []).filter(item =>
@@ -3969,11 +4008,18 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Build ID tidak valid.");
       const { data: job, error } = await supabase.from("admin_suite_personal_builds")
-        .select("id, member_id, gamertag, status, bds_storage_path, realms_storage_path, github_release_tag, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
+        .select("id, member_id, gamertag, release_id, status, bds_storage_path, realms_storage_path, github_release_tag, github_bds_asset_id, github_realms_asset_id, bds_sha256, realms_sha256, error_message, requested_at, completed_at")
         .eq("id", buildId).eq("member_id", member.id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!job) throw new Error("Personal build tidak ditemukan untuk akun ini.");
       if (String(job.gamertag || "").trim().toLowerCase() !== String(member.gamertag || "").trim().toLowerCase()) throw new Error("Gamertag akun berubah setelah build dibuat. Buat paket personal baru.");
+      if (!job.release_id) throw new Error("Paket Admin Suite legacy sedang dinonaktifkan untuk pengujian rilis baru.");
+      const { data: jobRelease, error: jobReleaseError } = await supabase.from("releases")
+        .select("id, source_status").eq("id", job.release_id).eq("addon_id", "heraclaus-suite").maybeSingle();
+      if (jobReleaseError) throw new Error(jobReleaseError.message);
+      if (!jobRelease || String(jobRelease.source_status ?? "") === "DISABLED") {
+        throw new Error("Versi Admin Suite ini sedang dinonaktifkan sementara untuk pengujian rilis baru.");
+      }
       if (job.status === "READY") {
         let bdsAssetId = Number(job.github_bds_asset_id);
         let realmsAssetId = Number(job.github_realms_asset_id);
