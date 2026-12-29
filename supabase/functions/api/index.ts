@@ -2951,9 +2951,18 @@ serve(async (req: Request) => {
         baseSourceCommit = String(parent.source_commit).toLowerCase();
       } else {
         const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_sources")
-          .select("id").eq("version_name", versionName).limit(1);
+          .select("id,status,source_commit,revision_number")
+          .eq("version_name", versionName).order("revision_number", { ascending: false }).limit(1);
         if (existingError) throw new Error(existingError.message);
-        if ((existing ?? []).length) throw new Error("Versi ini sudah ada. Gunakan jenis PATCH untuk menerbitkan revisi.");
+        const failedImport = (existing ?? []).find(row =>
+          row.status === "FAILED" && !row.source_commit && Number(row.revision_number) === 1
+        );
+        if (failedImport) {
+          supersedesSourceId = String(failedImport.id);
+          revisionNumber = Number(failedImport.revision_number);
+        } else if ((existing ?? []).length) {
+          throw new Error("Versi ini sudah ada. Gunakan jenis PATCH untuk menerbitkan revisi, atau retry scan untuk source yang gagal dipindai.");
+        }
       }
 
       let releaseId: number | null = null;
@@ -2989,9 +2998,27 @@ serve(async (req: Request) => {
         },
         status: "IMPORTING", upload_path: uploadPath,
       };
-      const { data: source, error: insertError } = await supabase.from("admin_suite_v2_sources")
-        .insert(payload).select("id,version_name,revision_number,revision_kind").single();
-      if (insertError) throw new Error(insertError.message);
+      let source: Record<string, unknown> | null = null;
+      let insertError: { message: string } | null = null;
+      if (revisionKind === "RELEASE" && supersedesSourceId) {
+        const { data: updatedSource, error: updateError } = await supabase.from("admin_suite_v2_sources")
+          .update({
+            ...payload, source_commit: null, source_tag: null, source_manifest: {},
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", supersedesSourceId).eq("status", "FAILED")
+          .is("source_commit", null)
+          .select("id,version_name,revision_number,revision_kind").maybeSingle();
+        source = updatedSource as Record<string, unknown> | null;
+        insertError = updateError;
+        if (!insertError && !source) insertError = { message: "Failed import record could not be safely reused." };
+      } else {
+        const { data: insertedSource, error: createError } = await supabase.from("admin_suite_v2_sources")
+          .insert(payload).select("id,version_name,revision_number,revision_kind").single();
+        source = insertedSource as Record<string, unknown> | null;
+        insertError = createError;
+      }
+      if (insertError || !source) throw new Error(insertError?.message || "Could not create Admin Suite source revision.");
       try {
         await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_IMPORT_WORKFLOW, {
           source_id: String(source.id), version_name: versionName,
