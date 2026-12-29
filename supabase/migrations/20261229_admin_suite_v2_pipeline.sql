@@ -12,6 +12,7 @@ create table if not exists public.admin_suite_v2_sources (
   release_date date not null default current_date,
   notes_en text not null default '',
   notes_id text not null default '',
+  release_metadata jsonb not null default '{}'::jsonb,
   status text not null default 'IMPORT_QUEUED'
     check (status in ('IMPORT_QUEUED','IMPORTING','SCANNING','READY','SCAN_FAILED','FAILED','DISABLED')),
   upload_path text,
