@@ -3654,7 +3654,15 @@ serve(async (req: Request) => {
         optionsBySource.get(key)!.push(row);
       }
       const availableSources = (sources ?? []).map(source => ({
-        ...source,
+        id: source.id,
+        versionName: source.version_name,
+        revisionNumber: source.revision_number,
+        revisionKind: source.revision_kind,
+        releaseDate: source.release_date,
+        sourceCommit: source.source_commit,
+        status: source.status,
+        notesEn: source.notes_en,
+        notesId: source.notes_id,
         compatibility: (optionsBySource.get(String(source.id)) ?? []).map(row => ({
           minecraftVersion: row.target_minecraft_version,
           apiTrack: row.api_track,
