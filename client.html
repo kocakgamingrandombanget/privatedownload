@@ -3756,7 +3756,7 @@ select,
                         const version = HeraStore.escapeHtml(String(row.version_name || "Unknown"));
                         const state = String(row.source_status || "NEEDS_PIN");
                         const label = state === "DISABLED" ? "Disabled for test" : state === "READY" ? (row.source_error ? "Pinned · last issue" : "Pinned") : state === "UPDATING" ? "Patch processing" : state === "SCANNING" ? "Compatibility scan" : state === "SCAN_FAILED" ? "Scan failed" : state === "PENDING" ? "Source import" : state === "FAILED" ? "Import failed" : "Needs source pin";
-                        const busy = ["PENDING", "UPDATING", "SCANNING"].includes(state);
+                        const busy = ["PENDING", "UPDATING", "SCANNING", "DISABLED"].includes(state);
                         return '<option value="' + value + '"' + (busy ? " disabled" : "") + '>' + version + ' · ' + label + '</option>';
                     }).join("");
                     if (meta) meta.textContent = t("Choose only the version that should receive this patch.", "Pilih hanya versi yang akan menerima patch ini.");
