@@ -395,9 +395,11 @@ async function generateAddonLicense(gamertag: string): Promise<string> {
     throw new Error("HERA_LICENSE_RSA_PRIVATE_PKCS8_B64 belum dikonfigurasi di Supabase Secrets.");
   }
   const keyBytes = base64ToBytes(HERA_LICENSE_RSA_PRIVATE_PKCS8_B64);
+  const keyBuffer = new ArrayBuffer(keyBytes.byteLength);
+  new Uint8Array(keyBuffer).set(keyBytes);
   const cryptoKey = await crypto.subtle.importKey(
     "pkcs8",
-    keyBytes,
+    keyBuffer,
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false,
     ["sign"]
@@ -1618,7 +1620,6 @@ async function memberLoginResult(member: Record<string, unknown>) {
     status: "success",
     gamertag: member.gamertag,
     email: member.email,
-    discord: member.discord ?? "-",
     ...getMemberProfileFields(member),
     accountTier,
     hasSuiteAccess: isSuiteMember || addonLicense.startsWith("HERA2."),
@@ -2105,7 +2106,7 @@ serve(async (req: Request) => {
       try {
         await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_SCAN_WORKFLOW, { source_id: sourceId, source_commit: sourceCommit });
       } catch (scanError) {
-        const message = String(scanError?.message ?? scanError).slice(0, 1000);
+        const message = String(scanError).slice(0, 1000);
         await supabase.from("admin_suite_v2_sources").update({ status: "SCAN_FAILED", error_message: message, updated_at: new Date().toISOString() }).eq("id", sourceId).eq("source_commit", sourceCommit);
         throw scanError;
       }
@@ -2979,7 +2980,7 @@ serve(async (req: Request) => {
         });
       } catch (dispatchError) {
         await supabase.from("admin_suite_v2_sources").update({
-          status: "FAILED", error_message: String(dispatchError?.message ?? dispatchError).slice(0, 1000),
+          status: "FAILED", error_message: String(dispatchError).slice(0, 1000),
           updated_at: new Date().toISOString(),
         }).eq("id", source.id);
         await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
@@ -4507,7 +4508,7 @@ serve(async (req: Request) => {
       });
       if (uploadError) throw new Error(`Gagal mengunggah bukti pembayaran: ${uploadError.message}`);
 
-      const nextMeta = { ...meta, manualReceiptSubmitted: true };
+      const nextMeta: Record<string, unknown> = { ...meta, manualReceiptSubmitted: true };
       const { data: updated, error: updateError } = await supabase
         .from("addon_orders")
         .update({
@@ -4812,8 +4813,9 @@ serve(async (req: Request) => {
           .in("member_id", memberIds);
         if (accessError) throw new Error(`Could not load purchased addon access: ${accessError.message}`);
         accessRows = (rows ?? []).map((row) => {
-          const addon = row.addons && typeof row.addons === "object"
-            ? row.addons as Record<string, unknown>
+          const addonRow = Array.isArray(row.addons) ? row.addons[0] : row.addons;
+          const addon = addonRow && typeof addonRow === "object"
+            ? addonRow as Record<string, unknown>
             : {};
           return {
             member_id: row.member_id,
