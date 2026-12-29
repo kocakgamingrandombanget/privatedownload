@@ -81,6 +81,41 @@ jobs:
           }
           NODE
 
+      - name: Apply independent Admin Suite version patch migration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const token = process.env.SUPABASE_ACCESS_TOKEN;
+          const project = process.env.PROJECT_ID;
+          if (!token || !project) throw new Error("Supabase deployment credentials are missing.");
+          const endpoint = `https://api.supabase.com/v1/projects/${encodeURIComponent(project)}/database/migrations`;
+          const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+          const name = "admin_suite_v2_independent_version_patch_tracks";
+          const readHistory = async () => {
+            const response = await fetch(endpoint, { headers, signal: AbortSignal.timeout(60000) });
+            const body = await response.text();
+            if (!response.ok) throw new Error(`Could not read migration history (HTTP ${response.status}): ${body.slice(0, 600)}`);
+            const rows = JSON.parse(body);
+            if (!Array.isArray(rows)) throw new Error("Unexpected Supabase migration history.");
+            return rows;
+          };
+          let history = await readHistory();
+          if (history.some(row => row.name === name)) {
+            console.log("Independent Admin Suite patch migration already applied.");
+          } else {
+            const query = fs.readFileSync("supabase/migrations/20261229100000_admin_suite_v2_independent_version_patch_tracks.sql", "utf8");
+            const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ name, query }), signal: AbortSignal.timeout(180000) });
+            const body = await response.text();
+            if (!response.ok) throw new Error(`Admin Suite patch migration failed (HTTP ${response.status}): ${body.slice(0, 1000)}`);
+            history = await readHistory();
+            if (!history.some(row => row.name === name)) throw new Error("Migration was accepted but not recorded; API deployment is stopped.");
+            console.log("Independent Admin Suite patch migration applied and verified.");
+          }
+          NODE
+
       - name: Install pinned Supabase CLI
         run: |
           npm install --global supabase@3.8.0
