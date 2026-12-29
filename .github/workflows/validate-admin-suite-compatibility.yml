@@ -8,6 +8,7 @@ on:
       - "build/admin-suite/scan-compatibility-matrix.mjs"
       - "build/admin-suite/import-source-archive.py"
       - ".github/workflows/import-admin-suite-source.yml"
+      - ".github/workflows/scan-admin-suite-compatibility.yml"
       - ".github/workflows/validate-admin-suite-compatibility.yml"
       - "supabase/functions/api/index.ts"
   pull_request:
@@ -16,6 +17,7 @@ on:
       - "build/admin-suite/scan-compatibility-matrix.mjs"
       - "build/admin-suite/import-source-archive.py"
       - ".github/workflows/import-admin-suite-source.yml"
+      - ".github/workflows/scan-admin-suite-compatibility.yml"
       - "supabase/functions/api/index.ts"
 
 permissions:
