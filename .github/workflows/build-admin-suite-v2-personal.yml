@@ -24,9 +24,9 @@ jobs:
       - name: Validate private repositories and secrets
         env:
           SOURCE_REPOSITORY: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
-          SOURCE_TOKEN: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          SOURCE_TOKEN: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
           ARTIFACT_REPOSITORY: ${{ vars.ADMIN_SUITE_ARTIFACTS_REPOSITORY }}
-          ARTIFACT_TOKEN: ${{ secrets.ADMIN_SUITE_ARTIFACTS_TOKEN }}
+          ARTIFACT_TOKEN: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
           API_URL: ${{ secrets.HERADIGITAL_API_URL }}
           CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
         run: |
@@ -55,7 +55,7 @@ jobs:
         with:
           repository: ${{ vars.ADMIN_SUITE_SOURCE_REPOSITORY }}
           ref: ${{ steps.job.outputs.source_commit }}
-          token: ${{ secrets.ADMIN_SUITE_SOURCE_TOKEN }}
+          token: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
           path: private-admin-suite
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -73,7 +73,7 @@ jobs:
           ADMIN_SUITE_RP_PATH: ${{ vars.ADMIN_SUITE_RP_PATH }}
           HERADIGITAL_API_URL: ${{ secrets.HERADIGITAL_API_URL }}
           ADMIN_SUITE_BUILD_CALLBACK_SECRET: ${{ secrets.ADMIN_SUITE_BUILD_CALLBACK_SECRET }}
-          ADMIN_SUITE_ARTIFACTS_TOKEN: ${{ secrets.ADMIN_SUITE_ARTIFACTS_TOKEN }}
+          ADMIN_SUITE_GITHUB_TOKEN: ${{ secrets.ADMIN_SUITE_GITHUB_TOKEN }}
           ADMIN_SUITE_ARTIFACTS_REPOSITORY: ${{ vars.ADMIN_SUITE_ARTIFACTS_REPOSITORY }}
           ADMIN_SUITE_SOURCE_COMMIT: ${{ steps.job.outputs.source_commit }}
         run: node build-admin-suite-v2-personal.mjs
