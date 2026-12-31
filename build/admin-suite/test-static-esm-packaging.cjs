@@ -25,13 +25,13 @@ const realmsManifestFixture = {
 for (const packLabel of ["Behavior Pack", "Resource Pack"]) {
   const manifestJson = serializeRealmsManifestWithInlineVersions(realmsManifestFixture, packLabel);
   assert.equal(
-    (manifestJson.match(/"version": \\[1, 70, 0\\]/g) || []).length,
+    (manifestJson.match(/"version": \[1, 70, 0\]/g) || []).length,
     4,
     packLabel + " version arrays must each be written on one line."
   );
-  assert.doesNotMatch(manifestJson, /"version"\\s*:\\s*\\[\\s*\\n/);
+  assert.doesNotMatch(manifestJson, /"version"\s*:\s*\[\s*\n/);
   assert.deepEqual(JSON.parse(manifestJson), realmsManifestFixture);
-  assert.match(manifestJson, /"version": "2\\.13\\.0-beta"/);
+  assert.match(manifestJson, /"version": "2\.13\.0-beta"/);
 }
 
 (async () => {
