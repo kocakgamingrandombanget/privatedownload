@@ -66,6 +66,14 @@ begin
     raise exception 'This artifact is not eligible for its one-time manifest-format rebuild.';
   end if;
 
+  if exists (
+    select 1 from public.admin_suite_v2_builds active
+    where active.rebuild_of = old_build.id
+      and active.status in ('QUEUED', 'BUILDING')
+  ) then
+    raise exception 'The corrected package rebuild is already queued or running.';
+  end if;
+
   select * into source_row
   from public.admin_suite_v2_sources
   where id = old_build.source_id
@@ -132,8 +140,7 @@ begin
      or p_artifact_size is null or p_artifact_size <= 0
      or coalesce(p_github_release_tag, '') = ''
      or coalesce(p_artifact_sha256, '') !~ '^[a-f0-9]{64}$'
-     or coalesce(p_script_server_version, '') = ''
-     or coalesce(p_script_server_ui_version, '') = '' then
+     or coalesce(p_script_server_version, '') = '' then
     raise exception 'Invalid or stale manifest-format rebuild completion.';
   end if;
 
@@ -165,7 +172,7 @@ begin
       artifact_size = p_artifact_size,
       is_downloadable = true,
       script_server_version = p_script_server_version,
-      script_server_ui_version = p_script_server_ui_version,
+      script_server_ui_version = nullif(p_script_server_ui_version, ''),
       protection_metadata = coalesce(p_protection_metadata, '{}'::jsonb),
       license_token = '[REDACTED]',
       error_message = null,
