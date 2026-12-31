@@ -5753,7 +5753,7 @@ serve(async (req: Request) => {
             memberId = Number(found.id);
           } else {
             const meta = (order.buyer_meta ?? {}) as Record<string, unknown>;
-            const fallbackKey = String(meta.passwordHash || await hashPassword(\`HRC-\${randomHex(4)}\`));
+            const fallbackKey = String(meta.passwordHash || await hashPassword(`HRC-${randomHex(4)}`));
             const { data: created, error: createError } = await supabase
               .from("members")
               .insert({
@@ -5824,16 +5824,16 @@ serve(async (req: Request) => {
       if (transitionError) throw new Error("Gagal mengubah status order: " + transitionError.message);
 
       if (newStatus === "APPROVED") {
-        const approvedList = approvedItems.map((item) => \`• \${String(item.title ?? item.addon_id ?? "Addon")}\`).join("\n");
-        const excludedList = excludedItems.map((item) => \`• \${String(item.title ?? item.addon_id ?? "Addon")}\`).join("\n");
+        const approvedList = approvedItems.map((item) => `• ${String(item.title ?? item.addon_id ?? "Addon")}`).join("\n");
+        const excludedList = excludedItems.map((item) => `• ${String(item.title ?? item.addon_id ?? "Addon")}`).join("\n");
         const excludedNotice = excludedList
-          ? \`\\n\\nAddon yang tidak disetujui karena tidak tercakup pembayaran:\\n\${excludedList}\`
+          ? `\n\nAddon yang tidak disetujui karena tidak tercakup pembayaran:\n${excludedList}`
           : "";
         try {
           await sendEmail(
             String(order.buyer_email),
-            excludedList ? \`Order \${orderId} Disetujui Sebagian — Heraclaus Digital\` : \`Order \${orderId} Disetujui — Heraclaus Digital\`,
-            \`Halo \${order.buyer_gamertag},\\n\\nStatus order \${orderId} telah diubah menjadi APPROVED. Addon yang disetujui dan masuk ke Library:\\n\${approvedList}\${excludedNotice}\\n\\nLogin ke dashboard: \${CLIENT_PORTAL_URL}\`,
+            excludedList ? `Order ${orderId} Disetujui Sebagian — Heraclaus Digital` : `Order ${orderId} Disetujui — Heraclaus Digital`,
+            `Halo ${order.buyer_gamertag},\n\nStatus order ${orderId} telah diubah menjadi APPROVED. Addon yang disetujui dan masuk ke Library:\n${approvedList}${excludedNotice}\n\nLogin ke dashboard: ${CLIENT_PORTAL_URL}`,
             null,
             "payment_approval",
           );
@@ -5849,7 +5849,7 @@ serve(async (req: Request) => {
         transition: transitionResult ?? null,
         approvedAddonIds: newStatus === "APPROVED" ? approvedAddonIds : [],
         excludedAddonIds: newStatus === "APPROVED" ? excludedItems.map((item) => String(item.addon_id ?? "")) : [],
-        message: \`Status order berhasil diubah dari \${oldStatus} ke \${newStatus}.\`,
+        message: `Status order berhasil diubah dari ${oldStatus} ke ${newStatus}.`,
       }, origin);
     }
 
