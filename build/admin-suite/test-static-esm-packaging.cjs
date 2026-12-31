@@ -1,7 +1,8 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { strToU8, strFromU8 } = require("fflate");
-const { binaryBuild, encode, decode } = require("./protection/binary.cjs");
+const { binaryBuild, encode, decode, rewriteDynamicImports } = require("./protection/binary.cjs");
+const vm = require("node:vm");
 const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require("./protection/platform-source.cjs");
 
 const fs = require("node:fs");
@@ -35,6 +36,17 @@ for (const packLabel of ["Behavior Pack", "Resource Pack"]) {
 }
 
 (async () => {
+  // A source can intentionally omit an optional module while leaving its loader entry in modulesToLoad.
+  // The protected importer must still return a Promise so the original .catch() remains safe.
+  const missingModuleSource = 'const modulesToLoad = ["./modules/plugin2/plugin.js", "./modules/plugin2/communityCenter.js"]; const importPromises = modulesToLoad.map(modulePath => import(modulePath).catch(e => {})); globalThis.__heraTestPromises = importPromises;';
+  const missingModuleRewrite = rewriteDynamicImports(missingModuleSource, {}, "scripts/.core.js", "modulesToLoad");
+  assert.deepEqual(missingModuleRewrite.missing, ["./modules/plugin2/plugin.js", "./modules/plugin2/communityCenter.js"]);
+  assert.match(missingModuleRewrite.source, /Promise\\.resolve\\(/, "Missing protected imports must be normalized to Promise values.");
+  const missingModuleContext = vm.createContext({});
+  vm.runInContext(missingModuleRewrite.source, missingModuleContext);
+  assert.equal(missingModuleContext.__heraTestPromises.length, 2);
+  await Promise.all(missingModuleContext.__heraTestPromises);
+
   const files = {
     "manifest.json": strToU8(JSON.stringify({ dependencies: [
       { module_name: "@minecraft/server", version: "2.0.0" },
