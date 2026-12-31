@@ -490,14 +490,14 @@ function serializeRealmsManifestWithInlineVersions(manifest, packLabel) {
   // Keep the manifest as valid JSON but compact numeric version tuples for
   // Realms. Bedrock expects the version tuple to remain an array; only its
   // whitespace/layout changes (for example: [1, 70, 0]).
-  const serialized = JSON.stringify(manifest, null, '\\t').replace(
-    /("version"\\s*:\\s*)\\[\\s*((?:-?\\d+\\s*,\\s*)*-?\\d+\\s*)\\]/g,
-    (_match, property, values) => property + '[' + values.replace(/\\s+/g, ' ').trim() + ']',
+  const serialized = JSON.stringify(manifest, null, '\t').replace(
+    /("version"\s*:\s*)\[\s*((?:-?\d+\s*,\s*)*-?\d+\s*)\]/g,
+    (_match, property, values) => property + '[' + values.replace(/\s+/g, ' ').trim() + ']',
   );
-  if (/"version"\\s*:\\s*\\[\\s*\\n/.test(serialized)) {
+  if (/"version"\s*:\s*\[\s*\n/.test(serialized)) {
     throw new Error(packLabel + ' manifest version arrays must be serialized on one line for Realms.');
   }
-  return serialized + '\\n';
+  return serialized + '\n';
 }
 
 async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion, targetMinecraftVersion, pinnedBeta = {}) {
