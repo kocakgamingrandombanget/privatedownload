@@ -6063,23 +6063,17 @@ function switchTab(role, tabId, element) {
                 html += history.map(job => {
                     const ready = String(job.status) === "READY" && job.downloadUrl;
                     const state = String(job.status || "UNKNOWN");
-                    const scriptApiText = job.scriptServerVersion
-                        ? '<div class="suite-history-meta">Script API Beta · server ' + HeraStore.escapeHtml(String(job.scriptServerVersion)) +
-                          (job.scriptServerUiVersion ? ' · server-ui ' + HeraStore.escapeHtml(String(job.scriptServerUiVersion)) : '') + '</div>'
-                        : '';
                     const button = ready
                         ? '<a class="studio-btn primary" href="' + HeraStore.escapeHtml(job.downloadUrl) + '" rel="noopener" download><i class="fa-solid fa-download"></i> ' + t("Download .mcaddon", "Unduh .mcaddon") + '</a>'
                         : (state === "READY" && job.gamertagMatches === false
-                            ? '<span class="studio-badge" title="' + t("This build belongs to a previous gamertag.", "Build ini terikat pada gamertag sebelumnya.") + '">' + t("Gamertag changed", "Gamertag berubah") + '</span>'
+                            ? '<span class="studio-badge">' + t("Gamertag changed", "Gamertag berubah") + '</span>'
                             : (state === "READY"
-                                ? '<span class="studio-badge" title="' + t("This artifact is retained as history and cannot be downloaded because it is no longer an active build.", "Artifact ini disimpan sebagai riwayat dan tidak dapat diunduh karena bukan build aktif.") + '">' + t("History only", "Hanya riwayat") + '</span>'
+                                ? '<span class="studio-badge">' + t("History only", "Hanya riwayat") + '</span>'
                                 : '<span class="studio-badge">' + HeraStore.escapeHtml(state) + '</span>'));
                     return '<div class="release-admin-card suite-history-card"><div class="suite-history-main">' +
-                        '<strong>' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) + ' · r' + Number(job.revisionNumber || 1) + '</strong>' +
-                        '<div class="suite-history-meta">Minecraft Bedrock Stable ' + HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
-                        HeraStore.escapeHtml(String(job.platform || "")) + ' · ' + HeraStore.escapeHtml(state) + '</div>' +
-                        scriptApiText +
-                        (job.errorMessage ? '<div class="suite-history-error">' + HeraStore.escapeHtml(String(job.errorMessage)) + '</div>' : '') +
+                        '<strong>' + HeraStore.escapeHtml(String(job.versionName || "Admin Suite")) + '</strong>' +
+                        '<div class="suite-history-meta">MC ' + HeraStore.escapeHtml(String(job.targetMinecraftVersion || "—")) + ' · ' +
+                        HeraStore.escapeHtml(String(job.platform || "")) + '</div>' +
                         '</div><div>' + button + '</div></div>';
                 }).join("");
                 html += '</div>';
