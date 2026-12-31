@@ -2707,7 +2707,7 @@ select,
 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
 <div>
 <h2 style="margin:0;"><i class="fa-solid fa-bag-shopping" style="color:#fcd34d; margin-right:6px;"></i> <span class="lang-en">Store Orders (Multi-Addon)</span><span class="lang-id">Pesanan Store (Multi-Addon)</span></h2>
-<p style="font-size:0.84rem; color:#94a3b8; margin:4px 0 0;"><span class="lang-en">When the admin approves an order, all addons in that order are automatically added to the buyer’s Library.</span><span class="lang-id">Saat Admin klik ACC, seluruh addon pada order tersebut otomatis masuk ke Library pembeli.</span></p>
+<p style="font-size:0.84rem; color:#94a3b8; margin:4px 0 0;"><span class="lang-en">For manual PayPal/SociaBuzz orders, approve only the addons covered by the verified payment. Unselected addons stay in the audit record and are not added to the buyer’s Library.</span><span class="lang-id">Untuk order manual PayPal/SociaBuzz, ACC hanya addon yang benar-benar tercakup pembayaran terverifikasi. Addon yang tidak dipilih tetap tersimpan sebagai catatan audit dan tidak masuk ke Library pembeli.</span></p>
 </div>
 <button class="studio-btn" onclick="loadAdminOrders()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button>
 </div>
@@ -6331,6 +6331,12 @@ function switchTab(role, tabId, element) {
                     const sociabuzzStatus = String(o.sociabuzz_status || "not_started").toLowerCase();
                     const legacySociaBuzzVerified = isSociaBuzzOrder && manualPaymentStatus === "not_started" && sociabuzzStatus === "verified_manually" && String(o.sociabuzz_reference || "").trim().length >= 5;
                     const sociabuzzPaid = isSociaBuzzOrder && (manualProofSubmitted || legacySociaBuzzVerified);
+                    const canSelectManualApprovalItems = o.status === "PENDING" &&
+                        ((isPayPalOrder && !paypalLegacyApiOrder && paypalPaid) || (isSociaBuzzOrder && sociabuzzPaid));
+                    const approvalItemsContainerId = `admin-order-items-${encodeURIComponent(String(o.id))}`;
+                    const manualApprovalHint = canSelectManualApprovalItems
+                        ? `<div style="border:1px solid rgba(251,191,36,.26);background:rgba(120,83,20,.12);border-radius:10px;padding:9px 11px;margin:2px 0 7px;font-size:.75rem;color:#fde68a;">${t("Keep checked only the addons covered by the amount actually received. Unchecked addons will be excluded from this approval and retained in the audit record.", "Centang hanya addon yang benar-benar tercakup nominal yang diterima. Hapus centang addon yang belum dibayar; addon tersebut tidak akan di-ACC dan tetap disimpan dalam catatan audit.")}</div>`
+                        : "";
                     const sandboxCleared = !!o.fintar_sandbox_cleared_at;
                     const orderCurrency = String(o.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
                     const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
@@ -6345,6 +6351,9 @@ function switchTab(role, tabId, element) {
                         const saleLabel = original > sale ? `<s style="opacity:.55;margin-right:5px;">${money(original)}</s>` : "";
                         const voucherLabel = voucherCut > 0 ? `<span style="color:#6ee7b7;font-size:.74rem;">−${money(voucherCut)} ${t("voucher", "voucher")}</span>` : "";
                         const addonId = String(i.addon_id || "");
+                        const approvalChoice = canSelectManualApprovalItems
+                            ? `<label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#fde68a;font-size:.72rem;cursor:pointer;"><input type="checkbox" class="admin-order-addon-approval" data-addon-id="${HeraStore.escapeHtml(addonId)}" checked style="accent-color:#fbbf24;width:16px;height:16px;">${t("Approve", "ACC")}</label>`
+                            : "";
                         const access = accessRows.find(a => String(a.addon_id) === addonId && String(a.order_id || "") === String(o.id));
                         // Keep ordinary product access controls available for manual orders
                         // and confirmed Fintar Live/Sandbox orders. Sandbox cleanup remains
@@ -6369,8 +6378,18 @@ function switchTab(role, tabId, element) {
                         const accessHistory = lastAccessEvent
                             ? `<small style="display:block;color:#94a3b8;font-size:.68rem;margin-top:3px;">${t("Last access action:", "Aksi akses terakhir:")} ${accessActionLabel} · ${HeraStore.escapeHtml(lastAccessEvent.reason || "")}</small>`
                             : "";
-                        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid rgba(148,163,184,.08);"><span style="flex:1;min-width:150px;">• ${HeraStore.escapeHtml(i.title || addonId || "Addon")}${accessHistory}</span><span>${saleLabel}${money(finalValue)} ${voucherLabel}</span>${accessControl}</div>`;
+                        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid rgba(148,163,184,.08);">${approvalChoice}<span style="flex:1;min-width:150px;">• ${HeraStore.escapeHtml(i.title || addonId || "Addon")}${accessHistory}</span><span>${saleLabel}${money(finalValue)} ${voucherLabel}</span>${accessControl}</div>`;
                     }).join("") : "-";
+                    const excludedItems = Array.isArray(o.excluded_items) ? o.excluded_items : [];
+                    const excludedItemsHtml = excludedItems.length
+                        ? `<div style="border:1px solid rgba(248,113,113,.22);background:rgba(127,29,29,.12);border-radius:10px;padding:9px 11px;margin-top:7px;"><strong style="display:block;color:#fca5a5;font-size:.74rem;margin-bottom:5px;">${t("Not approved / unpaid (audit record)", "Tidak di-ACC / belum dibayar (catatan audit)")}</strong>${excludedItems.map(item => {
+                            const itemTitle = String(item.title || item.addon_id || "Addon");
+                            const itemAmount = Number(orderCurrency === "USD"
+                                ? (item.final_price_usd ?? item.price_usd)
+                                : (item.final_price_idr ?? item.price_idr)) || 0;
+                            return `<div style="font-size:.76rem;color:#fecaca;padding:2px 0;">• ${HeraStore.escapeHtml(itemTitle)} · ${money(itemAmount)}</div>`;
+                        }).join("")}</div>`
+                        : "";
                     const voucherMeta = o.voucher_code
                         ? `<div style="font-size:.76rem;color:#6ee7b7;">${t("Voucher:", "Voucher:")} ${HeraStore.escapeHtml(o.voucher_code)} · ${t("Discount", "Potongan")}: ${money(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr)}</div>`
                         : "";
@@ -6443,7 +6462,9 @@ function switchTab(role, tabId, element) {
                             </div>
                             ${paymentMeta}
                             ${lateFintarPaidAfterClear ? `<div class="msg-box msg-error" style="display:block;margin:0;">${t("ALERT: Fintar reports this payment as succeeded after the unpaid order was cleared. No Library access was granted automatically. Reconcile this payment with Fintar and the buyer.", "PERINGATAN: Fintar melaporkan pembayaran berhasil setelah order dibersihkan sebagai belum dibayar. Akses Library tidak diberikan otomatis. Rekonsiliasikan transaksi ini dengan Fintar dan pembeli.")}</div>` : ""}
-                            <div style="font-size:0.82rem; color:#94a3b8;display:flex;flex-direction:column;gap:4px;">${items}</div>
+                            ${manualApprovalHint}
+                            <div id="${approvalItemsContainerId}" style="font-size:0.82rem; color:#94a3b8;display:flex;flex-direction:column;gap:4px;">${items}</div>
+                            ${excludedItemsHtml}
                             ${voucherMeta}
                             ${sandboxCleared ? `<div style="font-size:.76rem;color:#fda4af;">${t("Sandbox test data cleared", "Data uji Sandbox sudah dibersihkan")}${o.fintar_sandbox_cleared_at ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_cleared_at)}` : ""}${o.fintar_sandbox_clear_reason ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_clear_reason)}` : ""}</div>` : ""}
                             ${o.unpaid_order_cleared_at ? `<div style="font-size:.76rem;color:#fda4af;">${t("Unpaid order cleared", "Order belum dibayar dibersihkan")} · ${HeraStore.escapeHtml(o.unpaid_order_cleared_at)} · ${HeraStore.escapeHtml(o.unpaid_order_clear_reason || "")}</div>` : ""}
@@ -7038,6 +7059,38 @@ function switchTab(role, tabId, element) {
     };
 
     window.reviewAdminOrder = async function (orderId, decision, paymentProvider = "") {
+        const isManualPerItemReview = decision === "APPROVED" &&
+            ["paypal_manual", "sociabuzz"].includes(String(paymentProvider).toLowerCase());
+        const cachedOrder = (Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : [])
+            .find(item => String(item.id) === String(orderId));
+        let approvedAddonIds = null;
+        let excludedTitles = [];
+
+        if (isManualPerItemReview) {
+            const containerId = `admin-order-items-${encodeURIComponent(String(orderId))}`;
+            const container = document.getElementById(containerId);
+            const checkboxes = container
+                ? Array.from(container.querySelectorAll("input.admin-order-addon-approval[data-addon-id]"))
+                : [];
+            const orderItems = Array.isArray(cachedOrder?.items) ? cachedOrder.items : [];
+            if (!container || !checkboxes.length || checkboxes.length !== orderItems.length) {
+                alert(t("The addon selection is not available. Refresh the order list and try again.", "Pilihan addon tidak tersedia. Muat ulang daftar order lalu coba lagi."));
+                return;
+            }
+            approvedAddonIds = checkboxes
+                .filter(input => input.checked)
+                .map(input => String(input.dataset.addonId || "").trim())
+                .filter(Boolean);
+            if (!approvedAddonIds.length) {
+                alert(t("Select at least one addon that was actually paid.", "Pilih minimal satu addon yang benar-benar sudah dibayar."));
+                return;
+            }
+            const approvedSet = new Set(approvedAddonIds);
+            excludedTitles = orderItems
+                .filter(item => !approvedSet.has(String(item.addon_id || "")))
+                .map(item => String(item.title || item.addon_id || "Addon"));
+        }
+
         let adminNote = "";
         if (decision === "APPROVED" && ["paypal_manual", "sociabuzz"].includes(String(paymentProvider).toLowerCase())) {
             const providerLabel = String(paymentProvider).toLowerCase() === "paypal_manual" ? "PayPal" : "SociaBuzz";
@@ -7047,31 +7100,68 @@ function switchTab(role, tabId, element) {
                 return;
             }
         }
-        const label = decision === "APPROVED"
+
+        let confirmLabel = decision === "APPROVED"
             ? (["paypal_manual", "sociabuzz"].includes(String(paymentProvider).toLowerCase())
-                ? `Saya sudah memeriksa bukti dan transaksi ${String(paymentProvider).toLowerCase() === "paypal_manual" ? "PayPal" : "SociaBuzz"}. ACC order dan masukkan addon ke Library?`
-                : "ACC pesanan ini dan masukkan addon ke Library pembeli?")
-            : "Tolak pesanan ini?";
-        if (!confirm(label)) return;
+                ? t("I have checked the receipt and transaction reference. Approve the selected addons and add only those products to the buyer's Library?", "Saya sudah mencocokkan bukti dan referensi transaksi. ACC addon yang dipilih saja dan masukkan hanya produk tersebut ke Library pembeli?")
+                : t("Approve this order and add its addons to the buyer's Library?", "ACC pesanan ini dan masukkan addon-nya ke Library pembeli?"))
+            : t("Reject this order?", "Tolak pesanan ini?");
+        if (decision === "APPROVED" && excludedTitles.length) {
+            confirmLabel += "\\n\\n" + t(
+                "The following addons will NOT be approved: ",
+                "Addon berikut TIDAK akan di-ACC: "
+            ) + excludedTitles.join(", ");
+        }
+        if (!confirm(confirmLabel)) return;
+
         const sess = getLegacySess();
         if (!sess || sess.role !== "admin") return alert("Sesi admin tidak tersedia. Silakan login kembali.");
-        const res = await HeraStore.apiPost({
+        const requestPayload = {
             action: "admin_review_addon_order",
             adminToken: sess.adminToken,
             orderId,
             decision,
-            adminNote
-        });
+            adminNote,
+        };
+        if (isManualPerItemReview) requestPayload.approvedAddonIds = approvedAddonIds;
+
+        const res = await HeraStore.apiPost(requestPayload);
         if (res.status === "success") {
             if (decision === "APPROVED" && !res.alreadyProcessed) {
-                const cachedOrder = (Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : []).find(item => String(item.id) === String(orderId));
-                if (typeof showToast === "function") showToast(t("Order approved! Sending invoice to Discord...", "Order di-ACC! Mengirim invoice ke Discord..."));
-                const sent = cachedOrder ? await window.autoSendOrderInvoiceToDiscord(cachedOrder, sess.adminToken) : false;
+                const finalApprovedIds = Array.isArray(res.approvedAddonIds)
+                    ? res.approvedAddonIds.map(id => String(id))
+                    : (approvedAddonIds || (Array.isArray(cachedOrder?.items)
+                        ? cachedOrder.items.map(item => String(item.addon_id || ""))
+                        : []));
+                const approvedSet = new Set(finalApprovedIds);
+                const invoiceOrder = cachedOrder ? {
+                    ...cachedOrder,
+                    items: (Array.isArray(cachedOrder.items) ? cachedOrder.items : [])
+                        .filter(item => approvedSet.has(String(item.addon_id || ""))),
+                    excluded_items: [
+                        ...(Array.isArray(cachedOrder.excluded_items) ? cachedOrder.excluded_items : []),
+                        ...(Array.isArray(cachedOrder.items) ? cachedOrder.items : [])
+                            .filter(item => !approvedSet.has(String(item.addon_id || ""))),
+                    ],
+                } : null;
+                if (typeof showToast === "function") {
+                    showToast(t(
+                        excludedTitles.length
+                            ? `Order approved: ${finalApprovedIds.length} addon(s) added; ${excludedTitles.length} excluded as unpaid. Sending invoice...`
+                            : "Order approved! Sending invoice to Discord...",
+                        excludedTitles.length
+                            ? `Order di-ACC: ${finalApprovedIds.length} addon masuk Library; ${excludedTitles.length} addon dikecualikan karena belum dibayar. Mengirim invoice...`
+                            : "Order di-ACC! Mengirim invoice ke Discord..."
+                    ));
+                }
+                const sent = invoiceOrder ? await window.autoSendOrderInvoiceToDiscord(invoiceOrder, sess.adminToken) : false;
                 if (typeof showToast === "function") {
                     showToast(
                         sent
-                            ? t("Order approved & invoice sent to Discord!", "Order di-ACC & invoice terkirim ke Discord!")
-                            : t("Order approved, but Discord invoice webhook failed (check DISCORD_TESTIMONY_WEBHOOK).", "Order di-ACC, tapi webhook invoice Discord gagal (cek DISCORD_TESTIMONY_WEBHOOK)."),
+                            ? (excludedTitles.length
+                                ? t("Partial approval saved and invoice sent to Discord.", "ACC sebagian tersimpan dan invoice terkirim ke Discord.")
+                                : t("Order approved & invoice sent to Discord!", "Order di-ACC & invoice terkirim ke Discord!"))
+                            : t("Order approval saved, but Discord invoice webhook failed.", "Persetujuan order tersimpan, tetapi webhook invoice Discord gagal."),
                         !sent
                     );
                 }
@@ -7082,8 +7172,7 @@ function switchTab(role, tabId, element) {
         } else {
             alert(res.message || "Gagal memproses order.");
         }
-    };
-})();
+    };})();
 </script>
 <script src="site-language.js?v=20261219-lang-ui-2"></script>
 <script>
