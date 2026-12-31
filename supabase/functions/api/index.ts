@@ -5040,7 +5040,12 @@ serve(async (req: Request) => {
       const { data: order, error: orderError } = await supabase.from("addon_orders").select("id,status,payment_provider,total_idr,fintar_payment_request_id,fintar_livemode,fintar_status,unpaid_order_cleared_at").eq("id", orderId).maybeSingle();
       if (orderError || !order) throw new Error("Order Fintar tidak ditemukan.");
       if (String(order.payment_provider ?? "").toLowerCase() !== "fintar") throw new Error("Order ini bukan pembayaran Fintar.");
-      if (String(order.fintar_status ?? "").toLowerCase() === "succeeded") return jsonResponse({ status: "success", alreadySucceeded: true, orderId }, origin);
+      if (String(order.fintar_status ?? "").toLowerCase() === "succeeded") {
+        await supabase.from("fintar_webhook_monitor_alerts")
+          .update({ resolved_at: new Date().toISOString(), last_detected_at: new Date().toISOString() })
+          .eq("order_id", orderId).is("resolved_at", null);
+        return jsonResponse({ status: "success", alreadySucceeded: true, orderId }, origin);
+      }
       if (order.unpaid_order_cleared_at) throw new Error("Order ini sudah dibersihkan dan tidak dapat dipulihkan otomatis.");
       if (String(order.status ?? "").toUpperCase() !== "PENDING") throw new Error("Hanya order PENDING yang dapat direkonsiliasi.");
       const paymentRequestId = String(order.fintar_payment_request_id ?? "").trim();
@@ -5055,7 +5060,15 @@ serve(async (req: Request) => {
       if (!response.ok) throw new Error("Pemeriksaan Fintar gagal (HTTP " + response.status + ").");
       if (String(transaction.id ?? "") !== paymentRequestId || String(transaction.external_id ?? "") !== orderId || String(transaction.currency ?? "").toUpperCase() !== "IDR" || Number(transaction.amount) !== Number(order.total_idr) || transaction.livemode !== order.fintar_livemode) throw new Error("ID transaksi, order, nominal, mata uang, atau mode Fintar tidak cocok.");
       const providerStatus = String(transaction.status ?? "").toLowerCase();
-      if (providerStatus !== "succeeded") { await supabase.from("addon_orders").update({ fintar_status: providerStatus || "unknown", fintar_error: "" }).eq("id", orderId).eq("status", "PENDING").is("unpaid_order_cleared_at", null); return jsonResponse({ status: "success", orderId, fintarStatus: providerStatus || "unknown", paid: false }, origin); }
+      if (providerStatus !== "succeeded") {
+        await supabase.from("addon_orders").update({ fintar_status: providerStatus || "unknown", fintar_error: "" }).eq("id", orderId).eq("status", "PENDING").is("unpaid_order_cleared_at", null);
+        if (["expired", "failed", "cancelled", "canceled"].includes(providerStatus)) {
+          await supabase.from("fintar_webhook_monitor_alerts")
+            .update({ resolved_at: new Date().toISOString(), last_detected_at: new Date().toISOString() })
+            .eq("order_id", orderId).is("resolved_at", null);
+        }
+        return jsonResponse({ status: "success", orderId, fintarStatus: providerStatus || "unknown", paid: false }, origin);
+      }
       const paidAtRaw = String(transaction.paid_at ?? "");
       const paidAt = paidAtRaw && Number.isFinite(Date.parse(paidAtRaw)) ? new Date(paidAtRaw).toISOString() : new Date().toISOString();
       const fee = Math.max(0, Math.min(2147483647, Math.round(Number(transaction.fee ?? 0) || 0)));
@@ -5063,6 +5076,9 @@ serve(async (req: Request) => {
       const { data: updated, error: updateError } = await supabase.from("addon_orders").update({ fintar_status: "succeeded", fintar_paid_at: paidAt, fintar_fee: fee, fintar_net: net, fintar_error: "" }).eq("id", orderId).eq("status", "PENDING").eq("fintar_status", order.fintar_status).is("unpaid_order_cleared_at", null).select("id").maybeSingle();
       if (updateError) throw new Error("Pembayaran terverifikasi tetapi gagal disimpan: " + updateError.message);
       if (!updated) throw new Error("Order berubah saat rekonsiliasi. Muat ulang daftar order.");
+      await supabase.from("fintar_webhook_monitor_alerts")
+        .update({ resolved_at: new Date().toISOString(), last_detected_at: new Date().toISOString() })
+        .eq("order_id", orderId).is("resolved_at", null);
       return jsonResponse({ status: "success", orderId, fintarStatus: "succeeded", paid: true }, origin);
     }
     if (action === "admin_get_addon_orders") {
@@ -5114,6 +5130,14 @@ serve(async (req: Request) => {
         accessEvents = (events ?? []) as Array<Record<string, unknown>>;
       }
 
+      const { data: fintarMonitorAlerts, error: monitorError } = await supabase
+        .from("fintar_webhook_monitor_alerts")
+        .select("order_id,alert_code,first_detected_at,last_detected_at,details")
+        .is("resolved_at", null)
+        .order("first_detected_at", { ascending: false })
+        .limit(50);
+      if (monitorError) throw new Error("Could not load Fintar webhook monitor alerts: " + monitorError.message);
+
       const enrichedOrders = orderRows.map((order) => ({
         ...order,
         member_library_access: accessRows.filter((row) =>
@@ -5121,7 +5145,7 @@ serve(async (req: Request) => {
         ),
         member_library_access_events: accessEvents.filter((event) => String(event.order_id) === String(order.id)),
       }));
-      return jsonResponse({ status: "success", orders: enrichedOrders }, origin);
+      return jsonResponse({ status: "success", orders: enrichedOrders, fintarMonitorAlerts: fintarMonitorAlerts ?? [] }, origin);
     }
 
     if (action === "admin_revoke_addon_access" || action === "admin_restore_addon_access") {
