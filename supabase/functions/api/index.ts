@@ -1772,6 +1772,14 @@ async function verifyFintarWebhookSignature(
   return signatures.some((signature) => constantTimeHexEquals(signature, expected));
 }
 
+async function verifyFintarLegacyWebhookSignature(rawBody: string, signatureHeader: string, secret: string): Promise<boolean> {
+  const signature = String(signatureHeader ?? "").trim().toLowerCase();
+  if (!secret || !/^[a-f0-9]{64}$/.test(signature)) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody));
+  return constantTimeHexEquals(bytesToLowerHex(new Uint8Array(digest)), signature);
+}
+
 async function handleFintarWebhook(req: Request): Promise<Response> {
   try {
     if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -1791,14 +1799,15 @@ async function handleFintarWebhook(req: Request): Promise<Response> {
     // Fintar uses separate webhook endpoints/secrets for Sandbox and Live.
     const rawBody = await req.text();
     const signature = req.headers.get("Fintar-Signature-V1") ?? "";
-    const [sandboxValid, liveValid] = await Promise.all([
-      FINTAR_SANDBOX_WEBHOOK_SECRET
-        ? verifyFintarWebhookSignature(rawBody, signature, FINTAR_SANDBOX_WEBHOOK_SECRET)
-        : Promise.resolve(false),
-      FINTAR_LIVE_WEBHOOK_SECRET
-        ? verifyFintarWebhookSignature(rawBody, signature, FINTAR_LIVE_WEBHOOK_SECRET)
-        : Promise.resolve(false),
+    const legacySignature = req.headers.get("Fintar-Signature") ?? "";
+    const [sandboxV1, liveV1, sandboxLegacy, liveLegacy] = await Promise.all([
+      FINTAR_SANDBOX_WEBHOOK_SECRET ? verifyFintarWebhookSignature(rawBody, signature, FINTAR_SANDBOX_WEBHOOK_SECRET) : Promise.resolve(false),
+      FINTAR_LIVE_WEBHOOK_SECRET ? verifyFintarWebhookSignature(rawBody, signature, FINTAR_LIVE_WEBHOOK_SECRET) : Promise.resolve(false),
+      FINTAR_SANDBOX_WEBHOOK_SECRET ? verifyFintarLegacyWebhookSignature(rawBody, legacySignature, FINTAR_SANDBOX_WEBHOOK_SECRET) : Promise.resolve(false),
+      FINTAR_LIVE_WEBHOOK_SECRET ? verifyFintarLegacyWebhookSignature(rawBody, legacySignature, FINTAR_LIVE_WEBHOOK_SECRET) : Promise.resolve(false),
     ]);
+    const sandboxValid = sandboxV1 || sandboxLegacy;
+    const liveValid = liveV1 || liveLegacy;
     if (!sandboxValid && !liveValid) return new Response("Invalid webhook signature", { status: 400 });
 
     let event: Record<string, unknown>;
@@ -1946,7 +1955,7 @@ async function handlePayPalWebhook(req: Request): Promise<Response> {
 // =============================================================================
 serve(async (req: Request) => {
   // Provider webhooks are routed before normal JSON parsing / CORS handling.
-  if (req.method === "POST" && req.headers.has("Fintar-Signature-V1")) {
+  if (req.method === "POST" && (req.headers.has("Fintar-Signature-V1") || req.headers.has("Fintar-Signature"))) {
     return await handleFintarWebhook(req);
   }
   if (req.method === "POST" && req.headers.has("paypal-transmission-id")) {
@@ -5024,6 +5033,38 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success" }, origin);
     }
 
+    if (action === "admin_reconcile_fintar_order") {
+      await requireAdminLogin(data);
+      const orderId = String(data.orderId ?? "").trim();
+      if (!orderId) throw new Error("Order ID wajib diisi.");
+      const { data: order, error: orderError } = await supabase.from("addon_orders").select("id,status,payment_provider,total_idr,fintar_payment_request_id,fintar_livemode,fintar_status,unpaid_order_cleared_at").eq("id", orderId).maybeSingle();
+      if (orderError || !order) throw new Error("Order Fintar tidak ditemukan.");
+      if (String(order.payment_provider ?? "").toLowerCase() !== "fintar") throw new Error("Order ini bukan pembayaran Fintar.");
+      if (String(order.fintar_status ?? "").toLowerCase() === "succeeded") return jsonResponse({ status: "success", alreadySucceeded: true, orderId }, origin);
+      if (order.unpaid_order_cleared_at) throw new Error("Order ini sudah dibersihkan dan tidak dapat dipulihkan otomatis.");
+      if (String(order.status ?? "").toUpperCase() !== "PENDING") throw new Error("Hanya order PENDING yang dapat direkonsiliasi.");
+      const paymentRequestId = String(order.fintar_payment_request_id ?? "").trim();
+      if (!paymentRequestId || typeof order.fintar_livemode !== "boolean") throw new Error("Referensi pembayaran atau mode Fintar tidak tersedia.");
+      const mode = order.fintar_livemode ? "live" : "sandbox";
+      const key = getFintarSecretKeyForMode(mode);
+      if (!key) throw new Error("Fintar " + mode + " API key tidak tersedia di Supabase Secrets.");
+      const response = await fetch("https://api.fintar.id/v1/transactions/" + encodeURIComponent(paymentRequestId), { method: "GET", headers: { Authorization: "Bearer " + key, Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      const raw = await response.text();
+      let transaction: Record<string, unknown> = {};
+      try { transaction = raw ? JSON.parse(raw) as Record<string, unknown> : {}; } catch { throw new Error("Respons pemeriksaan Fintar bukan JSON valid."); }
+      if (!response.ok) throw new Error("Pemeriksaan Fintar gagal (HTTP " + response.status + ").");
+      if (String(transaction.id ?? "") !== paymentRequestId || String(transaction.external_id ?? "") !== orderId || String(transaction.currency ?? "").toUpperCase() !== "IDR" || Number(transaction.amount) !== Number(order.total_idr) || transaction.livemode !== order.fintar_livemode) throw new Error("ID transaksi, order, nominal, mata uang, atau mode Fintar tidak cocok.");
+      const providerStatus = String(transaction.status ?? "").toLowerCase();
+      if (providerStatus !== "succeeded") { await supabase.from("addon_orders").update({ fintar_status: providerStatus || "unknown", fintar_error: "" }).eq("id", orderId).eq("status", "PENDING").is("unpaid_order_cleared_at", null); return jsonResponse({ status: "success", orderId, fintarStatus: providerStatus || "unknown", paid: false }, origin); }
+      const paidAtRaw = String(transaction.paid_at ?? "");
+      const paidAt = paidAtRaw && Number.isFinite(Date.parse(paidAtRaw)) ? new Date(paidAtRaw).toISOString() : new Date().toISOString();
+      const fee = Math.max(0, Math.min(2147483647, Math.round(Number(transaction.fee ?? 0) || 0)));
+      const net = Math.max(0, Math.min(2147483647, Math.round(Number(transaction.net ?? 0) || 0)));
+      const { data: updated, error: updateError } = await supabase.from("addon_orders").update({ fintar_status: "succeeded", fintar_paid_at: paidAt, fintar_fee: fee, fintar_net: net, fintar_error: "" }).eq("id", orderId).eq("status", "PENDING").eq("fintar_status", order.fintar_status).is("unpaid_order_cleared_at", null).select("id").maybeSingle();
+      if (updateError) throw new Error("Pembayaran terverifikasi tetapi gagal disimpan: " + updateError.message);
+      if (!updated) throw new Error("Order berubah saat rekonsiliasi. Muat ulang daftar order.");
+      return jsonResponse({ status: "success", orderId, fintarStatus: "succeeded", paid: true }, origin);
+    }
     if (action === "admin_get_addon_orders") {
       await requireAdminLogin(data);
       const { data: orders, error } = await supabase
