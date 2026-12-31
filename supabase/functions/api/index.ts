@@ -2425,7 +2425,7 @@ serve(async (req: Request) => {
           !Number.isSafeInteger(assetId) || assetId <= 0 || !Number.isSafeInteger(size) || size <= 0 ||
           !/^[A-Za-z0-9._-]{6,180}$/.test(tag) || !/^[a-f0-9]{64}$/.test(sha)) throw new Error("Invalid v2 build completion metadata.");
       const { data: job, error: jobError } = await supabase.from("admin_suite_v2_builds")
-        .select("id,source_commit,status,member_id,gamertag,version_name,target_minecraft_version,platform,rebuild_of")
+        .select("id,source_commit,status,member_id,gamertag,version_name,target_minecraft_version,platform")
         .eq("id", buildId).maybeSingle();
       if (jobError || !job) throw new Error("Admin Suite v2 build record not found.");
       if (job.source_commit !== sourceCommit) throw new Error("Builder source commit does not match the immutable build record.");
@@ -2445,24 +2445,6 @@ serve(async (req: Request) => {
         .eq("is_downloadable", true).neq("id", buildId)
         .neq("target_minecraft_version", job.target_minecraft_version);
       if (archiveError) throw new Error("Could not archive replaced personal builds: " + archiveError.message);
-      if (job.rebuild_of) {
-        const { error: rebuildFinishError } = await supabase.rpc(
-          "complete_admin_suite_v2_manifest_format_rebuild",
-          {
-            p_build_id: buildId,
-            p_github_release_tag: tag,
-            p_github_asset_id: assetId,
-            p_artifact_sha256: sha,
-            p_artifact_size: size,
-            p_script_server_version: serverVersion,
-            p_script_server_ui_version: serverUiVersion || "",
-            p_protection_metadata: data.protection && typeof data.protection === "object" ? data.protection : {},
-          }
-        );
-        if (rebuildFinishError) throw new Error(rebuildFinishError.message);
-        return jsonResponse({ status: "success", buildId, buildStatus: "READY", manifestFormatRebuildCompleted: true }, origin);
-      }
-
       const { error: finishError } = await supabase.from("admin_suite_v2_builds").update({
         status: "READY", github_release_tag: tag, github_asset_id: assetId,
         artifact_sha256: sha, artifact_size: size, is_downloadable: true,
@@ -2482,16 +2464,9 @@ serve(async (req: Request) => {
       const buildId = String(data.buildId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Invalid v2 build ID.");
       const message = String(data.errorMessage ?? "Personal build failed.").slice(0, 1500);
-      const { data: failedJob, error: failedJobLookupError } = await supabase.from("admin_suite_v2_builds")
-        .select("id,rebuild_of").eq("id", buildId).maybeSingle();
-      if (failedJobLookupError) throw new Error(failedJobLookupError.message);
-      if (!failedJob) throw new Error("Admin Suite build job not found.");
-      const failedValues: Record<string, unknown> = {
+      const { error } = await supabase.from("admin_suite_v2_builds").update({
         status: "FAILED", error_message: message, license_token: "[REDACTED]", completed_at: new Date().toISOString(),
-      };
-      if (failedJob.rebuild_of) failedValues.is_downloadable = false;
-      const { error } = await supabase.from("admin_suite_v2_builds").update(failedValues)
-        .eq("id", buildId).in("status", ["QUEUED", "BUILDING"]);
+      }).eq("id", buildId).in("status", ["QUEUED", "BUILDING"]);
       if (error) throw new Error(error.message);
       return jsonResponse({ status: "success", buildId, buildStatus: "FAILED" }, origin);
     }
@@ -3289,7 +3264,7 @@ serve(async (req: Request) => {
           .eq("status", "READY").eq("is_current", true)
           .order("release_date", { ascending: false }).order("revision_number", { ascending: false }),
         supabase.from("admin_suite_v2_builds")
-          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,manifest_format_rebuild_available,rebuild_of,script_server_version,script_server_ui_version,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
+          .select("id,source_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,script_server_version,script_server_ui_version,github_release_tag,github_asset_id,artifact_sha256,artifact_size,error_message,requested_at,completed_at")
           .eq("member_id", member.id).order("requested_at", { ascending: false }),
       ]);
       if (sourceError) throw new Error(sourceError.message);
@@ -3334,8 +3309,6 @@ serve(async (req: Request) => {
           scriptServerVersion: job.script_server_version, scriptServerUiVersion: job.script_server_ui_version,
           platform: job.platform, status: job.status,
           gamertagMatches, isDownloadable: job.is_downloadable === true,
-          manifestFormatRebuildAvailable: job.manifest_format_rebuild_available === true,
-          rebuildOf: job.rebuild_of,
           errorMessage: job.error_message, requestedAt: job.requested_at,
           completedAt: job.completed_at, artifactSha256: job.artifact_sha256,
           artifactSize: job.artifact_size, downloadUrl,
@@ -3364,65 +3337,6 @@ serve(async (req: Request) => {
       if (!isValidBedrockVersion(target)) {
         throw new Error("Admin belum menetapkan target Minecraft Bedrock Stable yang valid untuk revisi ini.");
       }
-      const rebuildOfBuildId = String(data.rebuildOfBuildId ?? "").trim();
-      if (rebuildOfBuildId) {
-        if (!/^[0-9a-f-]{36}$/i.test(rebuildOfBuildId)) throw new Error("ID artefak untuk rebuild tidak valid.");
-        const { data: oldArtifact, error: oldArtifactError } = await supabase.from("admin_suite_v2_builds")
-          .select("id,source_id,member_id,gamertag,version_name,source_commit,target_minecraft_version,platform,status,is_downloadable,api_track,manifest_format_rebuild_available")
-          .eq("id", rebuildOfBuildId).eq("member_id", member.id).maybeSingle();
-        if (oldArtifactError) throw new Error(oldArtifactError.message);
-        if (!oldArtifact || String(oldArtifact.source_id) !== sourceId ||
-            String(oldArtifact.gamertag ?? "").trim().toLowerCase() !== gamertag.toLowerCase() ||
-            String(oldArtifact.version_name) !== String(source.version_name) ||
-            String(oldArtifact.source_commit) !== String(source.source_commit) ||
-            String(oldArtifact.target_minecraft_version) !== target ||
-            String(oldArtifact.platform).toUpperCase() !== platform ||
-            oldArtifact.status !== "READY" || oldArtifact.is_downloadable === true ||
-            oldArtifact.api_track !== null || oldArtifact.manifest_format_rebuild_available !== true) {
-          throw new Error("Paket ini tidak memiliki izin rebuild format manifest yang masih berlaku.");
-        }
-        const licenseToken = await generateAddonLicense(gamertag);
-        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-        const { data: queuedBuildId, error: queueError } = await supabase.rpc(
-          "queue_admin_suite_v2_manifest_format_rebuild",
-          {
-            p_old_build_id: rebuildOfBuildId,
-            p_member_id: member.id,
-            p_gamertag: gamertag,
-            p_license_token: licenseToken,
-            p_expires_at: expiresAt,
-          }
-        );
-        if (queueError) throw new Error(queueError.message);
-        const buildId = String(queuedBuildId ?? "");
-        if (!/^[0-9a-f-]{36}$/i.test(buildId)) throw new Error("Database tidak mengembalikan ID build pengganti yang valid.");
-        try {
-          await dispatchAdminSuiteV2Workflow(ADMIN_SUITE_V2_BUILD_WORKFLOW, { build_id: buildId });
-        } catch (dispatchError) {
-          await supabase.from("admin_suite_v2_builds").update({
-            status: "FAILED", is_downloadable: false,
-            error_message: String(dispatchError).slice(0, 1500),
-            license_token: "[REDACTED]", completed_at: new Date().toISOString(),
-          }).eq("id", buildId).eq("status", "QUEUED");
-          throw dispatchError;
-        }
-        return jsonResponse({
-          status: "success", buildId, buildStatus: "QUEUED", versionName: source.version_name,
-          revisionNumber: source.revision_number, targetMinecraftVersion: target, platform,
-          manifestFormatRebuild: true,
-        }, origin);
-      }
-
-      const { data: rebuildCandidate, error: rebuildCandidateError } = await supabase.from("admin_suite_v2_builds")
-        .select("id")
-        .eq("member_id", member.id).eq("source_id", sourceId)
-        .eq("target_minecraft_version", target).eq("platform", platform)
-        .eq("manifest_format_rebuild_available", true).is("api_track", null).maybeSingle();
-      if (rebuildCandidateError) throw new Error(rebuildCandidateError.message);
-      if (rebuildCandidate) {
-        throw new Error("Paket lama perlu memakai tombol Rebuild pada platform ini agar riwayat artefaknya tetap tersimpan.");
-      }
-
       const { data: existing, error: existingError } = await supabase.from("admin_suite_v2_builds")
         .select("id,status,github_asset_id,error_message,source_id,is_downloadable")
         .eq("member_id", member.id).eq("version_name", source.version_name).eq("gamertag", gamertag)
@@ -3445,11 +3359,10 @@ serve(async (req: Request) => {
       const licenseToken = await generateAddonLicense(gamertag);
       let buildId = "";
       if (existing) {
-        // Reuse the unique build row even when its old artifact has been disabled.
-        // Disabled READY rows are history-only and must be rebuilt in place, not INSERTed.
+        // Reuse a failed attempt only. Archived artifacts are deliberately excluded
+        // by the is_downloadable=true lookup above, so a fresh build gets a new row.
         const previousStatus = String(existing.status ?? "");
-        const previousDownloadable = existing.is_downloadable === true;
-        if (!(previousStatus === "FAILED" || (previousStatus === "READY" && !previousDownloadable))) {
+        if (previousStatus !== "FAILED") {
           throw new Error("Build dengan kombinasi versi, target Minecraft, dan platform ini sudah tercatat. Refresh riwayat build sebelum mencoba lagi.");
         }
         const { data: reset, error: resetError } = await supabase.from("admin_suite_v2_builds").update({
@@ -3461,7 +3374,7 @@ serve(async (req: Request) => {
           protection_metadata: {}, requested_at: new Date().toISOString(), started_at: null, completed_at: null,
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         }).eq("id", existing.id).eq("member_id", member.id)
-          .eq("status", previousStatus).eq("is_downloadable", previousDownloadable)
+          .eq("status", previousStatus).eq("is_downloadable", true)
           .select("id").maybeSingle();
         if (resetError) throw new Error(resetError.message);
         if (!reset) throw new Error("Build lama sedang berubah status. Refresh daftar build lalu coba lagi.");
