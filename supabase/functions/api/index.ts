@@ -5852,10 +5852,13 @@ serve(async (req: Request) => {
           const excludedNotice = excludedList
             ? `\n\nAddon yang tidak disetujui karena tidak tercakup pembayaran:\n${excludedList}`
             : "";
+          const approvalSubject = excludedItems.length
+            ? `Order ${orderId} Disetujui Sebagian — Heraclaus Digital`
+            : `Order ${orderId} Disetujui — Heraclaus Digital`;
           await sendEmail(
             String(order.buyer_email),
-            `Order ${orderId} Disetujui — Heraclaus Digital`,
-            `Halo ${order.buyer_gamertag},\n\nPembayaran order ${orderId} telah diverifikasi. Addon berikut disetujui dan masuk ke Library akun kamu:\n${itemList}${excludedNotice}\n\nLogin ke dashboard: ${CLIENT_PORTAL_URL}`,
+            approvalSubject,
+            `Halo ${order.buyer_gamertag},\n\nOrder ${orderId} telah diproses setelah pemeriksaan bukti dan referensi pembayaran. Addon berikut disetujui dan masuk ke Library akun kamu:\n${itemList}${excludedNotice}\n\nLogin ke dashboard: ${CLIENT_PORTAL_URL}`,
             null,
             "payment_approval",
           );
