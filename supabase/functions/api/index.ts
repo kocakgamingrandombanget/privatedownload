@@ -655,6 +655,19 @@ async function uploadAddonReleaseAsset(
     throw new Error("Ukuran request tidak cocok dengan ukuran file yang dipilih.");
   }
 
+  const githubHeaders = addonReleaseGitHubHeaders();
+  const repoResponse = await fetch("https://api.github.com/repos/" + repository, {
+    headers: githubHeaders,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!repoResponse.ok) {
+    throw new Error("GitHub private asset repository tidak dapat diakses (HTTP " + repoResponse.status + "). Periksa token dan izin repository.");
+  }
+  const repoInfo = await repoResponse.json() as Record<string, unknown>;
+  if (repoInfo.private !== true) {
+    throw new Error("Repository aset addon harus berstatus private. Upload dibatalkan.");
+  }
+
   // Read only the first ZIP signature bytes before creating the private Release.
   // The remaining body is forwarded as a stream and never buffered as one file.
   const reader = req.body.getReader();
@@ -689,19 +702,6 @@ async function uploadAddonReleaseAsset(
     throw new Error("File yang dikirim bukan paket Minecraft berbasis ZIP yang valid.");
   }
 
-  const githubHeaders = addonReleaseGitHubHeaders();
-  const repoResponse = await fetch("https://api.github.com/repos/" + repository, {
-    headers: githubHeaders,
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!repoResponse.ok) {
-    throw new Error("GitHub private asset repository tidak dapat diakses (HTTP " + repoResponse.status + "). Periksa token dan izin repository.");
-  }
-  const repoInfo = await repoResponse.json() as Record<string, unknown>;
-  if (repoInfo.private !== true) {
-    throw new Error("Repository aset addon harus berstatus private. Upload dibatalkan.");
-  }
-
   const assetName = normalizeAddonGitHubAssetName(originalFileName);
   const releaseTag = "addon-" + addonId + "-" + crypto.randomUUID();
   const releaseResponse = await fetch("https://api.github.com/repos/" + repository + "/releases", {
@@ -721,6 +721,8 @@ async function uploadAddonReleaseAsset(
   let release: Record<string, unknown> = {};
   try { release = releaseBody ? JSON.parse(releaseBody) as Record<string, unknown> : {}; } catch { release = {}; }
   if (!releaseResponse.ok || !Number.isSafeInteger(Number(release.id)) || typeof release.upload_url !== "string") {
+    await reader.cancel().catch(() => {});
+    try { reader.releaseLock(); } catch { /* already released */ }
     throw new Error("GitHub gagal membuat private addon Release (HTTP " + releaseResponse.status + "): " + releaseBody.slice(0, 500));
   }
   const releaseId = Number(release.id);
@@ -5418,6 +5420,10 @@ serve(async (req: Request) => {
           throw new Error("Aset GitHub belum selesai diunggah atau checksum/ukuran tidak cocok.");
         }
       } else if (downloadFilePath) {
+        if (githubRepository || githubReleaseId !== 0 || githubReleaseTag || githubAssetId !== 0 ||
+            githubAssetName || downloadFileSha256) {
+          throw new Error("Paket tidak boleh mencampur metadata GitHub dan Supabase Storage.");
+        }
         const pathMatch = downloadFilePath.match(/^([a-z0-9][a-z0-9_-]{0,79})\/releases\/([0-9a-f-]{36})\.(mcpack|mcaddon)$/i);
         if (!pathMatch || pathMatch[1] !== addonId) {
           throw new Error("Path paket addon lama tidak valid atau bukan milik addon yang dipilih.");
@@ -5440,7 +5446,9 @@ serve(async (req: Request) => {
           Number(entry.metadata?.size ?? entry.metadata?.contentLength ?? -1) === downloadFileSize
         );
         if (!storedFile) throw new Error("File paket lama belum berhasil diunggah atau ukuran file tidak cocok.");
-      } else if (downloadFileName || downloadFileSize > 0 || githubRepository || githubReleaseId || githubReleaseTag || githubAssetName || downloadFileSha256) {
+      } else if (downloadFileName || downloadFileSize > 0 ||
+          githubRepository || githubReleaseId !== 0 || githubReleaseTag ||
+          githubAssetId !== 0 || githubAssetName || downloadFileSha256) {
         throw new Error("Metadata paket diterima tanpa file yang valid.");
       }
       const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, `${addonId}/releases`, "Addon release thumbnail");
