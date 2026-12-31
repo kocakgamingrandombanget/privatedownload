@@ -4,6 +4,36 @@ const { strToU8, strFromU8 } = require("fflate");
 const { binaryBuild, encode, decode } = require("./protection/binary.cjs");
 const { pruneServerAdminFilesForRealms, serverAdminPackageTarget } = require("./protection/platform-source.cjs");
 
+const fs = require("node:fs");
+const path = require("node:path");
+
+const builderSource = fs.readFileSync(path.join(__dirname, "build-admin-suite-v2-personal.mjs"), "utf8");
+const serializerMatch = builderSource.match(/function serializeRealmsManifestWithInlineVersions\([\s\S]*?\n\}/);
+assert.ok(serializerMatch, "Realms one-line manifest version serializer must remain in the personal builder.");
+const serializeRealmsManifestWithInlineVersions = new Function(
+  serializerMatch[0] + "\nreturn serializeRealmsManifestWithInlineVersions;"
+)();
+
+const realmsManifestFixture = {
+  header: { version: [1, 70, 0], min_engine_version: [1, 21, 90] },
+  modules: [{ version: [1, 70, 0] }, { version: [1, 70, 0] }],
+  dependencies: [
+    { uuid: "bp-rp-dependency", version: [1, 70, 0] },
+    { module_name: "@minecraft/server", version: "2.13.0-beta" }
+  ]
+};
+for (const packLabel of ["Behavior Pack", "Resource Pack"]) {
+  const manifestJson = serializeRealmsManifestWithInlineVersions(realmsManifestFixture, packLabel);
+  assert.equal(
+    (manifestJson.match(/"version": \[1, 70, 0\]/g) || []).length,
+    4,
+    packLabel + " version arrays must each be written on one line."
+  );
+  assert.doesNotMatch(manifestJson, /"version"\s*:\s*\[\s*\n/);
+  assert.deepEqual(JSON.parse(manifestJson), realmsManifestFixture);
+  assert.match(manifestJson, /"version": "2\.13\.0-beta"/);
+}
+
 (async () => {
   const files = {
     "manifest.json": strToU8(JSON.stringify({ dependencies: [
