@@ -1811,6 +1811,15 @@ async function autoApproveFintarLiveOrder(
   if (orderStatus === "APPROVED") {
     return { approved: false, alreadyProcessed: true, orderId };
   }
+  // An explicit admin status decision always takes precedence over a duplicate or late webhook.
+  if (order.admin_status_override_at) {
+    console.warn("Fintar auto-approval skipped because an admin explicitly changed this order status.", {
+      orderId,
+      orderStatus,
+      overrideAt: order.admin_status_override_at,
+    });
+    return { approved: false, manualReviewRequired: true, adminStatusOverride: true, orderStatus, orderId };
+  }
   if (orderStatus !== "PENDING" || order.unpaid_order_cleared_at) {
     console.warn("Fintar Live payment received for a closed/cleared order; manual reconciliation is required.", {
       orderId,
@@ -5335,6 +5344,17 @@ serve(async (req: Request) => {
         accessEvents = (events ?? []) as Array<Record<string, unknown>>;
       }
 
+      let orderStatusHistory: Array<Record<string, unknown>> = [];
+      if (orderIds.length) {
+        const { data: historyRows, error: historyError } = await supabase
+          .from("addon_order_status_history")
+          .select("order_id, old_status, new_status, actor, reason, approved_addon_ids, excluded_addon_ids, created_at")
+          .in("order_id", orderIds)
+          .order("created_at", { ascending: false });
+        if (historyError) throw new Error(`Could not load order status history: ${historyError.message}`);
+        orderStatusHistory = (historyRows ?? []) as Array<Record<string, unknown>>;
+      }
+
       const { data: fintarMonitorAlerts, error: monitorError } = await supabase
         .from("fintar_webhook_monitor_alerts")
         .select("order_id,alert_code,first_detected_at,last_detected_at,details")
@@ -5349,6 +5369,7 @@ serve(async (req: Request) => {
           Number(row.member_id) === Number(order.member_id) && String(row.order_id ?? "") === String(order.id)
         ),
         member_library_access_events: accessEvents.filter((event) => String(event.order_id) === String(order.id)),
+        order_status_history: orderStatusHistory.filter((event) => String(event.order_id) === String(order.id)),
       }));
       return jsonResponse({ status: "success", orders: enrichedOrders, fintarMonitorAlerts: fintarMonitorAlerts ?? [] }, origin);
     }
@@ -5618,6 +5639,218 @@ serve(async (req: Request) => {
         throw new Error(`Discord webhook menolak pengiriman (HTTP ${dcRes.status}): ${errText.slice(0, 160)}`);
       }
       return jsonResponse({ status: "success", message: "Invoice berhasil dikirim ke Discord!" }, origin);
+    }
+
+
+    if (action === "admin_change_addon_order_status") {
+      await requireAdminLogin(data);
+      const orderId = String(data.orderId ?? "").trim();
+      const newStatus = String(data.newStatus ?? "").trim().toUpperCase();
+      const reason = String(data.reason ?? "").trim().slice(0, 500);
+      const paymentReference = String(data.paymentReference ?? "").trim().slice(0, 180);
+      if (!orderId) throw new Error("Order ID wajib diisi.");
+      if (!["PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(newStatus)) {
+        throw new Error("Status order tidak valid.");
+      }
+      if (reason.length < 5) throw new Error("Alasan perubahan status minimal 5 karakter.");
+
+      const { data: order, error: orderError } = await supabase
+        .from("addon_orders")
+        .select("*")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (orderError || !order) throw new Error("Order tidak ditemukan.");
+      if (order.unpaid_order_cleared_at) {
+        throw new Error("Order ini sudah dibersihkan sebagai order belum dibayar dan tidak dapat dibuka kembali.");
+      }
+      const oldStatus = String(order.status ?? "PENDING").toUpperCase();
+      if (oldStatus === newStatus) {
+        return jsonResponse({
+          status: "success",
+          unchanged: true,
+          oldStatus,
+          newStatus,
+          message: "Status order tidak berubah.",
+        }, origin);
+      }
+
+      let memberId: number | null = order.member_id ? Number(order.member_id) : null;
+      let approvedAddonIds: string[] | null = null;
+      let approvedItems: Array<Record<string, unknown>> = [];
+      let excludedItems: Array<Record<string, unknown>> = [];
+      const provider = String(order.payment_provider ?? "manual").trim().toLowerCase();
+      const paypalLegacyApi = provider === "paypal" && !!String(order.paypal_mode ?? "").trim();
+      const manualPerItemApproval =
+        (provider === "paypal" && !paypalLegacyApi) ||
+        provider === "sociabuzz";
+
+      if (newStatus === "APPROVED") {
+        if (provider === "fintar" &&
+            (String(order.fintar_status ?? "").toLowerCase() !== "succeeded" ||
+             typeof order.fintar_livemode !== "boolean")) {
+          throw new Error("Fintar belum memiliki konfirmasi pembayaran succeeded dari webhook yang valid.");
+        }
+        if (paypalLegacyApi && String(order.paypal_status ?? "").toUpperCase() !== "COMPLETED") {
+          throw new Error("PayPal API order lama belum berstatus COMPLETED dari server-side capture.");
+        }
+        if (manualPerItemApproval) {
+          if (!String(order.receipt_path ?? "").trim() &&
+              !(provider === "sociabuzz" &&
+                String(order.manual_payment_status ?? "not_started").toLowerCase() === "not_started" &&
+                String(order.sociabuzz_status ?? "").toLowerCase() === "verified_manually" &&
+                String(order.sociabuzz_reference ?? "").trim().length >= 5)) {
+            throw new Error("Bukti pembayaran manual belum tersedia atau belum diverifikasi.");
+          }
+          if (paymentReference.length < 5) {
+            throw new Error("Masukkan ID/referensi transaksi pembayaran (minimal 5 karakter).");
+          }
+          if (!Array.isArray(data.approvedAddonIds)) {
+            throw new Error("Pilih addon yang benar-benar dibayar sebelum menyetujui order.");
+          }
+          approvedAddonIds = data.approvedAddonIds.map((id: unknown) => String(id ?? "").trim());
+        }
+
+        const allItems = [
+          ...(Array.isArray(order.items) ? order.items as Array<Record<string, unknown>> : []),
+          ...(Array.isArray(order.excluded_items) ? order.excluded_items as Array<Record<string, unknown>> : []),
+        ];
+        if (!allItems.length) throw new Error("Order tidak memiliki addon yang valid.");
+        const allIds = allItems.map((item) => String(item.addon_id ?? "").trim());
+        if (allIds.some((id) => !id) || new Set(allIds).size !== allIds.length) {
+          throw new Error("Daftar addon pada order tidak valid atau mengandung duplikat.");
+        }
+        if (manualPerItemApproval) {
+          if (!approvedAddonIds!.length || approvedAddonIds!.some((id) => !id) ||
+              new Set(approvedAddonIds!).size !== approvedAddonIds!.length ||
+              approvedAddonIds!.some((id) => !allIds.includes(id))) {
+            throw new Error("Pilihan addon tidak valid; pilih satu atau lebih addon yang tercatat pada order ini.");
+          }
+        } else {
+          approvedAddonIds = allIds;
+        }
+        const selectedIds = new Set(approvedAddonIds!);
+        approvedItems = allItems.filter((item) => selectedIds.has(String(item.addon_id ?? "")));
+        excludedItems = allItems.filter((item) => !selectedIds.has(String(item.addon_id ?? "")));
+
+        if (!memberId) {
+          const buyerEmail = String(order.buyer_email ?? "").trim();
+          if (!buyerEmail) throw new Error("Email pembeli tidak tersedia; akun member tidak dapat ditemukan.");
+          const { data: matchingMembers, error: memberLookupError } = await supabase
+            .from("members")
+            .select("id,email")
+            .ilike("email", buyerEmail)
+            .order("created_at", { ascending: true })
+            .limit(2);
+          if (memberLookupError) throw new Error("Could not find buyer account: " + memberLookupError.message);
+          if ((matchingMembers ?? []).length > 1) {
+            throw new Error("Ada lebih dari satu akun dengan email pembeli ini. Selesaikan duplikasi akun sebelum ACC.");
+          }
+          const found = matchingMembers?.[0] ?? null;
+          if (found) {
+            if (String(found.email ?? "").toLowerCase() !== buyerEmail.toLowerCase()) {
+              throw new Error("Email pembeli cocok dengan pola pencarian, tetapi tidak sama persis dengan akun member.");
+            }
+            memberId = Number(found.id);
+          } else {
+            const meta = (order.buyer_meta ?? {}) as Record<string, unknown>;
+            const fallbackKey = String(meta.passwordHash || await hashPassword(\`HRC-\${randomHex(4)}\`));
+            const { data: created, error: createError } = await supabase
+              .from("members")
+              .insert({
+                gamertag: order.buyer_gamertag,
+                email: buyerEmail.toLowerCase(),
+                discord: order.buyer_discord || "-",
+                portal_key: fallbackKey,
+                status: "APPROVED",
+                account_tier: "FREE",
+                receipt_path: order.receipt_path || "",
+              })
+              .select("id")
+              .single();
+            if (createError) {
+              const { data: raced, error: raceError } = await supabase
+                .from("members").select("id").ilike("email", buyerEmail)
+                .order("created_at", { ascending: true }).limit(2);
+              if (raceError || (raced ?? []).length !== 1) {
+                throw new Error("Could not safely create/find buyer account: " + createError.message);
+              }
+              memberId = Number(raced![0].id);
+            } else {
+              memberId = Number(created.id);
+            }
+          }
+        }
+        if (!Number.isSafeInteger(memberId) || !memberId || memberId <= 0) {
+          throw new Error("Could not resolve a valid buyer member account.");
+        }
+
+        const grantsSuite = approvedItems.some((item) => Boolean(item.is_suite_legacy));
+        if (grantsSuite) {
+          const { data: memberRow, error: memberReadError } = await supabase
+            .from("members")
+            .select("gamertag, addon_license")
+            .eq("id", memberId)
+            .maybeSingle();
+          if (memberReadError || !memberRow) {
+            throw new Error("Member account for this Admin Suite order was not found.");
+          }
+          let license = String(memberRow.addon_license ?? "");
+          if (!license.startsWith("HERA2.")) {
+            license = await generateAddonLicense(String(memberRow.gamertag ?? order.buyer_gamertag));
+          }
+          if (!license.startsWith("HERA2.")) {
+            throw new Error("Could not create a valid Admin Suite license. Check HERA_LICENSE_RSA_PRIVATE_PKCS8_B64.");
+          }
+          const { error: tierError } = await supabase
+            .from("members")
+            .update({ account_tier: "SUITE", status: "APPROVED", addon_license: license })
+            .eq("id", memberId);
+          if (tierError) throw new Error("Could not activate Admin Suite member license: " + tierError.message);
+        }
+      }
+
+      const { data: transitionResult, error: transitionError } = await supabase.rpc(
+        "admin_change_addon_order_status",
+        {
+          p_order_id: orderId,
+          p_new_status: newStatus,
+          p_reason: reason,
+          p_actor: "admin",
+          p_member_id: memberId,
+          p_approved_addon_ids: newStatus === "APPROVED" ? approvedAddonIds : null,
+          p_payment_reference: newStatus === "APPROVED" ? paymentReference : null,
+        },
+      );
+      if (transitionError) throw new Error("Gagal mengubah status order: " + transitionError.message);
+
+      if (newStatus === "APPROVED") {
+        const approvedList = approvedItems.map((item) => \`• \${String(item.title ?? item.addon_id ?? "Addon")}\`).join("\n");
+        const excludedList = excludedItems.map((item) => \`• \${String(item.title ?? item.addon_id ?? "Addon")}\`).join("\n");
+        const excludedNotice = excludedList
+          ? \`\\n\\nAddon yang tidak disetujui karena tidak tercakup pembayaran:\\n\${excludedList}\`
+          : "";
+        try {
+          await sendEmail(
+            String(order.buyer_email),
+            excludedList ? \`Order \${orderId} Disetujui Sebagian — Heraclaus Digital\` : \`Order \${orderId} Disetujui — Heraclaus Digital\`,
+            \`Halo \${order.buyer_gamertag},\\n\\nStatus order \${orderId} telah diubah menjadi APPROVED. Addon yang disetujui dan masuk ke Library:\\n\${approvedList}\${excludedNotice}\\n\\nLogin ke dashboard: \${CLIENT_PORTAL_URL}\`,
+            null,
+            "payment_approval",
+          );
+        } catch (mailError) {
+          console.error("Order status-change email skipped:", mailError);
+        }
+      }
+
+      return jsonResponse({
+        status: "success",
+        oldStatus,
+        newStatus,
+        transition: transitionResult ?? null,
+        approvedAddonIds: newStatus === "APPROVED" ? approvedAddonIds : [],
+        excludedAddonIds: newStatus === "APPROVED" ? excludedItems.map((item) => String(item.addon_id ?? "")) : [],
+        message: \`Status order berhasil diubah dari \${oldStatus} ke \${newStatus}.\`,
+      }, origin);
     }
 
     if (action === "admin_review_addon_order") {
