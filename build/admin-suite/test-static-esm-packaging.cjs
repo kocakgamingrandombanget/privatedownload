@@ -41,7 +41,7 @@ for (const packLabel of ["Behavior Pack", "Resource Pack"]) {
   const missingModuleSource = 'const modulesToLoad = ["./modules/plugin2/plugin.js", "./modules/plugin2/communityCenter.js"]; const importPromises = modulesToLoad.map(modulePath => import(modulePath).catch(e => {})); globalThis.__heraTestPromises = importPromises;';
   const missingModuleRewrite = rewriteDynamicImports(missingModuleSource, {}, "scripts/.core.js", "modulesToLoad");
   assert.deepEqual(missingModuleRewrite.missing, ["./modules/plugin2/plugin.js", "./modules/plugin2/communityCenter.js"]);
-  assert.match(missingModuleRewrite.source, /Promise\\.resolve\\(/, "Missing protected imports must be normalized to Promise values.");
+  assert.match(missingModuleRewrite.source, /Promise\.resolve\(/, "Missing protected imports must be normalized to Promise values.");
   const missingModuleContext = vm.createContext({});
   vm.runInContext(missingModuleRewrite.source, missingModuleContext);
   assert.equal(missingModuleContext.__heraTestPromises.length, 2);
