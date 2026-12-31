@@ -89,7 +89,7 @@ begin
   where lower(coalesce(o.payment_provider, '')) = 'fintar'
     and o.fintar_livemode is true
     and upper(coalesce(o.status, '')) = 'PENDING'
-    and lower(coalesce(o.fintar_status, 'pending')) in ('pending','expired','failed')
+    and lower(coalesce(o.fintar_status, 'pending')) in ('pending','not_started')
     and o.fintar_payment_request_id is not null
     and o.unpaid_order_cleared_at is null
     and coalesce(o.fintar_expires_at, o.created_at + interval '15 minutes') < now() - interval '10 minutes'
