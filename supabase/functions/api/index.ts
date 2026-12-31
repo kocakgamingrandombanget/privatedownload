@@ -3359,11 +3359,10 @@ serve(async (req: Request) => {
       const licenseToken = await generateAddonLicense(gamertag);
       let buildId = "";
       if (existing) {
-        // Reuse the unique build row even when its old artifact has been disabled.
-        // Disabled READY rows are history-only and must be rebuilt in place, not INSERTed.
+        // Reuse a failed attempt only. Archived artifacts are deliberately excluded
+        // by the is_downloadable=true lookup above, so a fresh build gets a new row.
         const previousStatus = String(existing.status ?? "");
-        const previousDownloadable = existing.is_downloadable === true;
-        if (!(previousStatus === "FAILED" || (previousStatus === "READY" && !previousDownloadable))) {
+        if (previousStatus !== "FAILED") {
           throw new Error("Build dengan kombinasi versi, target Minecraft, dan platform ini sudah tercatat. Refresh riwayat build sebelum mencoba lagi.");
         }
         const { data: reset, error: resetError } = await supabase.from("admin_suite_v2_builds").update({
@@ -3375,7 +3374,7 @@ serve(async (req: Request) => {
           protection_metadata: {}, requested_at: new Date().toISOString(), started_at: null, completed_at: null,
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         }).eq("id", existing.id).eq("member_id", member.id)
-          .eq("status", previousStatus).eq("is_downloadable", previousDownloadable)
+          .eq("status", previousStatus).eq("is_downloadable", true)
           .select("id").maybeSingle();
         if (resetError) throw new Error(resetError.message);
         if (!reset) throw new Error("Build lama sedang berubah status. Refresh daftar build lalu coba lagi.");
