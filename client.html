@@ -2711,6 +2711,7 @@ select,
 </div>
 <button class="studio-btn" onclick="loadAdminOrders()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button>
 </div>
+<div id="adminFintarMonitorAlerts" style="display:none;margin:0 0 14px;"></div>
 <div id="adminOrdersStatusTabs" class="order-status-tabs" role="tablist" aria-label="Order status filter"></div>
 <div id="adminOrdersList" style="display:flex; flex-direction:column; gap:12px;">
 <div style="color:#94a3b8;"><span class="lang-en">Loading orders...</span><span class="lang-id">Memuat pesanan...</span></div>
@@ -6510,6 +6511,25 @@ function switchTab(role, tabId, element) {
         box.innerHTML = filtered.map(renderOrderCard).join("");
     };
 
+    window.__heraAdminFintarMonitorAlerts = [];
+    window.renderAdminFintarMonitorAlerts = function () {
+        const box = document.getElementById("adminFintarMonitorAlerts");
+        if (!box) return;
+        const alerts = Array.isArray(window.__heraAdminFintarMonitorAlerts) ? window.__heraAdminFintarMonitorAlerts : [];
+        if (!alerts.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+        const rows = alerts.map(alert => {
+            const orderId = String(alert.order_id || "");
+            const paidEventMissingApply = String(alert.alert_code || "") === "PAYMENT_PAID_NOT_APPLIED";
+            const message = paidEventMissingApply
+                ? t("Fintar recorded payment.paid, but the order is not marked succeeded. Verify this order.", "Fintar mencatat payment.paid, tetapi status pembayaran order belum menjadi succeeded. Periksa order ini.")
+                : t("Checkout expired without a recorded Fintar webhook event. This does not prove payment succeeded; check only if the buyer reports paying.", "Checkout melewati masa berlaku tanpa event webhook Fintar yang tercatat. Ini bukan bukti pembayaran berhasil; periksa hanya jika pembeli mengaku sudah membayar.");
+            const button = "<button type=\"button\" class=\"studio-btn\" onclick=\"adminReconcileFintarOrder('" + encodeURIComponent(orderId) + "', this)\"><i class=\"fa-solid fa-rotate\"></i> " + t("Check payment", "Periksa pembayaran") + "</button>";
+            return "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid rgba(251,191,36,.16);\"><div style=\"min-width:220px;flex:1;\"><strong style=\"color:#fde68a;\">" + HeraStore.escapeHtml(orderId) + "</strong><div style=\"font-size:.78rem;color:#cbd5e1;margin-top:3px;\">" + message + "</div><div style=\"font-size:.68rem;color:#94a3b8;margin-top:3px;\">" + t("Detected:", "Terdeteksi:") + " " + HeraStore.escapeHtml(formatOrderDateTime(alert.first_detected_at)) + "</div></div>" + button + "</div>";
+        }).join("");
+        box.style.display = "block";
+        box.innerHTML = "<div style=\"border:1px solid rgba(251,191,36,.32);background:rgba(120,83,20,.14);border-radius:12px;padding:12px 14px;\"><strong style=\"display:block;color:#fcd34d;margin-bottom:5px;\"><i class=\"fa-solid fa-triangle-exclamation\"></i> " + t("Fintar webhook monitor", "Pemantauan webhook Fintar") + " · " + alerts.length + "</strong><div style=\"font-size:.76rem;color:#cbd5e1;\">" + t("These orders need attention. The monitor never marks payments paid or approves orders automatically.", "Order berikut perlu diperiksa. Pemantauan tidak pernah menandai pembayaran lunas atau melakukan ACC otomatis.") + "</div>" + rows + "</div>";
+    };
+
     window.loadAdminOrders = async function () {
         const sess = getLegacySess();
         if (!sess || sess.role !== "admin") return;
@@ -6518,6 +6538,8 @@ function switchTab(role, tabId, element) {
         try {
             const res = await HeraStore.apiPost({ action: "admin_get_addon_orders", adminToken: sess.adminToken });
             if (res.status !== "success") return;
+            window.__heraAdminFintarMonitorAlerts = Array.isArray(res.fintarMonitorAlerts) ? res.fintarMonitorAlerts : [];
+            window.renderAdminFintarMonitorAlerts();
             const orders = (res.orders || []).filter(o =>
                 !o.unpaid_order_cleared_at || String(o.fintar_status || "").toLowerCase() === "succeeded"
             );
@@ -6531,6 +6553,7 @@ function switchTab(role, tabId, element) {
     window.addEventListener("hera:lang-changed", () => {
         if (Array.isArray(window.__heraAdminOrdersCache) && document.getElementById("adminOrdersStatusTabs")) {
             window.renderAdminOrdersList();
+            if (typeof window.renderAdminFintarMonitorAlerts === "function") window.renderAdminFintarMonitorAlerts();
         }
     });
 
