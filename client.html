@@ -6332,8 +6332,8 @@ function switchTab(role, tabId, element) {
                     const sociabuzzStatus = String(o.sociabuzz_status || "not_started").toLowerCase();
                     const legacySociaBuzzVerified = isSociaBuzzOrder && manualPaymentStatus === "not_started" && sociabuzzStatus === "verified_manually" && String(o.sociabuzz_reference || "").trim().length >= 5;
                     const sociabuzzPaid = isSociaBuzzOrder && (manualProofSubmitted || legacySociaBuzzVerified);
-                    const canSelectManualApprovalItems = o.status === "PENDING" &&
-                        ((isPayPalOrder && !paypalLegacyApiOrder && paypalPaid) || (isSociaBuzzOrder && sociabuzzPaid));
+                    const canSelectManualApprovalItems = o.status !== "APPROVED" &&
+                        ((isPayPalOrder && !paypalLegacyApiOrder) || isSociaBuzzOrder);
                     const approvalItemsContainerId = `admin-order-items-${encodeURIComponent(String(o.id))}`;
                     const manualApprovalHint = canSelectManualApprovalItems
                         ? `<div style="border:1px solid rgba(251,191,36,.26);background:rgba(120,83,20,.12);border-radius:10px;padding:9px 11px;margin:2px 0 7px;font-size:.75rem;color:#fde68a;">${t("Keep checked only the addons covered by the amount actually received. Unchecked addons will be excluded from this approval and retained in the audit record.", "Centang hanya addon yang benar-benar tercakup nominal yang diterima. Hapus centang addon yang belum dibayar; addon tersebut tidak akan di-ACC dan tetap disimpan dalam catatan audit.")}</div>`
@@ -6343,7 +6343,14 @@ function switchTab(role, tabId, element) {
                     const money = (value) => orderCurrency === "USD" ? HeraStore.formatUsd(value) : HeraStore.formatIdr(value);
                     const accessRows = Array.isArray(o.member_library_access) ? o.member_library_access : [];
                     const accessEvents = Array.isArray(o.member_library_access_events) ? o.member_library_access_events : [];
-                    const items = Array.isArray(o.items) ? o.items.map(i => {
+                    const excludedItems = Array.isArray(o.excluded_items) ? o.excluded_items : [];
+                    const storedItems = Array.isArray(o.items) ? o.items : [];
+                    const displayOrderItems = [...storedItems, ...excludedItems].filter((item, index, all) =>
+                        all.findIndex(other => String(other.addon_id || "") === String(item.addon_id || "")) === index
+                    );
+                    const currentlySelectedAddonIds = new Set(storedItems.map(item => String(item.addon_id || "")));
+                    const orderStatusHistory = Array.isArray(o.order_status_history) ? o.order_status_history : [];
+                    const items = displayOrderItems.map(i => {
                         const sale = Number(orderCurrency === "USD" ? i.price_usd : i.price_idr) || 0;
                         const original = Number(orderCurrency === "USD" ? i.original_price_usd : i.original_price_idr) || sale;
                         const voucherCut = Number(orderCurrency === "USD" ? i.voucher_discount_usd : i.voucher_discount_idr) || 0;
@@ -6353,7 +6360,7 @@ function switchTab(role, tabId, element) {
                         const voucherLabel = voucherCut > 0 ? `<span style="color:#6ee7b7;font-size:.74rem;">−${money(voucherCut)} ${t("voucher", "voucher")}</span>` : "";
                         const addonId = String(i.addon_id || "");
                         const approvalChoice = canSelectManualApprovalItems
-                            ? `<label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#fde68a;font-size:.72rem;cursor:pointer;"><input type="checkbox" class="admin-order-addon-approval" data-addon-id="${HeraStore.escapeHtml(addonId)}" checked style="accent-color:#fbbf24;width:16px;height:16px;">${t("Approve", "ACC")}</label>`
+                            ? `<label style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#fde68a;font-size:.72rem;cursor:pointer;"><input type="checkbox" class="admin-order-addon-approval" data-addon-id="${HeraStore.escapeHtml(addonId)}" ${currentlySelectedAddonIds.has(addonId) ? "checked" : ""} style="accent-color:#fbbf24;width:16px;height:16px;">${t("Approve", "ACC")}</label>`
                             : "";
                         const access = accessRows.find(a => String(a.addon_id) === addonId && String(a.order_id || "") === String(o.id));
                         // Keep ordinary product access controls available for manual orders
@@ -6381,7 +6388,6 @@ function switchTab(role, tabId, element) {
                             : "";
                         return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid rgba(148,163,184,.08);">${approvalChoice}<span style="flex:1;min-width:150px;">• ${HeraStore.escapeHtml(i.title || addonId || "Addon")}${accessHistory}</span><span>${saleLabel}${money(finalValue)} ${voucherLabel}</span>${accessControl}</div>`;
                     }).join("") : "-";
-                    const excludedItems = Array.isArray(o.excluded_items) ? o.excluded_items : [];
                     const excludedItemsHtml = excludedItems.length
                         ? `<div style="border:1px solid rgba(248,113,113,.22);background:rgba(127,29,29,.12);border-radius:10px;padding:9px 11px;margin-top:7px;"><strong style="display:block;color:#fca5a5;font-size:.74rem;margin-bottom:5px;">${t("Not approved / unpaid (audit record)", "Tidak di-ACC / belum dibayar (catatan audit)")}</strong>${excludedItems.map(item => {
                             const itemTitle = String(item.title || item.addon_id || "Addon");
@@ -6390,6 +6396,9 @@ function switchTab(role, tabId, element) {
                                 : (item.final_price_idr ?? item.price_idr)) || 0;
                             return `<div style="font-size:.76rem;color:#fecaca;padding:2px 0;">• ${HeraStore.escapeHtml(itemTitle)} · ${money(itemAmount)}</div>`;
                         }).join("")}</div>`
+                        : "";
+                    const orderStatusHistoryHtml = orderStatusHistory.length
+                        ? `<details style="border:1px solid rgba(148,163,184,.16);border-radius:10px;padding:8px 10px;font-size:.74rem;color:#cbd5e1;"><summary style="cursor:pointer;font-weight:700;">${t("Status change history", "Riwayat perubahan status")} (${orderStatusHistory.length})</summary><div style="display:grid;gap:7px;margin-top:9px;">${orderStatusHistory.slice(0, 12).map(event => `<div style="border-top:1px solid rgba(148,163,184,.12);padding-top:7px;"><strong>${HeraStore.escapeHtml(String(event.old_status || ""))} → ${HeraStore.escapeHtml(String(event.new_status || ""))}</strong><small style="display:block;color:#94a3b8;margin-top:2px;">${HeraStore.escapeHtml(String(event.actor || "admin"))} · ${HeraStore.escapeHtml(formatOrderDateTime(event.created_at))}</small><span style="display:block;margin-top:3px;">${HeraStore.escapeHtml(String(event.reason || ""))}</span></div>`).join("")}</div></details>`
                         : "";
                     const voucherMeta = o.voucher_code
                         ? `<div style="font-size:.76rem;color:#6ee7b7;">${t("Voucher:", "Voucher:")} ${HeraStore.escapeHtml(o.voucher_code)} · ${t("Discount", "Potongan")}: ${money(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr)}</div>`
@@ -6421,6 +6430,16 @@ function switchTab(role, tabId, element) {
                     const lateFintarPaidAfterClear = !!o.unpaid_order_cleared_at && isFintarOrder && fintarStatus === "succeeded";
                     const orderCreatedAt = formatOrderDateTime(o.created_at);
                     const orderUpdatedAt = o.updated_at ? formatOrderDateTime(o.updated_at) : "";
+                    const statusControlId = `admin-order-status-${encodeURIComponent(String(o.id))}`;
+                    const statusControl = o.unpaid_order_cleared_at ? "" : `
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid rgba(148,163,184,.12);">
+                            <label for="${statusControlId}" style="font-size:.76rem;color:#cbd5e1;font-weight:700;">${t("Change order status", "Ubah status order")}</label>
+                            <select id="${statusControlId}" style="min-width:150px;max-width:100%;padding:8px 10px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,.28);">
+                                ${["PENDING","APPROVED","REJECTED","CANCELLED"].map(status => `<option value="${status}" ${String(o.status || "PENDING").toUpperCase() === status ? "selected" : ""}>${status}</option>`).join("")}
+                            </select>
+                            <button type="button" class="studio-btn primary" onclick="adminChangeOrderStatus('${encodeURIComponent(String(o.id))}', this)"><i class="fa-solid fa-arrows-rotate"></i> ${t("Save status", "Simpan status")}</button>
+                            <small style="flex-basis:100%;color:#94a3b8;font-size:.7rem;">${t("A reason is required. Changing away from APPROVED revokes the Library access granted by this order.", "Alasan wajib diisi. Mengubah status dari APPROVED akan mencabut akses Library yang berasal dari order ini.")}</small>
+                        </div>`;
                     const orderCopyText = [
                         `Order ID: ${o.id || "-"}`,
                         `Order created: ${orderCreatedAt}`,
@@ -6468,8 +6487,10 @@ function switchTab(role, tabId, element) {
                             ${lateFintarPaidAfterClear ? `<div class="msg-box msg-error" style="display:block;margin:0;">${t("ALERT: Fintar reports this payment as succeeded after the unpaid order was cleared. No Library access was granted automatically. Reconcile this payment with Fintar and the buyer.", "PERINGATAN: Fintar melaporkan pembayaran berhasil setelah order dibersihkan sebagai belum dibayar. Akses Library tidak diberikan otomatis. Rekonsiliasikan transaksi ini dengan Fintar dan pembeli.")}</div>` : ""}
                             ${manualApprovalHint}
                             <div id="${approvalItemsContainerId}" style="font-size:0.82rem; color:#94a3b8;display:flex;flex-direction:column;gap:4px;">${items}</div>
-                            ${excludedItemsHtml}
+                            ${o.status === "APPROVED" ? excludedItemsHtml : ""}
                             ${voucherMeta}
+                            ${orderStatusHistoryHtml}
+                            ${statusControl}
                             ${sandboxCleared ? `<div style="font-size:.76rem;color:#fda4af;">${t("Sandbox test data cleared", "Data uji Sandbox sudah dibersihkan")}${o.fintar_sandbox_cleared_at ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_cleared_at)}` : ""}${o.fintar_sandbox_clear_reason ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_clear_reason)}` : ""}</div>` : ""}
                             ${o.unpaid_order_cleared_at ? `<div style="font-size:.76rem;color:#fda4af;">${t("Unpaid order cleared", "Order belum dibayar dibersihkan")} · ${HeraStore.escapeHtml(o.unpaid_order_cleared_at)} · ${HeraStore.escapeHtml(o.unpaid_order_clear_reason || "")}</div>` : ""}
                             <div style="display:flex; flex-wrap:wrap; gap:8px;">
@@ -6481,12 +6502,6 @@ function switchTab(role, tabId, element) {
                                 ${isFintarOrder && fintarCanBeReconciled && o.status === "PENDING" ? `<button class="studio-btn" onclick="adminReconcileFintarOrder('${HeraStore.escapeHtml(o.id)}', this)"><i class="fa-solid fa-rotate"></i> ${t("Check payment status", "Periksa status pembayaran")}</button>` : ""}
                                 ${unpaidDeleteEligible ? `<button class="studio-btn danger" onclick="adminDeleteUnpaidOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-trash-can"></i> ${t("Delete unpaid order", "Hapus order belum dibayar")}</button>` : ""}
                                 ${isFintarOrder && o.fintar_livemode === false && fintarPaid && o.status === "APPROVED" && !sandboxCleared ? `<button class="studio-btn danger" onclick="adminClearFintarSandboxOrder('${HeraStore.escapeHtml(o.id)}')"><i class="fa-solid fa-broom"></i> ${t("Clear Sandbox Test", "Hapus Data Uji Sandbox")}</button>` : ""}
-                                ${o.status === "PENDING" && (isFintarOrder ? fintarPaid : isPayPalOrder ? paypalPaid : isSociaBuzzOrder ? sociabuzzPaid : true) ? `
-                                    <button class="studio-btn success" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'APPROVED', '${isPayPalOrder && !paypalLegacyApiOrder ? "paypal_manual" : providerName}')"><i class="fa-solid fa-check"></i> ${(isSociaBuzzOrder || (isPayPalOrder && !paypalLegacyApiOrder)) ? t("Verify &amp; Approve", "Verifikasi &amp; ACC") : t("Approve &amp; Add to Library", "ACC &amp; Kirim ke Library")}</button>
-                                ` : ""}
-                                ${o.status === "PENDING" && !isFintarOrder && (!isPayPalOrder || !paypalLegacyApiOrder) ? `
-                                    <button class="studio-btn danger" onclick="reviewAdminOrder('${HeraStore.escapeHtml(o.id)}', 'REJECTED', '${providerName}')"><i class="fa-solid fa-xmark"></i> ${t("Reject", "Tolak")}</button>
-                                ` : ""}
                             </div>
                         </div>
                     `;
@@ -7077,6 +7092,162 @@ function switchTab(role, tabId, element) {
             if (btnEl) {
                 btnEl.innerHTML = originalHtml;
                 btnEl.disabled = false;
+            }
+        }
+    };
+
+    window.adminChangeOrderStatus = async function (encodedOrderId, buttonEl) {
+        let orderId = "";
+        try { orderId = decodeURIComponent(String(encodedOrderId || "")); }
+        catch { alert(t("Invalid order ID.", "ID order tidak valid.")); return; }
+        const cachedOrder = (Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : [])
+            .find(item => String(item.id) === orderId);
+        if (!cachedOrder) {
+            alert(t("Order was not found in the current list. Refresh and try again.", "Order tidak ditemukan pada daftar saat ini. Muat ulang lalu coba lagi."));
+            return;
+        }
+        const statusSelect = document.getElementById("admin-order-status-" + encodeURIComponent(orderId));
+        const newStatus = String(statusSelect?.value || "").toUpperCase();
+        const oldStatus = String(cachedOrder.status || "PENDING").toUpperCase();
+        if (!["PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(newStatus)) {
+            alert(t("Choose a valid order status.", "Pilih status order yang valid."));
+            return;
+        }
+        if (newStatus === oldStatus) {
+            showToast(t("The order status is unchanged.", "Status order tidak berubah."));
+            return;
+        }
+        if (cachedOrder.unpaid_order_cleared_at) {
+            alert(t("This order was already cleared as unpaid and cannot be reopened.", "Order ini sudah dibersihkan sebagai belum dibayar dan tidak dapat dibuka kembali."));
+            return;
+        }
+
+        const reason = String(prompt(t(
+            "Enter the reason for this status change (minimum 5 characters):",
+            "Masukkan alasan perubahan status (minimal 5 karakter):"
+        )) || "").trim();
+        if (reason.length < 5 || reason.length > 500) {
+            alert(t("The reason must contain 5–500 characters.", "Alasan harus berisi 5–500 karakter."));
+            return;
+        }
+
+        const provider = String(cachedOrder.payment_provider || "manual").toLowerCase();
+        const paypalLegacyApi = provider === "paypal" && !!String(cachedOrder.paypal_mode || "").trim();
+        const manualPerItem = (provider === "paypal" && !paypalLegacyApi) || provider === "sociabuzz";
+        let approvedAddonIds = null;
+        let paymentReference = "";
+
+        if (newStatus === "APPROVED" && manualPerItem) {
+            const container = document.getElementById("admin-order-items-" + encodeURIComponent(orderId));
+            const checkboxes = container
+                ? Array.from(container.querySelectorAll("input.admin-order-addon-approval[data-addon-id]"))
+                : [];
+            const allItems = [
+                ...(Array.isArray(cachedOrder.items) ? cachedOrder.items : []),
+                ...(Array.isArray(cachedOrder.excluded_items) ? cachedOrder.excluded_items : []),
+            ];
+            const distinctIds = new Set(allItems.map(item => String(item.addon_id || "")));
+            if (!container || !checkboxes.length || checkboxes.length !== distinctIds.size) {
+                alert(t("The addon selection is unavailable. Refresh the order list and try again.", "Pilihan addon tidak tersedia. Muat ulang daftar order lalu coba lagi."));
+                return;
+            }
+            approvedAddonIds = checkboxes.filter(input => input.checked)
+                .map(input => String(input.dataset.addonId || "").trim()).filter(Boolean);
+            if (!approvedAddonIds.length) {
+                alert(t("Select at least one addon that was actually paid.", "Pilih minimal satu addon yang benar-benar sudah dibayar."));
+                return;
+            }
+            paymentReference = String(prompt(t(
+                "Enter the verified PayPal/SociaBuzz transaction reference:",
+                "Masukkan referensi transaksi PayPal/SociaBuzz yang sudah diverifikasi:"
+            )) || "").trim();
+            if (paymentReference.length < 5) {
+                alert(t("The payment reference must contain at least 5 characters.", "Referensi pembayaran minimal 5 karakter."));
+                return;
+            }
+        }
+
+        let confirmation = t(
+            "Change this order from " + oldStatus + " to " + newStatus + "? Library access will be synchronized with the new status.",
+            "Ubah status order ini dari " + oldStatus + " menjadi " + newStatus + "? Akses Library akan disinkronkan dengan status baru."
+        );
+        if (newStatus === "APPROVED" && approvedAddonIds) {
+            const allItems = [
+                ...(Array.isArray(cachedOrder.items) ? cachedOrder.items : []),
+                ...(Array.isArray(cachedOrder.excluded_items) ? cachedOrder.excluded_items : []),
+            ];
+            const excludedTitles = allItems
+                .filter(item => !approvedAddonIds.includes(String(item.addon_id || "")))
+                .map(item => String(item.title || item.addon_id || "Addon"));
+            if (excludedTitles.length) {
+                confirmation += "\n\n" + t("These addons will remain excluded:", "Addon berikut tetap tidak akan disetujui: ") + excludedTitles.join(", ");
+            }
+        }
+        if (provider === "fintar" && String(cachedOrder.fintar_status || "").toLowerCase() === "succeeded" && newStatus !== "APPROVED") {
+            confirmation += "\n\n" + t("This changes the store order status only. It does not issue a Fintar refund.", "Perubahan ini hanya mengubah status order di toko. Sistem tidak mengirim refund Fintar.");
+        }
+        if (!confirm(confirmation)) return;
+
+        const sess = getLegacySess();
+        if (!sess || sess.role !== "admin") {
+            alert(t("Admin session is not available. Please sign in again.", "Sesi admin tidak tersedia. Silakan login kembali."));
+            return;
+        }
+
+        const originalButtonHtml = buttonEl?.innerHTML || "";
+        if (buttonEl) {
+            buttonEl.disabled = true;
+            buttonEl.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Saving...", "Menyimpan...");
+        }
+        try {
+            const result = await HeraStore.apiPost({
+                action: "admin_change_addon_order_status",
+                adminToken: sess.adminToken,
+                orderId,
+                newStatus,
+                reason,
+                approvedAddonIds,
+                paymentReference,
+            });
+            if (result.status !== "success") throw new Error(result.message || t("Could not change order status.", "Gagal mengubah status order."));
+            if (result.unchanged) {
+                showToast(t("The order status is unchanged.", "Status order tidak berubah."));
+                return;
+            }
+
+            let invoiceSent = false;
+            if (newStatus === "APPROVED") {
+                const finalIds = new Set((Array.isArray(result.approvedAddonIds) ? result.approvedAddonIds : approvedAddonIds || [])
+                    .map(id => String(id)));
+                const allItems = [
+                    ...(Array.isArray(cachedOrder.items) ? cachedOrder.items : []),
+                    ...(Array.isArray(cachedOrder.excluded_items) ? cachedOrder.excluded_items : []),
+                ];
+                const invoiceOrder = {
+                    ...cachedOrder,
+                    items: allItems.filter(item => finalIds.has(String(item.addon_id || ""))),
+                    excluded_items: allItems.filter(item => !finalIds.has(String(item.addon_id || ""))),
+                };
+                try {
+                    invoiceSent = await window.autoSendOrderInvoiceToDiscord(invoiceOrder, sess.adminToken);
+                } catch (invoiceError) {
+                    console.error("Status-change invoice notification failed:", invoiceError);
+                }
+            }
+
+            showToast(newStatus === "APPROVED"
+                ? (invoiceSent
+                    ? t("Order approved, Library access synchronized, and invoice sent.", "Order di-ACC, akses Library disinkronkan, dan invoice terkirim.")
+                    : t("Order approved and Library access synchronized. Discord invoice was not sent.", "Order di-ACC dan akses Library disinkronkan. Invoice Discord tidak terkirim."))
+                : t("Order status changed and Library access synchronized.", "Status order berubah dan akses Library disinkronkan."));
+            await window.loadAdminOrders();
+        } catch (error) {
+            alert(error?.message || String(error));
+            if (statusSelect) statusSelect.value = oldStatus;
+        } finally {
+            if (buttonEl?.isConnected) {
+                buttonEl.disabled = false;
+                buttonEl.innerHTML = originalButtonHtml;
             }
         }
     };
