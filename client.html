@@ -5220,13 +5220,15 @@ function switchTab(role, tabId, element) {
                 window.__heraMemberOrdersCache = orders;
                 ordersBox.innerHTML = orders.length
                     ? orders.map(o => {
-                        const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
+                        const orderBucket = normalizeOrderStatusBucket(o);
+                    const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
+                    const orderStatusLabel = orderBucket === "WAITING_PAYMENT" ? t("Awaiting Payment", "Menunggu Pembayaran") : orderBucket === "WAITING_APPROVAL" ? t("Awaiting Admin Approval", "Menunggu ACC Admin") : String(o.status || "PENDING");
                         const names = Array.isArray(o.items) ? o.items.map(i => i.title).join(", ") : "-";
                         const voucherInfo = o.voucher_code ? ` · ${t("Voucher", "Voucher")}: ${HeraStore.escapeHtml(o.voucher_code)}` : "";
                         return `
                             <div style="background:rgba(19,28,49,0.85); border:1px solid rgba(148,163,184,0.16); border-radius:14px; padding:15px 18px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
                                 <div>
-                                    <div style="font-weight:700; font-size:0.95rem;">${HeraStore.escapeHtml(o.id)} <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(o.status)}</span></div>
+                                    <div style="font-weight:700; font-size:0.95rem;">${HeraStore.escapeHtml(o.id)} <span class="studio-badge ${cls}" style="margin-left:6px;">${HeraStore.escapeHtml(orderStatusLabel)}</span></div>
                                     <div style="font-size:0.84rem; color:#cbd5e1; margin-top:4px;">${HeraStore.escapeHtml(names)}</div>
                                     <div style="font-size:0.76rem; color:#94a3b8; margin-top:2px;">${HeraStore.escapeHtml(o.payment_method || "Manual")} · ${formatOrderDateTime(o.created_at)}${voucherInfo}</div>
                                 </div>
@@ -6241,7 +6243,28 @@ function switchTab(role, tabId, element) {
         if (st === "APPROVED") return "APPROVED";
         if (st === "REJECTED") return "REJECTED";
         if (st === "CANCELLED" || st === "CANCELED") return "CANCELLED";
-        return "PENDING";
+        if (st !== "PENDING") return "WAITING_PAYMENT";
+
+        const provider = String(order?.payment_provider || "").trim().toLowerCase();
+        const fintarStatus = String(order?.fintar_status || "").trim().toLowerCase();
+        const paypalStatus = String(order?.paypal_status || "").trim().toLowerCase();
+        const paypalIsLegacyApi = provider === "paypal" && !!String(order?.paypal_mode || "").trim();
+        const manualStatus = String(order?.manual_payment_status || "").trim().toLowerCase();
+        const hasReceipt = !!String(order?.receipt_path || "").trim();
+        const manualProofSubmitted = hasReceipt && ["submitted", "verified"].includes(manualStatus);
+        const sociabuzzStatus = String(order?.sociabuzz_status || "").trim().toLowerCase();
+        const sociabuzzLegacyVerified = sociabuzzStatus === "verified_manually" &&
+            String(order?.sociabuzz_reference || "").trim().length >= 5;
+
+        const paymentConfirmed = provider === "fintar"
+            ? fintarStatus === "succeeded"
+            : provider === "paypal"
+                ? (paypalIsLegacyApi ? paypalStatus === "completed" : manualProofSubmitted)
+                : provider === "sociabuzz"
+                    ? (manualProofSubmitted || sociabuzzLegacyVerified)
+                    : (manualProofSubmitted || manualStatus === "verified");
+
+        return paymentConfirmed ? "WAITING_APPROVAL" : "WAITING_PAYMENT";
     }
 
     window.setAdminOrderStatusFilter = function (status) {
@@ -6256,21 +6279,22 @@ function switchTab(role, tabId, element) {
         const tabsEl = document.getElementById("adminOrdersStatusTabs");
         if (!box) return;
         const allOrders = Array.isArray(window.__heraAdminOrdersCache) ? window.__heraAdminOrdersCache : [];
-        const counts = { ALL: allOrders.length, PENDING: 0, APPROVED: 0, REJECTED: 0, CANCELLED: 0 };
+        const counts = { ALL: allOrders.length, WAITING_PAYMENT: 0, WAITING_APPROVAL: 0, APPROVED: 0, REJECTED: 0, CANCELLED: 0 };
         allOrders.forEach(o => {
             const bucket = normalizeOrderStatusBucket(o);
             counts[bucket] = (counts[bucket] || 0) + 1;
         });
 
         let activeFilter = String(window.__heraAdminOrderFilter || "ALL").toUpperCase();
-        if (!["ALL", "PENDING", "APPROVED", "REJECTED", "CANCELLED"].includes(activeFilter)) {
+        if (!["ALL", "WAITING_PAYMENT", "WAITING_APPROVAL", "APPROVED", "REJECTED", "CANCELLED"].includes(activeFilter)) {
             activeFilter = "ALL";
         }
 
         if (tabsEl) {
             const tabDefs = [
                 { key: "ALL", cls: "status-all", label: t("All", "Semua"), count: counts.ALL },
-                { key: "PENDING", cls: "status-pending", label: t("Pending", "Menunggu"), count: counts.PENDING },
+                { key: "WAITING_PAYMENT", cls: "status-pending", label: t("Awaiting Payment", "Menunggu Pembayaran"), count: counts.WAITING_PAYMENT },
+                { key: "WAITING_APPROVAL", cls: "status-pending", label: t("Awaiting Admin Approval", "Menunggu ACC Admin"), count: counts.WAITING_APPROVAL },
                 { key: "APPROVED", cls: "status-approved", label: t("Approved", "Disetujui"), count: counts.APPROVED },
                 { key: "REJECTED", cls: "status-rejected", label: t("Rejected", "Ditolak"), count: counts.REJECTED },
                 ...(counts.CANCELLED > 0 || activeFilter === "CANCELLED"
@@ -6386,6 +6410,7 @@ function switchTab(role, tabId, element) {
                         `Currency: ${orderCurrency}`,
                         `Total: ${orderCurrency === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}`,
                         `Order status: ${o.status || "-"}`,
+                        `Processing stage: ${orderBucket}`,
                         `Fintar status: ${isFintarOrder ? fintarStatus : "-"}`,
                         `PayPal status: ${isPayPalOrder ? paypalStatus : "-"}`,
                         `Manual payment status: ${manualPaymentStatus}`,
@@ -6450,7 +6475,8 @@ function switchTab(role, tabId, element) {
 
         if (activeFilter === "ALL") {
             const groups = [
-                { key: "PENDING", label: t("Pending", "Menunggu"), badge: "pending" },
+                { key: "WAITING_PAYMENT", label: t("Awaiting Payment", "Menunggu Pembayaran"), badge: "pending" },
+                { key: "WAITING_APPROVAL", label: t("Awaiting Admin Approval", "Menunggu ACC Admin"), badge: "pending" },
                 { key: "APPROVED", label: t("Approved", "Disetujui"), badge: "owned" },
                 { key: "REJECTED", label: t("Rejected", "Ditolak"), badge: "rejected" },
                 { key: "CANCELLED", label: t("Cancelled", "Dibatalkan"), badge: "rejected" },
@@ -6472,7 +6498,8 @@ function switchTab(role, tabId, element) {
         const filtered = allOrders.filter(o => normalizeOrderStatusBucket(o) === activeFilter);
         if (!filtered.length) {
             const emptyLabels = {
-                PENDING: t("No pending orders.", "Belum ada pesanan menunggu."),
+                WAITING_PAYMENT: t("No orders awaiting payment.", "Tidak ada pesanan yang menunggu pembayaran."),
+                WAITING_APPROVAL: t("No orders awaiting admin approval.", "Tidak ada pesanan yang menunggu ACC admin."),
                 APPROVED: t("No approved orders.", "Belum ada pesanan disetujui."),
                 REJECTED: t("No rejected orders.", "Belum ada pesanan ditolak."),
                 CANCELLED: t("No cancelled orders.", "Belum ada pesanan dibatalkan."),
