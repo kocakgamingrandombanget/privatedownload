@@ -1780,6 +1780,187 @@ async function verifyFintarLegacyWebhookSignature(rawBody: string, signatureHead
   return constantTimeHexEquals(bytesToLowerHex(new Uint8Array(digest)), signature);
 }
 
+
+async function autoApproveFintarLiveOrder(
+  orderId: string,
+  eventId: string,
+  paymentRequestId: string,
+  paidAmount: number,
+): Promise<Record<string, unknown>> {
+  const { data: order, error: orderError } = await supabase
+    .from("addon_orders")
+    .select("*")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (orderError) throw new Error("Could not load Fintar order for automatic approval: " + orderError.message);
+  if (!order) throw new Error("Fintar order was not found during automatic approval.");
+
+  if (
+    String(order.payment_provider ?? "").toLowerCase() !== "fintar" ||
+    String(order.currency ?? "").toUpperCase() !== "IDR" ||
+    order.fintar_livemode !== true ||
+    String(order.fintar_status ?? "").toLowerCase() !== "succeeded" ||
+    String(order.fintar_payment_request_id ?? "") !== paymentRequestId ||
+    !Number.isSafeInteger(paidAmount) ||
+    Number(order.total_idr) !== paidAmount
+  ) {
+    throw new Error("Fintar Live payment details no longer match the order; automatic approval was blocked.");
+  }
+
+  const orderStatus = String(order.status ?? "").toUpperCase();
+  if (orderStatus === "APPROVED") {
+    return { approved: false, alreadyProcessed: true, orderId };
+  }
+  if (orderStatus !== "PENDING" || order.unpaid_order_cleared_at) {
+    console.warn("Fintar Live payment received for a closed/cleared order; manual reconciliation is required.", {
+      orderId,
+      orderStatus,
+      eventId,
+    });
+    return { approved: false, manualReviewRequired: true, orderStatus, orderId };
+  }
+
+  let memberId = order.member_id !== null && order.member_id !== undefined
+    ? Number(order.member_id)
+    : null;
+  if (memberId !== null && (!Number.isSafeInteger(memberId) || memberId <= 0)) {
+    throw new Error("Fintar order contains an invalid linked member ID.");
+  }
+
+  if (!memberId) {
+    const buyerEmail = String(order.buyer_email ?? "").trim();
+    if (!buyerEmail) throw new Error("Fintar order has no buyer email; automatic approval was blocked.");
+    const { data: matchingMembers, error: memberLookupError } = await supabase
+      .from("members")
+      .select("id")
+      .ilike("email", buyerEmail)
+      .order("created_at", { ascending: true })
+      .limit(2);
+    if (memberLookupError) throw new Error("Could not find buyer account: " + memberLookupError.message);
+    if ((matchingMembers ?? []).length > 1) {
+      throw new Error("More than one member account matches this buyer email. Resolve the duplicate accounts before approving the order.");
+    }
+
+    const found = matchingMembers?.[0] ?? null;
+    if (found) {
+      memberId = Number(found.id);
+    } else {
+      const meta = (order.buyer_meta && typeof order.buyer_meta === "object")
+        ? order.buyer_meta as Record<string, unknown>
+        : {};
+      const fallbackKey = String(meta.passwordHash || await hashPassword("HRC-" + randomHex(4)));
+      const { data: created, error: createError } = await supabase
+        .from("members")
+        .insert({
+          gamertag: order.buyer_gamertag,
+          email: buyerEmail.toLowerCase(),
+          discord: order.buyer_discord || "-",
+          portal_key: fallbackKey,
+          status: "APPROVED",
+          account_tier: "FREE",
+          receipt_path: order.receipt_path || "",
+        })
+        .select("id")
+        .single();
+
+      if (createError) {
+        const { data: racedMembers, error: racedLookupError } = await supabase
+          .from("members")
+          .select("id")
+          .ilike("email", buyerEmail)
+          .order("created_at", { ascending: true })
+          .limit(2);
+        if (racedLookupError) throw new Error("Could not recover buyer account after concurrent creation: " + racedLookupError.message);
+        if ((racedMembers ?? []).length > 1) {
+          throw new Error("More than one member account matches this buyer email after concurrent account creation.");
+        }
+        if (!(racedMembers ?? []).length) {
+          throw new Error("Could not create buyer account: " + createError.message);
+        }
+        memberId = Number(racedMembers![0].id);
+      } else {
+        memberId = Number(created.id);
+      }
+    }
+  }
+
+  if (!Number.isSafeInteger(memberId) || memberId <= 0) {
+    throw new Error("Could not resolve a valid buyer member account for Fintar approval.");
+  }
+
+  const items = Array.isArray(order.items)
+    ? order.items as Array<Record<string, unknown>>
+    : [];
+  const grantsSuite = items.some((item) => Boolean(item.is_suite_legacy));
+
+  if (grantsSuite) {
+    const { data: memberRow, error: memberReadError } = await supabase
+      .from("members")
+      .select("gamertag, addon_license")
+      .eq("id", memberId)
+      .maybeSingle();
+    if (memberReadError || !memberRow) {
+      throw new Error("Member account for this Admin Suite order was not found.");
+    }
+
+    let license = String(memberRow.addon_license ?? "");
+    if (!license.startsWith("HERA2.")) {
+      license = await generateAddonLicense(String(memberRow.gamertag ?? order.buyer_gamertag));
+    }
+    if (!license.startsWith("HERA2.")) {
+      throw new Error("Could not create a valid Admin Suite license. Check HERA_LICENSE_RSA_PRIVATE_PKCS8_B64.");
+    }
+    const { error: tierError } = await supabase
+      .from("members")
+      .update({ account_tier: "SUITE", status: "APPROVED", addon_license: license })
+      .eq("id", memberId);
+    if (tierError) throw new Error("Could not activate Admin Suite member license: " + tierError.message);
+  }
+
+  const auditNote = ("Auto-approved by verified Fintar Live payment.paid webhook. Event: " +
+    eventId + "; payment: " + paymentRequestId).slice(0, 500);
+  const { data: approvalResult, error: approvalError } = await supabase.rpc(
+    "approve_addon_order_with_entitlements",
+    {
+      p_order_id: orderId,
+      p_member_id: memberId,
+      p_admin_note: auditNote,
+    },
+  );
+  if (approvalError) throw new Error("Could not auto-approve Fintar order: " + approvalError.message);
+  if (approvalResult && typeof approvalResult === "object" &&
+      (approvalResult as Record<string, unknown>).already_processed === true) {
+    return { approved: false, alreadyProcessed: true, orderId };
+  }
+
+  try {
+    const itemList = items.map((item) => "• " + String(item.title ?? "Addon")).join("\n");
+    await sendEmail(
+      String(order.buyer_email),
+      "Order " + orderId + " Disetujui — Heraclaus Digital",
+      "Halo " + String(order.buyer_gamertag ?? "Player") +
+        ",\n\nPembayaran untuk order " + orderId +
+        " telah diverifikasi dan disetujui otomatis melalui Fintar Live." +
+        "\nAddon berikut sudah masuk ke Library akun kamu:\n" + itemList +
+        "\n\nLogin ke dashboard: " + CLIENT_PORTAL_URL,
+      null,
+      "payment_approval",
+    );
+  } catch (mailError) {
+    console.error("Fintar automatic approval email skipped:", mailError);
+  }
+
+  const granted = approvalResult && typeof approvalResult === "object"
+    ? Number((approvalResult as Record<string, unknown>).items_granted ?? 0)
+    : 0;
+  return {
+    approved: true,
+    alreadyProcessed: false,
+    orderId,
+    itemsGranted: Number.isFinite(granted) ? granted : 0,
+  };
+}
+
 async function handleFintarWebhook(req: Request): Promise<Response> {
   try {
     if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -1840,7 +2021,31 @@ async function handleFintarWebhook(req: Request): Promise<Response> {
     });
     if (error) throw new Error(`Could not process Fintar event: ${error.message}`);
 
-    return new Response(JSON.stringify({ received: true, result: data ?? null }), {
+    let autoApproval: Record<string, unknown> | null = null;
+    if (eventIsLive && eventType === "payment.paid") {
+      const paymentData = (event.data && typeof event.data === "object")
+        ? event.data as Record<string, unknown>
+        : {};
+      const orderId = String(paymentData.external_id ?? "").trim();
+      const paymentRequestId = String(paymentData.payment_request_id ?? "").trim();
+      const paidAmount = Number(paymentData.amount ?? NaN);
+      if (!orderId || !paymentRequestId || !Number.isSafeInteger(paidAmount)) {
+        throw new Error("Verified Fintar Live payment.paid event is missing valid order/payment identifiers or amount.");
+      }
+      // Run for duplicate deliveries too, so Fintar retries can recover a transient approval failure.
+      autoApproval = await autoApproveFintarLiveOrder(
+        orderId,
+        String(event.id ?? ""),
+        paymentRequestId,
+        paidAmount,
+      );
+    }
+
+    return new Response(JSON.stringify({
+      received: true,
+      result: data ?? null,
+      autoApproval,
+    }), {
       status: 200,
       headers: { "Content-Type": "application/json; charset=utf-8" },
     });
