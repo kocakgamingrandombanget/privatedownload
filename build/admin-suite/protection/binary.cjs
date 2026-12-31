@@ -23,7 +23,7 @@ function rewriteDynamicImports(source,files,entry,arrayName){
   })).filter(item=>Boolean(files[item.resolved]));
   const missing=modules.filter(specifier=>!existing.some(item=>item.specifier===specifier));
   // Each literal import is guarded below using its normalized source path.
-  const mapping='({' + existing.map(item=>JSON.stringify(item.specifier)+':()=>import('+JSON.stringify(item.specifier)+')').join(',')+'}[modulePath]?.())';
+  const mapping='Promise.resolve(({' + existing.map(item=>JSON.stringify(item.specifier)+':()=>import('+JSON.stringify(item.specifier)+')').join(',')+'}[modulePath]?.()))';
   return {
     source:source.replace('import(modulePath)',mapping),
     dynamicCount:existing.length,
@@ -328,4 +328,4 @@ if(__heraEntryDependencies.every(dependency=>!__heraImports[dependency])){
   };
 }
 
-module.exports={binaryBuild,encode,decode};
+module.exports={binaryBuild,encode,decode,rewriteDynamicImports};
