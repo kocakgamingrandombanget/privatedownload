@@ -26,7 +26,7 @@ create index if not exists idx_admin_suite_v2_manifest_rebuild_available
   where manifest_format_rebuild_available = true;
 
 -- Queue the replacement as a new row. The previous artifact stays intact and
--- downloadable only as history; the old rebuild permission is consumed only
+-- retained only as history; the old rebuild permission is consumed only
 -- after the new package has successfully completed.
 create or replace function public.queue_admin_suite_v2_manifest_format_rebuild(
   p_old_build_id uuid,
@@ -149,6 +149,18 @@ begin
   from public.admin_suite_v2_builds
   where id = new_build.rebuild_of
   for update;
+
+  perform 1
+  from public.admin_suite_v2_sources source
+  where source.id = new_build.source_id
+    and source.status = 'READY'
+    and source.is_current is true
+    and source.source_commit = new_build.source_commit
+  for share;
+
+  if not found then
+    raise exception 'The source revision is no longer active; the replacement build cannot be published.';
+  end if;
 
   if not found
      or old_build.member_id <> new_build.member_id
