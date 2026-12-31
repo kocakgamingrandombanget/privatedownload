@@ -364,6 +364,79 @@ jobs:
           }
           NODE
 
+      - name: Apply admin order status and entitlement migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const token = process.env.SUPABASE_ACCESS_TOKEN;
+          const project = process.env.PROJECT_ID;
+          if (!token || !project) throw new Error("Supabase deployment credentials are missing.");
+
+          const endpoint = "https://api.supabase.com/v1/projects/" + encodeURIComponent(project) + "/database/migrations";
+          const headers = {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json"
+          };
+          const migrations = [
+            {
+              name: "admin_order_status_transitions",
+              path: "supabase/migrations/20261231152802_admin_order_status_transitions.sql"
+            },
+            {
+              name: "admin_suite_order_license_provenance",
+              path: "supabase/migrations/20261231153051_admin_suite_order_license_provenance.sql"
+            },
+            {
+              name: "preserve_legacy_sociabuzz_payment_status",
+              path: "supabase/migrations/20261231153459_preserve_legacy_sociabuzz_payment_status.sql"
+            }
+          ];
+
+          const readHistory = async () => {
+            const response = await fetch(endpoint, {
+              headers,
+              signal: AbortSignal.timeout(60000)
+            });
+            const body = await response.text();
+            if (!response.ok) {
+              throw new Error("Could not read Supabase migration history (HTTP " + response.status + "): " + body.slice(0, 600));
+            }
+            const rows = JSON.parse(body);
+            if (!Array.isArray(rows)) throw new Error("Unexpected Supabase migration history.");
+            return rows;
+          };
+
+          let history = await readHistory();
+          for (const migration of migrations) {
+            if (history.some(row => row.name === migration.name)) {
+              console.log(migration.name + " is already applied; skipping.");
+              continue;
+            }
+
+            const query = fs.readFileSync(migration.path, "utf8");
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ name: migration.name, query }),
+              signal: AbortSignal.timeout(180000)
+            });
+            const body = await response.text();
+            if (!response.ok) {
+              throw new Error("Migration " + migration.name + " failed (HTTP " + response.status + "): " + body.slice(0, 1000));
+            }
+
+            history = await readHistory();
+            if (!history.some(row => row.name === migration.name)) {
+              throw new Error("Migration " + migration.name + " was accepted but not recorded; API deployment is stopped.");
+            }
+            console.log(migration.name + " applied and verified.");
+          }
+          NODE
+
       - name: Install pinned Supabase CLI
         run: |
           npm install --global supabase@3.8.0
