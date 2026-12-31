@@ -5625,6 +5625,9 @@ serve(async (req: Request) => {
       const orderId = String(data.orderId ?? "").trim();
       const decision = String(data.decision ?? "").toUpperCase();
       const adminNote = String(data.adminNote ?? "").trim();
+      let reviewedApprovedAddonIds: string[] = [];
+      let reviewedExcludedAddonIds: string[] = [];
+      let reviewedPartialApproval = false;
       if (!["APPROVED", "REJECTED"].includes(decision)) {
         throw new Error("Keputusan harus APPROVED atau REJECTED.");
       }
@@ -5710,7 +5713,56 @@ serve(async (req: Request) => {
         if (manualRejectStatusError) throw new Error(`Could not mark PayPal proof as rejected: ${manualRejectStatusError.message}`);
       }
 
+      let approvedItems: Array<Record<string, unknown>> = [];
+      let excludedItems: Array<Record<string, unknown>> = [];
+      let selectedAddonIds: string[] | null = null;
+      const manualPerItemApproval =
+        (reviewProvider === "paypal" && !String(order.paypal_mode ?? "").trim()) ||
+        reviewProvider === "sociabuzz";
+
       if (decision === "APPROVED") {
+        const submittedItems = Array.isArray(order.items)
+          ? order.items as Array<Record<string, unknown>>
+          : [];
+        if (!submittedItems.length) throw new Error("Order tidak memiliki addon yang valid.");
+
+        const allAddonIds = submittedItems.map((item) => String(item.addon_id ?? "").trim());
+        if (allAddonIds.some((id) => !id)) throw new Error("Order memiliki addon ID kosong.");
+        if (new Set(allAddonIds).size !== allAddonIds.length) {
+          throw new Error("Order memiliki addon duplikat. Perbaiki item order sebelum ACC.");
+        }
+
+        if (manualPerItemApproval) {
+          if (!Array.isArray(data.approvedAddonIds)) {
+            throw new Error("Pilih addon yang benar-benar dibayar pada daftar item sebelum ACC.");
+          }
+          selectedAddonIds = data.approvedAddonIds.map((id: unknown) => String(id ?? "").trim());
+          if (!selectedAddonIds.length || selectedAddonIds.some((id) => !id)) {
+            throw new Error("Pilih minimal satu addon yang telah dibayar.");
+          }
+          if (new Set(selectedAddonIds).size !== selectedAddonIds.length) {
+            throw new Error("Daftar addon yang dipilih mengandung ID duplikat.");
+          }
+          const unknownIds = selectedAddonIds.filter((id) => !allAddonIds.includes(id));
+          if (unknownIds.length) {
+            throw new Error("Pilihan berisi addon yang tidak tercatat pada order ini.");
+          }
+        } else if (Array.isArray(data.approvedAddonIds)) {
+          const requested = data.approvedAddonIds.map((id: unknown) => String(id ?? "").trim());
+          if (requested.length !== allAddonIds.length ||
+              new Set(requested).size !== allAddonIds.length ||
+              allAddonIds.some((id) => !requested.includes(id))) {
+            throw new Error("Persetujuan per-addon hanya tersedia untuk order manual PayPal/SociaBuzz.");
+          }
+        }
+
+        const selectedIds = new Set(selectedAddonIds ?? allAddonIds);
+        approvedItems = submittedItems.filter((item) => selectedIds.has(String(item.addon_id ?? "").trim()));
+        excludedItems = submittedItems.filter((item) => !selectedIds.has(String(item.addon_id ?? "").trim()));
+        reviewedApprovedAddonIds = approvedItems.map((item) => String(item.addon_id ?? ""));
+        reviewedExcludedAddonIds = excludedItems.map((item) => String(item.addon_id ?? ""));
+        reviewedPartialApproval = excludedItems.length > 0;
+
         let memberId = order.member_id ? Number(order.member_id) : null;
         if (!memberId) {
           const { data: matchingMembers, error: memberLookupError } = await supabase
@@ -5749,7 +5801,7 @@ serve(async (req: Request) => {
           }
         }
 
-        const items = Array.isArray(order.items) ? (order.items as Array<Record<string, unknown>>) : [];
+        const items = approvedItems;
         const grantsSuite = items.some((item) => Boolean(item.is_suite_legacy));
 
         // Generate/verify the Suite license before granting purchased library rows.
@@ -5773,17 +5825,21 @@ serve(async (req: Request) => {
           if (tierError) throw new Error(tierError.message);
         }
 
-        // Grant every item, increment per-product counters, and mark the order
-        // APPROVED in one locked database transaction. This is safe against a
-        // double-click or two concurrent admin requests.
-        const { data: approvalResult, error: approvalError } = await supabase.rpc(
-          "approve_addon_order_with_entitlements",
-          {
-            p_order_id: orderId,
-            p_member_id: memberId,
-            p_admin_note: adminNote,
-          },
-        );
+        // Manual PayPal/SociaBuzz orders use the item-aware RPC. Other providers
+        // retain the original all-items approval path (including Fintar).
+        const approvalRequest = manualPerItemApproval
+          ? supabase.rpc("approve_addon_order_with_selected_entitlements", {
+              p_order_id: orderId,
+              p_member_id: memberId,
+              p_admin_note: adminNote,
+              p_approved_addon_ids: selectedAddonIds,
+            })
+          : supabase.rpc("approve_addon_order_with_entitlements", {
+              p_order_id: orderId,
+              p_member_id: memberId,
+              p_admin_note: adminNote,
+            });
+        const { data: approvalResult, error: approvalError } = await approvalRequest;
         if (approvalError) throw new Error(`Could not approve addon order: ${approvalError.message}`);
         if (approvalResult && typeof approvalResult === "object" && approvalResult.already_processed === true) {
           return jsonResponse({ status: "success", decision, alreadyProcessed: true }, origin);
@@ -5791,11 +5847,15 @@ serve(async (req: Request) => {
 
         // Best-effort email notification
         try {
-          const itemList = items.map((i) => `• ${i.title}`).join("\n");
+          const itemList = items.map((i) => `• ${String(i.title ?? i.addon_id ?? "Addon")}`).join("\n");
+          const excludedList = excludedItems.map((i) => `• ${String(i.title ?? i.addon_id ?? "Addon")}`).join("\n");
+          const excludedNotice = excludedList
+            ? `\n\nAddon yang tidak disetujui karena tidak tercakup pembayaran:\n${excludedList}`
+            : "";
           await sendEmail(
             String(order.buyer_email),
             `Order ${orderId} Disetujui — Heraclaus Digital`,
-            `Halo ${order.buyer_gamertag},\n\nPembayaran untuk order ${orderId} telah disetujui!\nAddon berikut sudah otomatis masuk ke Library akun kamu:\n${itemList}\n\nLogin ke dashboard: ${CLIENT_PORTAL_URL}`,
+            `Halo ${order.buyer_gamertag},\n\nPembayaran order ${orderId} telah diverifikasi. Addon berikut disetujui dan masuk ke Library akun kamu:\n${itemList}${excludedNotice}\n\nLogin ke dashboard: ${CLIENT_PORTAL_URL}`,
             null,
             "payment_approval",
           );
@@ -5816,7 +5876,13 @@ serve(async (req: Request) => {
         }
       }
 
-      return jsonResponse({ status: "success", decision }, origin);
+      return jsonResponse({
+        status: "success",
+        decision,
+        approvedAddonIds: reviewedApprovedAddonIds,
+        excludedAddonIds: reviewedExcludedAddonIds,
+        partialApproval: reviewedPartialApproval,
+      }, origin);
     }
 
 
