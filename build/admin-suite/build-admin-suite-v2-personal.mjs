@@ -71,12 +71,17 @@ async function applyBetaScriptApiDependencies(files, targetMinecraftVersion, pin
     if (!dependency || typeof dependency !== 'object' || typeof dependency.module_name !== 'string') continue;
     const moduleName = dependency.module_name.trim();
     if (moduleName === '@minecraft/server') {
-      dependency.version = serverVersion;
-      applied[moduleName] = serverVersion;
+      // The npm dist-tag includes the Bedrock target suffix for compatibility
+      // detection, but manifest module dependencies must use the plain Beta
+      // module version (for example 2.13.0-beta).
+      const moduleVersion = parsedServer.apiVersion + '-beta';
+      dependency.version = moduleVersion;
+      applied[moduleName] = moduleVersion;
       betaDependencies.push(moduleName);
     } else if (moduleName === '@minecraft/server-ui') {
-      dependency.version = serverUiVersion;
-      applied[moduleName] = serverUiVersion;
+      const moduleVersion = parsedServerUi.apiVersion + '-beta';
+      dependency.version = moduleVersion;
+      applied[moduleName] = moduleVersion;
       betaDependencies.push(moduleName);
     }
     // Leave BDS-only @minecraft/server-admin and @minecraft/server-net exactly
@@ -92,8 +97,10 @@ async function applyBetaScriptApiDependencies(files, targetMinecraftVersion, pin
   console.log('[SCRIPT API BETA] Minecraft Stable ' + target + ': ' +
     betaDependencies.map(name => name + '=' + applied[name]).join(', '));
   return {
+    // Keep the full npm tags for server-side target verification and diagnostics.
+    // The actual manifest dependency values are the simplified entries in packages.
     server: serverVersion,
-    serverUi: applied['@minecraft/server-ui'] || serverUiVersion,
+    serverUi: serverUiVersion,
     packages: applied,
     targetMinecraftVersion: target,
   };
