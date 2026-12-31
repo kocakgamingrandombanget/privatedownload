@@ -6314,8 +6314,9 @@ function switchTab(role, tabId, element) {
 
         const renderOrderCard = (o) => {
                     const orderBucket = normalizeOrderStatusBucket(o);
+                    const hasExcludedItems = Array.isArray(o.excluded_items) && o.excluded_items.length > 0;
                     const cls = o.status === "APPROVED" ? "owned" : (o.status === "REJECTED" || o.status === "CANCELLED") ? "rejected" : "pending";
-                    const orderStatusLabel = orderBucket === "WAITING_PAYMENT" ? t("Awaiting Payment", "Menunggu Pembayaran") : orderBucket === "WAITING_APPROVAL" ? t("Awaiting Admin Approval", "Menunggu ACC Admin") : String(o.status || "PENDING");
+                    const orderStatusLabel = orderBucket === "WAITING_PAYMENT" ? t("Awaiting Payment", "Menunggu Pembayaran") : orderBucket === "WAITING_APPROVAL" ? t("Awaiting Admin Approval", "Menunggu ACC Admin") : (o.status === "APPROVED" && hasExcludedItems ? t("Partially Approved", "Disetujui Sebagian") : String(o.status || "PENDING"));
                     const providerName = String(o.payment_provider || "").toLowerCase();
                     const isFintarOrder = providerName === "fintar";
                     const isPayPalOrder = providerName === "paypal";
@@ -6455,7 +6456,10 @@ function switchTab(role, tabId, element) {
                                     <div style="font-size:.74rem;color:#94a3b8;margin-top:5px;"><i class="fa-regular fa-calendar"></i> ${t("Created:", "Dibuat:")} ${HeraStore.escapeHtml(orderCreatedAt)}</div>
                                     ${orderUpdatedAt ? `<div style="font-size:.72rem;color:#8792a5;margin-top:2px;">${t("Last updated:", "Diperbarui:")} ${HeraStore.escapeHtml(orderUpdatedAt)}</div>` : ""}
                                 </div>
-                                <strong style="color:#fcd34d;">${orderCurrency === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</strong>
+                                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right;">
+                                    <strong style="color:#fcd34d;">${orderCurrency === "USD" ? HeraStore.formatUsd(o.total_usd) : HeraStore.formatIdr(o.total_idr)}</strong>
+                                    ${hasExcludedItems ? `<small style="font-size:.68rem;color:#fca5a5;">${t("Original checkout total", "Total checkout awal")}</small>` : ""}
+                                </div>
                             </div>
                             <div style="font-size:0.84rem; color:#cbd5e1;">
                                 <b>${t("Buyer:", "Pembeli:")}</b> ${HeraStore.escapeHtml(o.buyer_gamertag)} (${HeraStore.escapeHtml(o.buyer_email)}) · ${HeraStore.escapeHtml(o.payment_method || "Manual")}
@@ -6797,8 +6801,14 @@ function switchTab(role, tabId, element) {
         document.getElementById("ex-ord-lbl-updated").textContent = isEn ? "Last Updated (WIB)" : "Terakhir Diperbarui (WIB)";
         document.getElementById("ex-ord-lbl-method").textContent = isEn ? "Payment Method" : "Metode Pembayaran";
         document.getElementById("ex-ord-lbl-status").textContent = "Status";
-        document.getElementById("ex-ord-lbl-items").textContent = isEn ? "Purchased Addons" : "Addon yang Dibeli";
-        document.getElementById("ex-ord-lbl-total").textContent = isEn ? "Total Paid" : "Total Pembayaran";
+        const excludedItems = Array.isArray(o.excluded_items) ? o.excluded_items : [];
+        const hasExcludedItems = excludedItems.length > 0;
+        document.getElementById("ex-ord-lbl-items").textContent = isEn
+            ? (hasExcludedItems ? "Approved Addons" : "Purchased Addons")
+            : (hasExcludedItems ? "Addon yang Disetujui" : "Addon yang Dibeli");
+        document.getElementById("ex-ord-lbl-total").textContent = isEn
+            ? (hasExcludedItems ? "Original Checkout Total" : "Total Paid")
+            : (hasExcludedItems ? "Total Checkout Awal" : "Total Pembayaran");
         document.getElementById("ex-ord-lbl-receipt").textContent = isEn ? "Payment Receipt" : "Bukti Pembayaran";
         document.getElementById("ex-ord-footer1").textContent = isEn ? "Generated securely via Heraclaus Studio" : "Dibuat dengan aman melalui Heraclaus Studio";
         document.getElementById("ex-ord-footer2").textContent = isEn ? "*Email address partially masked for privacy" : "*Alamat email disamarkan sebagian demi privasi";
@@ -6812,18 +6822,28 @@ function switchTab(role, tabId, element) {
 
         const stEl = document.getElementById("ex-ord-status");
         const stUpper = String(o.status || "PENDING").toUpperCase();
-        stEl.textContent = stUpper;
-        stEl.style.color = stUpper === "APPROVED" ? "#10b981" : (stUpper === "PENDING" ? "#fcd34d" : "#f43f5e");
+        stEl.textContent = hasExcludedItems
+            ? (isEn ? "PARTIALLY APPROVED" : "DISETUJUI SEBAGIAN")
+            : stUpper;
+        stEl.style.color = hasExcludedItems ? "#f59e0b" : (stUpper === "APPROVED" ? "#10b981" : (stUpper === "PENDING" ? "#fcd34d" : "#f43f5e"));
 
         const itemsBox = document.getElementById("ex-ord-items");
         const orderItems = Array.isArray(o.items) ? o.items : [];
-        itemsBox.innerHTML = orderItems.length
+        const approvedItemsHtml = orderItems.length
             ? orderItems.map(item => {
                 const title = HeraStore.escapeHtml(String(item.title || item.addon_id || "Addon"));
                 const amt = Number(orderCurrency === "USD" ? (item.final_price_usd ?? item.price_usd) : (item.final_price_idr ?? item.price_idr)) || 0;
                 return `<div style="display:flex;justify-content:space-between;gap:12px;"><span>• ${title}</span><strong style="white-space:nowrap;color:#fff;">${money(amt)}</strong></div>`;
             }).join("")
             : `<div style="color:#94a3b8;">-</div>`;
+        const excludedItemsHtml = excludedItems.length
+            ? `<div style="border-top:1px solid rgba(248,113,113,.28);margin-top:9px;padding-top:8px;"><strong style="display:block;color:#fca5a5;font-size:.78rem;margin-bottom:5px;">${isEn ? "Not approved / unpaid" : "Tidak di-ACC / belum dibayar"}</strong>${excludedItems.map(item => {
+                const title = HeraStore.escapeHtml(String(item.title || item.addon_id || "Addon"));
+                const amt = Number(orderCurrency === "USD" ? (item.final_price_usd ?? item.price_usd) : (item.final_price_idr ?? item.price_idr)) || 0;
+                return `<div style="display:flex;justify-content:space-between;gap:12px;color:#fca5a5;font-size:.78rem;"><span>• ${title}</span><strong style="white-space:nowrap;">${money(amt)}</strong></div>`;
+            }).join("")}</div>`
+            : "";
+        itemsBox.innerHTML = approvedItemsHtml + excludedItemsHtml;
 
         const discRow = document.getElementById("ex-ord-discount-row");
         const discAmt = Number(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr) || 0;
@@ -6882,10 +6902,13 @@ function switchTab(role, tabId, element) {
         const titles = Array.isArray(o.items) && o.items.length
             ? o.items.map(i => String(i.title || i.addon_id || "Addon")).join(", ")
             : "Heraclaus Addon";
+        const excludedItems = Array.isArray(o.excluded_items) ? o.excluded_items : [];
+        const excludedTitles = excludedItems.map(i => String(i.title || i.addon_id || "Addon")).join(", ");
         return [
-            "Transaction completed ✅",
+            excludedItems.length ? "Partial approval — unpaid addons excluded ⚠️" : "Transaction completed ✅",
             titles,
-            `Cost : ${costText}`,
+            ...(excludedTitles ? [`Excluded as unpaid : ${excludedTitles}`] : []),
+            `${excludedItems.length ? "Original order total" : "Cost"} : ${costText}`,
             `Date : ${formatOrderDateTime(o.created_at, true)}`,
             `#${o.id}`,
             "",
