@@ -8,6 +8,11 @@ drop function if exists public.complete_admin_suite_v2_manifest_format_rebuild(u
 
 drop index if exists public.idx_admin_suite_v2_manifest_rebuild_available;
 
+-- This older source-owner unique index prevented a new row after the prior
+-- artifact had been archived. The replacement partial index below already
+-- enforces one downloadable artifact per member/version/target/platform.
+drop index if exists public.uq_admin_suite_v2_builds_member_source_owner_target_platform;
+
 alter table public.admin_suite_v2_builds
   drop column if exists manifest_format_rebuild_available,
   drop column if exists rebuild_of;
