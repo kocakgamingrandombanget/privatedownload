@@ -486,6 +486,20 @@ function assertMinEngineVersionUnchanged(files, expected, packLabel) {
   }
 }
 
+function serializeRealmsManifestWithInlineVersions(manifest, packLabel) {
+  // Keep the manifest as valid JSON but compact numeric version tuples for
+  // Realms. Bedrock expects the version tuple to remain an array; only its
+  // whitespace/layout changes (for example: [1, 70, 0]).
+  const serialized = JSON.stringify(manifest, null, '\\t').replace(
+    /("version"\\s*:\\s*)\\[\\s*((?:-?\\d+\\s*,\\s*)*-?\\d+\\s*)\\]/g,
+    (_match, property, values) => property + '[' + values.replace(/\\s+/g, ' ').trim() + ']',
+  );
+  if (/"version"\\s*:\\s*\\[\\s*\\n/.test(serialized)) {
+    throw new Error(packLabel + ' manifest version arrays must be serialized on one line for Realms.');
+  }
+  return serialized + '\\n';
+}
+
 async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, platform, releaseVersion, targetMinecraftVersion, pinnedBeta = {}) {
   const [bpFiles, rpFiles] = await Promise.all([readPack(bpDirectory), readPack(rpDirectory, { requirePersonalScripts: false })]);
   const originalMinEngineVersion = {
@@ -527,6 +541,18 @@ async function buildPlatform(bpDirectory, rpDirectory, token, expectedOwner, pla
   // Only Behavior Pack Script API module dependencies are refreshed. The BP/RP
   // min_engine_version values remain exactly as supplied in the uploaded source.
   const scriptApiVersions = await applyBetaScriptApiDependencies(bpFiles, targetMinecraftVersion, pinnedBeta);
+
+  // Realms requires addon/module version tuples to stay on one line in both
+  // pack manifests. Apply this after every manifest mutation so later build
+  // steps cannot re-expand the arrays into pretty-printed multi-line values.
+  if (platform === 'REALMS') {
+    for (const [files, packLabel] of [[bpFiles, 'Behavior Pack'], [rpFiles, 'Resource Pack']]) {
+      let manifest;
+      try { manifest = JSON.parse(strFromU8(files['manifest.json'])); }
+      catch { throw new Error('Could not parse ' + packLabel + ' manifest before Realms version formatting.'); }
+      files['manifest.json'] = strToU8(serializeRealmsManifestWithInlineVersions(manifest, packLabel));
+    }
+  }
 
   // plugin2 is intentionally out of scope for Admin Suite v2 personal packages.
   // Remove the whole directory before static ESM processing so no stale plugin2
