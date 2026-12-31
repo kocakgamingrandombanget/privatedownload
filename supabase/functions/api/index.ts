@@ -658,7 +658,7 @@ async function uploadAddonReleaseAsset(
   const githubHeaders = addonReleaseGitHubHeaders();
   const repoResponse = await fetch("https://api.github.com/repos/" + repository, {
     headers: githubHeaders,
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(10000),
   });
   if (!repoResponse.ok) {
     throw new Error("GitHub private asset repository tidak dapat diakses (HTTP " + repoResponse.status + "). Periksa token dan izin repository.");
@@ -715,7 +715,7 @@ async function uploadAddonReleaseAsset(
       prerelease: true,
       make_latest: "false",
     }),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(15000),
   });
   const releaseBody = await releaseResponse.text();
   let release: Record<string, unknown> = {};
@@ -775,7 +775,7 @@ async function uploadAddonReleaseAsset(
         "Content-Length": String(expectedSize),
       },
       body: uploadStream,
-      signal: AbortSignal.timeout(135000),
+      signal: AbortSignal.timeout(110000),
     });
     const assetRaw = await assetResponse.text();
     let asset: Record<string, unknown> = {};
