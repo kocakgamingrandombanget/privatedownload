@@ -150,6 +150,20 @@ begin
   where id = new_build.rebuild_of
   for update;
 
+  if not found then
+    raise exception 'The previous artifact row for this rebuild no longer exists.';
+  end if;
+
+  if old_build.member_id <> new_build.member_id
+     or old_build.source_id <> new_build.source_id
+     or old_build.version_name <> new_build.version_name
+     or old_build.target_minecraft_version <> new_build.target_minecraft_version
+     or old_build.platform <> new_build.platform
+     or old_build.manifest_format_rebuild_available is not true
+     or old_build.is_downloadable is true then
+    raise exception 'The previous artifact no longer has an available rebuild permission.';
+  end if;
+
   perform 1
   from public.admin_suite_v2_sources source
   where source.id = new_build.source_id
@@ -160,17 +174,6 @@ begin
 
   if not found then
     raise exception 'The source revision is no longer active; the replacement build cannot be published.';
-  end if;
-
-  if not found
-     or old_build.member_id <> new_build.member_id
-     or old_build.source_id <> new_build.source_id
-     or old_build.version_name <> new_build.version_name
-     or old_build.target_minecraft_version <> new_build.target_minecraft_version
-     or old_build.platform <> new_build.platform
-     or old_build.manifest_format_rebuild_available is not true
-     or old_build.is_downloadable is true then
-    raise exception 'The previous artifact no longer has an available rebuild permission.';
   end if;
 
   update public.admin_suite_v2_builds
