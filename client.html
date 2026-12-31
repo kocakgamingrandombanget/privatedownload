@@ -6025,7 +6025,7 @@ function switchTab(role, tabId, element) {
                     return '<button class="studio-btn primary" type="button" data-suite-v2-build="' + platform +
                         '" data-suite-v2-mode="REBUILD" data-suite-v2-rebuild-of="' +
                         HeraStore.escapeHtml(String(rebuildCandidate.buildId)) +
-                        '" onclick="createAdminSuiteV2Build(\\'' + HeraStore.escapeHtml(sourceId) + '\\',\\'' + platform + '\\')">' +
+                        '" onclick="createAdminSuiteV2Build(\'' + HeraStore.escapeHtml(sourceId) + '\',\'' + platform + '\')">' +
                         '<i class="fa-solid ' + icon + '"></i> ' + t("Rebuild ", "Build ulang ") + platform + '</button>';
                 }
 
