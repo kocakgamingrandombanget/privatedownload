@@ -7107,7 +7107,7 @@ function switchTab(role, tabId, element) {
                 : t("Approve this order and add its addons to the buyer's Library?", "ACC pesanan ini dan masukkan addon-nya ke Library pembeli?"))
             : t("Reject this order?", "Tolak pesanan ini?");
         if (decision === "APPROVED" && excludedTitles.length) {
-            confirmLabel += "\\n\\n" + t(
+            confirmLabel += "\n\n" + t(
                 "The following addons will NOT be approved: ",
                 "Addon berikut TIDAK akan di-ACC: "
             ) + excludedTitles.join(", ");
