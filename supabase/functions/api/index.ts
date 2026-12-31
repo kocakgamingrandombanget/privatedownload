@@ -177,6 +177,11 @@ const ADMIN_SUITE_BUILD_CALLBACK_SECRET = Deno.env.get("ADMIN_SUITE_BUILD_CALLBA
 const ADMIN_SUITE_GITHUB_TOKEN = Deno.env.get("ADMIN_SUITE_GITHUB_TOKEN") ?? "";
 const ADMIN_SUITE_GITHUB_REPOSITORY = Deno.env.get("ADMIN_SUITE_GITHUB_REPOSITORY") ?? "";
 const ADMIN_SUITE_ARTIFACTS_REPOSITORY = Deno.env.get("ADMIN_SUITE_ARTIFACTS_REPOSITORY") ?? "kocakgamingrandombanget/admin-suite-personal-builds";
+const ADDON_RELEASE_GITHUB_TOKEN = Deno.env.get("ADDON_RELEASE_GITHUB_TOKEN") ?? "";
+const ADDON_RELEASE_ASSETS_REPOSITORY =
+  (Deno.env.get("ADDON_RELEASE_ASSETS_REPOSITORY") ?? "kocakgamingrandombanget/heraclaus-addon-assets").trim();
+const ADDON_RELEASE_DOWNLOAD_SECRET =
+  Deno.env.get("ADDON_RELEASE_DOWNLOAD_SECRET") ?? ADMIN_SUITE_BUILD_CALLBACK_SECRET;
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
 const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
@@ -547,6 +552,261 @@ async function createAdminSuiteV2DownloadLink(baseUrl: string, buildId: string):
   return link.toString();
 }
 
+function getAddonReleaseGitHubConfig(): { token: string; repository: string } {
+  const token = ADDON_RELEASE_GITHUB_TOKEN;
+  const repository = ADDON_RELEASE_ASSETS_REPOSITORY;
+  if (!token) throw new Error("Private addon asset storage is not configured: ADDON_RELEASE_GITHUB_TOKEN is missing.");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("Private addon asset repository configuration is invalid.");
+  }
+  return { token, repository };
+}
+
+function addonReleaseGitHubHeaders(accept = "application/vnd.github+json"): Record<string, string> {
+  const { token } = getAddonReleaseGitHubConfig();
+  return {
+    Authorization: "Bearer " + token,
+    Accept: accept,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "Heradigital-PrivateAddonReleaseAssets",
+  };
+}
+
+async function signAddonReleaseDownload(releaseId: string, expires: number): Promise<string> {
+  if (!ADDON_RELEASE_DOWNLOAD_SECRET) throw new Error("Addon release download signing is not configured.");
+  const message = "REGULAR_ADDON_RELEASE|" + releaseId + "|" + expires;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(ADDON_RELEASE_DOWNLOAD_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return bytesToBase64Url(signature);
+}
+
+async function createAddonReleaseDownloadLink(baseUrl: string, releaseId: string): Promise<string> {
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  const signature = await signAddonReleaseDownload(releaseId, expires);
+  const link = new URL(baseUrl);
+  link.searchParams.set("action", "download_addon_release_file");
+  link.searchParams.set("releaseId", releaseId);
+  link.searchParams.set("expires", String(expires));
+  link.searchParams.set("sig", signature);
+  return link.toString();
+}
+
+function normalizeAddonGitHubAssetName(fileName: string): string {
+  const match = fileName.toLowerCase().match(/\.(mcpack|mcaddon)$/);
+  if (!match) throw new Error("Format upload harus .mcpack atau .mcaddon.");
+  const extension = match[1];
+  const originalStem = fileName.slice(0, fileName.length - extension.length - 1);
+  const safeStem = originalStem
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[.-]+|[.-]+$/g, "")
+    .slice(0, 140);
+  return (safeStem || "addon-release") + "." + extension;
+}
+
+async function cleanupAddonGitHubRelease(repository: string, releaseId: number): Promise<void> {
+  const headers = addonReleaseGitHubHeaders();
+  try {
+    const endpoint = "https://api.github.com/repos/" + repository + "/releases/" + releaseId;
+    const releaseResponse = await fetch(endpoint, { headers, signal: AbortSignal.timeout(12000) });
+    if (releaseResponse.ok) {
+      const release = await releaseResponse.json() as Record<string, unknown>;
+      const assets = Array.isArray(release.assets) ? release.assets as Array<Record<string, unknown>> : [];
+      for (const asset of assets) {
+        const assetId = Number(asset.id);
+        if (!Number.isSafeInteger(assetId) || assetId <= 0) continue;
+        await fetch("https://api.github.com/repos/" + repository + "/releases/assets/" + assetId, {
+          method: "DELETE",
+          headers,
+          signal: AbortSignal.timeout(12000),
+        }).catch(() => null);
+      }
+    }
+    await fetch(endpoint, {
+      method: "DELETE",
+      headers,
+      signal: AbortSignal.timeout(12000),
+    }).catch(() => null);
+  } catch (error) {
+    console.error("Could not clean up an incomplete private addon release:", String(error).slice(0, 300));
+  }
+}
+
+async function uploadAddonReleaseAsset(
+  req: Request,
+  addonId: string,
+  originalFileName: string,
+  expectedSize: number,
+  origin: string | null,
+): Promise<Response> {
+  const { repository } = getAddonReleaseGitHubConfig();
+  if (!req.body) throw new Error("Upload body is empty.");
+  const { data: addon, error: addonError } = await supabase
+    .from("addons").select("id").eq("id", addonId).maybeSingle();
+  if (addonError || !addon) throw new Error("Addon tidak ditemukan di Library.");
+
+  const contentLength = Number(req.headers.get("content-length") ?? 0);
+  if (contentLength > 0 && contentLength !== expectedSize) {
+    throw new Error("Ukuran request tidak cocok dengan ukuran file yang dipilih.");
+  }
+
+  // Read only the first ZIP signature bytes before creating the private Release.
+  // The remaining body is forwarded as a stream and never buffered as one file.
+  const reader = req.body.getReader();
+  const initialChunks: Uint8Array[] = [];
+  const headerBytes = new Uint8Array(4);
+  let headerLength = 0;
+  let initialSize = 0;
+  while (headerLength < 4) {
+    const part = await reader.read();
+    if (part.done || !part.value) {
+      await reader.cancel().catch(() => {});
+      throw new Error("Paket terlalu pendek atau bukan arsip ZIP yang valid.");
+    }
+    const chunk = part.value;
+    initialChunks.push(chunk);
+    initialSize += chunk.byteLength;
+    if (initialSize > expectedSize || initialSize > 100 * 1024 * 1024) {
+      await reader.cancel().catch(() => {});
+      throw new Error("Ukuran paket melebihi batas yang diizinkan.");
+    }
+    const take = Math.min(4 - headerLength, chunk.byteLength);
+    headerBytes.set(chunk.subarray(0, take), headerLength);
+    headerLength += take;
+  }
+  const validZipSignature =
+    headerBytes[0] === 0x50 && headerBytes[1] === 0x4b &&
+    ((headerBytes[2] === 0x03 && headerBytes[3] === 0x04) ||
+     (headerBytes[2] === 0x05 && headerBytes[3] === 0x06) ||
+     (headerBytes[2] === 0x07 && headerBytes[3] === 0x08));
+  if (!validZipSignature) {
+    await reader.cancel().catch(() => {});
+    throw new Error("File yang dikirim bukan paket Minecraft berbasis ZIP yang valid.");
+  }
+
+  const githubHeaders = addonReleaseGitHubHeaders();
+  const repoResponse = await fetch("https://api.github.com/repos/" + repository, {
+    headers: githubHeaders,
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!repoResponse.ok) {
+    throw new Error("GitHub private asset repository tidak dapat diakses (HTTP " + repoResponse.status + "). Periksa token dan izin repository.");
+  }
+  const repoInfo = await repoResponse.json() as Record<string, unknown>;
+  if (repoInfo.private !== true) {
+    throw new Error("Repository aset addon harus berstatus private. Upload dibatalkan.");
+  }
+
+  const assetName = normalizeAddonGitHubAssetName(originalFileName);
+  const releaseTag = "addon-" + addonId + "-" + crypto.randomUUID();
+  const releaseResponse = await fetch("https://api.github.com/repos/" + repository + "/releases", {
+    method: "POST",
+    headers: { ...githubHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tag_name: releaseTag,
+      name: "Addon " + addonId + " package " + releaseTag.slice(-8),
+      body: "Private Heraclaus Digital addon package. Binary files are stored as private Release Assets, not in Git history.",
+      draft: false,
+      prerelease: true,
+      make_latest: "false",
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const releaseBody = await releaseResponse.text();
+  let release: Record<string, unknown> = {};
+  try { release = releaseBody ? JSON.parse(releaseBody) as Record<string, unknown> : {}; } catch { release = {}; }
+  if (!releaseResponse.ok || !Number.isSafeInteger(Number(release.id)) || typeof release.upload_url !== "string") {
+    throw new Error("GitHub gagal membuat private addon Release (HTTP " + releaseResponse.status + "): " + releaseBody.slice(0, 500));
+  }
+  const releaseId = Number(release.id);
+
+  try {
+    const uploadTemplate = String(release.upload_url).replace(/\{\?name,label\}$/, "");
+    const uploadEndpoint = new URL(uploadTemplate);
+    if (uploadEndpoint.protocol !== "https:" || uploadEndpoint.hostname !== "uploads.github.com" ||
+        uploadEndpoint.username || uploadEndpoint.password) {
+      throw new Error("GitHub memberikan upload endpoint yang tidak tepercaya.");
+    }
+    uploadEndpoint.searchParams.set("name", assetName);
+
+    let pendingIndex = 0;
+    let totalBytes = initialSize;
+    const uploadStream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (pendingIndex < initialChunks.length) {
+          controller.enqueue(initialChunks[pendingIndex++]);
+          return;
+        }
+        const part = await reader.read();
+        if (part.done) {
+          if (totalBytes !== expectedSize) {
+            controller.error(new Error("Ukuran paket yang diterima tidak cocok dengan ukuran yang dinyatakan."));
+            return;
+          }
+          controller.close();
+          return;
+        }
+        const chunk = part.value;
+        totalBytes += chunk.byteLength;
+        if (totalBytes > expectedSize || totalBytes > 100 * 1024 * 1024) {
+          await reader.cancel().catch(() => {});
+          controller.error(new Error("Paket melebihi ukuran upload yang diizinkan."));
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+      async cancel(reason) {
+        await reader.cancel(reason).catch(() => {});
+      },
+    });
+
+    const assetResponse = await fetch(uploadEndpoint.toString(), {
+      method: "POST",
+      headers: {
+        ...githubHeaders,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": String(expectedSize),
+      },
+      body: uploadStream,
+      signal: AbortSignal.timeout(135000),
+    });
+    const assetRaw = await assetResponse.text();
+    let asset: Record<string, unknown> = {};
+    try { asset = assetRaw ? JSON.parse(assetRaw) as Record<string, unknown> : {}; } catch { asset = {}; }
+    const digest = String(asset.digest ?? "").toLowerCase();
+    if (!assetResponse.ok || !Number.isSafeInteger(Number(asset.id)) ||
+        String(asset.state ?? "") !== "uploaded" ||
+        Number(asset.size) !== expectedSize ||
+        String(asset.name ?? "") !== assetName ||
+        !/^sha256:[a-f0-9]{64}$/.test(digest)) {
+      throw new Error("GitHub gagal memverifikasi file paket (HTTP " + assetResponse.status + "): " + assetRaw.slice(0, 500));
+    }
+
+    return jsonResponse({
+      status: "success",
+      githubRepository: repository,
+      githubReleaseId: releaseId,
+      githubReleaseTag: releaseTag,
+      githubAssetId: Number(asset.id),
+      githubAssetName: String(asset.name),
+      fileName: String(asset.name),
+      fileSize: Number(asset.size),
+      sha256: digest.slice("sha256:".length),
+    }, origin);
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    await cleanupAddonGitHubRelease(repository, releaseId);
+    throw error;
+  } finally {
+    try { reader.releaseLock(); } catch { /* already released */ }
+  }
+}
+
 function constantTimeSecretEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
   let result = 0;
@@ -701,7 +961,7 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
     ]),
   );
 
-  return visibleRows.map((r) => {
+  return await Promise.all(visibleRows.map(async (r) => {
     const addonIdValue = String(r.addon_id || "heraclaus-suite");
     const addon = addonMap.get(addonIdValue);
     let legacyLinks: Record<string, string> = {};
@@ -716,10 +976,15 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
     const rawBds = String(r.download_bds_url || legacyLinks.bds || "");
     const downloadFilePath = String(r.download_file_path ?? "").trim();
     const downloadFileName = String(r.download_file_name ?? "").trim();
-    const downloadFileUrl = downloadFilePath
-      ? supabase.storage.from(ADDON_RELEASE_FILE_BUCKET).getPublicUrl(downloadFilePath).data.publicUrl +
-        `?download=${encodeURIComponent(downloadFileName || "addon-release.mcpack")}`
-      : "";
+    const storageProvider = String(r.download_storage_provider ?? (downloadFilePath ? "supabase_storage" : ""));
+    let downloadFileUrl = "";
+    if (storageProvider === "github_release") {
+      downloadFileUrl = await createAddonReleaseDownloadLink(SUPABASE_API_ENDPOINT, String(r.id));
+    } else if (downloadFilePath) {
+      // Legacy package links remain available during and after migration.
+      downloadFileUrl = supabase.storage.from(ADDON_RELEASE_FILE_BUCKET).getPublicUrl(downloadFilePath).data.publicUrl +
+        `?download=${encodeURIComponent(downloadFileName || "addon-release.mcpack")}`;
+    }
     const hideLegacySuiteDownloads = addonIdValue === "heraclaus-suite" && !includeSuiteDownloads;
     const realms = hideLegacySuiteDownloads ? "" : rawRealms;
     const bds = hideLegacySuiteDownloads ? "" : rawBds;
@@ -749,7 +1014,7 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
       downloads: Math.max(0, Number(r.downloads ?? 0)) +
         (addonIdValue === "heraclaus-suite" ? (suiteReleaseDownloads.get(String(r.id)) ?? 0) : 0),
     };
-  });
+  }));
 }
 
 async function getDocs() {
@@ -2191,6 +2456,90 @@ serve(async (req: Request) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
 
+      if (action === "download_addon_release_file") {
+        const releaseId = String(url.searchParams.get("releaseId") ?? "");
+        const expires = Number(url.searchParams.get("expires"));
+        const signature = String(url.searchParams.get("sig") ?? "");
+        const now = Math.floor(Date.now() / 1000);
+        if (!/^[0-9]{1,19}$/.test(releaseId) || !Number.isSafeInteger(expires) ||
+            expires <= now || expires > now + 960 || !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
+          return new Response("Invalid or expired addon download link.", { status: 403 });
+        }
+        const expected = await signAddonReleaseDownload(releaseId, expires);
+        if (!constantTimeSecretEqual(signature, expected)) {
+          return new Response("Invalid addon download signature.", { status: 403 });
+        }
+        const { repository } = getAddonReleaseGitHubConfig();
+        const { data: releaseRow, error: releaseError } = await supabase.from("releases")
+          .select("id,download_storage_provider,github_repository,github_release_id,github_release_tag,github_asset_id,github_asset_name,download_file_name,download_file_size,download_file_sha256")
+          .eq("id", releaseId).maybeSingle();
+        if (releaseError) throw new Error(releaseError.message);
+        if (!releaseRow || releaseRow.download_storage_provider !== "github_release" ||
+            releaseRow.github_repository !== repository ||
+            !Number.isSafeInteger(Number(releaseRow.github_release_id)) ||
+            !Number.isSafeInteger(Number(releaseRow.github_asset_id)) ||
+            !Number.isSafeInteger(Number(releaseRow.download_file_size)) ||
+            !/^[a-f0-9]{64}$/.test(String(releaseRow.download_file_sha256 ?? ""))) {
+          return new Response("Addon package not found.", { status: 404 });
+        }
+
+        const assetResponse = await fetch(
+          "https://api.github.com/repos/" + repository + "/releases/assets/" + Number(releaseRow.github_asset_id),
+          {
+            headers: addonReleaseGitHubHeaders("application/octet-stream"),
+            redirect: "manual",
+            signal: AbortSignal.timeout(20000),
+          },
+        );
+        let redirectUrl: string | null = null;
+        let fileResponse: Response | null = null;
+        if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
+          const location = assetResponse.headers.get("location");
+          if (!location) return new Response("GitHub did not provide an addon download URL.", { status: 502 });
+          let assetUrl: URL;
+          try { assetUrl = new URL(location); }
+          catch { return new Response("GitHub returned an invalid addon download URL.", { status: 502 }); }
+          if (assetUrl.protocol !== "https:" ||
+              !assetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
+              assetUrl.username || assetUrl.password ||
+              (assetUrl.port && assetUrl.port !== "443")) {
+            console.error("Regular addon returned an unexpected private asset host:", assetUrl.hostname);
+            return new Response("GitHub returned an untrusted addon download host.", { status: 502 });
+          }
+          redirectUrl = assetUrl.toString();
+        } else if (assetResponse.ok && assetResponse.body) {
+          fileResponse = assetResponse;
+        } else {
+          console.error("Private addon asset fetch failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
+          return new Response("Private addon download failed.", { status: 502 });
+        }
+
+        const safeName = String(releaseRow.download_file_name ?? releaseRow.github_asset_name ?? "addon-release.mcaddon")
+          .replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 180);
+        if (redirectUrl) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: redirectUrl,
+              "Cache-Control": "private, no-store, max-age=0",
+              "Referrer-Policy": "no-referrer",
+            },
+          });
+        }
+        return new Response(fileResponse!.body, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": "attachment; filename=\"" + safeName + "\"",
+            "Cache-Control": "private, no-store",
+            "Referrer-Policy": "no-referrer",
+            ...(fileResponse!.headers.get("content-length")
+              ? { "Content-Length": fileResponse!.headers.get("content-length")! }
+              : {}),
+          },
+        });
+      }
+
       if (action === "download_admin_suite_v2_build") {
         const buildId = String(url.searchParams.get("buildId") ?? "");
         const expires = Number(url.searchParams.get("expires"));
@@ -2380,6 +2729,26 @@ serve(async (req: Request) => {
         return jsonResponse({ status: "success", service: "heradigital-supabase-api" }, origin);
       }
       return jsonResponse({ status: "error", message: "Invalid action." }, origin, 400);
+    }
+
+    // Binary upload route must run before JSON body parsing to keep the package streamed.
+    if (req.method === "POST" && url.searchParams.get("action") === "admin_upload_addon_release_asset") {
+      const authorization = String(req.headers.get("authorization") ?? "");
+      const adminToken = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i)?.[1] ?? "";
+      await requireAdminLogin({ adminToken });
+      const addonId = String(url.searchParams.get("addonId") ?? "").trim();
+      if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
+        throw new Error("Pilih addon biasa yang valid. Admin Suite memakai sistem upload terpisah.");
+      }
+      const fileName = String(url.searchParams.get("fileName") ?? "").trim();
+      if (!fileName || fileName.length > 180 || /[\\/\u0000-\u001f\u007f]/.test(fileName)) {
+        throw new Error("Nama file addon tidak valid.");
+      }
+      const fileSize = Number(url.searchParams.get("fileSize") ?? 0);
+      if (!Number.isSafeInteger(fileSize) || fileSize < 4 || fileSize > 100 * 1024 * 1024) {
+        throw new Error("Paket addon harus berukuran antara 4 byte dan 100 MB.");
+      }
+      return await uploadAddonReleaseAsset(req, addonId, fileName, fileSize, origin);
     }
 
     // -------------------------------------------------------------------------
@@ -4968,37 +5337,10 @@ serve(async (req: Request) => {
 
     if (action === "admin_prepare_addon_release_upload") {
       await requireAdminLogin(data);
-      const addonId = String(data.addonId ?? "").trim();
-      if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
-        throw new Error("Pilih addon biasa yang valid. Admin Suite memakai sistem upload terpisah.");
-      }
-      const { data: addon, error: addonError } = await supabase
-        .from("addons").select("id").eq("id", addonId).maybeSingle();
-      if (addonError || !addon) throw new Error("Addon tidak ditemukan di Library.");
-      const fileSize = Number(data.fileSize ?? 0);
-      if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 100 * 1024 * 1024) {
-        throw new Error("Paket addon harus berukuran antara 1 byte dan 100 MB.");
-      }
-      const fileName = String(data.fileName ?? "").trim();
-      if (!fileName || fileName.length > 180 || /[\\/\u0000-\u001f\u007f]/.test(fileName)) {
-        throw new Error("Nama file addon tidak valid.");
-      }
-      const extension = fileName.toLowerCase().match(/\.(mcpack|mcaddon)$/)?.[1] ?? "";
-      if (!extension) throw new Error("Format upload harus .mcpack atau .mcaddon.");
-      const uploadPath = `${addonId}/releases/${crypto.randomUUID()}.${extension}`;
-      const { data: signed, error } = await supabase.storage.from(ADDON_RELEASE_FILE_BUCKET)
-        .createSignedUploadUrl(uploadPath, { upsert: false });
-      if (error || !signed?.signedUrl) {
-        throw new Error("Gagal menyiapkan upload paket addon: " + (error?.message ?? "signed upload unavailable"));
-      }
-      if (!SUPABASE_ANON_KEY) throw new Error("Supabase anon key is not configured.");
       return jsonResponse({
-        status: "success",
-        uploadPath,
-        uploadUrl: new URL(String(signed.signedUrl), SUPABASE_URL).toString(),
-        uploadAuthorization: "Bearer " + SUPABASE_ANON_KEY,
-        uploadApiKey: SUPABASE_ANON_KEY,
-      }, origin);
+        status: "error",
+        message: "Upload paket addon melalui Supabase Storage sudah dinonaktifkan. Gunakan upload GitHub Release Assets.",
+      }, origin, 410);
     }
 
     if (action === "admin_get_addon_releases") {
@@ -5027,31 +5369,79 @@ serve(async (req: Request) => {
       const downloadFilePath = String(data.downloadFilePath ?? "").trim();
       const downloadFileName = String(data.downloadFileName ?? "").trim();
       const downloadFileSize = Number(data.downloadFileSize ?? 0);
-      if (downloadFilePath) {
+      const githubRepository = String(data.githubRepository ?? "").trim();
+      const githubReleaseId = Number(data.githubReleaseId ?? 0);
+      const githubReleaseTag = String(data.githubReleaseTag ?? "").trim();
+      const githubAssetId = Number(data.githubAssetId ?? 0);
+      const githubAssetName = String(data.githubAssetName ?? "").trim();
+      const downloadFileSha256 = String(data.downloadFileSha256 ?? data.sha256 ?? "").trim().toLowerCase();
+      let verifiedGitHubAsset: Record<string, unknown> | null = null;
+
+      if (githubAssetId > 0) {
+        const { repository } = getAddonReleaseGitHubConfig();
+        if (downloadFilePath) throw new Error("Paket tidak boleh memiliki referensi Supabase Storage dan GitHub sekaligus.");
+        if (githubRepository !== repository ||
+            !Number.isSafeInteger(githubReleaseId) || githubReleaseId <= 0 ||
+            !Number.isSafeInteger(githubAssetId) || githubAssetId <= 0 ||
+            !githubReleaseTag.startsWith("addon-" + addonId + "-") ||
+            !/^[A-Za-z0-9._-]{1,180}$/.test(githubReleaseTag) ||
+            !githubAssetName || githubAssetName.length > 180 ||
+            !/^[A-Za-z0-9._-]{1,180}$/.test(githubAssetName) ||
+            !downloadFileName || downloadFileName !== githubAssetName ||
+            !downloadFileName.toLowerCase().match(/\.(mcpack|mcaddon)$/) ||
+            !Number.isSafeInteger(downloadFileSize) || downloadFileSize < 4 || downloadFileSize > 100 * 1024 * 1024 ||
+            !/^[a-f0-9]{64}$/.test(downloadFileSha256)) {
+          throw new Error("Metadata aset GitHub tidak valid atau tidak cocok dengan addon yang dipilih.");
+        }
+
+        const releaseCheck = await fetch(
+          "https://api.github.com/repos/" + repository + "/releases/" + githubReleaseId,
+          { headers: addonReleaseGitHubHeaders(), signal: AbortSignal.timeout(15000) },
+        );
+        const releaseRaw = await releaseCheck.text();
+        let releaseInfo: Record<string, unknown> = {};
+        try { releaseInfo = releaseRaw ? JSON.parse(releaseRaw) as Record<string, unknown> : {}; } catch { releaseInfo = {}; }
+        if (!releaseCheck.ok || Number(releaseInfo.id) !== githubReleaseId ||
+            String(releaseInfo.tag_name ?? "") !== githubReleaseTag || releaseInfo.draft === true) {
+          throw new Error("GitHub Release paket tidak ditemukan, belum terbit, atau tag tidak cocok.");
+        }
+        const assets = Array.isArray(releaseInfo.assets)
+          ? releaseInfo.assets as Array<Record<string, unknown>>
+          : [];
+        verifiedGitHubAsset = assets.find((asset) => Number(asset.id) === githubAssetId) ?? null;
+        const verifiedDigest = String(verifiedGitHubAsset?.digest ?? "").toLowerCase();
+        if (!verifiedGitHubAsset ||
+            String(verifiedGitHubAsset.state ?? "") !== "uploaded" ||
+            String(verifiedGitHubAsset.name ?? "") !== githubAssetName ||
+            Number(verifiedGitHubAsset.size) !== downloadFileSize ||
+            verifiedDigest !== "sha256:" + downloadFileSha256) {
+          throw new Error("Aset GitHub belum selesai diunggah atau checksum/ukuran tidak cocok.");
+        }
+      } else if (downloadFilePath) {
         const pathMatch = downloadFilePath.match(/^([a-z0-9][a-z0-9_-]{0,79})\/releases\/([0-9a-f-]{36})\.(mcpack|mcaddon)$/i);
         if (!pathMatch || pathMatch[1] !== addonId) {
-          throw new Error("Path paket addon tidak valid atau bukan milik addon yang dipilih.");
+          throw new Error("Path paket addon lama tidak valid atau bukan milik addon yang dipilih.");
         }
         if (!downloadFileName || downloadFileName.length > 180 ||
             /[\\/\u0000-\u001f\u007f]/.test(downloadFileName) ||
             !downloadFileName.toLowerCase().endsWith("." + pathMatch[3].toLowerCase())) {
-          throw new Error("Nama file paket tidak valid atau ekstensi tidak cocok.");
+          throw new Error("Nama file paket lama tidak valid atau ekstensi tidak cocok.");
         }
         if (!Number.isSafeInteger(downloadFileSize) || downloadFileSize < 1 || downloadFileSize > 100 * 1024 * 1024) {
-          throw new Error("Ukuran paket addon tidak valid.");
+          throw new Error("Ukuran paket addon lama tidak valid.");
         }
         const objectName = downloadFilePath.split("/").pop() || "";
         const { data: uploadedFiles, error: fileListError } = await supabase.storage
           .from(ADDON_RELEASE_FILE_BUCKET)
           .list(`${addonId}/releases`, { limit: 100, search: objectName });
-        if (fileListError) throw new Error("Tidak dapat memeriksa upload paket: " + fileListError.message);
+        if (fileListError) throw new Error("Tidak dapat memeriksa upload paket lama: " + fileListError.message);
         const storedFile = (uploadedFiles ?? []).find((entry) =>
           entry.name === objectName &&
           Number(entry.metadata?.size ?? entry.metadata?.contentLength ?? -1) === downloadFileSize
         );
-        if (!storedFile) throw new Error("File paket belum berhasil diunggah atau ukuran file tidak cocok.");
-      } else if (downloadFileName || downloadFileSize > 0) {
-        throw new Error("Metadata paket diterima tanpa path file yang valid.");
+        if (!storedFile) throw new Error("File paket lama belum berhasil diunggah atau ukuran file tidak cocok.");
+      } else if (downloadFileName || downloadFileSize > 0 || githubRepository || githubReleaseId || githubReleaseTag || githubAssetName || downloadFileSha256) {
+        throw new Error("Metadata paket diterima tanpa file yang valid.");
       }
       const thumbnailUrl = await resolveAddonThumbnail(data.thumbnailDataUrl, data.thumbnailUrl, `${addonId}/releases`, "Addon release thumbnail");
       const id = Date.now();
@@ -5064,10 +5454,17 @@ serve(async (req: Request) => {
         download_link: JSON.stringify({ realms, bds }),
         download_realms_url: realms,
         download_bds_url: bds,
+        download_storage_provider: githubAssetId > 0 ? "github_release" : downloadFilePath ? "supabase_storage" : null,
+        github_repository: githubAssetId > 0 ? githubRepository : null,
+        github_release_id: githubAssetId > 0 ? githubReleaseId : null,
+        github_release_tag: githubAssetId > 0 ? githubReleaseTag : null,
+        github_asset_id: githubAssetId > 0 ? githubAssetId : null,
+        github_asset_name: githubAssetId > 0 ? githubAssetName : null,
         download_file_path: downloadFilePath || null,
-        download_file_name: downloadFilePath ? downloadFileName : null,
-        download_file_size: downloadFilePath ? downloadFileSize : null,
-        download_file_mime: downloadFilePath ? "application/octet-stream" : null,
+        download_file_name: (githubAssetId > 0 || downloadFilePath) ? downloadFileName : null,
+        download_file_size: (githubAssetId > 0 || downloadFilePath) ? downloadFileSize : null,
+        download_file_mime: (githubAssetId > 0 || downloadFilePath) ? "application/octet-stream" : null,
+        download_file_sha256: githubAssetId > 0 ? downloadFileSha256 : null,
         special: sanitizeBilingualRichText(data.special),
         added: sanitizeBilingualRichText(data.added),
         fixed: sanitizeBilingualRichText(data.fixed),
