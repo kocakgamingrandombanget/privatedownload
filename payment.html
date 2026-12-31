@@ -289,6 +289,10 @@ select,
 <span>Potongan Voucher (<span id="voucherTag"></span>)</span>
 <strong id="discountAmt">-Rp 0</strong>
 </div>
+<div id="fintarFeeRow" style="display:none; justify-content:space-between; font-size:0.86rem; color:#fcd34d; margin-bottom:8px;">
+<span id="fintarFeeLabel">Biaya Admin Fintar (2,5%)</span>
+<strong id="fintarFeeAmt">+Rp 0</strong>
+</div>
 <div id="paypalFeeRow" style="display:none; justify-content:space-between; font-size:0.86rem; color:#fcd34d; margin-bottom:8px;">
 <span id="paypalFeeLabel">Biaya Admin PayPal (12%)</span>
 <strong id="paypalFeeAmt">+$0.00</strong>
@@ -474,6 +478,7 @@ select,
         const CHECKOUT_PREF_STORAGE_KEY = "hera_checkout_pref";
         const MANUAL_ORDER_TTL_MS = 24 * 60 * 60 * 1000;
         const PAYPAL_FEE_RATE = 0.12; // 12% derived from $0.48 fee on $4.00
+        const FINTAR_ADMIN_FEE_RATE = 0.025; // 2.5% store admin fee, applied after vouchers.
 
         function calculatePaypalFeeUsd(netUsd) {
             const base = Math.max(0, Number(netUsd || 0));
@@ -720,7 +725,9 @@ select,
                 currentSubtotalUsd = 0;
                 $("discountRow").style.display = "none";
                 const feeRowEmpty = $("paypalFeeRow");
+                const fintarFeeRowEmpty = $("fintarFeeRow");
                 if (feeRowEmpty) feeRowEmpty.style.display = "none";
+                if (fintarFeeRowEmpty) fintarFeeRowEmpty.style.display = "none";
                 return;
             }
             const currencyAvailable = updateCheckoutCurrencyAvailability();
@@ -785,14 +792,26 @@ select,
             const feeRow = $("paypalFeeRow");
             const feeLabel = $("paypalFeeLabel");
             const feeAmt = $("paypalFeeAmt");
-            if (selectedCurrency === "USD" && selectedProvider === "paypal" && baseTotal > 0) {
+            const fintarFeeRow = $("fintarFeeRow");
+            const fintarFeeLabel = $("fintarFeeLabel");
+            const fintarFeeAmt = $("fintarFeeAmt");
+            if (selectedCurrency === "IDR") {
+                const fintarFee = Math.round(Math.max(0, baseTotal) * FINTAR_ADMIN_FEE_RATE);
+                finalTotal = baseTotal + fintarFee;
+                if (fintarFeeRow) fintarFeeRow.style.display = fintarFee > 0 ? "flex" : "none";
+                if (fintarFeeLabel) fintarFeeLabel.textContent = payT("Fintar Admin Fee (2.5%)", "Biaya Admin Fintar (2,5%)");
+                if (fintarFeeAmt) fintarFeeAmt.textContent = `+${HeraStore.formatIdr(fintarFee)}`;
+                if (feeRow) feeRow.style.display = "none";
+            } else if (selectedProvider === "paypal" && baseTotal > 0) {
                 const pp = calculatePaypalFeeUsd(baseTotal);
                 finalTotal = pp.total;
                 if (feeRow) feeRow.style.display = "flex";
                 if (feeLabel) feeLabel.textContent = payT("PayPal Admin Fee (12%)", "Biaya Admin PayPal (12%)");
                 if (feeAmt) feeAmt.textContent = `+${HeraStore.formatUsd(pp.fee)}`;
+                if (fintarFeeRow) fintarFeeRow.style.display = "none";
             } else {
                 if (feeRow) feeRow.style.display = "none";
+                if (fintarFeeRow) fintarFeeRow.style.display = "none";
             }
             $("orderTotal").textContent = selectedCurrency === "USD"
                 ? HeraStore.formatUsd(finalTotal)

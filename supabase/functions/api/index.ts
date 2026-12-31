@@ -77,6 +77,7 @@ function getActivePayPalConfig(): PayPalConfig | null {
 // 12% PayPal fee rate derived from $0.48 deducted on a $4.00 payment.
 // Gross-up formula ensures seller nets the full base USD price after fee deduction.
 const PAYPAL_FEE_RATE = 0.12;
+const FINTAR_ADMIN_FEE_RATE = 0.025;
 function calculatePaypalFeeUsd(netUsd: number): { base: number; fee: number; total: number } {
   const base = Math.max(0, Number(netUsd || 0));
   if (base <= 0) return { base: 0, fee: 0, total: 0 };
@@ -4428,8 +4429,8 @@ serve(async (req: Request) => {
         if (!isActiveFintarConfigured()) {
           throw new Error("Fintar belum dikonfigurasi untuk mode aktif. Periksa FINTAR_ACTIVE_MODE, API key, dan webhook secret di Supabase Secrets.");
         }
-        if (uniqueIds.length > 50) {
-          throw new Error("Fintar Checkout mendukung maksimal 50 baris addon per transaksi.");
+        if (uniqueIds.length > 49) {
+          throw new Error("Checkout Fintar mendukung maksimal 49 addon per transaksi karena satu baris digunakan untuk biaya admin.");
         }
       } else if (paymentProvider === "paypal" && !paypalEnabledForManual) {
         throw new Error("Alamat penerima PayPal belum dikonfigurasi dengan benar di Supabase Secrets.");
@@ -4557,7 +4558,11 @@ serve(async (req: Request) => {
           currency,
         );
       }
-      const totalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
+      const netTotalIdr = Math.max(0, subtotalIdr - discountAmountIdr);
+      const fintarAdminFeeIdr = paymentProvider === "fintar"
+        ? Math.round(netTotalIdr * FINTAR_ADMIN_FEE_RATE)
+        : 0;
+      const totalIdr = netTotalIdr + fintarAdminFeeIdr;
       const netTotalUsd = Number(Math.max(0, subtotalUsd - discountAmountUsd).toFixed(2));
       const paypalFeeInfo = (currency === "USD" && paymentProvider === "paypal")
         ? calculatePaypalFeeUsd(netTotalUsd)
@@ -4568,6 +4573,11 @@ serve(async (req: Request) => {
         buyerMeta.netUsd = paypalFeeInfo.base;
         buyerMeta.paypalFeeUsd = paypalFeeUsd;
         buyerMeta.paypalFeeRate = PAYPAL_FEE_RATE;
+      }
+      if (paymentProvider === "fintar") {
+        buyerMeta.fintarBaseIdr = netTotalIdr;
+        buyerMeta.fintarAdminFeeIdr = fintarAdminFeeIdr;
+        buyerMeta.fintarAdminFeeRate = FINTAR_ADMIN_FEE_RATE;
       }
 
       // Create the order first; manual USD payment proof is uploaded in a second step.
@@ -4649,8 +4659,19 @@ serve(async (req: Request) => {
           quantity: 1,
           sku: String(item.addon_id || "").slice(0, 64),
         }));
+        if (fintarAdminFeeIdr > 0) {
+          fintarOrderItems.push({
+            name: String(data.language ?? "id").toLowerCase().startsWith("en")
+              ? "Fintar Admin Fee (2.5%)"
+              : "Biaya Admin Fintar (2,5%)",
+            price: fintarAdminFeeIdr,
+            quantity: 1,
+            sku: "HERA-FINTAR-FEE",
+          });
+        }
         const fintarItemsTotal = fintarOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-        if (fintarItemsTotal !== totalIdr || fintarOrderItems.length !== items.length) {
+        const expectedFintarRows = items.length + (fintarAdminFeeIdr > 0 ? 1 : 0);
+        if (fintarItemsTotal !== totalIdr || fintarOrderItems.length !== expectedFintarRows || fintarOrderItems.length > 50) {
           await supabase.rpc("fail_fintar_order_creation", {
             p_order_id: orderId,
             p_error: "Fintar itemized amount did not match the stored order total.",
@@ -4815,6 +4836,8 @@ serve(async (req: Request) => {
               status: "success",
               orderId,
               totalIdr,
+              baseTotalIdr: netTotalIdr,
+              fintarAdminFeeIdr,
               totalUsd,
               paymentProvider: "fintar",
               fintarLivemode: fintarIsLive,

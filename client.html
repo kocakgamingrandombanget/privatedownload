@@ -6403,6 +6403,12 @@ function switchTab(role, tabId, element) {
                     const voucherMeta = o.voucher_code
                         ? `<div style="font-size:.76rem;color:#6ee7b7;">${t("Voucher:", "Voucher:")} ${HeraStore.escapeHtml(o.voucher_code)} · ${t("Discount", "Potongan")}: ${money(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr)}</div>`
                         : "";
+                    const fintarAdminFeeIdr = isFintarOrder && o.buyer_meta
+                        ? Math.max(0, Math.round(Number(o.buyer_meta.fintarAdminFeeIdr || 0)))
+                        : 0;
+                    const fintarFeeMeta = fintarAdminFeeIdr > 0
+                        ? `<div style="font-size:.76rem;color:#fcd34d;">${t("Fintar admin fee (2.5%):", "Biaya admin Fintar (2,5%):")} ${money(fintarAdminFeeIdr)}</div>`
+                        : "";
                     const paymentMeta = isFintarOrder
                         ? `<div style="font-size:.78rem;color:${fintarPaid ? "#6ee7b7" : "#fbbf24"};">Fintar · ${HeraStore.escapeHtml(fintarModeLabel)} · ${HeraStore.escapeHtml(fintarStatus.toUpperCase())}${o.fintar_payment_request_id ? ` · ${HeraStore.escapeHtml(o.fintar_payment_request_id)}` : ""}${o.fintar_expires_at ? ` · ${t("Expires", "Kedaluwarsa")}: ${HeraStore.escapeHtml(o.fintar_expires_at)}` : ""}${sandboxCleared && o.fintar_livemode === false ? ` · ${t("TEST CLEARED", "DATA UJI DIBERSIHKAN")}` : ""}</div>`
                         : isPayPalOrder
@@ -6457,6 +6463,9 @@ function switchTab(role, tabId, element) {
                         `SociaBuzz status: ${isSociaBuzzOrder ? sociabuzzStatus : "-"}`,
                         `Voucher: ${o.voucher_code || "-"}`,
                         `Discount: ${o.voucher_code ? money(orderCurrency === "USD" ? o.discount_amount_usd : o.discount_amount_idr) : "-"}`,
+                        ...(isFintarOrder && Number(o.buyer_meta?.fintarAdminFeeIdr || 0) > 0
+                            ? [`Fintar admin fee (2.5%): ${money(o.buyer_meta.fintarAdminFeeIdr)}`]
+                            : []),
                         "Items:",
                         ...(Array.isArray(o.items) ? o.items.map(item => {
                             const itemId = String(item.addon_id || "-");
@@ -6489,6 +6498,7 @@ function switchTab(role, tabId, element) {
                             <div id="${approvalItemsContainerId}" style="font-size:0.82rem; color:#94a3b8;display:flex;flex-direction:column;gap:4px;">${items}</div>
                             ${o.status === "APPROVED" ? excludedItemsHtml : ""}
                             ${voucherMeta}
+                            ${fintarFeeMeta}
                             ${orderStatusHistoryHtml}
                             ${statusControl}
                             ${sandboxCleared ? `<div style="font-size:.76rem;color:#fda4af;">${t("Sandbox test data cleared", "Data uji Sandbox sudah dibersihkan")}${o.fintar_sandbox_cleared_at ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_cleared_at)}` : ""}${o.fintar_sandbox_clear_reason ? ` · ${HeraStore.escapeHtml(o.fintar_sandbox_clear_reason)}` : ""}</div>` : ""}
@@ -6871,8 +6881,16 @@ function switchTab(role, tabId, element) {
         }
 
         const feeRow = document.getElementById("ex-ord-fee-row");
+        const provider = String(o.payment_provider || "").toLowerCase();
         const ppFee = orderCurrency === "USD" && o.buyer_meta ? Number(o.buyer_meta.paypalFeeUsd || 0) : 0;
-        if (ppFee > 0) {
+        const fintarFee = orderCurrency === "IDR" && provider === "fintar" && o.buyer_meta
+            ? Math.max(0, Number(o.buyer_meta.fintarAdminFeeIdr || 0))
+            : 0;
+        if (fintarFee > 0) {
+            feeRow.style.display = "flex";
+            document.getElementById("ex-ord-fee-lbl").textContent = isEn ? "Fintar Admin Fee (2.5%)" : "Biaya Admin Fintar (2,5%)";
+            document.getElementById("ex-ord-fee-val").textContent = `+${HeraStore.formatIdr(fintarFee)}`;
+        } else if (ppFee > 0) {
             feeRow.style.display = "flex";
             document.getElementById("ex-ord-fee-lbl").textContent = isEn ? "PayPal Admin Fee (12%)" : "Biaya Admin PayPal (12%)";
             document.getElementById("ex-ord-fee-val").textContent = `+${HeraStore.formatUsd(ppFee)}`;
