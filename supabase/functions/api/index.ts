@@ -1921,7 +1921,7 @@ async function autoApproveFintarLiveOrder(
     }
     const { error: tierError } = await supabase
       .from("members")
-      .update({ account_tier: "SUITE", status: "APPROVED", addon_license: license })
+      .update({ account_tier: "SUITE", status: "APPROVED", addon_license: license, suite_license_order_id: orderId })
       .eq("id", memberId);
     if (tierError) throw new Error("Could not activate Admin Suite member license: " + tierError.message);
   }
@@ -6053,7 +6053,7 @@ serve(async (req: Request) => {
           if (!lic.startsWith("HERA2.")) throw new Error("Could not create a valid Admin Suite license. Check HERA_LICENSE_RSA_PRIVATE_PKCS8_B64.");
           const { error: tierError } = await supabase
             .from("members")
-            .update({ account_tier: "SUITE", status: "APPROVED", addon_license: lic })
+            .update({ account_tier: "SUITE", status: "APPROVED", addon_license: lic, suite_license_order_id: orderId })
             .eq("id", memberId);
           if (tierError) throw new Error(tierError.message);
         }
