@@ -176,6 +176,76 @@ select,
     <link href="mobile-responsive.css?v=20261221-mobile-1" rel="stylesheet" />
 
 <link rel="stylesheet" href="mobile-popups.css?v=20261227" />
+
+<style id="hera-checkout-mobile-flow">
+  .grid { grid-template-areas: "payment summary"; }
+  #paymentPanel { grid-area: payment; min-width: 0; }
+  #summaryPanel { grid-area: summary; min-width: 0; }
+  #paymentMethodBlock, #checkoutIdentityBlock, #checkoutSubmitArea, #manualPaymentFields { min-width: 0; }
+  #checkoutSubmitArea #submitBtn, #manualPaymentFields #submitManualReceiptBtn { width: 100%; }
+  #manualPaymentInstructions, #paypalRecipientEmail, #manualOrderIdText { overflow-wrap: anywhere; word-break: break-word; }
+
+  @media (max-width: 860px) {
+    .checkout-wrap { padding: 20px 0 36px !important; }
+    .page-head { margin-bottom: 15px !important; }
+    .page-head p { font-size: .86rem; line-height: 1.55; }
+    .grid {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      grid-template-areas: "summary" "payment" !important;
+      gap: 14px !important;
+      align-items: start !important;
+    }
+    #summaryPanel, #paymentPanel {
+      width: 100%; max-width: none; padding: 16px; border-radius: 15px;
+    }
+    #summaryPanel h2, #paymentPanel h2 { font-size: 1.02rem; margin-bottom: 12px; }
+    #paymentMethodBlock { margin-bottom: 14px; }
+    #paymentMethodBlock .field { margin-bottom: 0; }
+    #paymentMethodBlock .provider-options {
+      grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px;
+    }
+    #paymentMethodBlock .pay-opt { min-height: 68px; padding: 11px 8px; font-size: .82rem; }
+    #paymentMethodBlock .gateway-note {
+      padding: 11px 12px; font-size: .8rem; line-height: 1.55; overflow-wrap: anywhere;
+    }
+    #checkoutIdentityBlock { margin-top: 2px; }
+    #checkoutIdentityBlock .account-banner { padding: 11px 12px; }
+    #checkoutIdentityBlock .row-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    #checkoutIdentityBlock .field { margin-bottom: 12px; }
+    #checkoutSubmitArea { margin-top: 2px; }
+    #checkoutSubmitArea #submitBtn {
+      width: 100%; min-height: 46px; white-space: normal; line-height: 1.35;
+    }
+    #checkoutSubmitHint { margin-bottom: 10px !important; }
+    #manualPaymentFields {
+      margin-top: 14px !important; padding: 13px !important; font-size: .82rem; line-height: 1.55;
+    }
+    #manualPaymentFields #manualOrderReference, #manualPaymentFields #paypalManualRecipient {
+      margin-left: 0 !important; margin-right: 0 !important;
+    }
+    #manualPaymentFields .field { margin-bottom: 10px; }
+    #manualPaymentFields input[type="file"] { width: 100%; max-width: 100%; font-size: .78rem; }
+    #manualPaymentFields #uploadPreview { max-height: 190px !important; }
+    #manualPaymentFields #submitManualReceiptBtn {
+      width: 100%; min-height: 46px; margin-top: 10px;
+    }
+    #orderMsg { margin-bottom: 0; }
+    .summary-list { gap: 9px; }
+    .sum-item { gap: 9px; padding: 9px; }
+    .sum-item img { width: 52px; height: 40px; flex: 0 0 auto; }
+    .sum-item .amt { font-size: .82rem; }
+    #summaryPanel > div[style*="margin:14px 0"] { padding: 10px !important; }
+    #summaryPanel .total-box { padding-top: 12px; }
+    #summaryPanel .total-box strong { font-size: 1.15rem; }
+  }
+  @media (max-width: 380px) {
+    .container { padding-left: 12px; padding-right: 12px; }
+    #summaryPanel, #paymentPanel { padding: 13px; }
+    #paymentMethodBlock .provider-options { gap: 6px; }
+    #paymentMethodBlock .pay-opt { font-size: .76rem; }
+  }
+</style>
 </head>
 <body class="lang-id">
 <header class="navbar">
@@ -192,118 +262,11 @@ select,
 <main class="container checkout-wrap">
 <div class="page-head">
 <h1>Checkout Addon</h1>
-<p>Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Setelah admin ACC, seluruh addon otomatis masuk ke Library akun kamu.</p>
+<p>Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Pembayaran Fintar diverifikasi melalui webhook, sedangkan pembayaran manual perlu diperiksa admin sebelum addon masuk ke Library.</p>
 </div>
 <div class="grid">
-<!-- Form Pembayaran Dinamis -->
-<section class="card">
-<h2><i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran</h2>
-<!-- Jika sudah login (Form ringkas) -->
-<div id="loggedInBox" style="display:none;">
-<div class="account-banner">
-<div>
-<strong id="buyerGreeting">Login sebagai Member</strong>
-<span id="buyerMetaText">-</span>
-</div>
-<span style="font-size:0.74rem; padding:4px 9px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-weight:700;">Form Cepat Aktif</span>
-</div>
-</div>
-<!-- Jika belum login / belum punya akun (Form lengkap) -->
-<div id="guestBox">
-<div style="background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.28); border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:0.84rem; color:#cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-<span>Sudah punya akun?</span>
-<a href="/client" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>
-</div>
-<div class="row-2">
-<div class="field">
-<label for="gamertag">Gamertag / Nama *</label>
-<input id="gamertag" placeholder="Contoh: SteveMC" type="text"/>
-</div>
-<div class="field">
-<label for="discord">Discord (opsional)</label>
-<input id="discord" placeholder="Contoh: steve#1234" type="text"/>
-</div>
-</div>
-<div class="row-2">
-<div class="field">
-<label for="email">Email Aktif *</label>
-<input id="email" placeholder="nama@email.com" type="email"/>
-</div>
-<div class="field">
-<label for="password">Kata Sandi *</label>
-<input id="password" placeholder="Minimal 6 karakter" type="password"/>
-</div>
-</div>
-</div>
-<!-- Gateway routing is automatic for IDR; USD buyers choose PayPal or SociaBuzz. -->
-<div class="field">
-<label><span class="lang-en">Payment Method</span><span class="lang-id">Metode Pembayaran</span></label>
-<div id="idrGatewayInfo" class="gateway-note" style="display:none;">
-<strong><i class="fa-solid fa-shield-halved"></i> Fintar Checkout</strong><br>
-<span class="lang-en">IDR checkout is processed automatically through Fintar Hosted Checkout. Available payment methods appear on Fintar's secure payment page.</span>
-<span class="lang-id">Checkout IDR otomatis diproses melalui Fintar Hosted Checkout. Pilihan metode pembayaran tersedia di halaman pembayaran aman Fintar.</span>
-<div id="fintarDeliveryNotice" style="display:none;margin-top:9px;padding-top:8px;border-top:1px solid rgba(167,243,208,.22);font-weight:600;"></div>
-</div>
-<div id="usdGatewaySelector" style="display:none;">
-<div class="provider-options" id="paymentProviders">
-<button class="pay-opt active" data-provider="paypal" id="paypalProviderBtn" type="button" disabled><i class="fa-brands fa-paypal"></i> PayPal</button>
-<button class="pay-opt" data-provider="sociabuzz" id="sociabuzzProviderBtn" type="button" disabled><i class="fa-solid fa-heart"></i> SociaBuzz</button>
-</div>
-<div id="paypalProviderInfo" class="gateway-note" style="display:none;">
-<span class="lang-en">A <strong>12% PayPal admin fee</strong> is added automatically so the seller receives the full addon price without deductions. Send the <strong>final USD total</strong> shown below to the PayPal recipient after creating your order, then upload your payment receipt.</span>
-<span class="lang-id">Biaya admin PayPal <strong>12%</strong> ditambahkan otomatis agar penjual menerima harga addon penuh tanpa potongan. Kirim <strong>nominal akhir USD</strong> yang tertera ke alamat PayPal setelah order dibuat, lalu unggah bukti pembayaran.</span>
-</div>
-<div id="sociabuzzProviderInfo" class="gateway-note" style="display:none;">
-<span class="lang-en">Open Heraclaus SociaBuzz TRIBE, pay the exact USD total, then return here and upload your receipt. Admin verification is required.</span>
-<span class="lang-id">Buka SociaBuzz TRIBE Heraclaus, bayar sesuai total USD, lalu kembali ke sini dan unggah bukti pembayaran. Pembayaran wajib diverifikasi admin.</span>
-</div>
-<div id="usdGatewayUnavailable" style="display:none;color:#fbbf24;font-size:.8rem;margin-top:8px;">
-<span class="lang-en">No USD payment gateway is currently configured. Please contact the store administrator.</span>
-<span class="lang-id">Belum ada gateway pembayaran USD yang dikonfigurasi. Silakan hubungi admin toko.</span>
-</div>
-</div>
-</div>
-<div id="manualPaymentFields" class="gateway-note" style="display:none;margin-top:12px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-    <strong id="manualPaymentHeading">USD Manual Payment</strong>
-    <button type="button" class="btn btn-ghost" id="switchManualMethodBtn" style="padding:6px 10px;font-size:.75rem;">
-      <i class="fa-solid fa-rotate-left"></i> <span class="lang-en">Change Method / New Order</span><span class="lang-id">Ganti Metode / Order Baru</span>
-    </button>
-  </div>
-  <p id="manualPaymentInstructions" style="margin:8px 0 10px;"></p>
-  <div id="paypalManualRecipient" style="display:none;margin:8px 0;padding:10px;background:rgba(15,23,42,.55);border-radius:9px;">
-    <small style="display:block;opacity:.8;"><span class="lang-en">PayPal recipient</span><span class="lang-id">Penerima PayPal</span></small>
-    <strong id="paypalRecipientEmail">jhayyan009@gmail.com</strong>
-    <button type="button" class="btn btn-ghost" id="copyPaypalEmailBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;"><span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
-  </div>
-  <div id="manualOrderReference" style="margin:8px 0;padding:10px;background:rgba(15,23,42,.55);border-radius:9px;">
-    <small style="display:block;opacity:.8;"><span class="lang-en">Order ID</span><span class="lang-id">ID Pesanan</span></small>
-    <strong id="manualOrderIdText" style="overflow-wrap:anywhere;"></strong>
-    <button type="button" class="btn btn-ghost" id="copyManualOrderBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;"><span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
-    <div id="manualOrderAmount" style="margin-top:5px;font-weight:700;"></div>
-  </div>
-  <a class="btn btn-primary" id="openSociaBuzzBtn" href="https://sociabuzz.com/heraclausid/tribe" target="_blank" rel="noopener noreferrer" style="display:none;margin:8px 0;">
-    <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="lang-en">Open SociaBuzz TRIBE</span><span class="lang-id">Buka SociaBuzz TRIBE</span>
-  </a>
-  <div class="field" style="margin:12px 0 8px;">
-    <label for="receiptInput"><span class="lang-en">Upload payment proof (PNG/JPG/WEBP, max 3 MB) — required</span><span class="lang-id">Unggah bukti pembayaran (PNG/JPG/WEBP, maks. 3 MB) — wajib</span></label>
-    <input accept="image/png,image/jpeg,image/webp" id="receiptInput" type="file" required />
-    <small id="uploadLabel" style="display:block;color:var(--muted);margin-top:5px;"><span class="lang-en">No file selected</span><span class="lang-id">Belum ada file</span></small>
-    <img id="uploadPreview" alt="Payment proof preview" style="display:none;max-width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:10px;" />
-  </div>
-  <button type="button" class="btn btn-primary" id="submitManualReceiptBtn" disabled>
-    <i class="fa-solid fa-upload"></i> <span class="lang-en">Submit payment proof</span><span class="lang-id">Kirim bukti pembayaran</span>
-  </button>
-  <p id="manualProofStatus" style="margin-top:8px;font-size:.8rem;"></p>
-</div>
-<button class="btn btn-primary" id="submitBtn" onclick="submitOrder()">
-<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar
-                </button>
-<div class="msg" id="orderMsg"></div>
-
-</section>
 <!-- Ringkasan Order -->
-<aside class="card">
+<aside class="card" id="summaryPanel">
 <h2><i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon</h2>
 <div class="field" style="margin-bottom:14px;">
 <label for="checkoutCurrency"><span class="lang-en">Checkout Currency</span><span class="lang-id">Mata Uang Checkout</span></label>
@@ -345,6 +308,121 @@ select,
                     <span class="lang-id">Checkout berdasarkan mata uang: IDR otomatis ke Fintar; USD dapat dibayar melalui PayPal atau SociaBuzz. Kredensial pembayaran tetap tersimpan di server.</span>
                 </div>
 </aside>
+<!-- Form Pembayaran Dinamis -->
+<section class="card" id="paymentPanel">
+<h2><i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran</h2>
+<div id="paymentMethodBlock">
+<!-- Gateway routing is automatic for IDR; USD buyers choose PayPal or SociaBuzz. -->
+<div class="field">
+<label><span class="lang-en">Payment Method</span><span class="lang-id">Metode Pembayaran</span></label>
+<div id="idrGatewayInfo" class="gateway-note" style="display:none;">
+<strong><i class="fa-solid fa-shield-halved"></i> Fintar Checkout</strong><br>
+<span class="lang-en">IDR checkout is processed automatically through Fintar Hosted Checkout. Available payment methods appear on Fintar's secure payment page.</span>
+<span class="lang-id">Checkout IDR otomatis diproses melalui Fintar Hosted Checkout. Pilihan metode pembayaran tersedia di halaman pembayaran aman Fintar.</span>
+<div id="fintarDeliveryNotice" style="display:none;margin-top:9px;padding-top:8px;border-top:1px solid rgba(167,243,208,.22);font-weight:600;"></div>
+</div>
+<div id="usdGatewaySelector" style="display:none;">
+<div class="provider-options" id="paymentProviders">
+<button class="pay-opt active" data-provider="paypal" id="paypalProviderBtn" type="button" disabled><i class="fa-brands fa-paypal"></i> PayPal</button>
+<button class="pay-opt" data-provider="sociabuzz" id="sociabuzzProviderBtn" type="button" disabled><i class="fa-solid fa-heart"></i> SociaBuzz</button>
+</div>
+<div id="paypalProviderInfo" class="gateway-note" style="display:none;">
+<span class="lang-en">A <strong>12% PayPal admin fee</strong> is included in the final total. Create the order to reveal the exact amount, recipient, and order reference. Complete payment, then upload your receipt in the final step.</span>
+<span class="lang-id">Biaya admin PayPal <strong>12%</strong> sudah dihitung ke total akhir. Buat order untuk melihat nominal tepat, penerima, dan referensi order. Selesaikan pembayaran, lalu unggah bukti pada langkah terakhir.</span>
+</div>
+<div id="sociabuzzProviderInfo" class="gateway-note" style="display:none;">
+<span class="lang-en">Create the order first to reveal the exact USD total and order reference. Then open Heraclaus SociaBuzz TRIBE, complete payment, return here, and upload your receipt for admin verification.</span>
+<span class="lang-id">Buat order terlebih dahulu untuk melihat total USD dan referensi order. Setelah itu buka SociaBuzz TRIBE Heraclaus, selesaikan pembayaran, lalu kembali ke sini untuk mengunggah bukti yang akan diperiksa admin.</span>
+</div>
+<div id="usdGatewayUnavailable" style="display:none;color:#fbbf24;font-size:.8rem;margin-top:8px;">
+<span class="lang-en">No USD payment gateway is currently configured. Please contact the store administrator.</span>
+<span class="lang-id">Belum ada gateway pembayaran USD yang dikonfigurasi. Silakan hubungi admin toko.</span>
+</div>
+</div>
+</div>
+</div>
+<div id="checkoutIdentityBlock">
+<!-- Jika sudah login (Form ringkas) -->
+<div id="loggedInBox" style="display:none;">
+<div class="account-banner">
+<div>
+<strong id="buyerGreeting">Login sebagai Member</strong>
+<span id="buyerMetaText">-</span>
+</div>
+<span style="font-size:0.74rem; padding:4px 9px; border-radius:999px; background:rgba(16,185,129,0.2); color:#6ee7b7; font-weight:700;">Form Cepat Aktif</span>
+</div>
+</div>
+<!-- Jika belum login / belum punya akun (Form lengkap) -->
+<div id="guestBox">
+<div style="background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.28); border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:0.84rem; color:#cbd5e1; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+<span>Sudah punya akun?</span>
+<a href="/client" style="color:#a5b4fc; font-weight:700; text-decoration:underline;">Login agar form lebih ringkas →</a>
+</div>
+<div class="row-2">
+<div class="field">
+<label for="gamertag">Gamertag / Nama *</label>
+<input id="gamertag" placeholder="Contoh: SteveMC" type="text"/>
+</div>
+<div class="field">
+<label for="discord">Discord (opsional)</label>
+<input id="discord" placeholder="Contoh: steve#1234" type="text"/>
+</div>
+</div>
+<div class="row-2">
+<div class="field">
+<label for="email">Email Aktif *</label>
+<input id="email" placeholder="nama@email.com" type="email"/>
+</div>
+<div class="field">
+<label for="password">Kata Sandi *</label>
+<input id="password" placeholder="Minimal 6 karakter" type="password"/>
+</div>
+</div>
+</div>
+</div>
+<div id="checkoutSubmitArea">
+<p id="checkoutSubmitHint" style="display:none;margin:0 0 10px;padding:10px 12px;border:1px solid rgba(99,102,241,.22);background:rgba(99,102,241,.08);border-radius:10px;color:#cbd5e1;font-size:.8rem;line-height:1.55;"><span class="lang-en">Create the order first to reveal its exact payment amount and reference. Complete the payment, then upload your receipt in the final step below.</span><span class="lang-id">Buat order terlebih dahulu untuk melihat nominal dan referensi pembayaran yang tepat. Selesaikan pembayaran, lalu unggah bukti pada langkah terakhir di bawah.</span></p>
+<button class="btn btn-primary" id="submitBtn" onclick="submitOrder()">
+<i class="fa-solid fa-arrow-right"></i> Lanjut ke Pembayaran
+                </button>
+<div class="msg" id="orderMsg"></div>
+
+</div>
+<div id="manualPaymentFields" class="gateway-note" style="display:none;margin-top:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <strong id="manualPaymentHeading">USD Manual Payment</strong>
+    <button type="button" class="btn btn-ghost" id="switchManualMethodBtn" style="padding:6px 10px;font-size:.75rem;">
+      <i class="fa-solid fa-rotate-left"></i> <span class="lang-en">Change Method / New Order</span><span class="lang-id">Ganti Metode / Order Baru</span>
+    </button>
+  </div>
+  <p id="manualPaymentInstructions" style="margin:8px 0 10px;"></p>
+  <div id="paypalManualRecipient" style="display:none;margin:8px 0;padding:10px;background:rgba(15,23,42,.55);border-radius:9px;">
+    <small style="display:block;opacity:.8;"><span class="lang-en">PayPal recipient</span><span class="lang-id">Penerima PayPal</span></small>
+    <strong id="paypalRecipientEmail">jhayyan009@gmail.com</strong>
+    <button type="button" class="btn btn-ghost" id="copyPaypalEmailBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;"><span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
+  </div>
+  <div id="manualOrderReference" style="margin:8px 0;padding:10px;background:rgba(15,23,42,.55);border-radius:9px;">
+    <small style="display:block;opacity:.8;"><span class="lang-en">Order ID</span><span class="lang-id">ID Pesanan</span></small>
+    <strong id="manualOrderIdText" style="overflow-wrap:anywhere;"></strong>
+    <button type="button" class="btn btn-ghost" id="copyManualOrderBtn" style="margin-left:8px;padding:6px 9px;font-size:.76rem;"><span class="lang-en">Copy</span><span class="lang-id">Salin</span></button>
+    <div id="manualOrderAmount" style="margin-top:5px;font-weight:700;"></div>
+  </div>
+  <a class="btn btn-primary" id="openSociaBuzzBtn" href="https://sociabuzz.com/heraclausid/tribe" target="_blank" rel="noopener noreferrer" style="display:none;margin:8px 0;">
+    <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="lang-en">Open SociaBuzz TRIBE</span><span class="lang-id">Buka SociaBuzz TRIBE</span>
+  </a>
+  <div class="field" style="margin:12px 0 8px;">
+    <label for="receiptInput"><span class="lang-en">Upload payment proof (PNG/JPG/WEBP, max 3 MB) — required</span><span class="lang-id">Unggah bukti pembayaran (PNG/JPG/WEBP, maks. 3 MB) — wajib</span></label>
+    <input accept="image/png,image/jpeg,image/webp" id="receiptInput" type="file" required />
+    <small id="uploadLabel" style="display:block;color:var(--muted);margin-top:5px;"><span class="lang-en">No file selected</span><span class="lang-id">Belum ada file</span></small>
+    <img id="uploadPreview" alt="Payment proof preview" style="display:none;max-width:100%;max-height:220px;object-fit:contain;border-radius:10px;margin-top:10px;" />
+  </div>
+  <button type="button" class="btn btn-primary" id="submitManualReceiptBtn" disabled>
+    <i class="fa-solid fa-upload"></i> <span class="lang-en">Submit payment proof</span><span class="lang-id">Kirim bukti pembayaran</span>
+  </button>
+  <p id="manualProofStatus" style="margin-top:8px;font-size:.8rem;"></p>
+</div>
+</section>
+</div>
 </div>
 </main>
 <script src="config.js"></script>
@@ -512,6 +590,8 @@ select,
             $("manualPaymentFields").style.display = manualUsdOrder ? "block" : "none";
             const ready = isIdr ? fintarEnabled : (selectedProvider === "paypal" ? paypalEnabled : selectedProvider === "sociabuzz" ? sociabuzzEnabled : false);
             $("submitBtn").disabled = !ready || !!manualUsdOrder;
+            $("submitBtn").style.display = manualUsdOrder ? "none" : "";
+            $("checkoutSubmitHint").style.display = !isIdr && !manualUsdOrder && ready ? "block" : "none";
 
             if (isIdr) {
                 $("submitBtn").innerHTML = `<i class="fa-solid fa-lock"></i> ${payT("Continue to Secure Checkout", "Lanjut ke Pembayaran Aman")}`;
@@ -869,6 +949,8 @@ select,
                 $("submitManualReceiptBtn").disabled = true;
                 $("submitManualReceiptBtn").style.display = "inline-flex";
                 $("submitBtn").disabled = true;
+                $("submitBtn").style.display = "none";
+                $("checkoutSubmitHint").style.display = "none";
                 $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Order Created — Upload Proof Below", "Order Dibuat — Unggah Bukti di Bawah")}`;
                 showMsg(payT(`Order ${manualUsdOrder.orderId} created. Complete payment and submit the receipt below.`, `Order ${manualUsdOrder.orderId} dibuat. Selesaikan pembayaran dan kirim bukti di bawah.`), "success");
                 $("manualPaymentFields").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -905,6 +987,7 @@ select,
             $("uploadPreview").style.display = "none";
             $("uploadLabel").textContent = payT("No file selected", "Belum ada file");
             $("checkoutCurrency").disabled = false;
+            $("submitBtn").style.display = "";
             updatePaymentProviderUI();
             showMsg(payT("You can now choose PayPal or SociaBuzz again.", "Sekarang kamu bisa memilih PayPal atau SociaBuzz kembali."), "success");
         });
@@ -1009,6 +1092,8 @@ select,
                     renderManualPaymentTexts();
                     $("manualPaymentFields").style.display = "block";
                     $("submitBtn").disabled = true;
+                    $("submitBtn").style.display = "none";
+                    $("checkoutSubmitHint").style.display = "none";
                     $("submitBtn").innerHTML = `<i class="fa-solid fa-check"></i> ${payT("Order Created — Upload Proof Below", "Order Dibuat — Unggah Bukti di Bawah")}`;
                 }
             } catch (_) {}
@@ -1080,12 +1165,13 @@ select,
             const hp = document.querySelector(".page-head p");
             if (h1) h1.textContent = isEn ? "Addon Checkout" : "Checkout Addon";
             if (hp) hp.textContent = isEn
-                ? "Purchase 1 or multiple addons in a single payment. Once approved by admin, all addons are automatically added to your Library."
+                ? "Purchase one or multiple addons in a single payment. Fintar payments are validated by webhook; manual payments are reviewed by an admin before addons enter your Library."
                 : "Bisa beli 1 atau banyak addon sekaligus dalam satu pembayaran. Setelah admin ACC, seluruh addon otomatis masuk ke Library akun kamu.";
 
-            const cardH2s = document.querySelectorAll(".card h2");
-            if (cardH2s[0]) cardH2s[0].innerHTML = isEn ? '<i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Payment Details' : '<i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran';
-            if (cardH2s[1]) cardH2s[1].innerHTML = isEn ? '<i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Addon Summary' : '<i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon';
+            const paymentTitle = document.querySelector("#paymentPanel h2");
+            const summaryTitle = document.querySelector("#summaryPanel h2");
+            if (paymentTitle) paymentTitle.innerHTML = isEn ? '<i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Payment Details' : '<i class="fa-solid fa-file-invoice-dollar" style="color:#a5b4fc;"></i> Detail Pembayaran';
+            if (summaryTitle) summaryTitle.innerHTML = isEn ? '<i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Addon Summary' : '<i class="fa-solid fa-bag-shopping" style="color:#fcd34d;"></i> Ringkasan Addon';
 
             const labels = document.querySelectorAll("#guestBox .field label");
             if (labels[0]) labels[0].textContent = isEn ? "Gamertag / Name *" : "Gamertag / Nama *";
@@ -1144,7 +1230,7 @@ select,
 
             const submitBtn = document.getElementById("submitBtn");
             if (submitBtn && !/Submitting order|Mengirim pesanan|Redirecting|Mengalihkan|Order Submitted|Pesanan Terkirim/i.test(submitBtn.textContent)) {
-                submitBtn.innerHTML = isEn ? '<i class="fa-solid fa-paper-plane"></i> Submit Order &amp; Receipt' : '<i class="fa-solid fa-paper-plane"></i> Kirim Pesanan &amp; Bukti Bayar';
+                submitBtn.innerHTML = isEn ? '<i class="fa-solid fa-arrow-right"></i> Continue to Payment' : '<i class="fa-solid fa-arrow-right"></i> Lanjut ke Pembayaran';
             }
             updatePaymentProviderUI();
 
