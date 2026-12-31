@@ -6387,7 +6387,7 @@ function switchTab(role, tabId, element) {
                             ? `<small style="display:block;color:#94a3b8;font-size:.68rem;margin-top:3px;">${t("Last access action:", "Aksi akses terakhir:")} ${accessActionLabel} · ${HeraStore.escapeHtml(lastAccessEvent.reason || "")}</small>`
                             : "";
                         return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid rgba(148,163,184,.08);">${approvalChoice}<span style="flex:1;min-width:150px;">• ${HeraStore.escapeHtml(i.title || addonId || "Addon")}${accessHistory}</span><span>${saleLabel}${money(finalValue)} ${voucherLabel}</span>${accessControl}</div>`;
-                    }).join("") : "-";
+                    }).join("");
                     const excludedItemsHtml = excludedItems.length
                         ? `<div style="border:1px solid rgba(248,113,113,.22);background:rgba(127,29,29,.12);border-radius:10px;padding:9px 11px;margin-top:7px;"><strong style="display:block;color:#fca5a5;font-size:.74rem;margin-bottom:5px;">${t("Not approved / unpaid (audit record)", "Tidak di-ACC / belum dibayar (catatan audit)")}</strong>${excludedItems.map(item => {
                             const itemTitle = String(item.title || item.addon_id || "Addon");
