@@ -6255,12 +6255,12 @@ function switchTab(role, tabId, element) {
             String(order?.sociabuzz_reference || "").trim().length >= 5;
 
         const paymentConfirmed = provider === "fintar"
-            ? fintarStatus === "succeeded"
+            ? (fintarStatus === "succeeded" && typeof order?.fintar_livemode === "boolean")
             : provider === "paypal"
                 ? (paypalIsLegacyApi ? paypalStatus === "completed" : manualProofSubmitted)
                 : provider === "sociabuzz"
                     ? (manualProofSubmitted || sociabuzzLegacyVerified)
-                    : (manualProofSubmitted || manualStatus === "verified");
+                    : true;
 
         return paymentConfirmed ? "WAITING_APPROVAL" : "WAITING_PAYMENT";
     }
