@@ -11,12 +11,13 @@ alter table public.admin_suite_v2_builds
 -- member / addon version / Minecraft target / platform combination.
 update public.admin_suite_v2_builds as build
 set is_downloadable = false,
-    manifest_format_rebuild_available = true
-from public.admin_suite_v2_sources as source
-where source.id = build.source_id
-  and source.status = 'READY'
-  and source.is_current = true
-  and build.status = 'READY'
+    manifest_format_rebuild_available = exists (
+      select 1 from public.admin_suite_v2_sources as source
+      where source.id = build.source_id
+        and source.status = 'READY'
+        and source.is_current = true
+    )
+where build.status = 'READY'
   and build.is_downloadable = true
   and build.api_track is null;
 
