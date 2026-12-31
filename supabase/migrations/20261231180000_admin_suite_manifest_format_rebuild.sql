@@ -6,9 +6,8 @@ alter table public.admin_suite_v2_builds
   add column if not exists manifest_format_rebuild_available boolean not null default false,
   add column if not exists rebuild_of uuid references public.admin_suite_v2_builds(id) on delete set null;
 
--- Only READY artifacts for the currently active source revision need replacement.
--- Make them history-only immediately, while granting one rebuild for each
--- member / addon version / Minecraft target / platform combination.
+-- Archive all READY artifacts created by the old builder format. Only artifacts
+-- whose source revision is still current receive a one-time rebuild permission.
 update public.admin_suite_v2_builds as build
 set is_downloadable = false,
     manifest_format_rebuild_available = exists (
