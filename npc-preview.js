@@ -283,6 +283,57 @@ function objectUrl(cache, path) {
   return url;
 }
 
+async function renderStaticThumbnail(cache, manifestEntity, canvas) {
+  const selection = manifestEntity.defaultSelection;
+  const geometryPath = manifestEntity.geometries?.[selection.geometryIdentifier];
+  const texturePath = manifestEntity.textures?.[selection.textureIdentifier];
+  if (!geometryPath || !texturePath) throw new Error("NPC thumbnail assets are missing.");
+  const geometry = JSON.parse(new TextDecoder().decode(readEntry(cache, geometryPath)));
+  const texture = await new THREE.TextureLoader().loadAsync(objectUrl(cache, texturePath));
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.flipY = true;
+  const material = makeMaterial(selection.materialIdentifier, texture);
+  const model = buildModel(geometry, texture, material);
+  const animationPath = manifestEntity.animations?.[manifestEntity.defaultAnimation];
+  if (animationPath) {
+    const animation = JSON.parse(new TextDecoder().decode(readEntry(cache, animationPath)));
+    applyAnimationPose(model, animation, 0);
+  }
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x111820);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x59616b, 2));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  key.position.set(-3, 5, 6);
+  scene.add(key);
+  const bounds = new THREE.Box3().setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const radius = Math.max(size.length() * 0.5, 0.05);
+  model.position.sub(center);
+  scene.add(model);
+  const width = 320, height = 220;
+  canvas.width = width;
+  canvas.height = height;
+  const camera = new THREE.PerspectiveCamera(35, width / height, 0.01, Math.max(100, radius * 30));
+  const distance = Math.max(radius / Math.tan((camera.fov * Math.PI / 180) / 2) * 1.25, 0.2);
+  camera.position.set(0, 0, distance);
+  camera.lookAt(0, 0, 0);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+  renderer.setPixelRatio(1);
+  renderer.setSize(width, height, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.render(scene, camera);
+  renderer.dispose();
+  scene.traverse((object) => {
+    if (object.geometry) object.geometry.dispose();
+  });
+  material.dispose();
+  texture.dispose();
+}
+
 export function renderEntityGrid(container, cache, entities, onPreview) {
   container.replaceChildren();
   if (!entities.length) {
@@ -294,13 +345,27 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
       item.clientEntityPath === entity.client_entity_path || item.entityId === entity.entityId);
     const card = document.createElement("article");
     card.className = "npc-preview-card";
-    const image = document.createElement("img");
+    const image = document.createElement("canvas");
     image.className = "npc-preview-thumb";
-    image.alt = String(entity.displayName || entity.entityId || "NPC");
-    image.loading = "lazy";
+    image.setAttribute("role", "img");
+    image.setAttribute("aria-label", String(entity.displayName || entity.entityId || "NPC") + " 3D thumbnail");
+    image.width = 320;
+    image.height = 220;
     if (manifestEntity) {
       const texturePath = manifestEntity.textures?.[manifestEntity.defaultSelection?.textureIdentifier];
-      if (texturePath) image.src = objectUrl(cache, texturePath);
+      if (texturePath) image.style.backgroundImage = "url('" + objectUrl(cache, texturePath) + "')";
+      const draw = () => renderStaticThumbnail(cache, manifestEntity, image).catch(() => {
+        image.classList.add("npc-preview-thumb-fallback");
+      });
+      if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            draw();
+          }
+        }, { rootMargin: "120px" });
+        observer.observe(image);
+      } else draw();
     }
     const body = document.createElement("div");
     body.className = "npc-preview-card-body";
