@@ -7359,7 +7359,7 @@ function switchTab(role, tabId, element) {
                             let attempts = 0;
                             const waitForViewer = () => {
                                 if (window.NpcPreview) resolve();
-                                else if (++attempts >= 40) reject(new Error("3D preview module could not be loaded."));
+                                else if (++attempts >= 40) reject(new Error(t("3D preview module could not be loaded.", "Modul preview 3D tidak dapat dimuat.")));
                                 else setTimeout(waitForViewer, 250);
                             };
                             waitForViewer();
@@ -7382,7 +7382,7 @@ function switchTab(role, tabId, element) {
                     );
                 } catch (error) {
                     grid.innerHTML = '<div class="npc-preview-empty"></div>';
-                    grid.querySelector(".npc-preview-empty").textContent = error.message || "Could not load NPC preview.";
+                    grid.querySelector(".npc-preview-empty").textContent = error.message || t("Could not load NPC preview.", "Preview NPC tidak dapat dimuat.");
                 }
             };
             if ("IntersectionObserver" in window) {
@@ -7457,7 +7457,7 @@ function switchTab(role, tabId, element) {
             } catch (error) {
                 if (!silent) container.innerHTML = '<div class="npc-preview-empty"></div>';
                 const empty = container.querySelector(".npc-preview-empty");
-                if (empty) empty.textContent = error.message || "Could not load NPC packages.";
+                if (empty) empty.textContent = error.message || t("Could not load NPC packages.", "Paket NPC tidak dapat dimuat.");
             } finally {
                 npcAdminLoadInProgress = false;
             }
@@ -7509,7 +7509,7 @@ function switchTab(role, tabId, element) {
                 }
             } catch (error) {
                 container.innerHTML = '<div class="npc-preview-empty"></div>';
-                container.querySelector(".npc-preview-empty").textContent = error.message || "Could not load NPC showroom.";
+                container.querySelector(".npc-preview-empty").textContent = error.message || t("Could not load NPC showroom.", "Showroom NPC tidak dapat dimuat.");
             }
         }
 
