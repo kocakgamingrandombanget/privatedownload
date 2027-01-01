@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - feature/npc-preview-showroom
+      - main
     paths:
       - "supabase/functions/api/**"
       - "supabase/migrations/**"
       - "client.html"
       - "client/index.html"
       - "npc-preview.js"
+      - "npc-preview-molang.js"
       - "npc-preview.bundle.js"
       - "package.json"
       - "package-lock.json"
