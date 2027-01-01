@@ -7346,14 +7346,21 @@ function switchTab(role, tabId, element) {
             };
         }
 
-        function npcPreviewObservePackage(packageRow, grid, entities) {
+        function npcPreviewObservePackage(packageRow, grid, entities, role) {
             if (!packageRow.previewUrl || !grid || !window.NpcPreview) return;
             let started = false;
             const load = async () => {
                 if (started) return;
                 started = true;
                 try {
-                    const cache = await window.NpcPreview.loadPackage(String(packageRow.id || packageRow.packageId), packageRow.previewUrl);
+                    const packageId = String(packageRow.id || packageRow.packageId);
+                    const session = npcPreviewSession(role);
+                    const downloadAction = role === "admin" ? "admin_get_npc_preview_download" : "member_get_npc_preview_download";
+                    const authPayload = role === "admin"
+                        ? { adminToken: session.adminToken }
+                        : { memberToken: session.memberToken };
+                    const freshLink = await npcPreviewApiPost({ action: downloadAction, packageId, ...authPayload });
+                    const cache = await window.NpcPreview.loadPackage(packageId, freshLink.previewUrl);
                     window.NpcPreview.renderEntityGrid(
                         grid,
                         cache,
@@ -7422,7 +7429,7 @@ function switchTab(role, tabId, element) {
                     for (const item of packages) {
                         if (!["DRAFT", "PUBLISHED"].includes(item.status) || !item.previewUrl) continue;
                         const grid = document.getElementById("npc-preview-grid-" + item.id);
-                        npcPreviewObservePackage(item, grid, item.entities || []);
+                        npcPreviewObservePackage(item, grid, item.entities || [], "admin");
                     }
                 }
                 const processing = packages.some((item) => item.status === "PROCESSING");
@@ -7479,7 +7486,7 @@ function switchTab(role, tabId, element) {
                 }).join("");
                 for (const item of packages) {
                     const grid = document.getElementById("member-npc-grid-" + item.packageId);
-                    npcPreviewObservePackage({ id: item.packageId, previewUrl: item.previewUrl }, grid, item.entities || []);
+                    npcPreviewObservePackage({ id: item.packageId, previewUrl: item.previewUrl }, grid, item.entities || [], "member");
                 }
             } catch (error) {
                 container.innerHTML = '<div class="npc-preview-empty"></div>';
