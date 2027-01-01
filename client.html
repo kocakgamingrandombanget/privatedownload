@@ -5958,7 +5958,6 @@ function switchTab(role, tabId, element) {
                     if (typeof showToast === "function") {
                         showToast(t("3D model preview analysis started.", "Analisis preview model 3D dimulai."));
                     }
-                    void watchAddonModelPreviewStatus(selectedAddonId, sess.adminToken);
                 }
                 if (result.releaseAnnouncement && !result.releaseAnnouncement.ok && typeof showToast === "function") {
                     showToast(t("Release saved, but Discord Forum post failed: ", "Rilis tersimpan, tetapi post Discord Forum gagal: ") + (result.releaseAnnouncement.error || "Unknown error"));
