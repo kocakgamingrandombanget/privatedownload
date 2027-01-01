@@ -96,7 +96,8 @@ CREATE TABLE IF NOT EXISTS public.npc_preview_entities (
   CONSTRAINT npc_preview_entities_path_check
     CHECK (
       length(client_entity_path) BETWEEN 1 AND 512
-      AND client_entity_path !~ '(^/|(^|/)\.\.?(/|$)|\\\\)'
+      AND client_entity_path !~ '(^/|(^|/)\\.\\.?(/|$))'
+      AND position(chr(92) in client_entity_path) = 0
     ),
   CONSTRAINT npc_preview_entities_display_name_check
     CHECK (length(btrim(display_name)) BETWEEN 1 AND 120),
