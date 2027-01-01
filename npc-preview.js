@@ -263,6 +263,7 @@ export async function loadPackage(packageId, previewUrl) {
   const archive = new Uint8Array(await response.arrayBuffer());
   if (archive.byteLength > 100 * 1024 * 1024) throw new Error("NPC preview archive exceeds the browser limit.");
   const entries = unzipSync(archive);
+  if (Object.keys(entries).length > 20000) throw new Error("NPC preview archive contains too many files.");
   const totalBytes = Object.values(entries).reduce((sum, bytes) => sum + bytes.byteLength, 0);
   if (totalBytes > 256 * 1024 * 1024) throw new Error("NPC preview archive expands beyond the browser limit.");
   const manifestBytes = entries["preview-manifest.json"];
