@@ -2986,7 +2986,7 @@ serve(async (req: Request) => {
         if (!constantTimeSecretEqual(signature, expected)) return new Response("Invalid NPC preview signature.", { status: 403 });
 
         const authorization = req.headers.get("authorization") ?? "";
-        const bearer = /^Bearer\\s+([a-f0-9]{64})$/i.exec(authorization)?.[1] ?? "";
+        const bearer = /^Bearer\s+([a-f0-9]{64})$/i.exec(authorization)?.[1] ?? "";
         if (!bearer) return new Response("An active portal session is required for NPC preview access.", { status: 401 });
         if (role === "member") {
           const member = await requireMemberLogin({ memberToken: bearer });
