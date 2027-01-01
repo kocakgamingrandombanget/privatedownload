@@ -5874,6 +5874,27 @@ function switchTab(role, tabId, element) {
         } else alert(res.message || t("Could not delete release.", "Gagal menghapus rilis."));
     };
 
+    window.downloadAddonReleasePackage = async function (releaseId) {
+        const sess = getLegacySess();
+        if (!sess?.memberToken) {
+            alert(t("Please sign in to your member account to download this addon.", "Silakan login ke akun member untuk mengunduh addon ini."));
+            return;
+        }
+        try {
+            const result = await HeraStore.apiPost({
+                action: "member_get_addon_release_download",
+                memberToken: sess.memberToken,
+                releaseId: String(releaseId)
+            });
+            if (result.status !== "success" || !result.downloadUrl) {
+                throw new Error(result.message || t("This addon is not available in your Library.", "Addon ini tidak tersedia di Library kamu."));
+            }
+            window.location.assign(result.downloadUrl);
+        } catch (err) {
+            alert(err.message || String(err));
+        }
+    };
+
     window.openAddonDownloadModal = async function (addonId) {
         const modal = document.getElementById("addon-download-modal");
         const list = document.getElementById("addon-download-list");
@@ -5925,7 +5946,12 @@ function switchTab(role, tabId, element) {
                 const realmsUrl = String(r.downloadRealms || legacyLinks.realms || "").trim();
                 const bdsUrl = String(r.downloadBds || legacyLinks.bds || "").trim();
                 const packageUrl = String(r.downloadFileUrl || "").trim();
-                if (packageUrl) {
+                if (r.hasPrivatePackage === true) {
+                    const safeReleaseId = String(r.id || "");
+                    if (/^[0-9]{1,19}$/.test(safeReleaseId)) {
+                        platforms.push(`<button type="button" class="studio-btn primary" onclick="window.downloadAddonReleasePackage('${safeReleaseId}')"><i class="fa-solid fa-box-open"></i> ${t("Download Package", "Unduh Paket")}</button>`);
+                    }
+                } else if (packageUrl) {
                     platforms.push(`<a class="studio-btn primary" href="${HeraStore.escapeHtml(packageUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-box-open"></i> ${t("Download Package", "Unduh Paket")}</a>`);
                 }
                 if (realmsUrl) {
