@@ -1246,11 +1246,19 @@ async function handleNpcProcessingCallback(
     return jsonResponse({ status: "error", message: "NPC preview artifact metadata is invalid." }, origin, 400);
   }
 
-  const { repository } = getNpcAssetsGitHubConfig();
-  const releaseResponse = await fetch(
-    "https://api.github.com/repos/" + repository + "/releases/" + previewReleaseId,
-    { headers: npcAssetsGitHubHeaders(), signal: AbortSignal.timeout(15000) },
-  );
+  let repository = "";
+  let releaseResponse: Response;
+  try {
+    repository = getNpcAssetsGitHubConfig().repository;
+    releaseResponse = await fetch(
+      "https://api.github.com/repos/" + repository + "/releases/" + previewReleaseId,
+      { headers: npcAssetsGitHubHeaders(), signal: AbortSignal.timeout(15000) },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Private GitHub release lookup failed.";
+    await markFailed("NPC_PREVIEW_RELEASE_LOOKUP_FAILED", message);
+    return jsonResponse({ status: "error", message: "Private NPC preview release lookup failed." }, origin, 502);
+  }
   const releaseRaw = await releaseResponse.text();
   let releaseInfo: Record<string, unknown> = {};
   try { releaseInfo = releaseRaw ? JSON.parse(releaseRaw) as Record<string, unknown> : {}; } catch { releaseInfo = {}; }
