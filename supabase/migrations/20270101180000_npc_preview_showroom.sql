@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS public.npc_preview_entities (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   package_id uuid NOT NULL REFERENCES public.npc_preview_packages(id) ON DELETE CASCADE,
   entity_id text NOT NULL,
+  entity_key text NOT NULL,
   client_entity_path text NOT NULL,
   display_name text NOT NULL,
   category text NOT NULL DEFAULT 'NPC',
@@ -92,6 +93,43 @@ CREATE TABLE IF NOT EXISTS public.npc_preview_entities (
 
   CONSTRAINT npc_preview_entities_entity_id_check
     CHECK (length(btrim(entity_id)) BETWEEN 1 AND 256),
+  CONSTRAINT npc_preview_entities_entity_key_check
+    CHECK (entity_key ~ '^[a-f0-9]{20}
+      length(client_entity_path) BETWEEN 1 AND 512
+      AND client_entity_path !~ '(^/|(^|/)\.\.?(/|$)|\\)'
+    ),
+  CONSTRAINT npc_preview_entities_display_name_check
+    CHECK (length(btrim(display_name)) BETWEEN 1 AND 120),
+  CONSTRAINT npc_preview_entities_category_check
+    CHECK (length(btrim(category)) BETWEEN 1 AND 40),
+  CONSTRAINT npc_preview_entities_sort_order_check
+    CHECK (sort_order BETWEEN 0 AND 100000),
+  CONSTRAINT npc_preview_entities_default_animation_check
+    CHECK (length(btrim(default_animation)) BETWEEN 1 AND 256),
+  CONSTRAINT npc_preview_entities_default_selection_check
+    CHECK (jsonb_typeof(default_selection) = 'object'),
+  CONSTRAINT npc_preview_entities_package_path_unique
+    UNIQUE (package_id, client_entity_path),
+  CONSTRAINT npc_preview_entities_package_key_unique
+    UNIQUE (package_id, entity_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_npc_preview_entities_package_sort
+  ON public.npc_preview_entities (package_id, sort_order, created_at);
+
+ALTER TABLE public.npc_preview_packages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.npc_preview_entities ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.npc_preview_packages FROM anon, authenticated;
+REVOKE ALL ON public.npc_preview_entities FROM anon, authenticated;
+GRANT ALL ON public.npc_preview_packages TO service_role;
+GRANT ALL ON public.npc_preview_entities TO service_role;
+
+COMMENT ON TABLE public.npc_preview_packages IS
+  'NPC preview package metadata and private GitHub Release references only. No binary package data is stored in Supabase.';
+COMMENT ON TABLE public.npc_preview_entities IS
+  'NPC/entity catalog metadata extracted from a fully validated private preview package.';
+),
   CONSTRAINT npc_preview_entities_path_check
     CHECK (
       length(client_entity_path) BETWEEN 1 AND 512
