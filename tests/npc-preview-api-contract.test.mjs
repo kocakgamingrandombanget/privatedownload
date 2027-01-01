@@ -151,3 +151,15 @@ test("browser Molang runtime supports Bedrock facial blink and mouth expressions
   assert.equal(evaluateTransformMolang("q.target_x_rotation + 2", { targetXRotation: 12 }), 14);
   assert.throws(() => evaluateTransformMolang("q.random_unsupported"), /Unsupported Molang/);
 });
+
+
+test("all ten Desa NPC facial blink offsets evaluate in the browser runtime", () => {
+  const offsets = [2.05, 3.69, 0, 1.23, 2.46, 0.82, 3.28, 2.87, 0.41, 1.64];
+  for (const offset of offsets) {
+    const lifeTime = 3.9 - offset + 0.05;
+    assert.equal(evaluateTransformMolang(
+      "math.mod(q.life_time + " + offset.toFixed(2) + ", 3.9) < 0.14 ? 1.0 : 0.0",
+      { lifeTime },
+    ), 1);
+  }
+});
