@@ -197,28 +197,80 @@ function buildModel(geometry, texture, material) {
   return root;
 }
 
-function sampleTrack(track, time) {
+function evaluateTransformMolang(source, context) {
+  const tokens = source.match(/(?:\d+(?:\.\d*)?|\.\d+)|(?:q\.[a-z_][a-z0-9_.]*)|(?:math\.[a-z_][a-z0-9_]*)|(?:[()+\-*/%,])/gi) || [];
+  if (tokens.join("").replace(/\s/g, "") !== source.replace(/\s/g, "")) throw new Error("Unsupported Molang transform expression.");
+  let index = 0;
+  const precedence = { "+": 1, "-": 1, "*": 2, "/": 2, "%": 2 };
+  const primary = () => {
+    const token = tokens[index++];
+    if (token === "+" || token === "-") { const v = primary(); return token === "-" ? -v : v; }
+    if (token === "(") { const v = expression(0); if (tokens[index++] !== ")") throw new Error("Invalid Molang expression."); return v; }
+    if (/^q\./i.test(token || "")) {
+      const key = token.toLowerCase().replace(/^q\./, "");
+      const values = { anim_time: context.animTime, target_x_rotation: context.targetXRotation || 0, target_y_rotation: context.targetYRotation || 0 };
+      if (!(key in values)) throw new Error("Unsupported Molang query.");
+      return values[key];
+    }
+    if (/^math\./i.test(token || "")) {
+      const fn = token.toLowerCase(); if (tokens[index++] !== "(") throw new Error("Invalid Molang function.");
+      const args = []; if (tokens[index] !== ")") { while (true) { args.push(expression(0)); if (tokens[index] !== ",") break; index++; } }
+      if (tokens[index++] !== ")") throw new Error("Invalid Molang function.");
+      const functions = {
+        "math.sin": (x) => Math.sin(x * Math.PI / 180),
+        "math.cos": (x) => Math.cos(x * Math.PI / 180),
+        "math.abs": (x) => Math.abs(x),
+        "math.clamp": (x, lo, hi) => Math.min(Math.max(x, lo), hi),
+      };
+      if (!functions[fn] || (fn === "math.clamp" ? args.length !== 3 : args.length !== 1)) throw new Error("Unsupported Molang function.");
+      return functions[fn](...args);
+    }
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token || "")) throw new Error("Invalid Molang value.");
+    return Number(token);
+  };
+  const expression = (min) => {
+    let left = primary();
+    while (precedence[tokens[index]] >= min) {
+      const op = tokens[index++], p = precedence[op], right = expression(p + 1);
+      if (op === "+") left += right; else if (op === "-") left -= right;
+      else if (op === "*") left *= right; else if (op === "/") { if (right === 0) throw new Error("Molang division by zero."); left /= right; }
+      else left %= right;
+    }
+    return left;
+  };
+  const result = expression(0);
+  if (index !== tokens.length || !Number.isFinite(result)) throw new Error("Invalid Molang result.");
+  return result;
+}
+
+function resolveAnimationVector(vector, context) {
+  return vector.map((value) => typeof value === "string" ? evaluateTransformMolang(value, context) : value);
+}
+
+function sampleTrack(track, time, context = { animTime: time, targetXRotation: 0, targetYRotation: 0 }) {
   const keys = track.keyframes;
-  if (time <= keys[0].time) return [...keys[0].pre];
+  if (time <= keys[0].time) return resolveAnimationVector(keys[0].pre || keys[0].post, context);
   const last = keys[keys.length - 1];
-  if (time >= last.time) return [...last.post];
+  if (time >= last.time) return resolveAnimationVector(last.post || last.pre, context);
   let leftIndex = 0;
   while (leftIndex < keys.length - 1 && keys[leftIndex + 1].time < time) leftIndex++;
   const left = keys[leftIndex], right = keys[leftIndex + 1];
-  if (left.lerpMode === "step") return [...left.post];
+  const leftPost = resolveAnimationVector(left.post || left.pre, context);
+  const rightPre = resolveAnimationVector(right.pre || right.post, context);
+  if (left.lerpMode === "step") return leftPost;
   const span = right.time - left.time;
   const t = span <= 0 ? 0 : (time - left.time) / span;
   if (left.lerpMode === "catmullrom") {
-    const before = keys[Math.max(0, leftIndex - 1)];
-    const after = keys[Math.min(keys.length - 1, leftIndex + 2)];
+    const before = resolveAnimationVector(keys[Math.max(0, leftIndex - 1)].post, context);
+    const after = resolveAnimationVector(keys[Math.min(keys.length - 1, leftIndex + 2)].pre || keys[Math.min(keys.length - 1, leftIndex + 2)].post, context);
     const catmull = (p0, p1, p2, p3) => {
       const t2 = t * t, t3 = t2 * t;
       return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
         (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
     };
-    return [0, 1, 2].map((axis) => catmull(before.post[axis], left.post[axis], right.pre[axis], after.pre[axis]));
+    return [0, 1, 2].map((axis) => catmull(before[axis], leftPost[axis], rightPre[axis], after[axis]));
   }
-  return [0, 1, 2].map((axis) => left.post[axis] + (right.pre[axis] - left.post[axis]) * t);
+  return [0, 1, 2].map((axis) => leftPost[axis] + (rightPre[axis] - leftPost[axis]) * t);
 }
 
 function applyAnimationPose(root, animation, time) {
@@ -483,8 +535,10 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
     const animation = JSON.parse(new TextDecoder().decode(readEntry(cache, path)));
     animations.set(identifier, animation);
   }
-  const defaultAnimation = animations.get(manifestEntity.defaultAnimation);
-  if (!defaultAnimation) throw new Error("NPC default animation is missing.");
+  const defaultAnimationIds = Array.isArray(manifestEntity.defaultAnimations) && manifestEntity.defaultAnimations.length
+    ? manifestEntity.defaultAnimations : [manifestEntity.defaultAnimation];
+  const defaultAnimations = defaultAnimationIds.map((id) => animations.get(id));
+  if (!defaultAnimations.length || defaultAnimations.some((animation) => !animation)) throw new Error("NPC default animation layer is missing.");
 
   const modal = document.createElement("div");
   modal.className = "npc-preview-modal";
@@ -508,6 +562,10 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   subtitle.textContent = String(entityMeta.category || "NPC");
   const stage = modal.querySelector(".npc-preview-stage");
   const select = modal.querySelector("select");
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "__default__";
+  defaultOption.textContent = translateLabel("Default");
+  select.append(defaultOption);
   let animationOptionIndex = 0;
   for (const identifier of animations.keys()) {
     const option = document.createElement("option");
@@ -515,7 +573,7 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
     option.textContent = translateLabel(manifestEntity.animationLabels?.[identifier] || "Animation " + (++animationOptionIndex));
     select.append(option);
   }
-  select.value = manifestEntity.defaultAnimation;
+  select.value = "__default__";
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x151a20);
@@ -560,7 +618,7 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   controls.maxDistance = Math.max(radius * 8, controls.minDistance + 0.1);
   controls.update();
 
-  let currentAnimation = defaultAnimation;
+  let currentAnimations = [...defaultAnimations];
   let animationTime = 0;
   let running = !document.hidden;
   let frameHandle = 0;
@@ -577,12 +635,18 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   resize();
 
   const apply = () => {
-    let time = animationTime % currentAnimation.length;
     const pose = new Map();
-    for (const track of currentAnimation.tracks) {
-      const bonePose = pose.get(track.boneName) || {};
-      bonePose[track.property] = sampleTrack(track, time);
-      pose.set(track.boneName, bonePose);
+    for (const currentAnimation of currentAnimations) {
+      const time = animationTime % currentAnimation.length;
+      for (const track of currentAnimation.tracks) {
+        const bonePose = pose.get(track.boneName) || {};
+        const value = sampleTrack(track, time, { animTime: time, targetXRotation: 0, targetYRotation: 0 });
+        const previous = bonePose[track.property];
+        if (!previous) bonePose[track.property] = [...value];
+        else if (track.property === "scale") bonePose[track.property] = previous.map((v, i) => v * value[i]);
+        else bonePose[track.property] = previous.map((v, i) => v + value[i]);
+        pose.set(track.boneName, bonePose);
+      }
     }
     model.traverse((object) => {
       const name = object.userData?.boneName;
@@ -635,9 +699,12 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   document.addEventListener("visibilitychange", visibility);
 
   select.addEventListener("change", () => {
-    const next = animations.get(select.value);
-    if (!next) return;
-    currentAnimation = next;
+    if (select.value === "__default__") currentAnimations = [...defaultAnimations];
+    else {
+      const next = animations.get(select.value);
+      if (!next) return;
+      currentAnimations = [next];
+    }
     animationTime = 0;
     apply();
   });
