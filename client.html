@@ -7837,10 +7837,7 @@ function switchTab(role, tabId, element) {
                         const name = escapeUserContent(item.source_file_name || "NPC package");
                         const date = item.created_at ? new Date(item.created_at).toLocaleString() : "";
                         const entityCount = Number(item.entity_count || 0);
-                        const actions = [
-                            item.status === "DRAFT" ? '<button class="studio-btn primary" type="button" onclick="publishNpcPreviewPackage(\'' + id + '\')"><i class="fa-solid fa-cloud-arrow-up"></i> <span class="lang-en">Publish all NPCs</span><span class="lang-id">Terbitkan semua NPC</span></button>' : "",
-                            ["DRAFT", "PUBLISHED", "FAILED"].includes(item.status) ? '<button class="studio-btn" type="button" onclick="archiveNpcPreviewPackage(\'' + id + '\')"><i class="fa-solid fa-box-archive"></i> <span class="lang-en">Archive</span><span class="lang-id">Arsipkan</span></button>' : ""
-                        ].join("");
+                        const actions = "";
                         const issues = Array.isArray(item.validation_issues) && item.validation_issues.length
                             ? '<div class="npc-preview-issues"><strong><span class="lang-en">Validation issues</span><span class="lang-id">Masalah validasi</span></strong><ul>' +
                               item.validation_issues.slice(0, 30).map((issue) => '<li><b>' + escapeUserContent(issue.code || "ERROR") + '</b>: ' + escapeUserContent(issue.message || "") + (issue.archivePath ? ' <small>(' + escapeUserContent(issue.archivePath) + ')</small>' : '') + '</li>').join("") +
