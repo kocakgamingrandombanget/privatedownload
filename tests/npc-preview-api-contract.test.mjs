@@ -65,6 +65,8 @@ test("browser viewer has no remote CDN, source entity IDs, or dynamic code execu
   assert.doesNotMatch(browser, /https?:\/\//);
   assert.doesNotMatch(browser, /\beval\s*\(|\bnew Function\s*\(/);
   assert.match(browser, /selection\.materialMode/);
+  assert.match(browser, /bone\.neverRender === true/);
+  assert.match(bundle, /neverRender/);
   assert.match(bundle, /materialMode/);
   assert.doesNotMatch(bundle, /esm\.sh|unpkg\.com|cdn\.jsdelivr\.net/);
 });
