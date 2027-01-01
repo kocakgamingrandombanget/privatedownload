@@ -32,14 +32,11 @@ test("upload preflights the workflow on the private repository default branch be
   assert.match(api.slice(preflight, reader), /workflowInfo\.path/);
 });
 
-test("member showroom returns published entities without source identifiers", () => {
+test("member showroom is retired", () => {
   const start = api.indexOf('if (action === "member_get_npc_showroom")');
   const end = api.indexOf('if (action === "member_get_npc_preview_download")', start);
-  assert.ok(start >= 0 && end > start, "member showroom action exists");
-  const action = api.slice(start, end);
-  assert.match(action, /eq\("status",\s*"PUBLISHED"\)/);
-  assert.match(action, /select\("id,package_id,entity_key,display_name,category,sort_order"\)/);
-  assert.doesNotMatch(action, /entity_id|default_animation|default_selection|source_sha256|preview_asset_id/);
+  assert.ok(start >= 0 && end > start);
+  assert.match(api.slice(start, end), /showroom: \[\]/);
 });
 
 test("private asset downloads require a signed URL and matching active portal session", () => {
@@ -122,21 +119,22 @@ test("NPC callback route verifies the exact raw request body before processing",
   assert.match(api, /const rawBody = await req\.text\(\)/);
 });
 
-test("published previews are linked to the existing addon detail product", () => {
-  assert.match(api, /addon_id: addonId \|\| null/);
-  assert.match(api, /action === "get_addon_model_preview"/);
-  assert.match(api, /createNpcPreviewDownloadLink\(String\(packageRow\.id\), "public", 0\)/);
-  assert.match(client, /admin_upload_npc_preview_source/);
-  assert.match(client, /modelPreviewQueued/);
-  assert.match(read("../index.html"), /addon-model-preview-section/);
-  assert.doesNotMatch(client, /id="nav-admin-npcpreview"|id="nav-user-npcshowroom"/);
+test("product-card preview is opt-in, linked to a validated tester package, and member-only", () => {
+  assert.match(api, /has_model_preview: hasModelPreview/);
+  assert.match(api, /preview_package_id: hasModelPreview \? previewPackageId : null/);
+  assert.match(api, /Pilih ID paket Preview Tester yang valid/);
+  assert.match(api, /url\.searchParams\.get\("memberToken"\)/);
+  assert.match(api, /createNpcPreviewDownloadLink\(String\(packageRow\.id\), "member", Number\(member\.id\)\)/);
+  assert.match(client, /adm-addon-has-model-preview/);
+  assert.match(client, /adm-addon-preview-package/);
+  assert.doesNotMatch(client, /packageInfo\.modelPreviewQueued/);
+  assert.match(read("../index.html"), /Explore 3D Preview/);
+  assert.match(read("../index.html"), /Create a free account or log in to interact with this 3D preview/);
 });
 
-test("addon release admin UI can inspect processing and strict validation failures", () => {
-  assert.match(api, /action === "admin_get_addon_model_preview_status"/);
-  assert.match(api, /validation_issues/);
-  assert.match(client, /watchAddonModelPreviewStatus/);
-  assert.match(client, /3D preview rejected/);
-  assert.match(client, /admin_get_addon_model_preview_status/);
-  assert.match(client, /id="addon-model-preview-admin-status"/);
+test("normal addon release does not queue preview parsing", () => {
+  assert.doesNotMatch(client, /packageInfo\.modelPreviewQueued/);
+  assert.doesNotMatch(client, /watchAddonModelPreviewStatus/);
+  assert.match(client, /npc-preview-upload-form/);
+  assert.match(client, /admin_upload_npc_preview_source/);
 });
