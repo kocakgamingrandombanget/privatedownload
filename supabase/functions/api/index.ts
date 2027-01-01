@@ -5960,6 +5960,170 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", history }, origin);
     }
 
+    if (action === "admin_get_npc_preview_packages") {
+      await requireAdminLogin(data);
+      const { data: packages, error: packageError } = await supabase.from("npc_preview_packages")
+        .select("*").order("created_at", { ascending: false }).limit(100);
+      if (packageError) throw new Error("Could not load NPC preview packages: " + packageError.message);
+      const packageRows = (packages ?? []) as Array<Record<string, unknown>>;
+      const ids = packageRows.map((row) => String(row.id));
+      let entityRows: Array<Record<string, unknown>> = [];
+      if (ids.length) {
+        const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
+          .select("*").in("package_id", ids).order("sort_order", { ascending: true });
+        if (entityError) throw new Error("Could not load NPC preview entities: " + entityError.message);
+        entityRows = (rows ?? []) as Array<Record<string, unknown>>;
+      }
+      const packagesWithEntities = await Promise.all(packageRows.map(async (row) => ({
+        ...row,
+        entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)),
+        previewUrl: ["DRAFT", "PUBLISHED"].includes(String(row.status))
+          ? await createNpcPreviewDownloadLink(String(row.id), "admin", 0)
+          : null,
+      })));
+      return jsonResponse({ status: "success", packages: packagesWithEntities }, origin);
+    }
+
+    if (action === "admin_get_npc_preview_package") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("*").eq("id", packageId).maybeSingle();
+      if (error || !packageRow) throw new Error("NPC preview package was not found.");
+      const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
+        .select("*").eq("package_id", packageId).order("sort_order", { ascending: true });
+      if (entityError) throw new Error("Could not load NPC preview entities: " + entityError.message);
+      const previewUrl = ["DRAFT", "PUBLISHED"].includes(String(packageRow.status))
+        ? await createNpcPreviewDownloadLink(packageId, "admin", 0)
+        : null;
+      return jsonResponse({ status: "success", package: packageRow, entities: entities ?? [], previewUrl }, origin);
+    }
+
+    if (action === "admin_update_npc_preview_entity") {
+      await requireAdminLogin(data);
+      const entityRowId = String(data.entityRowId ?? "");
+      const displayName = String(data.displayName ?? "").replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120);
+      const category = String(data.category ?? "NPC").replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40);
+      const sortOrder = Number(data.sortOrder ?? 0);
+      if (!/^[0-9a-f-]{36}$/i.test(entityRowId) || !displayName || !category ||
+          !Number.isSafeInteger(sortOrder) || sortOrder < 0 || sortOrder > 100000) {
+        throw new Error("NPC display name, category, or sort order is invalid.");
+      }
+      const { data: entity, error: entityError } = await supabase.from("npc_preview_entities")
+        .select("id,package_id").eq("id", entityRowId).maybeSingle();
+      if (entityError || !entity) throw new Error("NPC preview entity was not found.");
+      const { data: parent, error: parentError } = await supabase.from("npc_preview_packages")
+        .select("status").eq("id", entity.package_id).maybeSingle();
+      if (parentError || !parent || parent.status !== "DRAFT") throw new Error("Only draft NPC previews can be edited.");
+      const { data: updated, error: updateError } = await supabase.from("npc_preview_entities")
+        .update({ display_name: displayName, category, sort_order: sortOrder, updated_at: new Date().toISOString() })
+        .eq("id", entityRowId).select("*").single();
+      if (updateError || !updated) throw new Error("Could not update NPC preview entity: " + (updateError?.message ?? "unknown error"));
+      return jsonResponse({ status: "success", entity: updated }, origin);
+    }
+
+    if (action === "admin_publish_npc_preview_package") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
+        .select("id,status,entity_count,preview_asset_id,preview_sha256").eq("id", packageId).maybeSingle();
+      if (packageError || !packageRow) throw new Error("NPC preview package was not found.");
+      if (packageRow.status !== "DRAFT" || !Number.isSafeInteger(Number(packageRow.preview_asset_id)) ||
+          !/^[a-f0-9]{64}$/.test(String(packageRow.preview_sha256 ?? ""))) {
+        throw new Error("Only a fully processed draft NPC package can be published.");
+      }
+      const { count, error: countError } = await supabase.from("npc_preview_entities")
+        .select("id", { count: "exact", head: true }).eq("package_id", packageId);
+      if (countError || count !== Number(packageRow.entity_count) || !count) {
+        throw new Error("NPC entity metadata is incomplete. Publishing was blocked.");
+      }
+      const publishedAt = new Date().toISOString();
+      const { data: updated, error: updateError } = await supabase.from("npc_preview_packages")
+        .update({ status: "PUBLISHED", published_at: publishedAt, published_by: "admin", updated_at: publishedAt })
+        .eq("id", packageId).eq("status", "DRAFT").select("id,status,published_at").maybeSingle();
+      if (updateError || !updated) throw new Error("NPC package changed while publishing. Refresh and try again.");
+      return jsonResponse({ status: "success", package: updated }, origin);
+    }
+
+    if (action === "admin_archive_npc_preview_package") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: updated, error } = await supabase.from("npc_preview_packages")
+        .update({ status: "ARCHIVED", updated_at: new Date().toISOString() })
+        .eq("id", packageId).in("status", ["DRAFT", "PUBLISHED", "FAILED"])
+        .select("id,status").maybeSingle();
+      if (error || !updated) throw new Error("NPC preview package cannot be archived in its current state.");
+      return jsonResponse({ status: "success", package: updated }, origin);
+    }
+
+    if (action === "admin_get_npc_preview_download") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("id,status").eq("id", packageId).maybeSingle();
+      if (error || !packageRow || !["DRAFT", "PUBLISHED"].includes(String(packageRow.status))) {
+        throw new Error("NPC preview is not ready for admin review.");
+      }
+      return jsonResponse({
+        status: "success",
+        previewUrl: await createNpcPreviewDownloadLink(packageId, "admin", 0),
+        expiresInSeconds: 300,
+      }, origin);
+    }
+
+    if (action === "member_get_npc_showroom") {
+      const member = await requireMemberLogin(data);
+      const { data: packages, error: packageError } = await supabase.from("npc_preview_packages")
+        .select("id,source_file_name,entity_count,parser_version,renderer_compatibility_version,published_at,created_at")
+        .eq("status", "PUBLISHED").order("published_at", { ascending: false }).limit(100);
+      if (packageError) throw new Error("Could not load published NPC showroom: " + packageError.message);
+      const packageRows = (packages ?? []) as Array<Record<string, unknown>>;
+      const ids = packageRows.map((row) => String(row.id));
+      let entityRows: Array<Record<string, unknown>> = [];
+      if (ids.length) {
+        const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
+          .select("id,package_id,entity_id,client_entity_path,display_name,category,sort_order,default_animation,default_selection")
+          .in("package_id", ids).order("sort_order", { ascending: true });
+        if (entityError) throw new Error("Could not load published NPC entities: " + entityError.message);
+        entityRows = (rows ?? []) as Array<Record<string, unknown>>;
+      }
+      const showroom = await Promise.all(packageRows.map(async (row) => ({
+        packageId: row.id,
+        packageName: String(row.source_file_name ?? "NPC package").replace(/\.(mcaddon|zip)$/i, ""),
+        entityCount: Number(row.entity_count ?? 0),
+        publishedAt: row.published_at,
+        entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)).map((entity) => ({
+          id: entity.id,
+          entityId: entity.entity_id,
+          displayName: entity.display_name,
+          category: entity.category,
+          sortOrder: entity.sort_order,
+          defaultAnimation: entity.default_animation,
+          defaultSelection: entity.default_selection,
+        })),
+        previewUrl: await createNpcPreviewDownloadLink(String(row.id), "member", Number(member.id)),
+      })));
+      return jsonResponse({ status: "success", showroom }, origin);
+    }
+
+    if (action === "member_get_npc_preview_download") {
+      const member = await requireMemberLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("id,status").eq("id", packageId).maybeSingle();
+      if (error || !packageRow || packageRow.status !== "PUBLISHED") throw new Error("NPC preview is not published.");
+      return jsonResponse({
+        status: "success",
+        previewUrl: await createNpcPreviewDownloadLink(packageId, "member", Number(member.id)),
+        expiresInSeconds: 300,
+      }, origin);
+    }
+
     if (action === "admin_publish_addon_release") {
       await requireAdminLogin(data);
       const addonId = String(data.addonId ?? "").trim();
