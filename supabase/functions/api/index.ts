@@ -689,6 +689,24 @@ async function uploadNpcPreviewSourceAsset(
   const repoInfo = await repoResponse.json() as Record<string, unknown>;
   if (repoInfo.private !== true) throw new Error("NPC source repository must remain private. Upload was stopped.");
 
+  // workflow_dispatch only works when this workflow file exists on the repository's
+  // default branch. Preflight it before creating a source Release or a database job,
+  // so an unmerged worker PR cannot leave an uploaded package stranded in PROCESSING.
+  const workflowResponse = await fetch(
+    "https://api.github.com/repos/" + repository + "/actions/workflows/process-npc-addon.yml",
+    { headers, signal: AbortSignal.timeout(10000) },
+  );
+  if (!workflowResponse.ok) {
+    throw new Error(
+      "NPC processing is not enabled yet: process-npc-addon.yml must exist on the private asset repository's default branch before uploads can be accepted.",
+    );
+  }
+  const workflowInfo = await workflowResponse.json() as Record<string, unknown>;
+  if (String(workflowInfo.path ?? "") !== ".github/workflows/process-npc-addon.yml" ||
+      String(workflowInfo.state ?? "") !== "active") {
+    throw new Error("NPC processing workflow is not active on the private asset repository's default branch.");
+  }
+
   const reader = req.body.getReader();
   const initialChunks: Uint8Array[] = [];
   const signature = new Uint8Array(4);
