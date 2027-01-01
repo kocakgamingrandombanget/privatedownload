@@ -50,12 +50,12 @@ jobs:
           import pathlib, re, subprocess, tempfile
           for html_path in ("client.html", "client/index.html"):
               source = pathlib.Path(html_path).read_text(encoding="utf-8")
-              scripts = re.findall(r"<script\\b([^>]*)>(.*?)</script\\s*>", source, re.I | re.S)
+              scripts = re.findall(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
               checked = 0
               for attrs, body in scripts:
-                  if re.search(r"\\bsrc\\s*=", attrs, re.I):
+                  if re.search(r"\bsrc\s*=", attrs, re.I):
                       continue
-                  type_match = re.search(r"""\\btype\\s*=\\s*["']([^"']+)["']""", attrs, re.I)
+                  type_match = re.search(r"""\btype\s*=\s*["']([^"']+)["']""", attrs, re.I)
                   script_type = type_match.group(1).lower() if type_match else "text/javascript"
                   if script_type not in ("text/javascript", "application/javascript", "module"):
                       continue
@@ -64,7 +64,7 @@ jobs:
                       tmp.flush()
                       result = subprocess.run(["node", "--check", tmp.name], text=True, capture_output=True)
                   if result.returncode:
-                      raise SystemExit(f"{html_path} inline script {checked + 1} failed syntax check:\\n{result.stderr}")
+                      raise SystemExit(f"{html_path} inline script {checked + 1} failed syntax check:\n{result.stderr}")
                   checked += 1
               print(f"{html_path}: checked {checked} inline JavaScript blocks")
           PY
