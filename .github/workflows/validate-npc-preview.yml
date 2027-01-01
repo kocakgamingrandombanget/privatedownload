@@ -63,6 +63,9 @@ jobs:
             echo "External esm.sh CDN reference found in local bundle."
             exit 1
           fi
+          npm ci --no-audit --no-fund
+          npm run build:npc-preview
+          git diff --exit-code -- npc-preview.bundle.js
       - name: Check inline scripts in both HTML mirrors
         run: |
           python - <<'PY'
