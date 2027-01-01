@@ -13,6 +13,8 @@ on:
       - 'client/index.html'
       - 'supabase/functions/api/index.ts'
       - 'supabase/migrations/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'build/admin-suite/**'
       - 'tests/**'
       - '.github/workflows/*admin-suite-v2*'
@@ -63,4 +65,4 @@ jobs:
       - name: Test private addon download authorization
         run: node --test tests/addon-release-authorization.test.mjs
       - name: Type-check Supabase Edge Function
-        run: deno check supabase/functions/api/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/api/index.ts

@@ -182,6 +182,12 @@ const ADDON_RELEASE_ASSETS_REPOSITORY =
   (Deno.env.get("ADDON_RELEASE_ASSETS_REPOSITORY") ?? "kocakgamingrandombanget/heraclaus-addon-assets").trim();
 const ADDON_RELEASE_DOWNLOAD_SECRET =
   Deno.env.get("ADDON_RELEASE_DOWNLOAD_SECRET") ?? ADMIN_SUITE_BUILD_CALLBACK_SECRET;
+const NPC_ASSETS_GITHUB_TOKEN = Deno.env.get("NPC_ASSETS_GITHUB_TOKEN") ?? "";
+const NPC_ASSETS_REPOSITORY =
+  (Deno.env.get("NPC_ASSETS_REPOSITORY") ?? "kocakgamingrandombanget/heraclaus-npc-assets").trim();
+const NPC_PROCESSING_CALLBACK_SECRET = Deno.env.get("NPC_PROCESSING_CALLBACK_SECRET") ?? "";
+const NPC_PREVIEW_DOWNLOAD_SECRET = Deno.env.get("NPC_PREVIEW_DOWNLOAD_SECRET") ?? "";
+const NPC_SOURCE_MAX_BYTES = 100 * 1024 * 1024;
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
 const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
@@ -252,6 +258,17 @@ function corsHeaders(origin: string | null): Record<string, string> {
     "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
     "Vary": "Origin",
   };
+}
+
+function npcPreviewTextResponse(message: string, status: number, origin: string | null): Response {
+  return new Response(message, {
+    status,
+    headers: {
+      ...corsHeaders(origin),
+      "Cache-Control": "private, no-store, max-age=0",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
 }
 
 function jsonResponse(payload: unknown, origin: string | null, status = 200): Response {
@@ -572,6 +589,294 @@ function addonReleaseGitHubHeaders(accept = "application/vnd.github+json"): Reco
   };
 }
 
+function getNpcAssetsGitHubConfig(): { token: string; repository: string } {
+  if (!NPC_ASSETS_GITHUB_TOKEN) throw new Error("NPC private asset storage is not configured: NPC_ASSETS_GITHUB_TOKEN is missing.");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(NPC_ASSETS_REPOSITORY)) {
+    throw new Error("NPC private asset repository configuration is invalid.");
+  }
+  return { token: NPC_ASSETS_GITHUB_TOKEN, repository: NPC_ASSETS_REPOSITORY };
+}
+
+function npcAssetsGitHubHeaders(accept = "application/vnd.github+json"): Record<string, string> {
+  const { token } = getNpcAssetsGitHubConfig();
+  return {
+    Authorization: "Bearer " + token,
+    Accept: accept,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "Heradigital-NPCPreview-PrivateAssets",
+  };
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  if (!secret) throw new Error("HMAC secret is not configured.");
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function signNpcPreviewDownload(packageId: string, role: "admin" | "member", memberId: number, expires: number): Promise<string> {
+  const message = "NPC_PREVIEW|" + packageId + "|" + role + "|" + memberId + "|" + expires;
+  const signature = await hmacSha256Hex(NPC_PREVIEW_DOWNLOAD_SECRET, message);
+  return bytesToBase64Url(Uint8Array.from(signature.match(/.{2}/g) ?? [], (byte) => parseInt(byte, 16)));
+}
+
+async function createNpcPreviewDownloadLink(packageId: string, role: "admin" | "member", memberId: number): Promise<string> {
+  const expires = Math.floor(Date.now() / 1000) + 300;
+  const signature = await signNpcPreviewDownload(packageId, role, memberId, expires);
+  const link = new URL(SUPABASE_API_ENDPOINT);
+  link.searchParams.set("action", "download_npc_preview_asset");
+  link.searchParams.set("packageId", packageId);
+  link.searchParams.set("role", role);
+  link.searchParams.set("memberId", String(memberId));
+  link.searchParams.set("expires", String(expires));
+  link.searchParams.set("sig", signature);
+  return link.toString();
+}
+
+function normalizeNpcSourceAssetName(fileName: string): string {
+  const extension = fileName.toLowerCase().match(/\.(mcaddon|zip)$/)?.[1];
+  if (!extension) throw new Error("NPC package must be a .mcaddon or .zip file.");
+  const stem = fileName.slice(0, fileName.length - extension.length - 1)
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[.-]+|[.-]+$/g, "")
+    .slice(0, 150);
+  return (stem || "npc-source") + "." + extension;
+}
+
+async function cleanupNpcGitHubRelease(repository: string, releaseId: number): Promise<void> {
+  try {
+    const headers = npcAssetsGitHubHeaders();
+    const endpoint = "https://api.github.com/repos/" + repository + "/releases/" + releaseId;
+    const response = await fetch(endpoint, { headers, signal: AbortSignal.timeout(12000) });
+    if (response.ok) {
+      const release = await response.json() as Record<string, unknown>;
+      const assets = Array.isArray(release.assets) ? release.assets as Array<Record<string, unknown>> : [];
+      for (const asset of assets) {
+        const assetId = Number(asset.id);
+        if (Number.isSafeInteger(assetId) && assetId > 0) {
+          await fetch("https://api.github.com/repos/" + repository + "/releases/assets/" + assetId, {
+            method: "DELETE", headers, signal: AbortSignal.timeout(12000),
+          }).catch(() => null);
+        }
+      }
+    }
+    await fetch(endpoint, { method: "DELETE", headers, signal: AbortSignal.timeout(12000) }).catch(() => null);
+  } catch (error) {
+    console.error("Could not clean up incomplete private NPC source release:", String(error).slice(0, 300));
+  }
+}
+
+async function uploadNpcPreviewSourceAsset(
+  req: Request,
+  originalFileName: string,
+  expectedSize: number,
+  origin: string | null,
+): Promise<Response> {
+  const { repository } = getNpcAssetsGitHubConfig();
+  if (!req.body) throw new Error("NPC package upload body is empty.");
+  const contentLength = Number(req.headers.get("content-length") ?? 0);
+  if (contentLength > 0 && contentLength !== expectedSize) {
+    throw new Error("NPC package request size does not match the selected file size.");
+  }
+
+  const headers = npcAssetsGitHubHeaders();
+  const repoResponse = await fetch("https://api.github.com/repos/" + repository, {
+    headers, signal: AbortSignal.timeout(10000),
+  });
+  if (!repoResponse.ok) throw new Error("Private NPC asset repository is inaccessible (HTTP " + repoResponse.status + ").");
+  const repoInfo = await repoResponse.json() as Record<string, unknown>;
+  if (repoInfo.private !== true) throw new Error("NPC source repository must remain private. Upload was stopped.");
+
+  // workflow_dispatch only works when this workflow file exists on the repository's
+  // default branch. Preflight it before creating a source Release or a database job,
+  // so an unmerged worker PR cannot leave an uploaded package stranded in PROCESSING.
+  const workflowResponse = await fetch(
+    "https://api.github.com/repos/" + repository + "/actions/workflows/process-npc-addon.yml",
+    { headers, signal: AbortSignal.timeout(10000) },
+  );
+  if (!workflowResponse.ok) {
+    throw new Error(
+      "NPC processing is not enabled yet: process-npc-addon.yml must exist on the private asset repository's default branch before uploads can be accepted.",
+    );
+  }
+  const workflowInfo = await workflowResponse.json() as Record<string, unknown>;
+  if (String(workflowInfo.path ?? "") !== ".github/workflows/process-npc-addon.yml" ||
+      String(workflowInfo.state ?? "") !== "active") {
+    throw new Error("NPC processing workflow is not active on the private asset repository's default branch.");
+  }
+
+  const reader = req.body.getReader();
+  const initialChunks: Uint8Array[] = [];
+  const signature = new Uint8Array(4);
+  let signatureLength = 0;
+  let initialSize = 0;
+  while (signatureLength < 4) {
+    const part = await reader.read();
+    if (part.done || !part.value) {
+      await reader.cancel().catch(() => {});
+      throw new Error("NPC package is too short to be a valid ZIP archive.");
+    }
+    initialChunks.push(part.value);
+    initialSize += part.value.byteLength;
+    if (initialSize > expectedSize || initialSize > NPC_SOURCE_MAX_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new Error("NPC package exceeds the 100 MB upload limit.");
+    }
+    const take = Math.min(4 - signatureLength, part.value.byteLength);
+    signature.set(part.value.subarray(0, take), signatureLength);
+    signatureLength += take;
+  }
+  const validZip = signature[0] === 0x50 && signature[1] === 0x4b &&
+    ((signature[2] === 0x03 && signature[3] === 0x04) ||
+     (signature[2] === 0x05 && signature[3] === 0x06) ||
+     (signature[2] === 0x07 && signature[3] === 0x08));
+  if (!validZip) {
+    await reader.cancel().catch(() => {});
+    throw new Error("NPC source must be a valid ZIP-based .mcaddon or .zip package.");
+  }
+
+  const assetName = normalizeNpcSourceAssetName(originalFileName);
+  const jobId = crypto.randomUUID();
+  const releaseTag = "npc-source-" + jobId;
+  const releaseResponse = await fetch("https://api.github.com/repos/" + repository + "/releases", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tag_name: releaseTag,
+      name: "Private NPC source " + jobId,
+      body: "Private original NPC addon source. Do not publish or move this binary to Supabase Storage.",
+      draft: false,
+      prerelease: true,
+      make_latest: "false",
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const releaseRaw = await releaseResponse.text();
+  let release: Record<string, unknown> = {};
+  try { release = releaseRaw ? JSON.parse(releaseRaw) as Record<string, unknown> : {}; } catch { release = {}; }
+  if (!releaseResponse.ok || !Number.isSafeInteger(Number(release.id)) || typeof release.upload_url !== "string") {
+    await reader.cancel().catch(() => {});
+    try { reader.releaseLock(); } catch { /* already released */ }
+    throw new Error("GitHub could not create the private NPC source release (HTTP " + releaseResponse.status + ").");
+  }
+  const releaseId = Number(release.id);
+
+  try {
+    const uploadTemplate = String(release.upload_url).replace(/\{\?name,label\}$/, "");
+    const uploadEndpoint = new URL(uploadTemplate);
+    if (uploadEndpoint.protocol !== "https:" || uploadEndpoint.hostname !== "uploads.github.com" ||
+        uploadEndpoint.username || uploadEndpoint.password) {
+      throw new Error("GitHub returned an untrusted NPC upload endpoint.");
+    }
+    uploadEndpoint.searchParams.set("name", assetName);
+
+    let pendingIndex = 0;
+    let totalBytes = initialSize;
+    const uploadStream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (pendingIndex < initialChunks.length) {
+          controller.enqueue(initialChunks[pendingIndex++]);
+          return;
+        }
+        const part = await reader.read();
+        if (part.done) {
+          if (totalBytes !== expectedSize) {
+            controller.error(new Error("Received NPC package size does not match the declared size."));
+            return;
+          }
+          controller.close();
+          return;
+        }
+        totalBytes += part.value.byteLength;
+        if (totalBytes > expectedSize || totalBytes > NPC_SOURCE_MAX_BYTES) {
+          await reader.cancel().catch(() => {});
+          controller.error(new Error("NPC package exceeded the upload size limit."));
+          return;
+        }
+        controller.enqueue(part.value);
+      },
+      async cancel(reason) { await reader.cancel(reason).catch(() => {}); },
+    });
+
+    const assetResponse = await fetch(uploadEndpoint.toString(), {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/octet-stream", "Content-Length": String(expectedSize) },
+      body: uploadStream,
+      signal: AbortSignal.timeout(110000),
+    });
+    const assetRaw = await assetResponse.text();
+    let asset: Record<string, unknown> = {};
+    try { asset = assetRaw ? JSON.parse(assetRaw) as Record<string, unknown> : {}; } catch { asset = {}; }
+    const assetDigest = String(asset.digest ?? "").toLowerCase();
+    if (!assetResponse.ok || !Number.isSafeInteger(Number(asset.id)) ||
+        String(asset.state ?? "") !== "uploaded" || Number(asset.size) !== expectedSize ||
+        String(asset.name ?? "") !== assetName || !/^sha256:[a-f0-9]{64}$/.test(assetDigest)) {
+      throw new Error("GitHub could not verify the private NPC source asset (HTTP " + assetResponse.status + ").");
+    }
+
+    const sourceSha256 = assetDigest.slice("sha256:".length);
+    const { data: packageRow, error: insertError } = await supabase.from("npc_preview_packages").insert({
+      source_file_name: assetName,
+      source_file_size: expectedSize,
+      source_sha256: sourceSha256,
+      source_repository: repository,
+      source_release_id: releaseId,
+      source_release_tag: releaseTag,
+      source_asset_id: Number(asset.id),
+      source_asset_name: assetName,
+      status: "PROCESSING",
+      created_by: "admin",
+      updated_at: new Date().toISOString(),
+    }).select("id").single();
+    if (insertError || !packageRow) throw new Error("Could not create NPC preview processing record: " + (insertError?.message ?? "unknown database error"));
+
+    const dispatchResponse = await fetch(
+      "https://api.github.com/repos/" + repository + "/actions/workflows/process-npc-addon.yml/dispatches",
+      {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: "main",
+          inputs: { source_release_tag: releaseTag, source_asset_name: assetName, processing_job_id: packageRow.id },
+        }),
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    if (!dispatchResponse.ok) {
+      const dispatchError = (await dispatchResponse.text()).slice(0, 500);
+      await supabase.from("npc_preview_packages").update({
+        status: "FAILED",
+        validation_issues: [{ code: "WORKFLOW_DISPATCH_FAILED", message: "Private processing workflow could not be started.", archivePath: "" }],
+        validation_summary: { dispatchHttpStatus: dispatchResponse.status },
+        processed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).eq("id", packageRow.id).eq("status", "PROCESSING");
+      console.error("NPC preview workflow dispatch failed:", dispatchResponse.status, dispatchError);
+      return jsonResponse({
+        status: "error",
+        message: "Source tersimpan privat, tetapi workflow pemrosesan gagal dimulai. Paket ditandai FAILED.",
+        packageId: packageRow.id,
+      }, origin, 502);
+    }
+
+    return jsonResponse({
+      status: "success",
+      packageId: packageRow.id,
+      statusCode: "PROCESSING",
+      sourceFileName: assetName,
+      sourceSha256,
+      message: "Paket NPC tersimpan privat dan sedang dianalisis.",
+    }, origin);
+  } catch (error) {
+    await cleanupNpcGitHubRelease(repository, releaseId);
+    throw error;
+  } finally {
+    try { reader.releaseLock(); } catch { /* already released */ }
+  }
+}
+
 async function signAddonReleaseDownload(releaseId: string, memberId: number, expires: number): Promise<string> {
   if (!ADDON_RELEASE_DOWNLOAD_SECRET) throw new Error("Addon release download signing is not configured.");
   const message = "REGULAR_ADDON_RELEASE|" + releaseId + "|" + memberId + "|" + expires;
@@ -809,6 +1114,238 @@ async function uploadAddonReleaseAsset(
     try { reader.releaseLock(); } catch { /* already released */ }
   }
 }
+async function handleNpcProcessingCallback(
+  req: Request,
+  data: Record<string, unknown>,
+  rawBody: string,
+  origin: string | null,
+): Promise<Response> {
+  if (!NPC_PROCESSING_CALLBACK_SECRET) {
+    return jsonResponse({ status: "error", message: "NPC processing callback secret is not configured." }, origin, 503);
+  }
+  const providedSignature = String(req.headers.get("x-npc-signature") ?? "");
+  const expectedSignature = "sha256=" + await hmacSha256Hex(NPC_PROCESSING_CALLBACK_SECRET, rawBody);
+  if (!constantTimeSecretEqual(providedSignature, expectedSignature)) {
+    return jsonResponse({ status: "error", message: "Invalid NPC processing callback signature." }, origin, 401);
+  }
+
+  const packageId = String(data.processingJobId ?? "");
+  const sourceReleaseTag = String(data.sourceReleaseTag ?? "");
+  const sourceAssetName = String(data.sourceAssetName ?? "");
+  const sourceSha256 = String(data.sourceSha256 ?? "").toLowerCase();
+  if (!/^[0-9a-f-]{36}$/i.test(packageId) ||
+      !/^npc-source-[A-Fa-f0-9-]{16,64}$/.test(sourceReleaseTag) ||
+      !/^[A-Za-z0-9._-]{1,180}\.(mcaddon|zip)$/.test(sourceAssetName)) {
+    return jsonResponse({ status: "error", message: "Invalid NPC processing callback identifiers." }, origin, 400);
+  }
+
+  const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
+    .select("id,status,source_sha256,source_repository,source_release_tag,source_asset_name")
+    .eq("id", packageId).maybeSingle();
+  if (packageError) throw new Error("Could not load NPC processing job: " + packageError.message);
+  if (!packageRow) return jsonResponse({ status: "error", message: "NPC processing job was not found." }, origin, 404);
+  if (packageRow.status !== "PROCESSING") {
+    return jsonResponse({ status: "success", alreadyProcessed: true, packageId, statusCode: packageRow.status }, origin);
+  }
+  if (packageRow.source_repository !== NPC_ASSETS_REPOSITORY ||
+      packageRow.source_release_tag !== sourceReleaseTag ||
+      packageRow.source_asset_name !== sourceAssetName ||
+      (sourceSha256 && sourceSha256 !== String(packageRow.source_sha256).toLowerCase())) {
+    await supabase.from("npc_preview_packages").update({
+      status: "FAILED",
+      validation_issues: [{ code: "NPC_SOURCE_CALLBACK_MISMATCH", message: "Processing callback source identity did not match the uploaded private asset.", archivePath: "" }],
+      validation_summary: { callbackIdentityMismatch: true },
+      processed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", packageId).eq("status", "PROCESSING");
+    return jsonResponse({ status: "error", message: "NPC processing callback does not match the stored source package." }, origin, 409);
+  }
+
+  const rawIssues = Array.isArray(data.issues) ? data.issues.slice(0, 1000) : [];
+  const issues = rawIssues.map((entry) => {
+    const row = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+    return {
+      code: String(row.code ?? "VALIDATION_ERROR").slice(0, 100),
+      message: String(row.message ?? "NPC package validation failed.").slice(0, 600),
+      archivePath: String(row.archivePath ?? "").slice(0, 512),
+      ...(row.reference ? { reference: String(row.reference).slice(0, 256) } : {}),
+    };
+  });
+  const entityCount = Number(data.entityCount ?? 0);
+  const processedAt = new Date().toISOString();
+  const baseUpdate = {
+    parser_version: String(data.parserVersion ?? "").slice(0, 40) || null,
+    renderer_compatibility_version: String(data.rendererCompatibilityVersion ?? "").slice(0, 40) || null,
+    validation_issues: issues,
+    validation_summary: {
+      entityCount: Number.isSafeInteger(entityCount) && entityCount >= 0 ? Math.min(entityCount, 5000) : 0,
+      issueCount: issues.length,
+      sourceSha256: String(packageRow.source_sha256),
+    },
+    processed_at: processedAt,
+    updated_at: processedAt,
+  };
+
+  const markFailed = async (code: string, message: string): Promise<void> => {
+    const failureIssues = [...issues, { code, message: message.slice(0, 600), archivePath: "" }].slice(0, 1000);
+    const { error } = await supabase.from("npc_preview_packages").update({
+      ...baseUpdate,
+      status: "FAILED",
+      entity_count: Number.isSafeInteger(entityCount) ? Math.max(0, Math.min(entityCount, 5000)) : 0,
+      validation_issues: failureIssues,
+      validation_summary: { ...baseUpdate.validation_summary, issueCount: failureIssues.length },
+    }).eq("id", packageId).eq("status", "PROCESSING");
+    if (error) console.error("Could not mark failed NPC processing job:", error.message);
+  };
+
+  if (data.previewReady === true && !/^[a-f0-9]{64}$/.test(sourceSha256)) {
+    await markFailed("NPC_SOURCE_SHA256_MISSING", "Successful processing callback did not include the source SHA-256.");
+    return jsonResponse({ status: "error", message: "Successful callback is missing the source SHA-256." }, origin, 400);
+  }
+
+  if (data.previewReady !== true) {
+    const { error: failError } = await supabase.from("npc_preview_packages").update({
+      ...baseUpdate,
+      status: "FAILED",
+      entity_count: Number.isSafeInteger(entityCount) ? Math.max(0, Math.min(entityCount, 5000)) : 0,
+    }).eq("id", packageId).eq("status", "PROCESSING");
+    if (failError) throw new Error("Could not store NPC validation failure: " + failError.message);
+    return jsonResponse({ status: "success", packageId, statusCode: "FAILED", issueCount: issues.length }, origin);
+  }
+
+  if (issues.length !== 0 || !Number.isSafeInteger(entityCount) || entityCount < 1 || entityCount > 5000 ||
+      !Array.isArray(data.entities) || data.entities.length !== entityCount) {
+    await markFailed("NPC_CALLBACK_COUNTS_INVALID", "Successful callback contains inconsistent entity or validation counts.");
+    return jsonResponse({ status: "error", message: "NPC callback entity or validation counts are inconsistent." }, origin, 400);
+  }
+
+  let entities: Array<Record<string, unknown>>;
+  try {
+    entities = await Promise.all(data.entities.map(async (entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("NPC entity callback record is invalid.");
+    const row = entry as Record<string, unknown>;
+    const entityId = String(row.entityId ?? "").trim();
+    const clientEntityPath = String(row.clientEntityPath ?? "").trim();
+    const defaultAnimation = String(row.defaultAnimation ?? "").trim();
+    const selection = row.defaultSelection && typeof row.defaultSelection === "object" && !Array.isArray(row.defaultSelection)
+      ? row.defaultSelection as Record<string, unknown>
+      : {};
+    if (row.complete !== true ||
+        !entityId || entityId.length > 256 ||
+        !clientEntityPath || clientEntityPath.length > 512 ||
+        clientEntityPath.startsWith("/") || clientEntityPath.includes("\\") ||
+        clientEntityPath.split("/").some((part) => part === "." || part === ".." || !part) ||
+        !defaultAnimation || defaultAnimation.length > 256 ||
+        !["geometryIdentifier", "textureIdentifier", "materialIdentifier"].every((key) =>
+          typeof selection[key] === "string" && String(selection[key]).length > 0 && String(selection[key]).length <= 256)) {
+      throw new Error("NPC entity callback contains invalid identifiers or an incomplete dependency selection.");
+    }
+    const derivedName = entityId.split(":").pop()?.replace(/[._-]+/g, " ").trim() || "NPC";
+    const pathDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clientEntityPath)));
+    const entityKey = Array.from(pathDigest.slice(0, 10), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return {
+      package_id: packageId,
+      entity_id: entityId,
+      entity_key: entityKey,
+      client_entity_path: clientEntityPath,
+      display_name: derivedName.slice(0, 120),
+      category: "NPC",
+      sort_order: index,
+      default_animation: defaultAnimation,
+      default_selection: {
+        geometryIdentifier: String(selection.geometryIdentifier),
+        textureIdentifier: String(selection.textureIdentifier),
+        materialIdentifier: String(selection.materialIdentifier),
+      },
+      updated_at: processedAt,
+    };
+    }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "NPC entity metadata is invalid.";
+    await markFailed("NPC_ENTITY_METADATA_INVALID", message);
+    return jsonResponse({ status: "error", message: "NPC entity metadata validation failed." }, origin, 400);
+  }
+
+  const previewReleaseId = Number(data.previewReleaseId);
+  const previewAssetId = Number(data.previewAssetId);
+  const previewReleaseTag = String(data.previewReleaseTag ?? "");
+  const previewAssetName = String(data.previewAssetName ?? "");
+  const artifact = data.artifact && typeof data.artifact === "object"
+    ? data.artifact as Record<string, unknown>
+    : {};
+  const previewSha256 = String(artifact.sha256 ?? "").toLowerCase();
+  const previewSize = Number(artifact.byteLength);
+  const expectedPreviewTag = "npc-preview-" + packageId;
+  if (!Number.isSafeInteger(previewReleaseId) || previewReleaseId <= 0 ||
+      !Number.isSafeInteger(previewAssetId) || previewAssetId <= 0 ||
+      previewReleaseTag !== expectedPreviewTag || previewAssetName !== "preview.zip" ||
+      !/^[a-f0-9]{64}$/.test(previewSha256) ||
+      !Number.isSafeInteger(previewSize) || previewSize < 1 || previewSize > 100 * 1024 * 1024) {
+    await markFailed("NPC_PREVIEW_ARTIFACT_METADATA_INVALID", "Sanitized preview artifact metadata failed verification.");
+    return jsonResponse({ status: "error", message: "NPC preview artifact metadata is invalid." }, origin, 400);
+  }
+
+  let repository = "";
+  let releaseResponse: Response;
+  try {
+    repository = getNpcAssetsGitHubConfig().repository;
+    releaseResponse = await fetch(
+      "https://api.github.com/repos/" + repository + "/releases/" + previewReleaseId,
+      { headers: npcAssetsGitHubHeaders(), signal: AbortSignal.timeout(15000) },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Private GitHub release lookup failed.";
+    await markFailed("NPC_PREVIEW_RELEASE_LOOKUP_FAILED", message);
+    return jsonResponse({ status: "error", message: "Private NPC preview release lookup failed." }, origin, 502);
+  }
+  const releaseRaw = await releaseResponse.text();
+  let releaseInfo: Record<string, unknown> = {};
+  try { releaseInfo = releaseRaw ? JSON.parse(releaseRaw) as Record<string, unknown> : {}; } catch { releaseInfo = {}; }
+  if (!releaseResponse.ok || Number(releaseInfo.id) !== previewReleaseId ||
+      String(releaseInfo.tag_name ?? "") !== previewReleaseTag || releaseInfo.draft === true) {
+    await markFailed("NPC_PREVIEW_RELEASE_UNVERIFIED", "Private GitHub preview release could not be verified.");
+    return jsonResponse({ status: "error", message: "NPC preview Release could not be verified." }, origin, 502);
+  }
+  const releaseAssets = Array.isArray(releaseInfo.assets) ? releaseInfo.assets as Array<Record<string, unknown>> : [];
+  const verifiedAsset = releaseAssets.find((asset) => Number(asset.id) === previewAssetId);
+  if (!verifiedAsset || String(verifiedAsset.state ?? "") !== "uploaded" ||
+      String(verifiedAsset.name ?? "") !== previewAssetName ||
+      Number(verifiedAsset.size) !== previewSize ||
+      String(verifiedAsset.digest ?? "").toLowerCase() !== "sha256:" + previewSha256) {
+    await markFailed("NPC_PREVIEW_ASSET_DIGEST_MISMATCH", "Private preview asset size or SHA-256 digest did not match the worker report.");
+    return jsonResponse({ status: "error", message: "NPC preview asset integrity verification failed." }, origin, 502);
+  }
+
+  const { error: entityError } = await supabase.from("npc_preview_entities")
+    .upsert(entities, { onConflict: "package_id,client_entity_path" });
+  if (entityError) {
+    await supabase.from("npc_preview_packages").update({
+      ...baseUpdate,
+      status: "FAILED",
+      entity_count: entityCount,
+      validation_issues: [...issues, { code: "NPC_ENTITY_METADATA_SAVE_FAILED", message: "NPC entity metadata could not be saved.", archivePath: "" }],
+    }).eq("id", packageId).eq("status", "PROCESSING");
+    throw new Error("Could not save NPC entity metadata: " + entityError.message);
+  }
+
+  const { error: completeError } = await supabase.from("npc_preview_packages").update({
+    ...baseUpdate,
+    status: "DRAFT",
+    entity_count: entityCount,
+    preview_release_id: previewReleaseId,
+    preview_release_tag: previewReleaseTag,
+    preview_asset_id: previewAssetId,
+    preview_asset_name: previewAssetName,
+    preview_sha256: previewSha256,
+    preview_size_bytes: previewSize,
+  }).eq("id", packageId).eq("status", "PROCESSING");
+  if (completeError) {
+    await markFailed("NPC_DRAFT_FINALIZATION_FAILED", completeError.message);
+    throw new Error("Could not finalize NPC preview processing: " + completeError.message);
+  }
+  return jsonResponse({ status: "success", packageId, statusCode: "DRAFT", entityCount }, origin);
+}
+
 
 function constantTimeSecretEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
@@ -2460,6 +2997,121 @@ serve(async (req: Request) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
 
+      if (action === "download_npc_preview_asset") {
+        const packageId = String(url.searchParams.get("packageId") ?? "");
+        const role = String(url.searchParams.get("role") ?? "");
+        const memberId = Number(url.searchParams.get("memberId"));
+        const expires = Number(url.searchParams.get("expires"));
+        const signature = String(url.searchParams.get("sig") ?? "");
+        const now = Math.floor(Date.now() / 1000);
+        if (!/^[0-9a-f-]{36}$/i.test(packageId) ||
+            !["admin", "member"].includes(role) ||
+            !Number.isSafeInteger(memberId) || (role === "member" ? memberId <= 0 : memberId !== 0) ||
+            !Number.isSafeInteger(expires) || expires <= now || expires > now + 360 ||
+            !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
+          return npcPreviewTextResponse("Invalid or expired NPC preview link.", 403, origin);
+        }
+        const expected = await signNpcPreviewDownload(packageId, role as "admin" | "member", memberId, expires);
+        if (!constantTimeSecretEqual(signature, expected)) return npcPreviewTextResponse("Invalid NPC preview signature.", 403, origin);
+
+        const authorization = req.headers.get("authorization") ?? "";
+        const bearer = /^Bearer\s+([a-f0-9]{64})$/i.exec(authorization)?.[1] ?? "";
+        if (!bearer) return npcPreviewTextResponse("An active portal session is required for NPC preview access.", 401, origin);
+        if (role === "member") {
+          const member = await requireMemberLogin({ memberToken: bearer });
+          if (Number(member.id) !== memberId) return npcPreviewTextResponse("NPC preview link belongs to another member session.", 403, origin);
+        } else {
+          await requireAdminLogin({ adminToken: bearer });
+        }
+
+        const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
+          .select("id,status,source_repository,preview_release_id,preview_release_tag,preview_asset_id,preview_asset_name,preview_sha256,preview_size_bytes")
+          .eq("id", packageId).maybeSingle();
+        if (packageError) throw new Error("Could not load NPC preview metadata.");
+        if (!packageRow) return npcPreviewTextResponse("NPC preview package not found.", 404, origin);
+        const allowedStatus = role === "member"
+          ? packageRow.status === "PUBLISHED"
+          : ["DRAFT", "PUBLISHED"].includes(String(packageRow.status));
+        if (!allowedStatus || packageRow.source_repository !== NPC_ASSETS_REPOSITORY ||
+            !Number.isSafeInteger(Number(packageRow.preview_release_id)) ||
+            !Number.isSafeInteger(Number(packageRow.preview_asset_id)) ||
+            packageRow.preview_asset_name !== "preview.zip" ||
+            !/^[a-f0-9]{64}$/.test(String(packageRow.preview_sha256 ?? "")) ||
+            !Number.isSafeInteger(Number(packageRow.preview_size_bytes)) ||
+            Number(packageRow.preview_size_bytes) < 1 || Number(packageRow.preview_size_bytes) > 100 * 1024 * 1024) {
+          return npcPreviewTextResponse("NPC preview package is not available.", 404, origin);
+        }
+
+        const { repository } = getNpcAssetsGitHubConfig();
+        if (repository !== packageRow.source_repository) return npcPreviewTextResponse("NPC asset repository mismatch.", 404, origin);
+        const assetResponse = await fetch(
+          "https://api.github.com/repos/" + repository + "/releases/assets/" + Number(packageRow.preview_asset_id),
+          {
+            headers: npcAssetsGitHubHeaders("application/octet-stream"),
+            redirect: "manual",
+            signal: AbortSignal.timeout(20000),
+          },
+        );
+        if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
+          const location = assetResponse.headers.get("location");
+          if (!location) return npcPreviewTextResponse("GitHub did not provide an NPC preview download URL.", 502, origin);
+          let assetUrl: URL;
+          try { assetUrl = new URL(location); }
+          catch { return npcPreviewTextResponse("GitHub returned an invalid NPC preview URL.", 502, origin); }
+          if (assetUrl.protocol !== "https:" ||
+              !assetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
+              assetUrl.username || assetUrl.password || (assetUrl.port && assetUrl.port !== "443")) {
+            console.error("NPC preview returned an unexpected asset host:", assetUrl.hostname);
+            return npcPreviewTextResponse("GitHub returned an untrusted NPC preview host.", 502, origin);
+          }
+          const fileResponse = await fetch(assetUrl.toString(), {
+            redirect: "follow",
+            signal: AbortSignal.timeout(120000),
+          });
+          let finalAssetUrl: URL;
+          try { finalAssetUrl = new URL(fileResponse.url || assetUrl.toString()); }
+          catch { return npcPreviewTextResponse("GitHub returned an invalid final NPC preview URL.", 502, origin); }
+          if (finalAssetUrl.protocol !== "https:" ||
+              !finalAssetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
+              !fileResponse.ok || !fileResponse.body) {
+            console.error("NPC preview CDN stream failed:", fileResponse.status, finalAssetUrl.hostname);
+            return npcPreviewTextResponse("Private NPC preview stream failed.", 502, origin);
+          }
+          return new Response(fileResponse.body, {
+            status: 200,
+            headers: {
+              ...corsHeaders(origin),
+              "Content-Type": "application/zip",
+              "Content-Disposition": 'inline; filename="npc-preview.zip"',
+              "Cache-Control": "private, no-store, max-age=0",
+              "Referrer-Policy": "no-referrer",
+              "Access-Control-Expose-Headers": "Content-Length, Content-Disposition",
+              ...(fileResponse.headers.get("content-length")
+                ? { "Content-Length": fileResponse.headers.get("content-length")! }
+                : {}),
+            },
+          });
+        }
+        if (assetResponse.ok && assetResponse.body) {
+          return new Response(assetResponse.body, {
+            status: 200,
+            headers: {
+              ...corsHeaders(origin),
+              "Content-Type": "application/zip",
+              "Content-Disposition": 'inline; filename="npc-preview.zip"',
+              "Cache-Control": "private, no-store, max-age=0",
+              "Referrer-Policy": "no-referrer",
+              "Access-Control-Expose-Headers": "Content-Length, Content-Disposition",
+              ...(assetResponse.headers.get("content-length")
+                ? { "Content-Length": assetResponse.headers.get("content-length")! }
+                : {}),
+            },
+          });
+        }
+        console.error("Private NPC preview asset fetch failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
+        return npcPreviewTextResponse("Private NPC preview download failed.", 502, origin);
+      }
+
       if (action === "download_addon_release_file") {
         const releaseId = String(url.searchParams.get("releaseId") ?? "");
         const memberId = Number(url.searchParams.get("memberId"));
@@ -2770,12 +3422,32 @@ serve(async (req: Request) => {
       return await uploadAddonReleaseAsset(req, addonId, fileName, fileSize, origin);
     }
 
+    if (req.method === "POST" && url.searchParams.get("action") === "admin_upload_npc_preview_source") {
+      const authorization = String(req.headers.get("authorization") ?? "");
+      const adminToken = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i)?.[1] ?? "";
+      await requireAdminLogin({ adminToken });
+      const fileName = String(url.searchParams.get("fileName") ?? "").trim();
+      if (!fileName || fileName.length > 180 || /[\\/\u0000-\u001f\u007f]/.test(fileName)) {
+        throw new Error("Nama file NPC package tidak valid.");
+      }
+      const fileSize = Number(url.searchParams.get("fileSize") ?? 0);
+      if (!Number.isSafeInteger(fileSize) || fileSize < 4 || fileSize > NPC_SOURCE_MAX_BYTES) {
+        throw new Error("NPC package must be between 4 bytes and 100 MB.");
+      }
+      normalizeNpcSourceAssetName(fileName);
+      return await uploadNpcPreviewSourceAsset(req, fileName, fileSize, origin);
+    }
+
     // -------------------------------------------------------------------------
     // POST Actions
     // -------------------------------------------------------------------------
     const rawBody = await req.text();
     const data: Record<string, unknown> = rawBody ? JSON.parse(rawBody) : {};
     const action = String(data.action ?? "");
+
+    if (action === "internal_npc_preview_processing_callback") {
+      return await handleNpcProcessingCallback(req, data, rawBody, origin);
+    }
 
     // ---------------- Admin Suite v2 private workflow callbacks ----------------
     if (action === "internal_admin_suite_v2_source_upload_sign") {
@@ -5388,6 +6060,164 @@ serve(async (req: Request) => {
         ? await getAddonHistory(addonId)
         : (await getAddonHistory()).filter((release) => release.addonId !== "heraclaus-suite");
       return jsonResponse({ status: "success", history }, origin);
+    }
+
+    if (action === "admin_get_npc_preview_packages") {
+      await requireAdminLogin(data);
+      const { data: packages, error: packageError } = await supabase.from("npc_preview_packages")
+        .select("*").order("created_at", { ascending: false }).limit(100);
+      if (packageError) throw new Error("Could not load NPC preview packages: " + packageError.message);
+      const packageRows = (packages ?? []) as Array<Record<string, unknown>>;
+      const ids = packageRows.map((row) => String(row.id));
+      let entityRows: Array<Record<string, unknown>> = [];
+      if (ids.length) {
+        const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
+          .select("*").in("package_id", ids).order("sort_order", { ascending: true });
+        if (entityError) throw new Error("Could not load NPC preview entities: " + entityError.message);
+        entityRows = (rows ?? []) as Array<Record<string, unknown>>;
+      }
+      const packagesWithEntities = await Promise.all(packageRows.map(async (row) => ({
+        ...row,
+        entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)),
+        previewAvailable: ["DRAFT", "PUBLISHED"].includes(String(row.status)),
+      })));
+      return jsonResponse({ status: "success", packages: packagesWithEntities }, origin);
+    }
+
+    if (action === "admin_get_npc_preview_package") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("*").eq("id", packageId).maybeSingle();
+      if (error || !packageRow) throw new Error("NPC preview package was not found.");
+      const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
+        .select("*").eq("package_id", packageId).order("sort_order", { ascending: true });
+      if (entityError) throw new Error("Could not load NPC preview entities: " + entityError.message);
+      const previewAvailable = ["DRAFT", "PUBLISHED"].includes(String(packageRow.status));
+      return jsonResponse({ status: "success", package: packageRow, entities: entities ?? [], previewAvailable }, origin);
+    }
+
+    if (action === "admin_update_npc_preview_entity") {
+      await requireAdminLogin(data);
+      const entityRowId = String(data.entityRowId ?? "");
+      const displayName = String(data.displayName ?? "").replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120);
+      const category = String(data.category ?? "NPC").replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40);
+      const sortOrder = Number(data.sortOrder ?? 0);
+      if (!/^[0-9a-f-]{36}$/i.test(entityRowId) || !displayName || !category ||
+          !Number.isSafeInteger(sortOrder) || sortOrder < 0 || sortOrder > 100000) {
+        throw new Error("NPC display name, category, or sort order is invalid.");
+      }
+      const { data: entity, error: entityError } = await supabase.from("npc_preview_entities")
+        .select("id,package_id").eq("id", entityRowId).maybeSingle();
+      if (entityError || !entity) throw new Error("NPC preview entity was not found.");
+      const { data: parent, error: parentError } = await supabase.from("npc_preview_packages")
+        .select("status").eq("id", entity.package_id).maybeSingle();
+      if (parentError || !parent || parent.status !== "DRAFT") throw new Error("Only draft NPC previews can be edited.");
+      const { data: updated, error: updateError } = await supabase.from("npc_preview_entities")
+        .update({ display_name: displayName, category, sort_order: sortOrder, updated_at: new Date().toISOString() })
+        .eq("id", entityRowId).select("*").single();
+      if (updateError || !updated) throw new Error("Could not update NPC preview entity: " + (updateError?.message ?? "unknown error"));
+      return jsonResponse({ status: "success", entity: updated }, origin);
+    }
+
+    if (action === "admin_publish_npc_preview_package") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
+        .select("id,status,entity_count,preview_asset_id,preview_sha256").eq("id", packageId).maybeSingle();
+      if (packageError || !packageRow) throw new Error("NPC preview package was not found.");
+      if (packageRow.status !== "DRAFT" || !Number.isSafeInteger(Number(packageRow.preview_asset_id)) ||
+          !/^[a-f0-9]{64}$/.test(String(packageRow.preview_sha256 ?? ""))) {
+        throw new Error("Only a fully processed draft NPC package can be published.");
+      }
+      const { count, error: countError } = await supabase.from("npc_preview_entities")
+        .select("id", { count: "exact", head: true }).eq("package_id", packageId);
+      if (countError || count !== Number(packageRow.entity_count) || !count) {
+        throw new Error("NPC entity metadata is incomplete. Publishing was blocked.");
+      }
+      const publishedAt = new Date().toISOString();
+      const { data: updated, error: updateError } = await supabase.from("npc_preview_packages")
+        .update({ status: "PUBLISHED", published_at: publishedAt, published_by: "admin", updated_at: publishedAt })
+        .eq("id", packageId).eq("status", "DRAFT").select("id,status,published_at").maybeSingle();
+      if (updateError || !updated) throw new Error("NPC package changed while publishing. Refresh and try again.");
+      return jsonResponse({ status: "success", package: updated }, origin);
+    }
+
+    if (action === "admin_archive_npc_preview_package") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: updated, error } = await supabase.from("npc_preview_packages")
+        .update({ status: "ARCHIVED", updated_at: new Date().toISOString() })
+        .eq("id", packageId).in("status", ["DRAFT", "PUBLISHED", "FAILED"])
+        .select("id,status").maybeSingle();
+      if (error || !updated) throw new Error("NPC preview package cannot be archived in its current state.");
+      return jsonResponse({ status: "success", package: updated }, origin);
+    }
+
+    if (action === "admin_get_npc_preview_download") {
+      await requireAdminLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("id,status").eq("id", packageId).maybeSingle();
+      if (error || !packageRow || !["DRAFT", "PUBLISHED"].includes(String(packageRow.status))) {
+        throw new Error("NPC preview is not ready for admin review.");
+      }
+      return jsonResponse({
+        status: "success",
+        previewUrl: await createNpcPreviewDownloadLink(packageId, "admin", 0),
+        expiresInSeconds: 300,
+      }, origin);
+    }
+
+    if (action === "member_get_npc_showroom") {
+      const member = await requireMemberLogin(data);
+      const { data: packages, error: packageError } = await supabase.from("npc_preview_packages")
+        .select("id,source_file_name,entity_count,parser_version,renderer_compatibility_version,published_at,created_at")
+        .eq("status", "PUBLISHED").order("published_at", { ascending: false }).limit(100);
+      if (packageError) throw new Error("Could not load published NPC showroom: " + packageError.message);
+      const packageRows = (packages ?? []) as Array<Record<string, unknown>>;
+      const ids = packageRows.map((row) => String(row.id));
+      let entityRows: Array<Record<string, unknown>> = [];
+      if (ids.length) {
+        const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
+          .select("id,package_id,entity_key,display_name,category,sort_order")
+          .in("package_id", ids).order("sort_order", { ascending: true });
+        if (entityError) throw new Error("Could not load published NPC entities: " + entityError.message);
+        entityRows = (rows ?? []) as Array<Record<string, unknown>>;
+      }
+      const showroom = await Promise.all(packageRows.map(async (row) => ({
+        packageId: row.id,
+        packageName: String(row.source_file_name ?? "NPC package").replace(/\.(mcaddon|zip)$/i, ""),
+        entityCount: Number(row.entity_count ?? 0),
+        publishedAt: row.published_at,
+        entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)).map((entity) => ({
+          id: entity.id,
+          entityKey: entity.entity_key,
+          displayName: entity.display_name,
+          category: entity.category,
+          sortOrder: entity.sort_order,
+        })),
+        previewAvailable: true,
+      })));
+      return jsonResponse({ status: "success", showroom }, origin);
+    }
+
+    if (action === "member_get_npc_preview_download") {
+      const member = await requireMemberLogin(data);
+      const packageId = String(data.packageId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(packageId)) throw new Error("NPC preview package ID is invalid.");
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("id,status").eq("id", packageId).maybeSingle();
+      if (error || !packageRow || packageRow.status !== "PUBLISHED") throw new Error("NPC preview is not published.");
+      return jsonResponse({
+        status: "success",
+        previewUrl: await createNpcPreviewDownloadLink(packageId, "member", Number(member.id)),
+        expiresInSeconds: 300,
+      }, origin);
     }
 
     if (action === "admin_publish_addon_release") {

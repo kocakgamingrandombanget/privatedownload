@@ -1,0 +1,124 @@
+name: Validate NPC Preview API
+
+on:
+  push:
+    branches:
+      - feature/npc-preview-showroom
+    paths:
+      - "supabase/functions/api/**"
+      - "supabase/migrations/**"
+      - "client.html"
+      - "client/index.html"
+      - "npc-preview.js"
+      - "npc-preview.bundle.js"
+      - "package.json"
+      - "package-lock.json"
+      - "tests/npc-preview-api-contract.test.mjs"
+      - ".github/workflows/validate-npc-preview.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/functions/api/**"
+      - "supabase/migrations/**"
+      - "client.html"
+      - "client/index.html"
+      - "npc-preview.js"
+      - "npc-preview.bundle.js"
+      - "package.json"
+      - "package-lock.json"
+      - "tests/npc-preview-api-contract.test.mjs"
+      - ".github/workflows/validate-npc-preview.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and run actionlint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz | tar -xz -C /tmp actionlint
+          /tmp/actionlint -color .github/workflows/validate-npc-preview.yml .github/workflows/build-npc-preview-bundle.yml
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase API
+        run: deno check --node-modules-dir=auto supabase/functions/api/index.ts
+
+  browser-module-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser preview source and local bundle
+        run: |
+          node --input-type=module --check < npc-preview.js
+          test -s npc-preview.bundle.js
+          node --check npc-preview.bundle.js
+          if grep -q "https://esm.sh" npc-preview.bundle.js; then
+            echo "External esm.sh CDN reference found in local bundle."
+            exit 1
+          fi
+          npm ci --no-audit --no-fund
+          npm run build:npc-preview
+          git diff --exit-code -- npc-preview.bundle.js
+          node --test tests/npc-preview-api-contract.test.mjs
+      - name: Check inline scripts in both HTML mirrors
+        run: |
+          python - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          for html_path in ("client.html", "client/index.html"):
+              source = pathlib.Path(html_path).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
+              checked = 0
+              for attrs, body in scripts:
+                  if re.search(r"\bsrc\s*=", attrs, re.I):
+                      continue
+                  type_match = re.search(r"""\btype\s*=\s*["']([^"']+)["']""", attrs, re.I)
+                  script_type = type_match.group(1).lower() if type_match else "text/javascript"
+                  if script_type not in ("text/javascript", "application/javascript", "module"):
+                      continue
+                  with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8") as tmp:
+                      tmp.write(body)
+                      tmp.flush()
+                      result = subprocess.run(["node", "--check", tmp.name], text=True, capture_output=True)
+                  if result.returncode:
+                      raise SystemExit(f"{html_path} inline script {checked + 1} failed syntax check:\n{result.stderr}")
+                  checked += 1
+              print(f"{html_path}: checked {checked} inline JavaScript blocks")
+          PY
+
+  npc-migration-sql-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: npc-preview-test
+          POSTGRES_DB: npc_preview_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d npc_preview_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply NPC metadata migration to clean PostgreSQL
+        env:
+          PGPASSWORD: npc-preview-test
+        run: |
+          psql -h 127.0.0.1 -U postgres -d npc_preview_test -v ON_ERROR_STOP=1 -c "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;"
+          psql -h 127.0.0.1 -U postgres -d npc_preview_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_npc_preview_showroom.sql
