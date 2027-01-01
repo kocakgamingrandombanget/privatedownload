@@ -155,7 +155,7 @@ function buildModel(geometry, texture, material) {
     group.userData.unitScale = scale;
     (parent || root).add(group);
 
-    for (const cube of bone.cubes || []) {
+    for (const cube of (bone.neverRender === true ? [] : (bone.cubes || []))) {
       const origin = vec3(cube.origin);
       const size = vec3(cube.size);
       const inflate = typeof cube.inflate === "number" ? cube.inflate :
