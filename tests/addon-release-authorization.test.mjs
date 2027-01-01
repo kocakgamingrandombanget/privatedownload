@@ -49,7 +49,9 @@ test("download endpoint validates signature, active account, and current exact e
 test("both client pages request member-authorized links and never link private package URLs directly", () => {
   for (const [name, source] of [["client.html", client], ["client/index.html", clientMirror]]) {
     assert.ok(source.includes('action: "member_get_addon_release_download"'), name + " lacks authorized download action");
-    assert.match(source, /hasPrivatePackage\s*===\s*true/);
-    assert.doesNotMatch(source, /href=["']\$\{HeraStore\.escapeHtml\(packageUrl\)\}/);
+    const privateBranch = source.match(/if \(r\.hasPrivatePackage === true\) \{([\s\S]*?)\} else if \(packageUrl\)/);
+    assert.ok(privateBranch, name + " lacks the private-package button branch");
+    assert.match(privateBranch[1], /window\.downloadAddonReleasePackage/);
+    assert.doesNotMatch(privateBranch[1], /href\s*=/);
   }
 });
