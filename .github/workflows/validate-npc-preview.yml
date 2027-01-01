@@ -13,6 +13,7 @@ on:
       - "npc-preview.bundle.js"
       - "package.json"
       - "package-lock.json"
+      - "tests/npc-preview-api-contract.test.mjs"
       - ".github/workflows/validate-npc-preview.yml"
   pull_request:
     branches: [main]
@@ -66,6 +67,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build:npc-preview
           git diff --exit-code -- npc-preview.bundle.js
+          node --test tests/npc-preview-api-contract.test.mjs
       - name: Check inline scripts in both HTML mirrors
         run: |
           python - <<'PY'
