@@ -347,9 +347,13 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
     container.innerHTML = '<div class="npc-preview-empty"><span class="lang-en">No NPC entities were found.</span><span class="lang-id">Tidak ada NPC yang ditemukan.</span></div>';
     return;
   }
-  for (const entity of entities) {
-    const manifestEntity = cache.manifest.entities.find((item) =>
-      item.clientEntityPath === entity.client_entity_path || item.entityId === entity.entityId);
+  const manifestByPath = new Map(cache.manifest.entities.map((item) => [item.clientEntityPath, item]));
+  const manifestById = new Map(cache.manifest.entities.map((item) => [item.entityId, item]));
+  const pageSize = 36;
+  let offset = 0;
+
+  const appendCard = (entity) => {
+    const manifestEntity = manifestByPath.get(entity.client_entity_path) || manifestById.get(entity.entityId);
     const card = document.createElement("article");
     card.className = "npc-preview-card";
     const image = document.createElement("canvas");
@@ -389,7 +393,27 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
     body.append(title, meta, button);
     card.append(image, body);
     container.append(card);
-  }
+  };
+
+  const appendNextBatch = () => {
+    const end = Math.min(offset + pageSize, entities.length);
+    for (; offset < end; offset++) appendCard(entities[offset]);
+    if (offset < entities.length) {
+      const more = document.createElement("div");
+      more.className = "npc-preview-load-more";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "studio-btn";
+      button.innerHTML = '<span class="lang-en">Show more NPCs</span><span class="lang-id">Tampilkan NPC lainnya</span>';
+      button.addEventListener("click", () => {
+        more.remove();
+        appendNextBatch();
+      }, { once: true });
+      more.append(button);
+      container.append(more);
+    }
+  };
+  appendNextBatch();
 }
 
 export async function openViewer(cache, entityMeta, manifestEntity) {
