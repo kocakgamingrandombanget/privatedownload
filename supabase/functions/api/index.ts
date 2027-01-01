@@ -6075,6 +6075,32 @@ serve(async (req: Request) => {
       }, origin, 410);
     }
 
+    if (action === "get_addon_model_preview") {
+      const addonId = String(data.addonId ?? "").trim();
+      if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
+        throw new Error("Addon identifier is invalid.");
+      }
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("id,entity_count,parser_version,renderer_compatibility_version,processed_at")
+        .eq("addon_id", addonId).eq("status", "PUBLISHED")
+        .order("processed_at", { ascending: false }).limit(1).maybeSingle();
+      if (error) throw new Error("Could not load addon model preview.");
+      if (!packageRow) return jsonResponse({ status: "success", available: false }, origin);
+      const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
+        .select("id,entity_id,entity_key,client_entity_path,display_name,category,sort_order,default_animation,default_selection")
+        .eq("package_id", packageRow.id).order("sort_order", { ascending: true });
+      if (entityError || !entities?.length || entities.length !== Number(packageRow.entity_count)) {
+        return jsonResponse({ status: "success", available: false }, origin);
+      }
+      return jsonResponse({
+        status: "success",
+        available: true,
+        packageId: packageRow.id,
+        previewUrl: await createNpcPreviewDownloadLink(String(packageRow.id), "public", 0),
+        entities,
+      }, origin);
+    }
+
     if (action === "admin_get_addon_releases") {
       await requireAdminLogin(data);
       const addonId = String(data.addonId ?? "").trim();
