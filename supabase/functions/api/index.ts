@@ -6152,7 +6152,7 @@ serve(async (req: Request) => {
       let entityRows: Array<Record<string, unknown>> = [];
       if (ids.length) {
         const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
-          .select("id,package_id,entity_id,entity_key,display_name,category,sort_order,default_animation,default_selection")
+          .select("id,package_id,entity_key,display_name,category,sort_order")
           .in("package_id", ids).order("sort_order", { ascending: true });
         if (entityError) throw new Error("Could not load published NPC entities: " + entityError.message);
         entityRows = (rows ?? []) as Array<Record<string, unknown>>;
@@ -6164,12 +6164,10 @@ serve(async (req: Request) => {
         publishedAt: row.published_at,
         entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)).map((entity) => ({
           id: entity.id,
-          entityId: entity.entity_id,
           entityKey: entity.entity_key,
           displayName: entity.display_name,
           category: entity.category,
           sortOrder: entity.sort_order,
-          defaultAnimation: entity.default_animation,
         })),
         previewAvailable: true,
       })));
