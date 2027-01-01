@@ -611,4 +611,11 @@ window.NpcPreview = {
     if (cache) for (const url of cache.urls.values()) URL.revokeObjectURL(url);
     packageCache.delete(packageId);
   },
+  clearAllPackageCache() {
+    for (const cache of packageCache.values()) {
+      for (const url of cache.urls.values()) URL.revokeObjectURL(url);
+    }
+    packageCache.clear();
+    document.querySelectorAll(".npc-preview-modal").forEach((modal) => modal.remove());
+  },
 };
