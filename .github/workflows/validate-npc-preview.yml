@@ -40,7 +40,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y shellcheck
           curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz | tar -xz -C /tmp actionlint
-          /tmp/actionlint -color .github/workflows/validate-npc-preview.yml
+          /tmp/actionlint -color .github/workflows/validate-npc-preview.yml .github/workflows/build-npc-preview-bundle.yml
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
