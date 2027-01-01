@@ -2447,6 +2447,7 @@ select,
 </a>
 <div class="studio-group-label first accent"><i class="fa-solid fa-store"></i> <span class="lang-en">Addon Studio (New)</span><span class="lang-id">Addon Studio (Baru)</span></div>
 <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog(); loadAdminVouchers();"><i class="fa-solid fa-boxes-stacked"></i> <span class="lang-en">Addon Catalog</span><span class="lang-id">Katalog Addon</span></a>
+<a class="nav-item" id="nav-admin-preview-tester" onclick="switchTab('admin', 'npcpreview', this); loadAdminNpcPreviewPackages();"><i class="fa-solid fa-cube"></i> <span class="lang-en">3D Preview Tester</span><span class="lang-id">Penguji Preview 3D</span></a>
 <a class="nav-item" id="nav-admin-addon-releases" onclick="switchTab('admin', 'addonreleases', this); loadAdminAddonReleases();"><i class="fa-solid fa-code-branch"></i> <span class="lang-en">Addon Releases</span><span class="lang-id">Rilis Addon</span></a>
 <a class="nav-item" id="nav-admin-orders" onclick="switchTab('admin', 'orders', this); loadAdminOrders();"><i class="fa-solid fa-bag-shopping"></i> <span class="lang-en">Store Orders</span><span class="lang-id">Pesanan Store</span></a>
 <div class="studio-group-label amber"><i class="fa-solid fa-shield-halved"></i> <span class="lang-en">Admin Suite</span><span class="lang-id">Admin Suite</span></div>
@@ -2722,6 +2723,21 @@ select,
 <div style="color:#94a3b8; font-size:0.86rem;"><span class="lang-en">Loading voucher list...</span><span class="lang-id">Memuat daftar voucher...</span></div>
 </div>
 </div></div>
+</div>
+<div class="tab-content" id="tab-admin-npcpreview">
+<section class="npc-preview-panel">
+  <div class="npc-preview-heading">
+    <div><h2><i class="fa-solid fa-cube"></i><span class="lang-en">3D Preview Tester</span><span class="lang-id">Penguji Preview 3D</span></h2>
+    <p><span class="lang-en">Upload an addon package to inspect its 3D models, textures, and supported animations before linking it to a product card. This is a private admin testing tool.</span><span class="lang-id">Unggah paket addon untuk memeriksa model 3D, tekstur, dan animasi sebelum menghubungkannya ke card produk. Alat pengujian ini hanya untuk admin.</span></p></div>
+  </div>
+  <form class="npc-preview-upload-form" id="npc-preview-upload-form">
+    <div class="npc-preview-upload-field"><label for="npc-preview-source-file"><span class="lang-en">Addon package (.mcaddon / .zip)</span><span class="lang-id">Paket addon (.mcaddon / .zip)</span></label><input id="npc-preview-source-file" type="file" accept=".mcaddon,.zip,application/zip" required/><small><span class="lang-en">Maximum file size: 100 MB. The package is stored privately and parsed automatically.</span><span class="lang-id">Ukuran maksimal 100 MB. Paket disimpan secara privat dan dianalisis otomatis.</span></small></div>
+    <button class="studio-btn primary" id="npc-preview-upload-button" type="submit"><i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Upload &amp; Analyze</span><span class="lang-id">Unggah &amp; Analisis</span></button>
+  </form>
+  <div class="npc-preview-feedback" id="npc-preview-feedback" role="status" aria-live="polite"></div>
+  <div class="npc-preview-list-heading"><h3><span class="lang-en">Test history</span><span class="lang-id">Riwayat pengujian</span></h3><button class="studio-btn" type="button" onclick="loadAdminNpcPreviewPackages()"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat ulang</span></button></div>
+  <div id="admin-npc-preview-list"><div class="npc-preview-empty"><span class="lang-en">Loading test packages...</span><span class="lang-id">Memuat paket pengujian...</span></div></div>
+</section>
 </div>
 <div class="tab-content" id="tab-admin-addonreleases"><div class="content-tabbar" role="tablist" aria-label="Addon release sections"><button type="button" class="content-tab active" role="tab" aria-selected="true" aria-controls="admin-addon-release-publish" onclick="switchContentPanel('admin-addon-release','publish',this)"><i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Release</span><span class="lang-id">Terbitkan Rilis</span></button><button type="button" class="content-tab" role="tab" aria-selected="false" aria-controls="admin-addon-release-history" onclick="switchContentPanel('admin-addon-release','history',this)"><i class="fa-solid fa-clock-rotate-left"></i><span class="lang-en">Release History</span><span class="lang-id">Riwayat Rilis</span></button></div>
 <div class="content-tab-panel active" id="admin-addon-release-publish" role="tabpanel"><div class="panel-card" style="margin-bottom:18px;">
