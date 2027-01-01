@@ -7922,6 +7922,16 @@ function switchTab(role, tabId, element) {
         const npcPreviewUploadForm = document.getElementById("npc-preview-upload-form");
         if (npcPreviewUploadForm) npcPreviewUploadForm.addEventListener("submit", uploadNpcPreviewSource);
 
+        const originalNpcPreviewLogout = window.logout;
+        if (typeof originalNpcPreviewLogout === "function") {
+            window.logout = function () {
+                if (window.npcAdminPollTimer) clearInterval(window.npcAdminPollTimer);
+                window.npcAdminPollTimer = null;
+                if (window.NpcPreview) window.NpcPreview.clearAllPackageCache();
+                return originalNpcPreviewLogout.apply(this, arguments);
+            };
+        }
+
 </script>
 </body>
 </html>
