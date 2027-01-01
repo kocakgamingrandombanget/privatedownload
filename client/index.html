@@ -7372,12 +7372,13 @@ function switchTab(role, tabId, element) {
                         ? { adminToken: session.adminToken }
                         : { memberToken: session.memberToken };
                     const freshLink = await npcPreviewApiPost({ action: downloadAction, packageId, ...authPayload });
-                    const cache = await window.NpcPreview.loadPackage(packageId, freshLink.previewUrl);
+                    const accessToken = role === "admin" ? session.adminToken : session.memberToken;
+                    const cache = await window.NpcPreview.loadPackage(packageId, freshLink.previewUrl, accessToken);
                     window.NpcPreview.renderEntityGrid(
                         grid,
                         cache,
                         entities.map(npcPreviewNormalizeEntity),
-                        (entity, manifestEntity) => openNpcPreview(cache, entity, manifestEntity)
+                        (entity, manifestEntity) => openNpcPreview(packageId, role, entity, manifestEntity)
                     );
                 } catch (error) {
                     grid.innerHTML = '<div class="npc-preview-empty"></div>';
@@ -7395,8 +7396,14 @@ function switchTab(role, tabId, element) {
             } else load();
         }
 
-        async function openNpcPreview(cache, entity, manifestEntity) {
+        async function openNpcPreview(packageId, role, entity, manifestEntity) {
             try {
+                const session = npcPreviewSession(role);
+                const downloadAction = role === "admin" ? "admin_get_npc_preview_download" : "member_get_npc_preview_download";
+                const accessToken = role === "admin" ? session.adminToken : session.memberToken;
+                const authPayload = role === "admin" ? { adminToken: accessToken } : { memberToken: accessToken };
+                const freshLink = await npcPreviewApiPost({ action: downloadAction, packageId, ...authPayload });
+                const cache = await window.NpcPreview.loadPackage(packageId, freshLink.previewUrl, accessToken);
                 await window.NpcPreview.openViewer(cache, npcPreviewNormalizeEntity(entity), manifestEntity);
             } catch (error) {
                 showToast(error.message || t("NPC preview could not be opened.", "Preview NPC tidak dapat dibuka."), true);
