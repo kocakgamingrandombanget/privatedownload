@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+const api = read("../supabase/functions/api/index.ts");
+const browser = read("../npc-preview.js");
+const bundle = read("../npc-preview.bundle.js");
+const client = read("../client.html");
+const clientMirror = read("../client/index.html");
+
+test("NPC source uploads use private GitHub Release Assets, never Supabase Storage", () => {
+  const start = api.indexOf("async function uploadNpcPreviewSourceAsset");
+  const end = api.indexOf("async function handleNpcProcessingCallback", start);
+  assert.ok(start >= 0 && end > start, "NPC source upload helper exists");
+  const upload = api.slice(start, end);
+  assert.match(upload, /NPC_ASSETS_GITHUB_TOKEN/);
+  assert.match(upload, /api\.github\.com\/repos/);
+  assert.match(upload, /releases/);
+  assert.doesNotMatch(upload, /supabase\.storage|\.storage\.from\(/);
+});
+
+test("member showroom returns published entities without source identifiers", () => {
+  const start = api.indexOf('if (action === "member_get_npc_showroom")');
+  const end = api.indexOf('if (action === "member_get_npc_preview_download")', start);
+  assert.ok(start >= 0 && end > start, "member showroom action exists");
+  const action = api.slice(start, end);
+  assert.match(action, /eq\("status",\s*"PUBLISHED"\)/);
+  assert.match(action, /select\("id,package_id,entity_key,display_name,category,sort_order"\)/);
+  assert.doesNotMatch(action, /entity_id|default_animation|default_selection|source_sha256|preview_asset_id/);
+});
+
+test("private asset downloads require a signed URL and matching active portal session", () => {
+  assert.match(api, /signNpcPreviewDownload\(/);
+  assert.match(api, /Bearer\\s\+\(\[a-f0-9\]\{64\}\)/);
+  assert.match(api, /requireMemberLogin\(\{ memberToken: bearer \}\)/);
+  assert.match(api, /Number\(member\.id\) !== memberId/);
+  assert.match(api, /requireAdminLogin\(\{ adminToken: bearer \}\)/);
+  assert.match(api, /expiresAt: Math\.floor\(Date\.now\(\) \/ 1000\) \+ 300/);
+});
+
+test("worker callback is authenticated and verifies preview asset integrity", () => {
+  assert.match(api, /x-npc-signature/);
+  assert.match(api, /NPC_PROCESSING_CALLBACK_SECRET/);
+  assert.match(api, /sourceSha256/);
+  assert.match(api, /previewAssetId/);
+  assert.match(api, /previewSha256/);
+});
+
+test("both portal mirrors load the local bundle and bind downloads to the current session", () => {
+  for (const html of [client, clientMirror]) {
+    assert.match(html, /src="\/npc-preview\.bundle\.js"/);
+    assert.match(html, /loadPackage\(packageId, freshLink\.previewUrl, accessToken\)/);
+    assert.match(html, /openNpcPreview\(packageId, role, entity, manifestEntity\)/);
+  }
+});
+
+test("browser viewer has no remote CDN, source entity IDs, or dynamic code execution", () => {
+  assert.match(browser, /from "three"/);
+  assert.match(browser, /from "fflate"/);
+  assert.doesNotMatch(browser, /https?:\/\//);
+  assert.doesNotMatch(browser, /\beval\s*\(|\bnew Function\s*\(/);
+  assert.match(browser, /selection\.materialMode/);
+  assert.match(bundle, /materialMode/);
+  assert.doesNotMatch(bundle, /esm\.sh|unpkg\.com|cdn\.jsdelivr\.net/);
+});
