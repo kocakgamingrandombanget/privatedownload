@@ -657,6 +657,197 @@ async function cleanupNpcGitHubRelease(repository: string, releaseId: number): P
   }
 }
 
+async function uploadNpcPreviewSourceAsset(
+  req: Request,
+  originalFileName: string,
+  expectedSize: number,
+  origin: string | null,
+): Promise<Response> {
+  const { repository } = getNpcAssetsGitHubConfig();
+  if (!req.body) throw new Error("NPC package upload body is empty.");
+  const contentLength = Number(req.headers.get("content-length") ?? 0);
+  if (contentLength > 0 && contentLength !== expectedSize) {
+    throw new Error("NPC package request size does not match the selected file size.");
+  }
+
+  const headers = npcAssetsGitHubHeaders();
+  const repoResponse = await fetch("https://api.github.com/repos/" + repository, {
+    headers, signal: AbortSignal.timeout(10000),
+  });
+  if (!repoResponse.ok) throw new Error("Private NPC asset repository is inaccessible (HTTP " + repoResponse.status + ").");
+  const repoInfo = await repoResponse.json() as Record<string, unknown>;
+  if (repoInfo.private !== true) throw new Error("NPC source repository must remain private. Upload was stopped.");
+
+  const reader = req.body.getReader();
+  const initialChunks: Uint8Array[] = [];
+  const signature = new Uint8Array(4);
+  let signatureLength = 0;
+  let initialSize = 0;
+  while (signatureLength < 4) {
+    const part = await reader.read();
+    if (part.done || !part.value) {
+      await reader.cancel().catch(() => {});
+      throw new Error("NPC package is too short to be a valid ZIP archive.");
+    }
+    initialChunks.push(part.value);
+    initialSize += part.value.byteLength;
+    if (initialSize > expectedSize || initialSize > NPC_SOURCE_MAX_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new Error("NPC package exceeds the 100 MB upload limit.");
+    }
+    const take = Math.min(4 - signatureLength, part.value.byteLength);
+    signature.set(part.value.subarray(0, take), signatureLength);
+    signatureLength += take;
+  }
+  const validZip = signature[0] === 0x50 && signature[1] === 0x4b &&
+    ((signature[2] === 0x03 && signature[3] === 0x04) ||
+     (signature[2] === 0x05 && signature[3] === 0x06) ||
+     (signature[2] === 0x07 && signature[3] === 0x08));
+  if (!validZip) {
+    await reader.cancel().catch(() => {});
+    throw new Error("NPC source must be a valid ZIP-based .mcaddon or .zip package.");
+  }
+
+  const assetName = normalizeNpcSourceAssetName(originalFileName);
+  const jobId = crypto.randomUUID();
+  const releaseTag = "npc-source-" + jobId;
+  const releaseResponse = await fetch("https://api.github.com/repos/" + repository + "/releases", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tag_name: releaseTag,
+      name: "Private NPC source " + jobId,
+      body: "Private original NPC addon source. Do not publish or move this binary to Supabase Storage.",
+      draft: false,
+      prerelease: true,
+      make_latest: "false",
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const releaseRaw = await releaseResponse.text();
+  let release: Record<string, unknown> = {};
+  try { release = releaseRaw ? JSON.parse(releaseRaw) as Record<string, unknown> : {}; } catch { release = {}; }
+  if (!releaseResponse.ok || !Number.isSafeInteger(Number(release.id)) || typeof release.upload_url !== "string") {
+    await reader.cancel().catch(() => {});
+    try { reader.releaseLock(); } catch { /* already released */ }
+    throw new Error("GitHub could not create the private NPC source release (HTTP " + releaseResponse.status + ").");
+  }
+  const releaseId = Number(release.id);
+
+  try {
+    const uploadTemplate = String(release.upload_url).replace(/\{\?name,label\}$/, "");
+    const uploadEndpoint = new URL(uploadTemplate);
+    if (uploadEndpoint.protocol !== "https:" || uploadEndpoint.hostname !== "uploads.github.com" ||
+        uploadEndpoint.username || uploadEndpoint.password) {
+      throw new Error("GitHub returned an untrusted NPC upload endpoint.");
+    }
+    uploadEndpoint.searchParams.set("name", assetName);
+
+    let pendingIndex = 0;
+    let totalBytes = initialSize;
+    const uploadStream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (pendingIndex < initialChunks.length) {
+          controller.enqueue(initialChunks[pendingIndex++]);
+          return;
+        }
+        const part = await reader.read();
+        if (part.done) {
+          if (totalBytes !== expectedSize) {
+            controller.error(new Error("Received NPC package size does not match the declared size."));
+            return;
+          }
+          controller.close();
+          return;
+        }
+        totalBytes += part.value.byteLength;
+        if (totalBytes > expectedSize || totalBytes > NPC_SOURCE_MAX_BYTES) {
+          await reader.cancel().catch(() => {});
+          controller.error(new Error("NPC package exceeded the upload size limit."));
+          return;
+        }
+        controller.enqueue(part.value);
+      },
+      async cancel(reason) { await reader.cancel(reason).catch(() => {}); },
+    });
+
+    const assetResponse = await fetch(uploadEndpoint.toString(), {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/octet-stream", "Content-Length": String(expectedSize) },
+      body: uploadStream,
+      signal: AbortSignal.timeout(110000),
+    });
+    const assetRaw = await assetResponse.text();
+    let asset: Record<string, unknown> = {};
+    try { asset = assetRaw ? JSON.parse(assetRaw) as Record<string, unknown> : {}; } catch { asset = {}; }
+    const assetDigest = String(asset.digest ?? "").toLowerCase();
+    if (!assetResponse.ok || !Number.isSafeInteger(Number(asset.id)) ||
+        String(asset.state ?? "") !== "uploaded" || Number(asset.size) !== expectedSize ||
+        String(asset.name ?? "") !== assetName || !/^sha256:[a-f0-9]{64}$/.test(assetDigest)) {
+      throw new Error("GitHub could not verify the private NPC source asset (HTTP " + assetResponse.status + ").");
+    }
+
+    const sourceSha256 = assetDigest.slice("sha256:".length);
+    const { data: packageRow, error: insertError } = await supabase.from("npc_preview_packages").insert({
+      source_file_name: assetName,
+      source_file_size: expectedSize,
+      source_sha256: sourceSha256,
+      source_repository: repository,
+      source_release_id: releaseId,
+      source_release_tag: releaseTag,
+      source_asset_id: Number(asset.id),
+      source_asset_name: assetName,
+      status: "PROCESSING",
+      created_by: "admin",
+      updated_at: new Date().toISOString(),
+    }).select("id").single();
+    if (insertError || !packageRow) throw new Error("Could not create NPC preview processing record: " + (insertError?.message ?? "unknown database error"));
+
+    const dispatchResponse = await fetch(
+      "https://api.github.com/repos/" + repository + "/actions/workflows/process-npc-addon.yml/dispatches",
+      {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: "main",
+          inputs: { source_release_tag: releaseTag, source_asset_name: assetName, processing_job_id: packageRow.id },
+        }),
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    if (!dispatchResponse.ok) {
+      const dispatchError = (await dispatchResponse.text()).slice(0, 500);
+      await supabase.from("npc_preview_packages").update({
+        status: "FAILED",
+        validation_issues: [{ code: "WORKFLOW_DISPATCH_FAILED", message: "Private processing workflow could not be started.", archivePath: "" }],
+        validation_summary: { dispatchHttpStatus: dispatchResponse.status },
+        processed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).eq("id", packageRow.id).eq("status", "PROCESSING");
+      console.error("NPC preview workflow dispatch failed:", dispatchResponse.status, dispatchError);
+      return jsonResponse({
+        status: "error",
+        message: "Source tersimpan privat, tetapi workflow pemrosesan gagal dimulai. Paket ditandai FAILED.",
+        packageId: packageRow.id,
+      }, origin, 502);
+    }
+
+    return jsonResponse({
+      status: "success",
+      packageId: packageRow.id,
+      statusCode: "PROCESSING",
+      sourceFileName: assetName,
+      sourceSha256,
+      message: "Paket NPC tersimpan privat dan sedang dianalisis.",
+    }, origin);
+  } catch (error) {
+    await cleanupNpcGitHubRelease(repository, releaseId);
+    throw error;
+  } finally {
+    try { reader.releaseLock(); } catch { /* already released */ }
+  }
+}
+
 async function signAddonReleaseDownload(releaseId: string, memberId: number, expires: number): Promise<string> {
   if (!ADDON_RELEASE_DOWNLOAD_SECRET) throw new Error("Addon release download signing is not configured.");
   const message = "REGULAR_ADDON_RELEASE|" + releaseId + "|" + memberId + "|" + expires;
