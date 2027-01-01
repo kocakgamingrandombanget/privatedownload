@@ -22,6 +22,16 @@ test("NPC source uploads use private GitHub Release Assets, never Supabase Stora
   assert.doesNotMatch(upload, /supabase\.storage|\.storage\.from\(/);
 });
 
+test("upload preflights the workflow on the private repository default branch before creating a source release", () => {
+  const start = api.indexOf("async function uploadNpcPreviewSourceAsset");
+  const reader = api.indexOf("const reader = req.body.getReader()", start);
+  const preflight = api.indexOf("/actions/workflows/process-npc-addon.yml", start);
+  const releaseCreate = api.indexOf("/releases", start);
+  assert.ok(start >= 0 && preflight > start && reader > preflight && releaseCreate > preflight);
+  assert.match(api.slice(preflight, reader), /workflowInfo\.state.*active/);
+  assert.match(api.slice(preflight, reader), /workflowInfo\.path/);
+});
+
 test("member showroom returns published entities without source identifiers", () => {
   const start = api.indexOf('if (action === "member_get_npc_showroom")');
   const end = api.indexOf('if (action === "member_get_npc_preview_download")', start);
