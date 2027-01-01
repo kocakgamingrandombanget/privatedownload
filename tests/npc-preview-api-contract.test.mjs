@@ -52,6 +52,8 @@ test("both portal mirrors load the local bundle and bind downloads to the curren
     assert.match(html, /src="\/npc-preview\.bundle\.js"/);
     assert.match(html, /loadPackage\(packageId, freshLink\.previewUrl, accessToken\)/);
     assert.match(html, /openNpcPreview\(packageId, role, entity, manifestEntity\)/);
+    assert.match(html, /function translateNpcAnimationLabel\(label\)/);
+    assert.match(html, /t\(translations\[label\]\[0\], translations\[label\]\[1\]\)/);
   }
 });
 
