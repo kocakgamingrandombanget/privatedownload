@@ -572,9 +572,9 @@ function addonReleaseGitHubHeaders(accept = "application/vnd.github+json"): Reco
   };
 }
 
-async function signAddonReleaseDownload(releaseId: string, expires: number): Promise<string> {
+async function signAddonReleaseDownload(releaseId: string, memberId: number, expires: number): Promise<string> {
   if (!ADDON_RELEASE_DOWNLOAD_SECRET) throw new Error("Addon release download signing is not configured.");
-  const message = "REGULAR_ADDON_RELEASE|" + releaseId + "|" + expires;
+  const message = "REGULAR_ADDON_RELEASE|" + releaseId + "|" + memberId + "|" + expires;
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(ADDON_RELEASE_DOWNLOAD_SECRET),
@@ -586,12 +586,13 @@ async function signAddonReleaseDownload(releaseId: string, expires: number): Pro
   return bytesToBase64Url(signature);
 }
 
-async function createAddonReleaseDownloadLink(baseUrl: string, releaseId: string): Promise<string> {
-  const expires = Math.floor(Date.now() / 1000) + 900;
-  const signature = await signAddonReleaseDownload(releaseId, expires);
+async function createAddonReleaseDownloadLink(baseUrl: string, releaseId: string, memberId: number): Promise<string> {
+  const expires = Math.floor(Date.now() / 1000) + 300;
+  const signature = await signAddonReleaseDownload(releaseId, memberId, expires);
   const link = new URL(baseUrl);
   link.searchParams.set("action", "download_addon_release_file");
   link.searchParams.set("releaseId", releaseId);
+  link.searchParams.set("memberId", String(memberId));
   link.searchParams.set("expires", String(expires));
   link.searchParams.set("sig", signature);
   return link.toString();
@@ -981,7 +982,7 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
     const storageProvider = String(r.download_storage_provider ?? (downloadFilePath ? "supabase_storage" : ""));
     let downloadFileUrl = "";
     if (storageProvider === "github_release") {
-      downloadFileUrl = await createAddonReleaseDownloadLink(SUPABASE_API_ENDPOINT, String(r.id));
+      // Private GitHub package URLs are issued only by the member-authorized download action.
     } else if (downloadFilePath) {
       // Legacy package links remain available during and after migration.
       downloadFileUrl = supabase.storage.from(ADDON_RELEASE_FILE_BUCKET).getPublicUrl(downloadFilePath).data.publicUrl +
@@ -1005,6 +1006,7 @@ async function getAddonHistory(addonId?: string, includeSuiteDownloads = false) 
       downloadRealms: realms,
       downloadBds: bds,
       downloadFileUrl,
+      hasPrivatePackage: storageProvider === "github_release",
       downloadFileName,
       downloadFileSize: Math.max(0, Number(r.download_file_size ?? 0)),
       special: r.special ?? "",
@@ -2460,23 +2462,37 @@ serve(async (req: Request) => {
 
       if (action === "download_addon_release_file") {
         const releaseId = String(url.searchParams.get("releaseId") ?? "");
+        const memberId = Number(url.searchParams.get("memberId"));
         const expires = Number(url.searchParams.get("expires"));
         const signature = String(url.searchParams.get("sig") ?? "");
         const now = Math.floor(Date.now() / 1000);
-        if (!/^[0-9]{1,19}$/.test(releaseId) || !Number.isSafeInteger(expires) ||
-            expires <= now || expires > now + 960 || !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
+        if (!/^[0-9]{1,19}$/.test(releaseId) || !Number.isSafeInteger(memberId) || memberId <= 0 ||
+            !Number.isSafeInteger(expires) || expires <= now || expires > now + 360 ||
+            !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
           return new Response("Invalid or expired addon download link.", { status: 403 });
         }
-        const expected = await signAddonReleaseDownload(releaseId, expires);
+        const expected = await signAddonReleaseDownload(releaseId, memberId, expires);
         if (!constantTimeSecretEqual(signature, expected)) {
           return new Response("Invalid addon download signature.", { status: 403 });
+        }
+        // Re-check account status and current, non-revoked Library entitlement on every use.
+        const [{ data: member, error: memberError }, { data: entitlement, error: entitlementError }] = await Promise.all([
+          supabase.from("members").select("id,status").eq("id", memberId).maybeSingle(),
+          supabase.from("member_library").select("addon_id").eq("member_id", memberId)
+            .is("revoked_at", null).limit(500),
+        ]);
+        if (memberError || entitlementError) throw new Error("Could not verify addon download entitlement.");
+        if (!member || member.status !== "APPROVED" || !(entitlement ?? []).length) {
+          return new Response("Addon download access is not active.", { status: 403 });
         }
         const { repository } = getAddonReleaseGitHubConfig();
         const { data: releaseRow, error: releaseError } = await supabase.from("releases")
           .select("id,download_storage_provider,github_repository,github_release_id,github_release_tag,github_asset_id,github_asset_name,download_file_name,download_file_size,download_file_sha256")
           .eq("id", releaseId).maybeSingle();
         if (releaseError) throw new Error(releaseError.message);
-        if (!releaseRow || releaseRow.download_storage_provider !== "github_release" ||
+        if (!releaseRow || !(entitlement ?? []).some((entry: Record<string, unknown>) =>
+              String(entry.addon_id ?? "") === String(releaseRow.addon_id ?? "")) ||
+            releaseRow.download_storage_provider !== "github_release" ||
             releaseRow.github_repository !== repository ||
             !Number.isSafeInteger(Number(releaseRow.github_release_id)) ||
             !Number.isSafeInteger(Number(releaseRow.github_asset_id)) ||
@@ -4538,6 +4554,25 @@ serve(async (req: Request) => {
       if (insErr) throw new Error(`Gagal membuat akun: ${insErr.message}`);
 
       return jsonResponse(await memberLoginResult(inserted), origin);
+    }
+
+    if (action === "member_get_addon_release_download") {
+      const member = await requireMemberLogin(data);
+      const releaseId = String(data.releaseId ?? "").trim();
+      if (!/^[0-9]{1,19}$/.test(releaseId)) throw new Error("ID rilis addon tidak valid.");
+      const { data: releaseRow, error: releaseError } = await supabase.from("releases")
+        .select("id,addon_id,download_storage_provider").eq("id", releaseId).maybeSingle();
+      if (releaseError) throw new Error(releaseError.message);
+      if (!releaseRow || releaseRow.download_storage_provider !== "github_release") {
+        throw new Error("Paket privat untuk rilis ini tidak tersedia.");
+      }
+      const { data: entitlement, error: entitlementError } = await supabase.from("member_library")
+        .select("addon_id").eq("member_id", member.id).eq("addon_id", String(releaseRow.addon_id))
+        .is("revoked_at", null).maybeSingle();
+      if (entitlementError) throw new Error(entitlementError.message);
+      if (!entitlement) return jsonResponse({ status: "error", message: "Addon ini belum tersedia di Library akun kamu." }, origin, 403);
+      const downloadUrl = await createAddonReleaseDownloadLink(SUPABASE_API_ENDPOINT, releaseId, Number(member.id));
+      return jsonResponse({ status: "success", downloadUrl, expiresIn: 300 }, origin);
     }
 
     if (action === "get_my_library") {
