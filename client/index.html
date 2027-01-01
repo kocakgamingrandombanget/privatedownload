@@ -7347,6 +7347,29 @@ function switchTab(role, tabId, element) {
             };
         }
 
+        function translateNpcAnimationLabel(label) {
+            const translations = {
+                "Idle": ["Idle", "Diam"],
+                "Walk": ["Walk", "Berjalan"],
+                "Run": ["Run", "Berlari"],
+                "Swim": ["Swim", "Berenang"],
+                "Fly": ["Fly", "Terbang"],
+                "Attack": ["Attack", "Menyerang"],
+                "Hurt": ["Hurt", "Terkena serangan"],
+                "Death": ["Death", "Mati"],
+                "Jump": ["Jump", "Melompat"],
+                "Sit": ["Sit", "Duduk"],
+                "Sleep": ["Sleep", "Tidur"],
+                "Look": ["Look", "Melihat"],
+                "Move": ["Move", "Bergerak"],
+                "Eating": ["Eating", "Makan"]
+            };
+            if (translations[label]) return t(translations[label][0], translations[label][1]);
+            const numbered = /^Animation (\\d+)$/.exec(String(label || ""));
+            if (numbered) return t("Animation " + numbered[1], "Animasi " + numbered[1]);
+            return String(label || "Animation");
+        }
+
         function npcPreviewObservePackage(packageRow, grid, entities, role) {
             if (!packageRow.previewAvailable || !grid) return;
             let started = false;
@@ -7378,7 +7401,8 @@ function switchTab(role, tabId, element) {
                         grid,
                         cache,
                         entities.map(npcPreviewNormalizeEntity),
-                        (entity, manifestEntity) => openNpcPreview(packageId, role, entity, manifestEntity)
+                        (entity, manifestEntity) => openNpcPreview(packageId, role, entity, manifestEntity),
+                        translateNpcAnimationLabel
                     );
                 } catch (error) {
                     grid.innerHTML = '<div class="npc-preview-empty"></div>';
@@ -7404,7 +7428,7 @@ function switchTab(role, tabId, element) {
                 const authPayload = role === "admin" ? { adminToken: accessToken } : { memberToken: accessToken };
                 const freshLink = await npcPreviewApiPost({ action: downloadAction, packageId, ...authPayload });
                 const cache = await window.NpcPreview.loadPackage(packageId, freshLink.previewUrl, accessToken);
-                await window.NpcPreview.openViewer(cache, npcPreviewNormalizeEntity(entity), manifestEntity);
+                await window.NpcPreview.openViewer(cache, npcPreviewNormalizeEntity(entity), manifestEntity, translateNpcAnimationLabel);
             } catch (error) {
                 showToast(error.message || t("NPC preview could not be opened.", "Preview NPC tidak dapat dibuka."), true);
             }
