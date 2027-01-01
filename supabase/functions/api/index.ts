@@ -182,6 +182,12 @@ const ADDON_RELEASE_ASSETS_REPOSITORY =
   (Deno.env.get("ADDON_RELEASE_ASSETS_REPOSITORY") ?? "kocakgamingrandombanget/heraclaus-addon-assets").trim();
 const ADDON_RELEASE_DOWNLOAD_SECRET =
   Deno.env.get("ADDON_RELEASE_DOWNLOAD_SECRET") ?? ADMIN_SUITE_BUILD_CALLBACK_SECRET;
+const NPC_ASSETS_GITHUB_TOKEN = Deno.env.get("NPC_ASSETS_GITHUB_TOKEN") ?? "";
+const NPC_ASSETS_REPOSITORY =
+  (Deno.env.get("NPC_ASSETS_REPOSITORY") ?? "kocakgamingrandombanget/heraclaus-npc-assets").trim();
+const NPC_PROCESSING_CALLBACK_SECRET = Deno.env.get("NPC_PROCESSING_CALLBACK_SECRET") ?? "";
+const NPC_PREVIEW_DOWNLOAD_SECRET = Deno.env.get("NPC_PREVIEW_DOWNLOAD_SECRET") ?? "";
+const NPC_SOURCE_MAX_BYTES = 100 * 1024 * 1024;
 const ADMIN_SUITE_GITHUB_REF = Deno.env.get("ADMIN_SUITE_GITHUB_REF") ?? "main";
 const ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET = "admin-suite-v2-source-uploads";
 const ADMIN_SUITE_V2_IMPORT_WORKFLOW = "import-admin-suite-v2-source.yml";
