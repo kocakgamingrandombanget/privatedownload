@@ -3043,10 +3043,12 @@ serve(async (req: Request) => {
           return new Response(assetResponse.body, {
             status: 200,
             headers: {
+              ...corsHeaders(origin),
               "Content-Type": "application/zip",
               "Content-Disposition": 'inline; filename="npc-preview.zip"',
               "Cache-Control": "private, no-store, max-age=0",
               "Referrer-Policy": "no-referrer",
+              "Access-Control-Expose-Headers": "Content-Length, Content-Disposition",
               ...(assetResponse.headers.get("content-length")
                 ? { "Content-Length": assetResponse.headers.get("content-length")! }
                 : {}),
