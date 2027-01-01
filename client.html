@@ -5891,7 +5891,7 @@ function switchTab(role, tabId, element) {
         }
         // Queue the same uploaded .mcaddon for automatic 3D model analysis.
         // Preview failure never blocks the normal addon release.
-        if (extension === "mcaddon") {
+        if (["mcaddon", "mcpack"].includes(extension)) {
             try {
                 const previewUrl = new URL(apiBase);
                 previewUrl.searchParams.set("action", "admin_upload_npc_preview_source");
