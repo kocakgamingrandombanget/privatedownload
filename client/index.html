@@ -7347,12 +7347,23 @@ function switchTab(role, tabId, element) {
         }
 
         function npcPreviewObservePackage(packageRow, grid, entities, role) {
-            if (!packageRow.previewAvailable || !grid || !window.NpcPreview) return;
+            if (!packageRow.previewAvailable || !grid) return;
             let started = false;
             const load = async () => {
                 if (started) return;
                 started = true;
                 try {
+                    if (!window.NpcPreview) {
+                        await new Promise((resolve, reject) => {
+                            let attempts = 0;
+                            const waitForViewer = () => {
+                                if (window.NpcPreview) resolve();
+                                else if (++attempts >= 40) reject(new Error("3D preview module could not be loaded."));
+                                else setTimeout(waitForViewer, 250);
+                            };
+                            waitForViewer();
+                        });
+                    }
                     const packageId = String(packageRow.id || packageRow.packageId);
                     const session = npcPreviewSession(role);
                     const downloadAction = role === "admin" ? "admin_get_npc_preview_download" : "member_get_npc_preview_download";
