@@ -22,6 +22,9 @@ on:
       - "client.html"
       - "client/index.html"
       - "npc-preview.js"
+      - "npc-preview.bundle.js"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/validate-npc-preview.yml"
 
 permissions:
