@@ -5021,6 +5021,10 @@ function switchTab(role, tabId, element) {
             }
 
             if (pollingInterval) clearInterval(pollingInterval);
+            if (npcAdminPollTimer && !(role === 'admin' && tabId === 'npcpreview')) {
+                clearInterval(npcAdminPollTimer);
+                npcAdminPollTimer = null;
+            }
 
             if (role === 'user' && tabId === 'server') fetchMemberServers();
             if (role === 'admin' && tabId === 'servers') fetchMemberServers();
@@ -7295,6 +7299,231 @@ function switchTab(role, tabId, element) {
 })();
 </script>
 <div id="admin-member-addon-access-modal" style="display:none;position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.82);align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)closeAdminMemberAddonAccess()"><div style="width:min(720px,100%);max-height:85vh;overflow:auto;background:var(--card-bg,#111827);border:1px solid var(--border-light);border-radius:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong id="admin-member-addon-access-title">Addon Access</strong><button class="btn-icon" onclick="closeAdminMemberAddonAccess()"><i class="fa-solid fa-xmark"></i></button></div><div id="admin-member-addon-access-body"></div></div></div>
-<script type="module" src="/npc-preview.js"></script>
+<script type="module" src="/npc-preview.js">
+        let npcAdminPollTimer = null;
+        let npcAdminLoadInProgress = false;
+
+        async function npcPreviewApiPost(payload) {
+            const response = await fetch(HERA_API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload)
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.status !== "success") {
+                throw new Error(result.message || "NPC Preview API request failed.");
+            }
+            return result;
+        }
+
+        function npcPreviewSession(role) {
+            let session = null;
+            try { session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null"); } catch (_) {}
+            if (!session || session.role !== role || (role === "admin" ? !session.adminToken : !session.memberToken)) {
+                throw new Error(role === "admin"
+                    ? t("Admin session expired. Sign in again.", "Sesi admin berakhir. Silakan login kembali.")
+                    : t("Member session expired. Sign in again.", "Sesi member berakhir. Silakan login kembali."));
+            }
+            return session;
+        }
+
+        function npcPreviewFeedback(message, isError = false) {
+            const node = document.getElementById("npc-preview-upload-feedback");
+            if (!node) return;
+            node.textContent = message;
+            node.style.color = isError ? "#fca5a5" : "#86efac";
+        }
+
+        function npcPreviewNormalizeEntity(entity) {
+            return {
+                ...entity,
+                entityId: entity.entityId || entity.entity_id || "",
+                client_entity_path: entity.client_entity_path || entity.clientEntityPath || "",
+                displayName: entity.displayName || entity.display_name || entity.entityId || entity.entity_id || "NPC",
+                category: entity.category || "NPC",
+                sortOrder: entity.sortOrder ?? entity.sort_order ?? 0
+            };
+        }
+
+        function npcPreviewObservePackage(packageRow, grid, entities) {
+            if (!packageRow.previewUrl || !grid || !window.NpcPreview) return;
+            let started = false;
+            const load = async () => {
+                if (started) return;
+                started = true;
+                try {
+                    const cache = await window.NpcPreview.loadPackage(String(packageRow.id || packageRow.packageId), packageRow.previewUrl);
+                    window.NpcPreview.renderEntityGrid(
+                        grid,
+                        cache,
+                        entities.map(npcPreviewNormalizeEntity),
+                        (entity, manifestEntity) => openNpcPreview(cache, entity, manifestEntity)
+                    );
+                } catch (error) {
+                    grid.innerHTML = '<div class="npc-preview-empty"></div>';
+                    grid.querySelector(".npc-preview-empty").textContent = error.message || "Could not load NPC preview.";
+                }
+            };
+            if ("IntersectionObserver" in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    if (entries.some((entry) => entry.isIntersecting)) {
+                        observer.disconnect();
+                        load();
+                    }
+                }, { rootMargin: "220px" });
+                observer.observe(grid);
+            } else load();
+        }
+
+        async function openNpcPreview(cache, entity, manifestEntity) {
+            try {
+                await window.NpcPreview.openViewer(cache, npcPreviewNormalizeEntity(entity), manifestEntity);
+            } catch (error) {
+                showToast(error.message || t("NPC preview could not be opened.", "Preview NPC tidak dapat dibuka."), true);
+            }
+        }
+
+        async function loadAdminNpcPreviewPackages(silent = false) {
+            if (npcAdminLoadInProgress) return;
+            npcAdminLoadInProgress = true;
+            const container = document.getElementById("admin-npc-preview-list");
+            if (!container) { npcAdminLoadInProgress = false; return; }
+            try {
+                const session = npcPreviewSession("admin");
+                const result = await npcPreviewApiPost({ action: "admin_get_npc_preview_packages", adminToken: session.adminToken });
+                const packages = result.packages || [];
+                if (!packages.length) {
+                    container.innerHTML = '<div class="npc-preview-empty"><span class="lang-en">No NPC packages uploaded yet.</span><span class="lang-id">Belum ada paket NPC yang diunggah.</span></div>';
+                } else {
+                    container.innerHTML = packages.map((item) => {
+                        const id = escapeUserContent(item.id);
+                        const status = String(item.status || "UNKNOWN").toLowerCase();
+                        const name = escapeUserContent(item.source_file_name || "NPC package");
+                        const date = item.created_at ? new Date(item.created_at).toLocaleString() : "";
+                        const entityCount = Number(item.entity_count || 0);
+                        const actions = [
+                            item.status === "DRAFT" ? '<button class="studio-btn primary" type="button" onclick="publishNpcPreviewPackage(\'' + id + '\')"><i class="fa-solid fa-cloud-arrow-up"></i> <span class="lang-en">Publish all NPCs</span><span class="lang-id">Terbitkan semua NPC</span></button>' : "",
+                            ["DRAFT", "PUBLISHED", "FAILED"].includes(item.status) ? '<button class="studio-btn" type="button" onclick="archiveNpcPreviewPackage(\'' + id + '\')"><i class="fa-solid fa-box-archive"></i> <span class="lang-en">Archive</span><span class="lang-id">Arsipkan</span></button>' : ""
+                        ].join("");
+                        const issues = Array.isArray(item.validation_issues) && item.validation_issues.length
+                            ? '<div class="npc-preview-issues"><strong><span class="lang-en">Validation issues</span><span class="lang-id">Masalah validasi</span></strong><ul>' +
+                              item.validation_issues.slice(0, 30).map((issue) => '<li><b>' + escapeUserContent(issue.code || "ERROR") + '</b>: ' + escapeUserContent(issue.message || "") + (issue.archivePath ? ' <small>(' + escapeUserContent(issue.archivePath) + ')</small>' : '') + '</li>').join("") +
+                              '</ul></div>' : "";
+                        const grid = ["DRAFT", "PUBLISHED"].includes(item.status)
+                            ? '<div class="npc-preview-grid" id="npc-preview-grid-' + id + '"><div class="npc-preview-empty"><span class="lang-en">Preparing NPC cards...</span><span class="lang-id">Menyiapkan kartu NPC...</span></div></div>'
+                            : "";
+                        return '<section class="npc-preview-package">' +
+                            '<div class="npc-preview-package-head"><div><h3>' + name + '</h3><div class="npc-preview-package-meta">' +
+                            escapeUserContent(date) + ' · ' + entityCount + ' NPC · ' + escapeUserContent(item.source_sha256 || "") +
+                            '</div></div><div class="npc-preview-actions"><span class="npc-preview-status ' + status + '">' + escapeUserContent(item.status || "UNKNOWN") + '</span>' + actions + '</div></div>' +
+                            grid + issues + '</section>';
+                    }).join("");
+                    for (const item of packages) {
+                        if (!["DRAFT", "PUBLISHED"].includes(item.status) || !item.previewUrl) continue;
+                        const grid = document.getElementById("npc-preview-grid-" + item.id);
+                        npcPreviewObservePackage(item, grid, item.entities || []);
+                    }
+                }
+                const processing = packages.some((item) => item.status === "PROCESSING");
+                if (npcAdminPollTimer) clearInterval(npcAdminPollTimer);
+                npcAdminPollTimer = processing ? setInterval(() => loadAdminNpcPreviewPackages(true), 9000) : null;
+            } catch (error) {
+                if (!silent) container.innerHTML = '<div class="npc-preview-empty"></div>';
+                const empty = container.querySelector(".npc-preview-empty");
+                if (empty) empty.textContent = error.message || "Could not load NPC packages.";
+            } finally {
+                npcAdminLoadInProgress = false;
+            }
+        }
+
+        async function publishNpcPreviewPackage(packageId) {
+            if (!confirm(t("Publish every NPC in this fully validated package to the member showroom?", "Terbitkan seluruh NPC dalam paket yang sudah tervalidasi ini ke showroom member?"))) return;
+            try {
+                const session = npcPreviewSession("admin");
+                await npcPreviewApiPost({ action: "admin_publish_npc_preview_package", adminToken: session.adminToken, packageId });
+                showToast(t("NPC package published.", "Paket NPC berhasil diterbitkan."));
+                await loadAdminNpcPreviewPackages();
+            } catch (error) { showToast(error.message || "Could not publish NPC package.", true); }
+        }
+
+        async function archiveNpcPreviewPackage(packageId) {
+            if (!confirm(t("Archive this NPC package? It will disappear from the member showroom.", "Arsipkan paket NPC ini? Paket akan hilang dari showroom member."))) return;
+            try {
+                const session = npcPreviewSession("admin");
+                await npcPreviewApiPost({ action: "admin_archive_npc_preview_package", adminToken: session.adminToken, packageId });
+                showToast(t("NPC package archived.", "Paket NPC diarsipkan."));
+                await loadAdminNpcPreviewPackages();
+            } catch (error) { showToast(error.message || "Could not archive NPC package.", true); }
+        }
+
+        async function loadMemberNpcShowroom() {
+            const container = document.getElementById("member-npc-showroom-list");
+            if (!container) return;
+            container.innerHTML = '<div class="npc-preview-empty"><span class="lang-en">Loading published NPCs...</span><span class="lang-id">Memuat NPC yang diterbitkan...</span></div>';
+            try {
+                const session = npcPreviewSession("member");
+                const result = await npcPreviewApiPost({ action: "member_get_npc_showroom", memberToken: session.memberToken });
+                const packages = result.showroom || [];
+                if (!packages.length) {
+                    container.innerHTML = '<div class="npc-preview-empty"><span class="lang-en">No published NPCs are available yet.</span><span class="lang-id">Belum ada NPC yang diterbitkan.</span></div>';
+                    return;
+                }
+                container.innerHTML = packages.map((item) => {
+                    const id = escapeUserContent(item.packageId);
+                    const name = escapeUserContent(item.packageName || "NPC package");
+                    const count = Number(item.entityCount || 0);
+                    const date = item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : "";
+                    return '<section class="npc-preview-package"><div class="npc-preview-package-head"><div><h3>' + name + '</h3><div class="npc-preview-package-meta">' + count + ' NPC · ' + escapeUserContent(date) + '</div></div><span class="npc-preview-status published"><span class="lang-en">PUBLISHED</span><span class="lang-id">DITERBITKAN</span></span></div>' +
+                        '<div class="npc-preview-grid" id="member-npc-grid-' + id + '"><div class="npc-preview-empty"><span class="lang-en">Loading NPC cards...</span><span class="lang-id">Memuat kartu NPC...</span></div></div></section>';
+                }).join("");
+                for (const item of packages) {
+                    const grid = document.getElementById("member-npc-grid-" + item.packageId);
+                    npcPreviewObservePackage({ id: item.packageId, previewUrl: item.previewUrl }, grid, item.entities || []);
+                }
+            } catch (error) {
+                container.innerHTML = '<div class="npc-preview-empty"></div>';
+                container.querySelector(".npc-preview-empty").textContent = error.message || "Could not load NPC showroom.";
+            }
+        }
+
+        async function uploadNpcPreviewSource(event) {
+            event.preventDefault();
+            const input = document.getElementById("npc-preview-source-file");
+            const button = document.getElementById("npc-preview-upload-button");
+            const file = input && input.files ? input.files[0] : null;
+            if (!file) { npcPreviewFeedback(t("Choose a .mcaddon or .zip file first.", "Pilih file .mcaddon atau .zip terlebih dahulu."), true); return; }
+            if (file.size < 4 || file.size > 100 * 1024 * 1024 || !/\\.(mcaddon|zip)$/i.test(file.name)) {
+                npcPreviewFeedback(t("Only .mcaddon or .zip files up to 100 MB are accepted.", "Hanya file .mcaddon atau .zip maksimal 100 MB yang diterima."), true);
+                return;
+            }
+            try {
+                const session = npcPreviewSession("admin");
+                button.disabled = true;
+                npcPreviewFeedback(t("Uploading the original package to private GitHub storage...", "Mengunggah paket asli ke penyimpanan GitHub privat..."));
+                const endpoint = new URL(HERA_API_URL);
+                endpoint.searchParams.set("action", "admin_upload_npc_preview_source");
+                endpoint.searchParams.set("fileName", file.name);
+                endpoint.searchParams.set("fileSize", String(file.size));
+                const response = await fetch(endpoint.toString(), {
+                    method: "POST",
+                    headers: { "Authorization": "Bearer " + session.adminToken, "Content-Type": "application/octet-stream" },
+                    body: file
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || result.status !== "success") throw new Error(result.message || "NPC package upload failed.");
+                input.value = "";
+                npcPreviewFeedback(t("Package uploaded privately. Automatic analysis has started.", "Paket tersimpan secara privat. Analisis otomatis telah dimulai."));
+                await loadAdminNpcPreviewPackages();
+            } catch (error) {
+                npcPreviewFeedback(error.message || "NPC package upload failed.", true);
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        const npcPreviewUploadForm = document.getElementById("npc-preview-upload-form");
+        if (npcPreviewUploadForm) npcPreviewUploadForm.addEventListener("submit", uploadNpcPreviewSource);
+
+</script>
 </body>
 </html>
