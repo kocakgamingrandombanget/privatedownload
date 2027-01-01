@@ -14,9 +14,11 @@ test("NPC source uploads use private GitHub Release Assets, never Supabase Stora
   const end = api.indexOf("async function handleNpcProcessingCallback", start);
   assert.ok(start >= 0 && end > start, "NPC source upload helper exists");
   const upload = api.slice(start, end);
-  assert.match(upload, /NPC_ASSETS_GITHUB_TOKEN/);
+  assert.match(upload, /getNpcAssetsGitHubConfig\(\)/);
+  assert.match(upload, /npcAssetsGitHubHeaders\(\)/);
   assert.match(upload, /api\.github\.com\/repos/);
-  assert.match(upload, /releases/);
+  assert.match(upload, /\/releases/);
+  assert.match(api, /Deno\.env\.get\("NPC_ASSETS_GITHUB_TOKEN"\)/);
   assert.doesNotMatch(upload, /supabase\.storage|\.storage\.from\(/);
 });
 
