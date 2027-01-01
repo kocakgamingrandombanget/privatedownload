@@ -2988,7 +2988,7 @@ serve(async (req: Request) => {
       const action = url.searchParams.get("action") ?? "";
 
       if (action === "get_addon_model_preview") {
-        const memberToken = String(url.searchParams.get("memberToken") ?? "").trim();
+        const memberToken = String(req.headers.get("authorization") ?? "").match(/^Bearer\\s+([a-f0-9]{64})$/i)?.[1] ?? "";
         if (!memberToken) return npcPreviewTextResponse("Buat akun atau login untuk menggunakan preview 3D.", 401, origin);
         const member = await requireMemberLogin({ memberToken });
         const addonId = String(url.searchParams.get("addonId") ?? "").trim();
