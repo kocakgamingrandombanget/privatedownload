@@ -348,13 +348,13 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
     container.innerHTML = '<div class="npc-preview-empty"><span class="lang-en">No NPC entities were found.</span><span class="lang-id">Tidak ada NPC yang ditemukan.</span></div>';
     return;
   }
-  const manifestByPath = new Map(cache.manifest.entities.map((item) => [item.clientEntityPath, item]));
+  const manifestByKey = new Map(cache.manifest.entities.map((item) => [item.entityKey, item]));
   const manifestById = new Map(cache.manifest.entities.map((item) => [item.entityId, item]));
   const pageSize = 36;
   let offset = 0;
 
   const appendCard = (entity) => {
-    const manifestEntity = manifestByPath.get(entity.client_entity_path) || manifestById.get(entity.entityId);
+    const manifestEntity = manifestByKey.get(entity.entity_key) || manifestById.get(entity.entityId);
     const card = document.createElement("article");
     card.className = "npc-preview-card";
     const image = document.createElement("canvas");
