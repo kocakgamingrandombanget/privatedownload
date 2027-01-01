@@ -421,7 +421,7 @@ export async function openViewer(cache, entityMeta, manifestEntity) {
 
   const modal = document.createElement("div");
   modal.className = "npc-preview-modal";
-  modal.innerHTML = \`
+  modal.innerHTML = `
     <div class="npc-preview-dialog" role="dialog" aria-modal="true" aria-label="NPC 3D Preview">
       <div class="npc-preview-modal-head">
         <div><h2></h2><p></p></div>
@@ -434,7 +434,7 @@ export async function openViewer(cache, entityMeta, manifestEntity) {
         </label>
         <p><span class="lang-en">Drag horizontally to rotate · scroll or pinch to zoom</span><span class="lang-id">Geser horizontal untuk memutar · scroll atau pinch untuk zoom</span></p>
       </div>
-    </div>\`;
+    </div>`;
   const title = modal.querySelector("h2");
   const subtitle = modal.querySelector(".npc-preview-modal-head p");
   title.textContent = String(entityMeta.displayName || entityMeta.entityId || "NPC");
