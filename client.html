@@ -1519,7 +1519,9 @@ canvas.npc-preview-thumb{height:auto;background-size:contain;background-position
 <link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>
 
 <style id="hera-native-form-copy-paste">
-/* Native browser copy/paste: allow selecting admin dashboard and form content. */
+/* Admins can select/copy dashboard text; member pages retain the default restriction. */
+#admin-dashboard.active,
+#admin-dashboard.active *,
 #tab-admin-npcpreview,
 #tab-admin-npcpreview *,
 .tab-content[id^="tab-admin-"],
@@ -3234,7 +3236,16 @@ select,
 </div>
 </div>
 <script>
-        // Keep native browser text selection, context menu, and copy/paste available.
+        // Restrict the browser context menu only inside a verified member dashboard.
+        // Admins keep the native context menu for copying diagnostic messages.
+        document.addEventListener('contextmenu', event => {
+            let session = null;
+            try { session = JSON.parse(localStorage.getItem('heraclaus_auth') || 'null'); } catch (_) {}
+            const memberDashboard = document.getElementById('user-dashboard');
+            if (session && session.role === 'user' && memberDashboard && memberDashboard.classList.contains('active')) {
+                event.preventDefault();
+            }
+        });
 
         if (window.location.pathname.endsWith('.html')) window.history.replaceState(null, '', window.location.pathname.replace(/index\.html$/, '').replace(/\.html$/, '') + window.location.search + window.location.hash);
         document.querySelectorAll('a').forEach(a => { let h = a.getAttribute('href'); if (h && h.includes('.html')) a.setAttribute('href', h.replace('index.html', '/').replace(/\.html$/, '')); });
