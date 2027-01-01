@@ -2475,24 +2475,25 @@ serve(async (req: Request) => {
         if (!constantTimeSecretEqual(signature, expected)) {
           return new Response("Invalid addon download signature.", { status: 403 });
         }
-        // Re-check account status and current, non-revoked Library entitlement on every use.
-        const [{ data: member, error: memberError }, { data: entitlement, error: entitlementError }] = await Promise.all([
-          supabase.from("members").select("id,status").eq("id", memberId).maybeSingle(),
-          supabase.from("member_library").select("addon_id").eq("member_id", memberId)
-            .is("revoked_at", null).limit(500),
-        ]);
-        if (memberError || entitlementError) throw new Error("Could not verify addon download entitlement.");
-        if (!member || member.status !== "APPROVED" || !(entitlement ?? []).length) {
+        // Re-check account status on every use; the exact addon entitlement is checked after loading its release row.
+        const { data: member, error: memberError } = await supabase.from("members")
+          .select("id,status").eq("id", memberId).maybeSingle();
+        if (memberError) throw new Error("Could not verify addon account status.");
+        if (!member || member.status !== "APPROVED") {
           return new Response("Addon download access is not active.", { status: 403 });
         }
         const { repository } = getAddonReleaseGitHubConfig();
         const { data: releaseRow, error: releaseError } = await supabase.from("releases")
-          .select("id,download_storage_provider,github_repository,github_release_id,github_release_tag,github_asset_id,github_asset_name,download_file_name,download_file_size,download_file_sha256")
+          .select("id,addon_id,download_storage_provider,github_repository,github_release_id,github_release_tag,github_asset_id,github_asset_name,download_file_name,download_file_size,download_file_sha256")
           .eq("id", releaseId).maybeSingle();
         if (releaseError) throw new Error(releaseError.message);
-        if (!releaseRow || !(entitlement ?? []).some((entry: Record<string, unknown>) =>
-              String(entry.addon_id ?? "") === String(releaseRow.addon_id ?? "")) ||
-            releaseRow.download_storage_provider !== "github_release" ||
+        if (!releaseRow) return new Response("Addon package not found.", { status: 404 });
+        const { data: entitlement, error: entitlementError } = await supabase.from("member_library")
+          .select("addon_id").eq("member_id", memberId).eq("addon_id", String(releaseRow.addon_id))
+          .is("revoked_at", null).maybeSingle();
+        if (entitlementError) throw new Error("Could not verify addon download entitlement.");
+        if (!entitlement) return new Response("Addon download access is not active.", { status: 403 });
+        if (releaseRow.download_storage_provider !== "github_release" ||
             releaseRow.github_repository !== repository ||
             !Number.isSafeInteger(Number(releaseRow.github_release_id)) ||
             !Number.isSafeInteger(Number(releaseRow.github_asset_id)) ||
