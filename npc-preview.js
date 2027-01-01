@@ -1,6 +1,6 @@
-import * as THREE from "https://esm.sh/three@0.182.0";
-import { OrbitControls } from "https://esm.sh/three@0.182.0/examples/jsm/controls/OrbitControls.js";
-import { unzipSync } from "https://esm.sh/fflate@0.8.2";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { unzipSync } from "fflate";
 
 const packageCache = new Map();
 let activeViewerClose = null;
