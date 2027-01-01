@@ -813,7 +813,12 @@ async function uploadNpcPreviewSourceAsset(
     if (!assetResponse.ok || !Number.isSafeInteger(Number(asset.id)) ||
         String(asset.state ?? "") !== "uploaded" || Number(asset.size) !== expectedSize ||
         String(asset.name ?? "") !== assetName || !/^sha256:[a-f0-9]{64}$/.test(assetDigest)) {
-      throw new Error("GitHub could not verify the private NPC source asset (HTTP " + assetResponse.status + ").");
+      const githubAssetError = assetRaw.replace(/[\\r\\n\\t]+/g, " ").slice(0, 1200);
+      console.error("NPC source asset upload rejected by GitHub:", assetResponse.status, githubAssetError);
+      throw new Error(
+        "GitHub could not verify the private NPC source asset (HTTP " + assetResponse.status + "). " +
+        (githubAssetError ? "GitHub response: " + githubAssetError : "GitHub returned an empty error response."),
+      );
     }
 
     const sourceSha256 = assetDigest.slice("sha256:".length);
