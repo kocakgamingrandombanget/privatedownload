@@ -1192,7 +1192,7 @@ async function handleNpcProcessingCallback(
 
   let entities: Array<Record<string, unknown>>;
   try {
-    entities = data.entities.map((entry, index) => {
+    entities = await Promise.all(data.entities.map(async (entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("NPC entity callback record is invalid.");
     const row = entry as Record<string, unknown>;
     const entityId = String(row.entityId ?? "").trim();
@@ -1230,7 +1230,7 @@ async function handleNpcProcessingCallback(
       },
       updated_at: processedAt,
     };
-    });
+    }));
   } catch (error) {
     const message = error instanceof Error ? error.message : "NPC entity metadata is invalid.";
     await markFailed("NPC_ENTITY_METADATA_INVALID", message);
