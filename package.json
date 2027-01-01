@@ -8,6 +8,8 @@
   "devDependencies": {
     "esbuild": "0.25.12",
     "fflate": "0.8.2",
-    "three": "0.182.0"
+    "three": "0.182.0",
+    "@supabase/supabase-js": "2.49.1",
+    "sanitize-html": "2.18.2"
   }
 }
