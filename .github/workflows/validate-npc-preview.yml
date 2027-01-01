@@ -28,6 +28,8 @@ jobs:
   deno-check:
     runs-on: ubuntu-latest
     steps:
+      - name: Lint GitHub Actions workflows
+        uses: raven-actions/actionlint@v2
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
         with:
