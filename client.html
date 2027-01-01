@@ -7846,7 +7846,7 @@ function switchTab(role, tabId, element) {
                             ? '<div class="npc-preview-grid" id="npc-preview-grid-' + id + '"><div class="npc-preview-empty"><span class="lang-en">Preparing NPC cards...</span><span class="lang-id">Menyiapkan kartu NPC...</span></div></div>'
                             : "";
                         return '<section class="npc-preview-package">' +
-                            '<div class="npc-preview-package-head"><div><h3>' + name + '</h3><div class="npc-preview-package-meta">' +
+                            '<div class="npc-preview-package-head"><div><h3>' + name + '</h3><small style="display:block;color:var(--text-muted);font-size:.68rem;overflow-wrap:anywhere">Package ID: ' + id + '</small><div class="npc-preview-package-meta">' +
                             escapeUserContent(date) + ' · ' + entityCount + ' NPC · ' + escapeUserContent(item.source_sha256 || "") +
                             '</div></div><div class="npc-preview-actions"><span class="npc-preview-status ' + status + '">' + escapeUserContent(item.status || "UNKNOWN") + '</span>' + actions + '</div></div>' +
                             grid + issues + '</section>';
