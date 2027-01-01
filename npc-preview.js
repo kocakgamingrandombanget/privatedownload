@@ -326,7 +326,13 @@ async function renderStaticThumbnail(cache, manifestEntity, canvas) {
   renderer.setSize(width, height, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.render(scene, camera);
+  const thumbnail = document.createElement("img");
+  thumbnail.className = "npc-preview-thumb";
+  thumbnail.alt = canvas.getAttribute("aria-label") || "NPC 3D thumbnail";
+  thumbnail.src = renderer.domElement.toDataURL("image/png");
+  canvas.replaceWith(thumbnail);
   renderer.dispose();
+  renderer.forceContextLoss();
   scene.traverse((object) => {
     if (object.geometry) object.geometry.dispose();
   });
