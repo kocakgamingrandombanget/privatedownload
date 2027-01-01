@@ -7755,7 +7755,7 @@ function switchTab(role, tabId, element) {
                 "Eating": ["Eating", "Makan"]
             };
             if (translations[label]) return t(translations[label][0], translations[label][1]);
-            const numbered = /^Animation (\\d+)$/.exec(String(label || ""));
+            const numbered = /^Animation (\d+)$/.exec(String(label || ""));
             if (numbered) return t("Animation " + numbered[1], "Animasi " + numbered[1]);
             return String(label || "Animation");
         }
