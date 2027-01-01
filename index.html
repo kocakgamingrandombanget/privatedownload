@@ -3665,7 +3665,14 @@ select,
         section.hidden = true;
         grid.replaceChildren();
         try {
-          const result = await HeraStore.apiPost({ action: "get_addon_model_preview", addonId: String(addonId) });
+          const auth = HeraStore.getAuthSession();
+          if (!auth || auth.role !== "user" || !auth.memberToken) {
+            section.hidden = false;
+            status.textContent = indexT("Create a free account or log in to interact with this 3D preview.", "Buat akun gratis atau login untuk berinteraksi dengan preview 3D ini.");
+            grid.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-primary" href="client.html?register=1">' + indexT("Create Free Account", "Buat Akun Gratis") + '</a><a class="btn btn-ghost" href="client.html">' + indexT("Login", "Login") + '</a></div>';
+            return;
+          }
+          const result = await HeraStore.apiPost({ action: "get_addon_model_preview", addonId: String(addonId), memberToken: auth.memberToken });
           if (result.status !== "success" || !result.available) return;
           section.hidden = false;
           status.textContent = indexT("Interactive 3D preview · drag horizontally to rotate · scroll to zoom.", "Preview 3D interaktif · geser horizontal untuk memutar · scroll untuk zoom.");
