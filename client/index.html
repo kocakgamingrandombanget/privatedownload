@@ -5755,31 +5755,47 @@ function switchTab(role, tabId, element) {
         if (!session || session.role !== "admin" || !session.adminToken) {
             throw new Error(t("Admin session expired. Please sign in again.", "Sesi admin berakhir. Silakan login kembali."));
         }
-        const ticket = await HeraStore.apiPost({
-            action: "admin_prepare_addon_release_upload",
-            adminToken: session.adminToken,
-            addonId,
-            fileName,
-            fileSize: file.size
-        });
-        if (ticket.status !== "success" || !ticket.uploadUrl || !ticket.uploadPath || !ticket.uploadAuthorization || !ticket.uploadApiKey) {
-            throw new Error(ticket.message || t("Could not prepare the addon package upload.", "Tidak dapat menyiapkan upload paket addon."));
-        }
-        const uploaded = await fetch(ticket.uploadUrl, {
-            method: "PUT",
+        const apiBase = String(window.HERA_CONFIG?.API_URL || "").trim();
+        if (!apiBase) throw new Error(t("The upload API is not configured.", "API upload belum dikonfigurasi."));
+        const uploadUrl = new URL(apiBase);
+        uploadUrl.searchParams.set("action", "admin_upload_addon_release_asset");
+        uploadUrl.searchParams.set("addonId", addonId);
+        uploadUrl.searchParams.set("fileName", fileName);
+        uploadUrl.searchParams.set("fileSize", String(file.size));
+
+        const uploaded = await fetch(uploadUrl.toString(), {
+            method: "POST",
             headers: {
-                "Authorization": ticket.uploadAuthorization,
-                "apikey": ticket.uploadApiKey,
-                "Content-Type": "application/octet-stream",
-                "x-upsert": "false"
+                "Authorization": "Bearer " + session.adminToken,
+                "Content-Type": "application/octet-stream"
             },
-            body: file
+            body: file,
+            credentials: "omit"
         });
-        if (!uploaded.ok) {
-            const detail = (await uploaded.text()).slice(0, 300);
-            throw new Error(t("Addon package upload failed: ", "Upload paket addon gagal: ") + (detail || uploaded.status));
+        const raw = await uploaded.text();
+        let result = {};
+        try { result = raw ? JSON.parse(raw) : {}; } catch { result = {}; }
+        if (!uploaded.ok || result.status !== "success") {
+            throw new Error(result.message || (t("Addon package upload failed: ", "Upload paket addon gagal: ") + (raw.slice(0, 300) || uploaded.status)));
         }
-        return { path: ticket.uploadPath, fileName, fileSize: file.size };
+        const packageInfo = {
+            githubRepository: String(result.githubRepository || ""),
+            githubReleaseId: Number(result.githubReleaseId || 0),
+            githubReleaseTag: String(result.githubReleaseTag || ""),
+            githubAssetId: Number(result.githubAssetId || 0),
+            githubAssetName: String(result.githubAssetName || ""),
+            fileName: String(result.fileName || ""),
+            fileSize: Number(result.fileSize || 0),
+            sha256: String(result.sha256 || "")
+        };
+        if (!packageInfo.githubRepository || !Number.isSafeInteger(packageInfo.githubReleaseId) ||
+            packageInfo.githubReleaseId <= 0 || !Number.isSafeInteger(packageInfo.githubAssetId) ||
+            packageInfo.githubAssetId <= 0 || !packageInfo.githubReleaseTag ||
+            !packageInfo.githubAssetName || packageInfo.fileName !== packageInfo.githubAssetName ||
+            packageInfo.fileSize !== file.size || !/^[a-f0-9]{64}$/.test(packageInfo.sha256)) {
+            throw new Error(t("GitHub did not return complete verified package metadata.", "GitHub tidak mengembalikan metadata paket terverifikasi yang lengkap."));
+        }
+        return packageInfo;
     }
 
     const addonReleaseForm = document.getElementById("admin-addon-release-form");
@@ -5806,9 +5822,15 @@ function switchTab(role, tabId, element) {
                     action: "admin_publish_addon_release",
                     adminToken: sess.adminToken,
                     addonId: selectedAddonId,
-                    downloadFilePath: uploadedPackage?.path || "",
+                    downloadFilePath: "",
                     downloadFileName: uploadedPackage?.fileName || "",
                     downloadFileSize: uploadedPackage?.fileSize || 0,
+                    githubRepository: uploadedPackage?.githubRepository || "",
+                    githubReleaseId: uploadedPackage?.githubReleaseId || 0,
+                    githubReleaseTag: uploadedPackage?.githubReleaseTag || "",
+                    githubAssetId: uploadedPackage?.githubAssetId || 0,
+                    githubAssetName: uploadedPackage?.githubAssetName || "",
+                    downloadFileSha256: uploadedPackage?.sha256 || "",
                     versionName: document.getElementById("ar-version").value.trim(),
                     mcVersion: document.getElementById("ar-mcversion").value.trim(),
                     date: document.getElementById("ar-date").value,
@@ -5850,6 +5872,27 @@ function switchTab(role, tabId, element) {
             if (typeof showToast === "function") showToast(t("Release deleted.", "Riwayat rilis dihapus."));
             await window.loadAdminAddonReleases();
         } else alert(res.message || t("Could not delete release.", "Gagal menghapus rilis."));
+    };
+
+    window.downloadAddonReleasePackage = async function (releaseId) {
+        const sess = getLegacySess();
+        if (!sess?.memberToken) {
+            alert(t("Please sign in to your member account to download this addon.", "Silakan login ke akun member untuk mengunduh addon ini."));
+            return;
+        }
+        try {
+            const result = await HeraStore.apiPost({
+                action: "member_get_addon_release_download",
+                memberToken: sess.memberToken,
+                releaseId: String(releaseId)
+            });
+            if (result.status !== "success" || !result.downloadUrl) {
+                throw new Error(result.message || t("This addon is not available in your Library.", "Addon ini tidak tersedia di Library kamu."));
+            }
+            window.location.assign(result.downloadUrl);
+        } catch (err) {
+            alert(err.message || String(err));
+        }
     };
 
     window.openAddonDownloadModal = async function (addonId) {
@@ -5903,7 +5946,12 @@ function switchTab(role, tabId, element) {
                 const realmsUrl = String(r.downloadRealms || legacyLinks.realms || "").trim();
                 const bdsUrl = String(r.downloadBds || legacyLinks.bds || "").trim();
                 const packageUrl = String(r.downloadFileUrl || "").trim();
-                if (packageUrl) {
+                if (r.hasPrivatePackage === true) {
+                    const safeReleaseId = String(r.id || "");
+                    if (/^[0-9]{1,19}$/.test(safeReleaseId)) {
+                        platforms.push(`<button type="button" class="studio-btn primary" onclick="window.downloadAddonReleasePackage('${safeReleaseId}')"><i class="fa-solid fa-box-open"></i> ${t("Download Package", "Unduh Paket")}</button>`);
+                    }
+                } else if (packageUrl) {
                     platforms.push(`<a class="studio-btn primary" href="${HeraStore.escapeHtml(packageUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-box-open"></i> ${t("Download Package", "Unduh Paket")}</a>`);
                 }
                 if (realmsUrl) {

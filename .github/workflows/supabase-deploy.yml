@@ -214,6 +214,66 @@ jobs:
           }
           NODE
 
+      - name: Apply private GitHub addon release asset metadata migration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const token = process.env.SUPABASE_ACCESS_TOKEN;
+          const project = process.env.PROJECT_ID;
+          if (!token || !project) throw new Error("Supabase deployment credentials are missing.");
+
+          const migrationPath = "supabase/migrations/20261231232121_addon_release_github_assets.sql";
+          const query = fs.readFileSync(migrationPath, "utf8");
+          if (!query.trim()) throw new Error("Private GitHub addon asset migration file is empty.");
+
+          const endpoint = `https://api.supabase.com/v1/projects/${encodeURIComponent(project)}/database/migrations`;
+          const headers = {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json"
+          };
+
+          const readHistory = async () => {
+            const response = await fetch(endpoint, {
+              headers,
+              signal: AbortSignal.timeout(60000)
+            });
+            const body = await response.text();
+            if (!response.ok) {
+              throw new Error("Could not read Supabase migration history (HTTP " + response.status + "): " + body.slice(0, 600));
+            }
+            const rows = JSON.parse(body);
+            if (!Array.isArray(rows)) throw new Error("Unexpected Supabase migration history.");
+            return rows;
+          };
+
+          const name = "addon_release_github_assets";
+          let history = await readHistory();
+          if (history.some(row => row.name === name)) {
+            console.log("Private GitHub addon asset metadata migration already applied; skipping.");
+          } else {
+            const response = await fetch(endpoint, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({ name, query }),
+              signal: AbortSignal.timeout(180000)
+            });
+            const body = await response.text();
+            if (!response.ok) {
+              throw new Error("Private GitHub addon asset metadata migration failed (HTTP " + response.status + "): " + body.slice(0, 1000));
+            }
+
+            history = await readHistory();
+            if (!history.some(row => row.name === name)) {
+              throw new Error("Migration was accepted but not recorded; API deployment is stopped.");
+            }
+            console.log("Private GitHub addon asset metadata migration applied and verified.");
+          }
+          NODE
+
       - name: Apply one-time Admin Suite manifest-format rebuild migration
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

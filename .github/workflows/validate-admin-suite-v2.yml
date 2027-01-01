@@ -14,6 +14,7 @@ on:
       - 'supabase/functions/api/index.ts'
       - 'supabase/migrations/**'
       - 'build/admin-suite/**'
+      - 'tests/**'
       - '.github/workflows/*admin-suite-v2*'
 
 permissions:
@@ -59,5 +60,7 @@ jobs:
         run: node test-static-esm-packaging.cjs
       - name: Check source importer syntax
         run: python3 -m py_compile build/admin-suite/import-source-archive.py
+      - name: Test private addon download authorization
+        run: node --test tests/addon-release-authorization.test.mjs
       - name: Type-check Supabase Edge Function
         run: deno check supabase/functions/api/index.ts
