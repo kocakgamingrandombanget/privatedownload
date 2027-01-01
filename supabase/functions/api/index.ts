@@ -2985,7 +2985,7 @@ serve(async (req: Request) => {
             packageRow.preview_asset_name !== "preview.zip" ||
             !/^[a-f0-9]{64}$/.test(String(packageRow.preview_sha256 ?? "")) ||
             !Number.isSafeInteger(Number(packageRow.preview_size_bytes)) ||
-            Number(packageRow.preview_size_bytes) < 1 || Number(packageRow.preview_size_bytes) > 256 * 1024 * 1024) {
+            Number(packageRow.preview_size_bytes) < 1 || Number(packageRow.preview_size_bytes) > 100 * 1024 * 1024) {
           return new Response("NPC preview package is not available.", { status: 404 });
         }
 
