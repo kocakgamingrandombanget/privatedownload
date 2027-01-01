@@ -1519,9 +1519,11 @@ canvas.npc-preview-thumb{height:auto;background-size:contain;background-position
 <link href="site-ui.css?v=20261219-lang-ui-2" rel="stylesheet"/>
 
 <style id="hera-native-form-copy-paste">
-/* Native browser copy/paste: allow selecting dashboard text and form content. */
-#admin-dashboard,
-#admin-dashboard *,
+/* Native browser copy/paste: allow selecting admin dashboard and form content. */
+#tab-admin-npcpreview,
+#tab-admin-npcpreview *,
+.tab-content[id^="tab-admin-"],
+.tab-content[id^="tab-admin-"] *,
 form,
 form *,
 input:not([type="hidden"]),
@@ -3232,8 +3234,7 @@ select,
 </div>
 </div>
 <script>
-        // Keep the site's context-menu restriction, but allow native copy/cut/paste shortcuts.
-        document.addEventListener('contextmenu', e => e.preventDefault());
+        // Keep native browser text selection, context menu, and copy/paste available.
 
         if (window.location.pathname.endsWith('.html')) window.history.replaceState(null, '', window.location.pathname.replace(/index\.html$/, '').replace(/\.html$/, '') + window.location.search + window.location.hash);
         document.querySelectorAll('a').forEach(a => { let h = a.getAttribute('href'); if (h && h.includes('.html')) a.setAttribute('href', h.replace('index.html', '/').replace(/\.html$/, '')); });
