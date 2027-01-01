@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { evaluateTransformMolang } from "../npc-preview-molang.js";
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 const api = read("../supabase/functions/api/index.ts");
@@ -137,4 +138,16 @@ test("normal addon release does not queue preview parsing", () => {
   assert.doesNotMatch(client, /watchAddonModelPreviewStatus/);
   assert.match(client, /npc-preview-upload-form/);
   assert.match(client, /admin_upload_npc_preview_source/);
+});
+
+
+test("browser Molang runtime supports Bedrock facial blink and mouth expressions", () => {
+  const blink = "math.mod(q.life_time + 0.05, 3.9) < 0.14 ? 1.0 : 0.0";
+  const mouth = "q.property('mv_desa:talking') && math.mod(q.life_time, 0.3) < 0.16 ? 1.0 : 0.0";
+  assert.equal(evaluateTransformMolang(blink, { lifeTime: 0.05 }), 1);
+  assert.equal(evaluateTransformMolang(blink, { lifeTime: 0.5 }), 0);
+  assert.equal(evaluateTransformMolang(mouth, { lifeTime: 0.05, properties: { "mv_desa:talking": true } }), 1);
+  assert.equal(evaluateTransformMolang(mouth, { lifeTime: 0.05, properties: {} }), 0);
+  assert.equal(evaluateTransformMolang("q.target_x_rotation + 2", { targetXRotation: 12 }), 14);
+  assert.throws(() => evaluateTransformMolang("q.random_unsupported"), /Unsupported Molang/);
 });
