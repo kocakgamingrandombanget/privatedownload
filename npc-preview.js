@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { unzipSync } from "fflate";
+import { evaluateTransformMolang } from "./npc-preview-molang.js";
 
 const packageCache = new Map();
 let activeViewerClose = null;
@@ -197,61 +198,11 @@ function buildModel(geometry, texture, material) {
   return root;
 }
 
-function evaluateTransformMolang(source, context) {
-  const tokens = source.match(/(?:\d+(?:\.\d*)?|\.\d+)|(?:q\.[a-z_][a-z0-9_.]*)|(?:math\.[a-z_][a-z0-9_]*)|(?:[()+\-*/%,])/gi) || [];
-  if (tokens.join("").replace(/\s/g, "") !== source.replace(/\s/g, "")) throw new Error("Unsupported Molang transform expression.");
-  let index = 0;
-  const precedence = { "+": 1, "-": 1, "*": 2, "/": 2, "%": 2 };
-  const primary = () => {
-    const token = tokens[index++];
-    if (token === "+" || token === "-") { const v = primary(); return token === "-" ? -v : v; }
-    if (token === "(") { const v = expression(0); if (tokens[index++] !== ")") throw new Error("Invalid Molang expression."); return v; }
-    if (/^q\./i.test(token || "")) {
-      const key = token.toLowerCase().replace(/^q\./, "");
-      const values = { anim_time: context.animTime, target_x_rotation: context.targetXRotation || 0, target_y_rotation: context.targetYRotation || 0 };
-      if (!(key in values)) throw new Error("Unsupported Molang query.");
-      return values[key];
-    }
-    if (/^math\./i.test(token || "")) {
-      const fn = token.toLowerCase(); if (tokens[index++] !== "(") throw new Error("Invalid Molang function.");
-      const args = []; if (tokens[index] !== ")") { while (true) { args.push(expression(0)); if (tokens[index] !== ",") break; index++; } }
-      if (tokens[index++] !== ")") throw new Error("Invalid Molang function.");
-      const functions = {
-        "math.sin": (x) => Math.sin(x * Math.PI / 180),
-        "math.cos": (x) => Math.cos(x * Math.PI / 180),
-        "math.abs": (x) => Math.abs(x),
-        "math.clamp": (x, lo, hi) => Math.min(Math.max(x, lo), hi),
-        "math.max": (...values) => Math.max(...values),
-        "math.min": (...values) => Math.min(...values),
-        "math.mod": (x, y) => { if (y === 0) throw new Error("Molang division by zero."); return x % y; },
-      };
-      const validArity = fn === "math.clamp" ? args.length === 3 : (fn === "math.max" || fn === "math.min") ? args.length >= 1 && args.length <= 4 : fn === "math.mod" ? args.length === 2 : args.length === 1;
-      if (!functions[fn] || !validArity) throw new Error("Unsupported Molang function.");
-      return functions[fn](...args);
-    }
-    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token || "")) throw new Error("Invalid Molang value.");
-    return Number(token);
-  };
-  const expression = (min) => {
-    let left = primary();
-    while (precedence[tokens[index]] >= min) {
-      const op = tokens[index++], p = precedence[op], right = expression(p + 1);
-      if (op === "+") left += right; else if (op === "-") left -= right;
-      else if (op === "*") left *= right; else if (op === "/") { if (right === 0) throw new Error("Molang division by zero."); left /= right; }
-      else left %= right;
-    }
-    return left;
-  };
-  const result = expression(0);
-  if (index !== tokens.length || !Number.isFinite(result)) throw new Error("Invalid Molang result.");
-  return result;
-}
-
 function resolveAnimationVector(vector, context) {
   return vector.map((value) => typeof value === "string" ? evaluateTransformMolang(value, context) : value);
 }
 
-function sampleTrack(track, time, context = { animTime: time, targetXRotation: 0, targetYRotation: 0 }) {
+function sampleTrack(track, time, context = { animTime: time, lifeTime: time, targetXRotation: 0, targetYRotation: 0, properties: {} }) {
   const keys = track.keyframes;
   if (time <= keys[0].time) return resolveAnimationVector(keys[0].pre || keys[0].post, context);
   const last = keys[keys.length - 1];
@@ -624,6 +575,7 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
 
   let currentAnimations = [...defaultAnimations];
   let animationTime = 0;
+  let lifeTime = 0;
   let running = !document.hidden;
   let frameHandle = 0;
   let lastTime = 0;
@@ -644,7 +596,7 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
       const time = animationTime % currentAnimation.length;
       for (const track of currentAnimation.tracks) {
         const bonePose = pose.get(track.boneName) || {};
-        const value = sampleTrack(track, time, { animTime: time, targetXRotation: 0, targetYRotation: 0 });
+        const value = sampleTrack(track, time, { animTime: time, lifeTime, targetXRotation: 0, targetYRotation: 0, properties: {} });
         const previous = bonePose[track.property];
         if (!previous) bonePose[track.property] = [...value];
         else if (track.property === "scale") bonePose[track.property] = previous.map((v, i) => v * value[i]);
@@ -684,6 +636,7 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
     const delta = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.1) : 0;
     lastTime = timestamp;
     animationTime += delta;
+    lifeTime += delta;
     apply();
     controls.update();
     renderer.render(scene, camera);
