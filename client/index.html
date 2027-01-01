@@ -7339,7 +7339,7 @@ function switchTab(role, tabId, element) {
             return {
                 ...entity,
                 entityId: entity.entityId || entity.entity_id || "",
-                client_entity_path: entity.client_entity_path || entity.clientEntityPath || "",
+                entity_key: entity.entity_key || entity.entityKey || "",
                 displayName: entity.displayName || entity.display_name || entity.entityId || entity.entity_id || "NPC",
                 category: entity.category || "NPC",
                 sortOrder: entity.sortOrder ?? entity.sort_order ?? 0
