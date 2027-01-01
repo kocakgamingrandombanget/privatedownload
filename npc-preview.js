@@ -383,7 +383,7 @@ function disposeThumbnailRenderer() {
   thumbnailQueue = thumbnailQueue.then(dispose, dispose);
 }
 
-export function renderEntityGrid(container, cache, entities, onPreview) {
+export function renderEntityGrid(container, cache, entities, onPreview, translateLabel = (label) => label) {
   container.replaceChildren();
   if (!entities.length) {
     container.innerHTML = '<div class="npc-preview-empty"><span class="lang-en">No NPC entities were found.</span><span class="lang-id">Tidak ada NPC yang ditemukan.</span></div>';
@@ -424,7 +424,7 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
     const title = document.createElement("h3");
     title.textContent = String(entity.displayName || "NPC");
     const meta = document.createElement("p");
-    meta.textContent = String(entity.category || "NPC") + " · " + String(manifestEntity?.animationLabels?.[manifestEntity.defaultAnimation] || "3D Preview");
+    meta.textContent = String(entity.category || "NPC") + " · " + String(translateLabel(manifestEntity?.animationLabels?.[manifestEntity.defaultAnimation] || "3D Preview"));
     const button = document.createElement("button");
     button.type = "button";
     button.className = "studio-btn primary npc-preview-open";
@@ -457,7 +457,7 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
   appendNextBatch();
 }
 
-export async function openViewer(cache, entityMeta, manifestEntity) {
+export async function openViewer(cache, entityMeta, manifestEntity, translateLabel = (label) => label) {
   if (activeViewerClose) activeViewerClose();
   if (!manifestEntity) throw new Error("NPC preview entity data is unavailable.");
   const selection = manifestEntity.defaultSelection;
@@ -512,7 +512,7 @@ export async function openViewer(cache, entityMeta, manifestEntity) {
   for (const identifier of animations.keys()) {
     const option = document.createElement("option");
     option.value = identifier;
-    option.textContent = manifestEntity.animationLabels?.[identifier] || "Animation " + (++animationOptionIndex);
+    option.textContent = translateLabel(manifestEntity.animationLabels?.[identifier] || "Animation " + (++animationOptionIndex));
     select.append(option);
   }
   select.value = manifestEntity.defaultAnimation;
