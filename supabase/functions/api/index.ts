@@ -3046,6 +3046,22 @@ serve(async (req: Request) => {
       return await uploadAddonReleaseAsset(req, addonId, fileName, fileSize, origin);
     }
 
+    if (req.method === "POST" && url.searchParams.get("action") === "admin_upload_npc_preview_source") {
+      const authorization = String(req.headers.get("authorization") ?? "");
+      const adminToken = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i)?.[1] ?? "";
+      await requireAdminLogin({ adminToken });
+      const fileName = String(url.searchParams.get("fileName") ?? "").trim();
+      if (!fileName || fileName.length > 180 || /[\\/\u0000-\u001f\u007f]/.test(fileName)) {
+        throw new Error("Nama file NPC package tidak valid.");
+      }
+      const fileSize = Number(url.searchParams.get("fileSize") ?? 0);
+      if (!Number.isSafeInteger(fileSize) || fileSize < 4 || fileSize > NPC_SOURCE_MAX_BYTES) {
+        throw new Error("NPC package must be between 4 bytes and 100 MB.");
+      }
+      normalizeNpcSourceAssetName(fileName);
+      return await uploadNpcPreviewSourceAsset(req, fileName, fileSize, origin);
+    }
+
     // -------------------------------------------------------------------------
     // POST Actions
     // -------------------------------------------------------------------------
