@@ -268,7 +268,7 @@ export async function loadPackage(packageId, previewUrl) {
   const totalBytes = Object.values(entries).reduce((sum, bytes) => sum + bytes.byteLength, 0);
   if (totalBytes > 256 * 1024 * 1024) throw new Error("NPC preview archive expands beyond the browser limit.");
   const manifestBytes = entries["preview-manifest.json"];
-  if (!manifestBytes || manifestBytes.byteLength > 2 * 1024 * 1024) throw new Error("NPC preview manifest is missing or too large.");
+  if (!manifestBytes || manifestBytes.byteLength > 8 * 1024 * 1024) throw new Error("NPC preview manifest is missing or too large.");
   const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
   if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.entities)) throw new Error("NPC preview manifest version is unsupported.");
   const cache = { packageId, entries, manifest, urls: new Map() };
