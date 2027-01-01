@@ -68,3 +68,32 @@ jobs:
                   checked += 1
               print(f"{html_path}: checked {checked} inline JavaScript blocks")
           PY
+
+  npc-migration-sql-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: npc-preview-test
+          POSTGRES_DB: npc_preview_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d npc_preview_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply NPC metadata migration to clean PostgreSQL
+        env:
+          PGPASSWORD: npc-preview-test
+        run: |
+          psql -h 127.0.0.1 -U postgres -d npc_preview_test -v ON_ERROR_STOP=1 -c "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;"
+          psql -h 127.0.0.1 -U postgres -d npc_preview_test -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_npc_preview_showroom.sql
