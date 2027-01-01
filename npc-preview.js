@@ -3,6 +3,7 @@ import { OrbitControls } from "https://esm.sh/three@0.182.0/examples/jsm/control
 import { unzipSync } from "https://esm.sh/fflate@0.8.2";
 
 const packageCache = new Map();
+let activeViewerClose = null;
 const faceGroups = [
   { name: "east", group: 0, widthAxis: 2, heightAxis: 1 },
   { name: "west", group: 1, widthAxis: 2, heightAxis: 1 },
@@ -417,6 +418,7 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
 }
 
 export async function openViewer(cache, entityMeta, manifestEntity) {
+  if (activeViewerClose) activeViewerClose();
   if (!manifestEntity) throw new Error("NPC preview entity data is unavailable.");
   const selection = manifestEntity.defaultSelection;
   const geometryPath = manifestEntity.geometries?.[selection.geometryIdentifier];
@@ -599,26 +601,34 @@ export async function openViewer(cache, entityMeta, manifestEntity) {
     apply();
   });
 
+  let escapeHandler = null;
   const close = () => {
     pause();
     document.removeEventListener("visibilitychange", visibility);
+    if (escapeHandler) document.removeEventListener("keydown", escapeHandler);
     resizeObserver.disconnect();
     controls.dispose();
+    const disposedMaterials = new Set();
     scene.traverse((object) => {
       if (object.geometry) object.geometry.dispose();
-      if (Array.isArray(object.material)) object.material.forEach((item) => item.dispose());
-      else if (object.material) object.material.dispose();
+      if (Array.isArray(object.material)) {
+        object.material.forEach((item) => { if (!disposedMaterials.has(item)) { disposedMaterials.add(item); item.dispose(); } });
+      } else if (object.material && !disposedMaterials.has(object.material)) {
+        disposedMaterials.add(object.material);
+        object.material.dispose();
+      }
     });
-    material.dispose();
     texture.dispose();
     renderer.dispose();
+    renderer.forceContextLoss();
     modal.remove();
+    if (activeViewerClose === close) activeViewerClose = null;
   };
+  activeViewerClose = close;
   modal.querySelector(".npc-preview-close").addEventListener("click", close);
   modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
-  const escape = (event) => { if (event.key === "Escape") { close(); document.removeEventListener("keydown", escape); } };
-  document.addEventListener("keydown", escape);
-  modal.querySelector(".npc-preview-close").addEventListener("click", () => document.removeEventListener("keydown", escape));
+  escapeHandler = (event) => { if (event.key === "Escape") close(); };
+  document.addEventListener("keydown", escapeHandler);
   document.body.append(modal);
   requestAnimationFrame(() => modal.classList.add("show"));
   apply();
@@ -636,6 +646,7 @@ window.NpcPreview = {
     packageCache.delete(packageId);
   },
   clearAllPackageCache() {
+    if (activeViewerClose) activeViewerClose();
     for (const cache of packageCache.values()) {
       for (const url of cache.urls.values()) URL.revokeObjectURL(url);
     }
