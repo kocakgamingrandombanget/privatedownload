@@ -2736,6 +2736,97 @@ serve(async (req: Request) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
 
+      if (action === "download_npc_preview_asset") {
+        const packageId = String(url.searchParams.get("packageId") ?? "");
+        const role = String(url.searchParams.get("role") ?? "");
+        const memberId = Number(url.searchParams.get("memberId"));
+        const expires = Number(url.searchParams.get("expires"));
+        const signature = String(url.searchParams.get("sig") ?? "");
+        const now = Math.floor(Date.now() / 1000);
+        if (!/^[0-9a-f-]{36}$/i.test(packageId) ||
+            !["admin", "member"].includes(role) ||
+            !Number.isSafeInteger(memberId) || (role === "member" ? memberId <= 0 : memberId !== 0) ||
+            !Number.isSafeInteger(expires) || expires <= now || expires > now + 360 ||
+            !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
+          return new Response("Invalid or expired NPC preview link.", { status: 403 });
+        }
+        const expected = await signNpcPreviewDownload(packageId, role as "admin" | "member", memberId, expires);
+        if (!constantTimeSecretEqual(signature, expected)) return new Response("Invalid NPC preview signature.", { status: 403 });
+
+        if (role === "member") {
+          const { data: member, error: memberError } = await supabase.from("members")
+            .select("id,status").eq("id", memberId).maybeSingle();
+          if (memberError) throw new Error("Could not verify NPC showroom account status.");
+          if (!member || member.status !== "APPROVED") return new Response("NPC showroom access is not active.", { status: 403 });
+        }
+
+        const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
+          .select("id,status,source_repository,preview_release_id,preview_release_tag,preview_asset_id,preview_asset_name,preview_sha256,preview_size_bytes")
+          .eq("id", packageId).maybeSingle();
+        if (packageError) throw new Error("Could not load NPC preview metadata.");
+        if (!packageRow) return new Response("NPC preview package not found.", { status: 404 });
+        const allowedStatus = role === "member"
+          ? packageRow.status === "PUBLISHED"
+          : ["DRAFT", "PUBLISHED"].includes(String(packageRow.status));
+        if (!allowedStatus || packageRow.source_repository !== NPC_ASSETS_REPOSITORY ||
+            !Number.isSafeInteger(Number(packageRow.preview_release_id)) ||
+            !Number.isSafeInteger(Number(packageRow.preview_asset_id)) ||
+            packageRow.preview_asset_name !== "preview.zip" ||
+            !/^[a-f0-9]{64}$/.test(String(packageRow.preview_sha256 ?? "")) ||
+            !Number.isSafeInteger(Number(packageRow.preview_size_bytes)) ||
+            Number(packageRow.preview_size_bytes) < 1 || Number(packageRow.preview_size_bytes) > 256 * 1024 * 1024) {
+          return new Response("NPC preview package is not available.", { status: 404 });
+        }
+
+        const { repository } = getNpcAssetsGitHubConfig();
+        if (repository !== packageRow.source_repository) return new Response("NPC asset repository mismatch.", { status: 404 });
+        const assetResponse = await fetch(
+          "https://api.github.com/repos/" + repository + "/releases/assets/" + Number(packageRow.preview_asset_id),
+          {
+            headers: npcAssetsGitHubHeaders("application/octet-stream"),
+            redirect: "manual",
+            signal: AbortSignal.timeout(20000),
+          },
+        );
+        if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
+          const location = assetResponse.headers.get("location");
+          if (!location) return new Response("GitHub did not provide an NPC preview download URL.", { status: 502 });
+          let assetUrl: URL;
+          try { assetUrl = new URL(location); }
+          catch { return new Response("GitHub returned an invalid NPC preview URL.", { status: 502 }); }
+          if (assetUrl.protocol !== "https:" ||
+              !assetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
+              assetUrl.username || assetUrl.password || (assetUrl.port && assetUrl.port !== "443")) {
+            console.error("NPC preview returned an unexpected asset host:", assetUrl.hostname);
+            return new Response("GitHub returned an untrusted NPC preview host.", { status: 502 });
+          }
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: assetUrl.toString(),
+              "Cache-Control": "private, no-store, max-age=0",
+              "Referrer-Policy": "no-referrer",
+            },
+          });
+        }
+        if (assetResponse.ok && assetResponse.body) {
+          return new Response(assetResponse.body, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/zip",
+              "Content-Disposition": 'inline; filename="npc-preview.zip"',
+              "Cache-Control": "private, no-store, max-age=0",
+              "Referrer-Policy": "no-referrer",
+              ...(assetResponse.headers.get("content-length")
+                ? { "Content-Length": assetResponse.headers.get("content-length")! }
+                : {}),
+            },
+          });
+        }
+        console.error("Private NPC preview asset fetch failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
+        return new Response("Private NPC preview download failed.", { status: 502 });
+      }
+
       if (action === "download_addon_release_file") {
         const releaseId = String(url.searchParams.get("releaseId") ?? "");
         const memberId = Number(url.searchParams.get("memberId"));
