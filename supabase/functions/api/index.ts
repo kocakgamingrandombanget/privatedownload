@@ -1307,7 +1307,10 @@ async function handleNpcProcessingCallback(
     preview_sha256: previewSha256,
     preview_size_bytes: previewSize,
   }).eq("id", packageId).eq("status", "PROCESSING");
-  if (completeError) throw new Error("Could not finalize NPC preview processing: " + completeError.message);
+  if (completeError) {
+    await markFailed("NPC_DRAFT_FINALIZATION_FAILED", completeError.message);
+    throw new Error("Could not finalize NPC preview processing: " + completeError.message);
+  }
   return jsonResponse({ status: "success", packageId, statusCode: "DRAFT", entityCount }, origin);
 }
 
