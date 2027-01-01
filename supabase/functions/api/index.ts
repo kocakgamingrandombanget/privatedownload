@@ -707,33 +707,37 @@ async function uploadNpcPreviewSourceAsset(
     throw new Error("NPC processing workflow is not active on the private asset repository's default branch.");
   }
 
+  // Buffer the bounded upload before sending it to GitHub. The release asset
+  // endpoint requires a known Content-Length; streamed bodies may use chunked
+  // transfer framing and be rejected by GitHub.
   const reader = req.body.getReader();
-  const initialChunks: Uint8Array[] = [];
-  const signature = new Uint8Array(4);
-  let signatureLength = 0;
-  let initialSize = 0;
-  while (signatureLength < 4) {
-    const part = await reader.read();
-    if (part.done || !part.value) {
-      await reader.cancel().catch(() => {});
-      throw new Error("NPC package is too short to be a valid ZIP archive.");
+  const sourceBytes = new Uint8Array(expectedSize);
+  let receivedBytes = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      if (!part.value) continue;
+      receivedBytes += part.value.byteLength;
+      if (receivedBytes > expectedSize || receivedBytes > NPC_SOURCE_MAX_BYTES) {
+        throw new Error("NPC package exceeded the 100 MB upload limit.");
+      }
+      sourceBytes.set(part.value, receivedBytes - part.value.byteLength);
     }
-    initialChunks.push(part.value);
-    initialSize += part.value.byteLength;
-    if (initialSize > expectedSize || initialSize > NPC_SOURCE_MAX_BYTES) {
-      await reader.cancel().catch(() => {});
-      throw new Error("NPC package exceeds the 100 MB upload limit.");
-    }
-    const take = Math.min(4 - signatureLength, part.value.byteLength);
-    signature.set(part.value.subarray(0, take), signatureLength);
-    signatureLength += take;
-  }
-  const validZip = signature[0] === 0x50 && signature[1] === 0x4b &&
-    ((signature[2] === 0x03 && signature[3] === 0x04) ||
-     (signature[2] === 0x05 && signature[3] === 0x06) ||
-     (signature[2] === 0x07 && signature[3] === 0x08));
-  if (!validZip) {
+  } catch (error) {
     await reader.cancel().catch(() => {});
+    try { reader.releaseLock(); } catch { /* already released */ }
+    throw error;
+  }
+  try { reader.releaseLock(); } catch { /* already released */ }
+  if (receivedBytes !== expectedSize) {
+    throw new Error("Received NPC package size does not match the declared size.");
+  }
+  const validZip = sourceBytes[0] === 0x50 && sourceBytes[1] === 0x4b &&
+    ((sourceBytes[2] === 0x03 && sourceBytes[3] === 0x04) ||
+     (sourceBytes[2] === 0x05 && sourceBytes[3] === 0x06) ||
+     (sourceBytes[2] === 0x07 && sourceBytes[3] === 0x08));
+  if (!validZip) {
     throw new Error("NPC source must be a valid ZIP-based .mcaddon or .zip package.");
   }
 
@@ -772,38 +776,12 @@ async function uploadNpcPreviewSourceAsset(
     }
     uploadEndpoint.searchParams.set("name", assetName);
 
-    let pendingIndex = 0;
-    let totalBytes = initialSize;
-    const uploadStream = new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        if (pendingIndex < initialChunks.length) {
-          controller.enqueue(initialChunks[pendingIndex++]);
-          return;
-        }
-        const part = await reader.read();
-        if (part.done) {
-          if (totalBytes !== expectedSize) {
-            controller.error(new Error("Received NPC package size does not match the declared size."));
-            return;
-          }
-          controller.close();
-          return;
-        }
-        totalBytes += part.value.byteLength;
-        if (totalBytes > expectedSize || totalBytes > NPC_SOURCE_MAX_BYTES) {
-          await reader.cancel().catch(() => {});
-          controller.error(new Error("NPC package exceeded the upload size limit."));
-          return;
-        }
-        controller.enqueue(part.value);
-      },
-      async cancel(reason) { await reader.cancel(reason).catch(() => {}); },
-    });
-
     const assetResponse = await fetch(uploadEndpoint.toString(), {
       method: "POST",
-      headers: { ...headers, "Content-Type": "application/octet-stream", "Content-Length": String(expectedSize) },
-      body: uploadStream,
+      headers: { ...headers, "Content-Type": "application/octet-stream" },
+      // A byte array has a deterministic length; avoid chunked transfer and
+      // manually setting Content-Length on a ReadableStream.
+      body: sourceBytes,
       signal: AbortSignal.timeout(110000),
     });
     const assetRaw = await assetResponse.text();
