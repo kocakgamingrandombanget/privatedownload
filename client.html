@@ -2573,7 +2573,8 @@ select,
 <label><span class="lang-en">Minecraft Compatibility</span><span class="lang-id">Kompatibilitas MC</span></label>
 <input id="adm-addon-mc" type="text" value="1.21+"/>
 </div>
-<div class="studio-field full" id="addon-model-preview-admin-status" role="status" aria-live="polite" style="display:none;padding:10px 12px;border:1px solid rgba(148,163,184,.2);border-radius:10px;background:rgba(255,255,255,.025);font-size:.78rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+<div class="studio-field"><label for="adm-addon-has-model-preview"><span class="lang-en">Interactive 3D preview on product card?</span><span class="lang-id">Tampilkan preview 3D interaktif di card produk?</span></label><select class="hera-select" id="adm-addon-has-model-preview"><option value="false">Tidak / No</option><option value="true">Ya / Yes</option></select><small class="thumbnail-helper">Aktifkan setelah paket diuji melalui Preview Tester.</small></div>
+<div class="studio-field full"><label for="adm-addon-preview-package">Tested Preview Package ID / ID Paket Preview Tester</label><input id="adm-addon-preview-package" placeholder="UUID dari Preview Tester" type="text"/><small class="thumbnail-helper">Wajib diisi jika preview 3D diaktifkan.</small></div>
 <div class="studio-field full thumbnail-field">
 <div>
 <label for="adm-addon-img"><span class="lang-en">Product Thumbnail (Optional)</span><span class="lang-id">Thumbnail Produk (Opsional)</span></label>
@@ -5631,6 +5632,8 @@ function switchTab(role, tabId, element) {
         document.getElementById("adm-addon-title-id").value = String(a.title_id ?? a.title ?? "");
         document.getElementById("adm-addon-slug").value = a.slug || "";
         document.getElementById("adm-addon-cat").value = a.category || "Addon";
+        document.getElementById("adm-addon-has-model-preview").value = a.has_model_preview ? "true" : "false";
+        document.getElementById("adm-addon-preview-package").value = a.preview_package_id || "";
         document.getElementById("adm-addon-type").value = a.addon_type || "FREE";
         document.getElementById("adm-addon-price-idr").value = a.price_idr || 0;
         document.getElementById("adm-addon-disc-idr").value = a.discount_price_idr || 0;
@@ -5689,6 +5692,8 @@ function switchTab(role, tabId, element) {
             window.setDocsPickerValue("adm-addon-docs-select", "adm-addon-docs", "");
         }
         document.getElementById("adm-addon-id").value = "";
+        document.getElementById("adm-addon-has-model-preview").value = "false";
+        document.getElementById("adm-addon-preview-package").value = "";
         document.getElementById("adm-addon-active").checked = true;
     };
 
@@ -5720,6 +5725,8 @@ function switchTab(role, tabId, element) {
                     title_id: document.getElementById("adm-addon-title-id").value.trim(),
                     slug: document.getElementById("adm-addon-slug").value.trim(),
                     category: document.getElementById("adm-addon-cat").value,
+                    has_model_preview: document.getElementById("adm-addon-has-model-preview").value === "true",
+                    preview_package_id: document.getElementById("adm-addon-preview-package").value.trim(),
                     addon_type: document.getElementById("adm-addon-type").value,
                     price_idr: Number(document.getElementById("adm-addon-price-idr").value || 0),
                     discount_price_idr: Number(document.getElementById("adm-addon-disc-idr").value || 0),
@@ -5890,35 +5897,7 @@ function switchTab(role, tabId, element) {
             packageInfo.fileSize !== file.size || !/^[a-f0-9]{64}$/.test(packageInfo.sha256)) {
             throw new Error(t("GitHub did not return complete verified package metadata.", "GitHub tidak mengembalikan metadata paket terverifikasi yang lengkap."));
         }
-        // Queue the same uploaded .mcaddon for automatic 3D model analysis.
-        // Preview failure never blocks the normal addon release.
-        if (["mcaddon", "mcpack"].includes(extension)) {
-            try {
-                const previewUrl = new URL(apiBase);
-                previewUrl.searchParams.set("action", "admin_upload_npc_preview_source");
-                previewUrl.searchParams.set("addonId", addonId);
-                previewUrl.searchParams.set("fileName", fileName);
-                previewUrl.searchParams.set("fileSize", String(file.size));
-                const previewResponse = await fetch(previewUrl.toString(), {
-                    method: "POST",
-                    headers: {
-                        "Authorization": "Bearer " + session.adminToken,
-                        "Content-Type": "application/octet-stream"
-                    },
-                    body: file,
-                    credentials: "omit"
-                });
-                const previewResult = await previewResponse.json().catch(() => ({}));
-                packageInfo.modelPreviewQueued = previewResponse.ok && previewResult.status === "success";
-                packageInfo.modelPreviewPackageId = String(previewResult.packageId || "");
-                if (!packageInfo.modelPreviewQueued) {
-                    console.warn("Addon model preview was not queued:", previewResult.message || previewResponse.status);
-                }
-            } catch (previewError) {
-                console.warn("Addon model preview upload failed; normal release will continue:", previewError);
-                packageInfo.modelPreviewQueued = false;
-            }
-        }
+        // Model parsing is isolated in the admin Preview Tester; normal product releases never queue parsing.
         return packageInfo;
     }
 
