@@ -680,6 +680,7 @@ window.NpcPreview = {
       for (const url of cache.urls.values()) URL.revokeObjectURL(url);
     }
     packageCache.clear();
+    disposeThumbnailRenderer();
     document.querySelectorAll(".npc-preview-modal").forEach((modal) => modal.remove());
   },
 };
