@@ -2987,6 +2987,7 @@ select,
                             </div>
                         </div>
                         <div class="card-body">
+                            ${a.has_model_preview ? "<button type=\"button\" class=\"btn btn-sm btn-ghost\" style=\"width:100%;margin-bottom:8px;\" onclick=\"event.stopPropagation();openCardModelPreview(this)\"><i class=\"fa-solid fa-cube\"></i> "+indexT("Explore 3D Preview", "Jelajahi Preview 3D")+"</button><div class=\"card-3d-preview-panel\" hidden></div>" : ""}
                             <div class="card-title-row">
                                 <h3 class="card-title">${HeraStore.escapeHtml(addonText(a, "title"))}</h3>
                                 <span class="card-ver">${HeraStore.escapeHtml(a.version || "v1.0")}</span>
@@ -3656,6 +3657,35 @@ select,
     </script>
     <script type="module" src="/npc-preview.bundle.js"></script>
     <script>
+
+      window.openCardModelPreview = async function(button) {
+        const card = button.closest(".addon-card");
+        const panel = card && card.querySelector(".card-3d-preview-panel");
+        if (!panel) return;
+        if (!panel.hidden) { panel.hidden = true; return; }
+        panel.hidden = false;
+        panel.innerHTML = "<p style='font-size:.78rem;color:var(--text-secondary)'>" + indexT("Preparing 3D preview…", "Menyiapkan preview 3D…") + "</p>";
+        const auth = HeraStore.getAuthSession();
+        if (!auth || auth.role !== "user" || !auth.memberToken) {
+          panel.innerHTML = "<div style='padding:12px;border:1px solid var(--border-light);border-radius:10px'><b>" + indexT("Create a free account to interact with this model.", "Buat akun gratis untuk berinteraksi dengan model ini.") + "</b><div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px'><a class='btn btn-sm btn-primary' href='client.html?register=1'>" + indexT("Create Free Account", "Buat Akun Gratis") + "</a><a class='btn btn-sm btn-ghost' href='client.html'>" + indexT("Login", "Login") + "</a></div></div>";
+          return;
+        }
+        try {
+          const result = await HeraStore.apiGet("get_addon_model_preview", { addonId: card.dataset.addonId, memberToken: auth.memberToken });
+          if (!result || result.status !== "success" || !result.available) throw new Error(indexT("3D preview is not ready yet.", "Preview 3D belum tersedia."));
+          let attempts = 0;
+          while (!window.NpcPreview && attempts++ < 40) await new Promise(resolve => setTimeout(resolve, 150));
+          if (!window.NpcPreview) throw new Error("3D preview module could not be loaded.");
+          const cache = await window.NpcPreview.loadPackage(String(result.packageId), result.previewUrl, auth.memberToken);
+          const entities = (result.entities || []).map(entity => ({...entity, entityId: entity.entity_id || "", entity_key: entity.entity_key || "", displayName: entity.display_name || entity.entity_id || "Model", category: entity.category || "Model", sortOrder: entity.sort_order || 0}));
+          const grid = document.createElement("div");
+          grid.className = "addon-model-preview-grid";
+          panel.replaceChildren(grid);
+          window.NpcPreview.renderEntityGrid(grid, cache, entities, (entity, manifestEntity) => window.NpcPreview.openViewer(cache, entity, manifestEntity, label => label), label => label);
+        } catch (error) {
+          panel.textContent = error.message || indexT("Could not load 3D preview.", "Preview 3D gagal dimuat.");
+        }
+      };
       window.loadAddonModelPreview = async function(addonId) {
         const section = document.getElementById("addon-model-preview-section");
         const status = document.getElementById("addon-model-preview-status");
@@ -3664,14 +3694,21 @@ select,
         section.hidden = true;
         grid.replaceChildren();
         try {
-          const result = await HeraStore.apiPost({ action: "get_addon_model_preview", addonId: String(addonId) });
+          const auth = HeraStore.getAuthSession();
+          if (!auth || auth.role !== "user" || !auth.memberToken) {
+            section.hidden = false;
+            status.textContent = indexT("Create a free account or log in to interact with this 3D preview.", "Buat akun gratis atau login untuk berinteraksi dengan preview 3D ini.");
+            grid.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;"><a class="btn btn-primary" href="client.html?register=1">' + indexT("Create Free Account", "Buat Akun Gratis") + '</a><a class="btn btn-ghost" href="client.html">' + indexT("Login", "Login") + '</a></div>';
+            return;
+          }
+          const result = await HeraStore.apiGet("get_addon_model_preview", { addonId: String(addonId), memberToken: auth.memberToken });
           if (result.status !== "success" || !result.available) return;
           section.hidden = false;
           status.textContent = indexT("Interactive 3D preview · drag horizontally to rotate · scroll to zoom.", "Preview 3D interaktif · geser horizontal untuk memutar · scroll untuk zoom.");
           let attempts = 0;
           while (!window.NpcPreview && attempts++ < 40) await new Promise(resolve => setTimeout(resolve, 150));
           if (!window.NpcPreview) throw new Error("3D preview module could not be loaded.");
-          const cache = await window.NpcPreview.loadPackage(String(result.packageId), result.previewUrl, "0000000000000000000000000000000000000000000000000000000000000000");
+          const cache = await window.NpcPreview.loadPackage(String(result.packageId), result.previewUrl, auth.memberToken);
           const entities = (result.entities || []).map(entity => ({
             ...entity,
             entityId: entity.entity_id || "",

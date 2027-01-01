@@ -2528,6 +2528,8 @@ select,
 <option data-en="Other" data-id="Lainnya" value="Other">Other</option>
 </select>
 </div>
+<div class="studio-field"><label for="adm-addon-has-model-preview">Preview 3D interaktif di card produk?</label><select class="hera-select" id="adm-addon-has-model-preview"><option value="false">Tidak / No</option><option value="true">Ya / Yes</option></select><small class="thumbnail-helper">Aktifkan setelah paket diuji melalui Preview Tester.</small></div>
+<div class="studio-field full"><label for="adm-addon-preview-package">ID Paket Preview Tester</label><input id="adm-addon-preview-package" placeholder="UUID dari Preview Tester" type="text"/><small class="thumbnail-helper">Wajib diisi jika preview 3D diaktifkan.</small></div>
 <div class="studio-field">
 <label><span class="lang-en">Addon Type</span><span class="lang-id">Tipe Addon</span></label>
 <select class="hera-select" id="adm-addon-type">
@@ -5628,6 +5630,8 @@ function switchTab(role, tabId, element) {
         document.getElementById("adm-addon-title-id").value = String(a.title_id ?? a.title ?? "");
         document.getElementById("adm-addon-slug").value = a.slug || "";
         document.getElementById("adm-addon-cat").value = a.category || "Addon";
+        document.getElementById("adm-addon-has-model-preview").value = a.has_model_preview ? "true" : "false";
+        document.getElementById("adm-addon-preview-package").value = a.preview_package_id || "";
         document.getElementById("adm-addon-type").value = a.addon_type || "FREE";
         document.getElementById("adm-addon-price-idr").value = a.price_idr || 0;
         document.getElementById("adm-addon-disc-idr").value = a.discount_price_idr || 0;
@@ -5686,6 +5690,8 @@ function switchTab(role, tabId, element) {
             window.setDocsPickerValue("adm-addon-docs-select", "adm-addon-docs", "");
         }
         document.getElementById("adm-addon-id").value = "";
+        document.getElementById("adm-addon-has-model-preview").value = "false";
+        document.getElementById("adm-addon-preview-package").value = "";
         document.getElementById("adm-addon-active").checked = true;
     };
 
@@ -5717,6 +5723,8 @@ function switchTab(role, tabId, element) {
                     title_id: document.getElementById("adm-addon-title-id").value.trim(),
                     slug: document.getElementById("adm-addon-slug").value.trim(),
                     category: document.getElementById("adm-addon-cat").value,
+                    has_model_preview: document.getElementById("adm-addon-has-model-preview").value === "true",
+                    preview_package_id: document.getElementById("adm-addon-preview-package").value.trim(),
                     addon_type: document.getElementById("adm-addon-type").value,
                     price_idr: Number(document.getElementById("adm-addon-price-idr").value || 0),
                     discount_price_idr: Number(document.getElementById("adm-addon-disc-idr").value || 0),

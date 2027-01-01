@@ -2988,14 +2988,16 @@ serve(async (req: Request) => {
       const action = url.searchParams.get("action") ?? "";
 
       if (action === "get_addon_model_preview") {
+        const memberToken = String(req.headers.get("authorization") ?? "").match(/^Bearer\\s+([a-f0-9]{64})$/i)?.[1] ?? "";
+        if (!memberToken) return npcPreviewTextResponse("Buat akun atau login untuk menggunakan preview 3D.", 401, origin);
+        const member = await requireMemberLogin({ memberToken });
         const addonId = String(url.searchParams.get("addonId") ?? "").trim();
         if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
           return npcPreviewTextResponse("Invalid addon identifier.", 400, origin);
         }
-        const { data: packageRow, error } = await supabase.from("npc_preview_packages")
-          .select("id,entity_count,parser_version,renderer_compatibility_version,processed_at")
-          .eq("addon_id", addonId).eq("status", "PUBLISHED")
-          .order("processed_at", { ascending: false }).limit(1).maybeSingle();
+        const { data: addonRow, error: addonError } = await supabase.from("addons").select("id,has_model_preview,preview_package_id").eq("id", addonId).eq("is_active", true).maybeSingle();
+        if (addonError || !addonRow || addonRow.has_model_preview !== true || !addonRow.preview_package_id) return jsonResponse({ status: "success", available: false }, origin);
+        const { data: packageRow, error } = await supabase.from("npc_preview_packages").select("id,entity_count,parser_version,renderer_compatibility_version,processed_at").eq("id", addonRow.preview_package_id).in("status", ["DRAFT", "PUBLISHED"]).maybeSingle();
         if (error) throw new Error("Could not load addon model preview.");
         if (!packageRow) return jsonResponse({ status: "success", available: false }, origin);
         const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
@@ -3008,7 +3010,7 @@ serve(async (req: Request) => {
           status: "success",
           available: true,
           packageId: packageRow.id,
-          previewUrl: await createNpcPreviewDownloadLink(String(packageRow.id), "public", 0),
+          previewUrl: await createNpcPreviewDownloadLink(String(packageRow.id), "member", Number(member.id)),
           entities,
         }, origin);
       }
@@ -6235,36 +6237,8 @@ serve(async (req: Request) => {
     }
 
     if (action === "member_get_npc_showroom") {
-      const member = await requireMemberLogin(data);
-      const { data: packages, error: packageError } = await supabase.from("npc_preview_packages")
-        .select("id,source_file_name,entity_count,parser_version,renderer_compatibility_version,published_at,created_at")
-        .eq("status", "PUBLISHED").order("published_at", { ascending: false }).limit(100);
-      if (packageError) throw new Error("Could not load published NPC showroom: " + packageError.message);
-      const packageRows = (packages ?? []) as Array<Record<string, unknown>>;
-      const ids = packageRows.map((row) => String(row.id));
-      let entityRows: Array<Record<string, unknown>> = [];
-      if (ids.length) {
-        const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
-          .select("id,package_id,entity_key,display_name,category,sort_order")
-          .in("package_id", ids).order("sort_order", { ascending: true });
-        if (entityError) throw new Error("Could not load published NPC entities: " + entityError.message);
-        entityRows = (rows ?? []) as Array<Record<string, unknown>>;
-      }
-      const showroom = await Promise.all(packageRows.map(async (row) => ({
-        packageId: row.id,
-        packageName: String(row.source_file_name ?? "NPC package").replace(/\.(mcaddon|zip)$/i, ""),
-        entityCount: Number(row.entity_count ?? 0),
-        publishedAt: row.published_at,
-        entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)).map((entity) => ({
-          id: entity.id,
-          entityKey: entity.entity_key,
-          displayName: entity.display_name,
-          category: entity.category,
-          sortOrder: entity.sort_order,
-        })),
-        previewAvailable: true,
-      })));
-      return jsonResponse({ status: "success", showroom }, origin);
+      await requireMemberLogin(data);
+      return jsonResponse({ status: "success", showroom: [] }, origin);
     }
 
     if (action === "member_get_npc_preview_download") {
@@ -6551,6 +6525,13 @@ serve(async (req: Request) => {
       const allowedCategories = new Set(["Script", "Addon", "Cosmetic", "Texture", "World", "Behavior Pack", "Resource Pack", "UI", "Tool", "Map", "Skin", "Shader", "Sound", "Template", "Other"]);
       const requestedCategory = String(raw.category ?? "Addon").trim();
       const category = allowedCategories.has(requestedCategory) ? requestedCategory : "Other";
+      const hasModelPreview = raw.has_model_preview === true;
+      const previewPackageId = String(raw.preview_package_id ?? "").trim();
+      if (hasModelPreview) {
+        if (!/^[0-9a-f-]{36}$/i.test(previewPackageId)) throw new Error("Pilih ID paket Preview Tester yang valid.");
+        const { data: testedPackage, error: testedPackageError } = await supabase.from("npc_preview_packages").select("id,status,entity_count").eq("id", previewPackageId).maybeSingle();
+        if (testedPackageError || !testedPackage || !["DRAFT", "PUBLISHED"].includes(String(testedPackage.status)) || Number(testedPackage.entity_count) < 1) throw new Error("Paket preview belum berhasil diproses atau tidak memiliki model yang valid.");
+      }
       const payload = {
         id,
         slug: slugBase || id,
@@ -6564,6 +6545,8 @@ serve(async (req: Request) => {
         description_en: sanitizeRichHtml(raw.description_en ?? ""),
         description_id: sanitizeRichHtml(raw.description_id ?? raw.description ?? ""),
         category,
+        has_model_preview: hasModelPreview,
+        preview_package_id: hasModelPreview ? previewPackageId : null,
         addon_type: addonType,
         price_idr: addonType === "PAID" ? priceIdr : 0,
         discount_price_idr: addonType === "PAID" ? discountPriceIdr : 0,

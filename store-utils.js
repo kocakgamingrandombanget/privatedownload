@@ -226,8 +226,12 @@
     async function apiGet(action, params) {
         const base = getApiUrl();
         if (!base) throw new Error("API URL belum dikonfigurasi");
-        const qs = new URLSearchParams({ action, ...(params || {}) });
-        const resp = await fetch(`${base}?${qs.toString()}`, { cache: "no-store" });
+        const query = { ...(params || {}) };
+        const memberToken = String(query.memberToken || "");
+        delete query.memberToken;
+        const qs = new URLSearchParams({ action, ...query });
+        const headers = memberToken ? { Authorization: "Bearer " + memberToken } : {};
+        const resp = await fetch(`${base}?${qs.toString()}`, { cache: "no-store", headers });
         return await resp.json();
     }
 

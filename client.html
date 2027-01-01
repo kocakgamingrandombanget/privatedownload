@@ -2573,7 +2573,8 @@ select,
 <label><span class="lang-en">Minecraft Compatibility</span><span class="lang-id">Kompatibilitas MC</span></label>
 <input id="adm-addon-mc" type="text" value="1.21+"/>
 </div>
-<div class="studio-field full" id="addon-model-preview-admin-status" role="status" aria-live="polite" style="display:none;padding:10px 12px;border:1px solid rgba(148,163,184,.2);border-radius:10px;background:rgba(255,255,255,.025);font-size:.78rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+<div class="studio-field"><label for="adm-addon-has-model-preview"><span class="lang-en">Interactive 3D preview on product card?</span><span class="lang-id">Tampilkan preview 3D interaktif di card produk?</span></label><select class="hera-select" id="adm-addon-has-model-preview"><option value="false">Tidak / No</option><option value="true">Ya / Yes</option></select><small class="thumbnail-helper">Aktifkan setelah paket diuji melalui Preview Tester.</small></div>
+<div class="studio-field full"><label for="adm-addon-preview-package">Tested Preview Package ID / ID Paket Preview Tester</label><input id="adm-addon-preview-package" placeholder="UUID dari Preview Tester" type="text"/><small class="thumbnail-helper">Wajib diisi jika preview 3D diaktifkan.</small></div>
 <div class="studio-field full thumbnail-field">
 <div>
 <label for="adm-addon-img"><span class="lang-en">Product Thumbnail (Optional)</span><span class="lang-id">Thumbnail Produk (Opsional)</span></label>
@@ -5631,6 +5632,8 @@ function switchTab(role, tabId, element) {
         document.getElementById("adm-addon-title-id").value = String(a.title_id ?? a.title ?? "");
         document.getElementById("adm-addon-slug").value = a.slug || "";
         document.getElementById("adm-addon-cat").value = a.category || "Addon";
+        document.getElementById("adm-addon-has-model-preview").value = a.has_model_preview ? "true" : "false";
+        document.getElementById("adm-addon-preview-package").value = a.preview_package_id || "";
         document.getElementById("adm-addon-type").value = a.addon_type || "FREE";
         document.getElementById("adm-addon-price-idr").value = a.price_idr || 0;
         document.getElementById("adm-addon-disc-idr").value = a.discount_price_idr || 0;
@@ -5689,6 +5692,8 @@ function switchTab(role, tabId, element) {
             window.setDocsPickerValue("adm-addon-docs-select", "adm-addon-docs", "");
         }
         document.getElementById("adm-addon-id").value = "";
+        document.getElementById("adm-addon-has-model-preview").value = "false";
+        document.getElementById("adm-addon-preview-package").value = "";
         document.getElementById("adm-addon-active").checked = true;
     };
 
@@ -5720,6 +5725,8 @@ function switchTab(role, tabId, element) {
                     title_id: document.getElementById("adm-addon-title-id").value.trim(),
                     slug: document.getElementById("adm-addon-slug").value.trim(),
                     category: document.getElementById("adm-addon-cat").value,
+                    has_model_preview: document.getElementById("adm-addon-has-model-preview").value === "true",
+                    preview_package_id: document.getElementById("adm-addon-preview-package").value.trim(),
                     addon_type: document.getElementById("adm-addon-type").value,
                     price_idr: Number(document.getElementById("adm-addon-price-idr").value || 0),
                     discount_price_idr: Number(document.getElementById("adm-addon-disc-idr").value || 0),
@@ -5890,83 +5897,11 @@ function switchTab(role, tabId, element) {
             packageInfo.fileSize !== file.size || !/^[a-f0-9]{64}$/.test(packageInfo.sha256)) {
             throw new Error(t("GitHub did not return complete verified package metadata.", "GitHub tidak mengembalikan metadata paket terverifikasi yang lengkap."));
         }
-        // Queue the same uploaded .mcaddon for automatic 3D model analysis.
-        // Preview failure never blocks the normal addon release.
-        if (["mcaddon", "mcpack"].includes(extension)) {
-            try {
-                const previewUrl = new URL(apiBase);
-                previewUrl.searchParams.set("action", "admin_upload_npc_preview_source");
-                previewUrl.searchParams.set("addonId", addonId);
-                previewUrl.searchParams.set("fileName", fileName);
-                previewUrl.searchParams.set("fileSize", String(file.size));
-                const previewResponse = await fetch(previewUrl.toString(), {
-                    method: "POST",
-                    headers: {
-                        "Authorization": "Bearer " + session.adminToken,
-                        "Content-Type": "application/octet-stream"
-                    },
-                    body: file,
-                    credentials: "omit"
-                });
-                const previewResult = await previewResponse.json().catch(() => ({}));
-                packageInfo.modelPreviewQueued = previewResponse.ok && previewResult.status === "success";
-                packageInfo.modelPreviewPackageId = String(previewResult.packageId || "");
-                if (!packageInfo.modelPreviewQueued) {
-                    console.warn("Addon model preview was not queued:", previewResult.message || previewResponse.status);
-                }
-            } catch (previewError) {
-                console.warn("Addon model preview upload failed; normal release will continue:", previewError);
-                packageInfo.modelPreviewQueued = false;
-            }
-        }
+        // Model parsing is isolated in the admin Preview Tester; normal product releases never queue parsing.
         return packageInfo;
     }
 
-    async function watchAddonModelPreviewStatus(addonId, adminToken) {
-        const box = document.getElementById("addon-model-preview-admin-status");
-        if (!box || !addonId || !adminToken) return;
-        box.style.display = "block";
-        box.style.color = "#cbd5e1";
-        box.textContent = t("Model preview analysis is processing in the background...", "Analisis preview model sedang berjalan di latar belakang...");
-        for (let attempt = 0; attempt < 40; attempt++) {
-            try {
-                const result = await HeraStore.apiPost({
-                    action: "admin_get_addon_model_preview_status",
-                    adminToken,
-                    addonId
-                });
-                const preview = result.preview;
-                if (preview?.status === "PUBLISHED") {
-                    box.style.color = "#86efac";
-                    box.textContent = t(
-                        "3D preview ready · " + Number(preview.entity_count || 0) + " models · " + String(preview.parser_version || ""),
-                        "Preview 3D siap · " + Number(preview.entity_count || 0) + " model · " + String(preview.parser_version || "")
-                    );
-                    return;
-                }
-                if (preview?.status === "FAILED") {
-                    const issues = Array.isArray(preview.validation_issues) ? preview.validation_issues : [];
-                    box.style.color = "#fca5a5";
-                    box.textContent = t("3D preview rejected. The addon release remains published.\n", "Preview 3D ditolak. Rilis addon tetap diterbitkan.\n") +
-                        (issues.length ? issues.slice(0, 20).map(issue =>
-                            String(issue.code || "ERROR") + ": " + String(issue.message || "") +
-                            (issue.archivePath ? " (" + String(issue.archivePath) + ")" : "")
-                        ).join("\n") : t("No detailed validation message was returned.", "Tidak ada detail validasi yang dikembalikan."));
-                    return;
-                }
-                if (!preview || preview.status !== "PROCESSING") {
-                    box.textContent = t("Preview status is not available yet.", "Status preview belum tersedia.");
-                    return;
-                }
-            } catch (error) {
-                box.style.color = "#fca5a5";
-                box.textContent = error.message || t("Could not read preview status.", "Status preview tidak dapat dibaca.");
-                return;
-            }
-            await new Promise(resolve => setTimeout(resolve, 3000));
-        }
-        box.textContent = t("Preview is still processing. Refresh the release page in a moment.", "Preview masih diproses. Muat ulang halaman rilis beberapa saat lagi.");
-    }
+
 
     const addonReleaseForm = document.getElementById("admin-addon-release-form");
     if (addonReleaseForm) {
@@ -6023,7 +5958,6 @@ function switchTab(role, tabId, element) {
                     if (typeof showToast === "function") {
                         showToast(t("3D model preview analysis started.", "Analisis preview model 3D dimulai."));
                     }
-                    void watchAddonModelPreviewStatus(selectedAddonId, sess.adminToken);
                 }
                 if (result.releaseAnnouncement && !result.releaseAnnouncement.ok && typeof showToast === "function") {
                     showToast(t("Release saved, but Discord Forum post failed: ", "Rilis tersimpan, tetapi post Discord Forum gagal: ") + (result.releaseAnnouncement.error || "Unknown error"));
@@ -7903,10 +7837,7 @@ function switchTab(role, tabId, element) {
                         const name = escapeUserContent(item.source_file_name || "NPC package");
                         const date = item.created_at ? new Date(item.created_at).toLocaleString() : "";
                         const entityCount = Number(item.entity_count || 0);
-                        const actions = [
-                            item.status === "DRAFT" ? '<button class="studio-btn primary" type="button" onclick="publishNpcPreviewPackage(\'' + id + '\')"><i class="fa-solid fa-cloud-arrow-up"></i> <span class="lang-en">Publish all NPCs</span><span class="lang-id">Terbitkan semua NPC</span></button>' : "",
-                            ["DRAFT", "PUBLISHED", "FAILED"].includes(item.status) ? '<button class="studio-btn" type="button" onclick="archiveNpcPreviewPackage(\'' + id + '\')"><i class="fa-solid fa-box-archive"></i> <span class="lang-en">Archive</span><span class="lang-id">Arsipkan</span></button>' : ""
-                        ].join("");
+                        const actions = "";
                         const issues = Array.isArray(item.validation_issues) && item.validation_issues.length
                             ? '<div class="npc-preview-issues"><strong><span class="lang-en">Validation issues</span><span class="lang-id">Masalah validasi</span></strong><ul>' +
                               item.validation_issues.slice(0, 30).map((issue) => '<li><b>' + escapeUserContent(issue.code || "ERROR") + '</b>: ' + escapeUserContent(issue.message || "") + (issue.archivePath ? ' <small>(' + escapeUserContent(issue.archivePath) + ')</small>' : '') + '</li>').join("") +
@@ -7915,7 +7846,7 @@ function switchTab(role, tabId, element) {
                             ? '<div class="npc-preview-grid" id="npc-preview-grid-' + id + '"><div class="npc-preview-empty"><span class="lang-en">Preparing NPC cards...</span><span class="lang-id">Menyiapkan kartu NPC...</span></div></div>'
                             : "";
                         return '<section class="npc-preview-package">' +
-                            '<div class="npc-preview-package-head"><div><h3>' + name + '</h3><div class="npc-preview-package-meta">' +
+                            '<div class="npc-preview-package-head"><div><h3>' + name + '</h3><small style="display:block;color:var(--text-muted);font-size:.68rem;overflow-wrap:anywhere">Package ID: ' + id + '</small><div class="npc-preview-package-meta">' +
                             escapeUserContent(date) + ' · ' + entityCount + ' NPC · ' + escapeUserContent(item.source_sha256 || "") +
                             '</div></div><div class="npc-preview-actions"><span class="npc-preview-status ' + status + '">' + escapeUserContent(item.status || "UNKNOWN") + '</span>' + actions + '</div></div>' +
                             grid + issues + '</section>';
