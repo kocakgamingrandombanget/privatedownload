@@ -5021,9 +5021,9 @@ function switchTab(role, tabId, element) {
             }
 
             if (pollingInterval) clearInterval(pollingInterval);
-            if (npcAdminPollTimer && !(role === 'admin' && tabId === 'npcpreview')) {
-                clearInterval(npcAdminPollTimer);
-                npcAdminPollTimer = null;
+            if (window.npcAdminPollTimer && !(role === 'admin' && tabId === 'npcpreview')) {
+                clearInterval(window.npcAdminPollTimer);
+                window.npcAdminPollTimer = null;
             }
 
             if (role === 'user' && tabId === 'server') fetchMemberServers();
@@ -7300,7 +7300,7 @@ function switchTab(role, tabId, element) {
 </script>
 <div id="admin-member-addon-access-modal" style="display:none;position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.82);align-items:center;justify-content:center;padding:16px" onclick="if(event.target===this)closeAdminMemberAddonAccess()"><div style="width:min(720px,100%);max-height:85vh;overflow:auto;background:var(--card-bg,#111827);border:1px solid var(--border-light);border-radius:16px;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong id="admin-member-addon-access-title">Addon Access</strong><button class="btn-icon" onclick="closeAdminMemberAddonAccess()"><i class="fa-solid fa-xmark"></i></button></div><div id="admin-member-addon-access-body"></div></div></div>
 <script type="module" src="/npc-preview.js">
-        let npcAdminPollTimer = null;
+        window.npcAdminPollTimer = null;
         let npcAdminLoadInProgress = false;
 
         async function npcPreviewApiPost(payload) {
@@ -7426,8 +7426,8 @@ function switchTab(role, tabId, element) {
                     }
                 }
                 const processing = packages.some((item) => item.status === "PROCESSING");
-                if (npcAdminPollTimer) clearInterval(npcAdminPollTimer);
-                npcAdminPollTimer = processing ? setInterval(() => loadAdminNpcPreviewPackages(true), 9000) : null;
+                if (window.npcAdminPollTimer) clearInterval(window.npcAdminPollTimer);
+                window.npcAdminPollTimer = processing ? setInterval(() => loadAdminNpcPreviewPackages(true), 9000) : null;
             } catch (error) {
                 if (!silent) container.innerHTML = '<div class="npc-preview-empty"></div>';
                 const empty = container.querySelector(".npc-preview-empty");
