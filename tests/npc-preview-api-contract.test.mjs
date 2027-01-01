@@ -80,3 +80,43 @@ test("browser viewer has no remote CDN, source entity IDs, or dynamic code execu
   assert.match(bundle, /materialMode/);
   assert.doesNotMatch(bundle, /esm\.sh|unpkg\.com|cdn\.jsdelivr\.net/);
 });
+
+test("NPC callback consumer enforces the producer payload and raw-body HMAC contract", () => {
+  const start = api.indexOf("async function handleNpcProcessingCallback");
+  const end = api.indexOf("function constantTimeSecretEqual", start);
+  assert.ok(start >= 0 && end > start, "NPC callback handler exists");
+  const callback = api.slice(start, end);
+  for (const field of [
+    "processingJobId", "sourceReleaseTag", "sourceAssetName", "sourceSha256",
+    "previewReady", "entityCount", "entities", "issues", "parserVersion",
+    "rendererCompatibilityVersion", "previewReleaseTag", "previewReleaseId",
+    "previewAssetId", "previewAssetName", "artifact",
+  ]) assert.ok(callback.includes("data." + field) || callback.includes(field + " ??"), "callback consumes " + field);
+  assert.match(callback, /hmacSha256Hex\(NPC_PROCESSING_CALLBACK_SECRET, rawBody\)/);
+  assert.match(callback, /x-npc-signature/);
+  assert.match(callback, /sourceSha256 && sourceSha256 !== String\(packageRow\.source_sha256\)/);
+  assert.match(callback, /data\.previewReady === true && !\/\^\[a-f0-9\]\{64\}\$\//);
+  assert.match(callback, /previewReleaseTag !== expectedPreviewTag/);
+  assert.match(callback, /verifiedAsset\.digest.*previewSha256/);
+});
+
+test("NPC callback rejects invalid success payloads and accepts explicit failed-job reports", () => {
+  const start = api.indexOf("async function handleNpcProcessingCallback");
+  const end = api.indexOf("function constantTimeSecretEqual", start);
+  const callback = api.slice(start, end);
+  assert.match(callback, /if \(data\.previewReady !== true\)/);
+  assert.match(callback, /NPC_SOURCE_SHA256_MISSING/);
+  assert.match(callback, /NPC_CALLBACK_COUNTS_INVALID/);
+  assert.match(callback, /NPC_ENTITY_METADATA_INVALID/);
+  assert.match(callback, /NPC_PREVIEW_ARTIFACT_METADATA_INVALID/);
+  assert.match(callback, /NPC_PREVIEW_ASSET_DIGEST_MISMATCH/);
+  assert.match(callback, /status: "DRAFT"/);
+  assert.match(callback, /status: "FAILED"/);
+});
+
+test("NPC callback route verifies the exact raw request body before processing", () => {
+  const route = api.indexOf('if (action === "internal_npc_preview_processing_callback")');
+  assert.ok(route >= 0, "NPC callback route exists");
+  assert.match(api.slice(route, route + 220), /handleNpcProcessingCallback\(req, data, rawBody, origin\)/);
+  assert.match(api, /const rawBody = await req\.text\(\)/);
+});
