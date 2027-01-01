@@ -13,6 +13,8 @@ on:
       - 'client/index.html'
       - 'supabase/functions/api/index.ts'
       - 'supabase/migrations/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'build/admin-suite/**'
       - 'tests/**'
       - '.github/workflows/*admin-suite-v2*'
