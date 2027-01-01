@@ -225,7 +225,8 @@ function evaluateTransformMolang(source, context) {
         "math.min": (...values) => Math.min(...values),
         "math.mod": (x, y) => { if (y === 0) throw new Error("Molang division by zero."); return x % y; },
       };
-      if (!functions[fn] || (fn === "math.clamp" ? args.length !== 3 : (fn === "math.max" || fn === "math.min") ? args.length < 1 || args.length > 4 : fn === "math.mod" ? args.length !== 2 : args.length !== 1)) throw new Error("Unsupported Molang function.");
+      const validArity = fn === "math.clamp" ? args.length === 3 : (fn === "math.max" || fn === "math.min") ? args.length >= 1 && args.length <= 4 : fn === "math.mod" ? args.length === 2 : args.length === 1;
+      if (!functions[fn] || !validArity) throw new Error("Unsupported Molang function.");
       return functions[fn](...args);
     }
     if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token || "")) throw new Error("Invalid Molang value.");
