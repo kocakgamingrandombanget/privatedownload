@@ -1212,9 +1212,12 @@ async function handleNpcProcessingCallback(
       throw new Error("NPC entity callback contains invalid identifiers or an incomplete dependency selection.");
     }
     const derivedName = entityId.split(":").pop()?.replace(/[._-]+/g, " ").trim() || "NPC";
+    const pathDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clientEntityPath)));
+    const entityKey = Array.from(pathDigest.slice(0, 10), (byte) => byte.toString(16).padStart(2, "0")).join("");
     return {
       package_id: packageId,
       entity_id: entityId,
+      entity_key: entityKey,
       client_entity_path: clientEntityPath,
       display_name: derivedName.slice(0, 120),
       category: "NPC",
@@ -6149,7 +6152,7 @@ serve(async (req: Request) => {
       let entityRows: Array<Record<string, unknown>> = [];
       if (ids.length) {
         const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
-          .select("id,package_id,entity_id,client_entity_path,display_name,category,sort_order,default_animation,default_selection")
+          .select("id,package_id,entity_id,entity_key,display_name,category,sort_order,default_animation,default_selection")
           .in("package_id", ids).order("sort_order", { ascending: true });
         if (entityError) throw new Error("Could not load published NPC entities: " + entityError.message);
         entityRows = (rows ?? []) as Array<Record<string, unknown>>;
@@ -6162,7 +6165,7 @@ serve(async (req: Request) => {
         entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)).map((entity) => ({
           id: entity.id,
           entityId: entity.entity_id,
-          clientEntityPath: entity.client_entity_path,
+          entityKey: entity.entity_key,
           displayName: entity.display_name,
           category: entity.category,
           sortOrder: entity.sort_order,
