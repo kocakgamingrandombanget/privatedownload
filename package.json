@@ -1,0 +1,13 @@
+{
+  "name": "heraclaus-digital-static-assets",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build:npc-preview": "esbuild npc-preview.js --bundle --minify --format=esm --target=es2022 --legal-comments=inline --outfile=npc-preview.bundle.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "fflate": "0.8.2",
+    "three": "0.182.0"
+  }
+}
