@@ -636,8 +636,8 @@ async function createNpcPreviewDownloadLink(packageId: string, role: "admin" | "
 }
 
 function normalizeNpcSourceAssetName(fileName: string): string {
-  const extension = fileName.toLowerCase().match(/\.(mcaddon|zip)$/)?.[1];
-  if (!extension) throw new Error("NPC package must be a .mcaddon or .zip file.");
+  const extension = fileName.toLowerCase().match(/\.(mcaddon|mcpack|zip)$/)?.[1];
+  if (!extension) throw new Error("NPC package must be a .mcaddon, .mcpack, or .zip file.");
   const stem = fileName.slice(0, fileName.length - extension.length - 1)
     .replace(/[^A-Za-z0-9._-]+/g, "-")
     .replace(/^[.-]+|[.-]+$/g, "")
