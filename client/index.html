@@ -5690,6 +5690,8 @@ function switchTab(role, tabId, element) {
             window.setDocsPickerValue("adm-addon-docs-select", "adm-addon-docs", "");
         }
         document.getElementById("adm-addon-id").value = "";
+        document.getElementById("adm-addon-has-model-preview").value = "false";
+        document.getElementById("adm-addon-preview-package").value = "";
         document.getElementById("adm-addon-active").checked = true;
     };
 
