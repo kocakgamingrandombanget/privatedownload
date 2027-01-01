@@ -2988,14 +2988,16 @@ serve(async (req: Request) => {
       const action = url.searchParams.get("action") ?? "";
 
       if (action === "get_addon_model_preview") {
+        const memberToken = String(req.headers.get("authorization") ?? "").match(/^Bearer\\s+([a-f0-9]{64})$/i)?.[1] ?? "";
+        if (!memberToken) return npcPreviewTextResponse("Buat akun atau login untuk menggunakan preview 3D.", 401, origin);
+        const member = await requireMemberLogin({ memberToken });
         const addonId = String(url.searchParams.get("addonId") ?? "").trim();
         if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
           return npcPreviewTextResponse("Invalid addon identifier.", 400, origin);
         }
-        const { data: packageRow, error } = await supabase.from("npc_preview_packages")
-          .select("id,entity_count,parser_version,renderer_compatibility_version,processed_at")
-          .eq("addon_id", addonId).eq("status", "PUBLISHED")
-          .order("processed_at", { ascending: false }).limit(1).maybeSingle();
+        const { data: addonRow, error: addonError } = await supabase.from("addons").select("id,has_model_preview,preview_package_id").eq("id", addonId).eq("is_active", true).maybeSingle();
+        if (addonError || !addonRow || addonRow.has_model_preview !== true || !addonRow.preview_package_id) return jsonResponse({ status: "success", available: false }, origin);
+        const { data: packageRow, error } = await supabase.from("npc_preview_packages").select("id,entity_count,parser_version,renderer_compatibility_version,processed_at").eq("id", addonRow.preview_package_id).in("status", ["DRAFT", "PUBLISHED"]).maybeSingle();
         if (error) throw new Error("Could not load addon model preview.");
         if (!packageRow) return jsonResponse({ status: "success", available: false }, origin);
         const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
@@ -3008,7 +3010,7 @@ serve(async (req: Request) => {
           status: "success",
           available: true,
           packageId: packageRow.id,
-          previewUrl: await createNpcPreviewDownloadLink(String(packageRow.id), "public", 0),
+          previewUrl: await createNpcPreviewDownloadLink(String(packageRow.id), "member", Number(member.id)),
           entities,
         }, origin);
       }
@@ -6551,6 +6553,13 @@ serve(async (req: Request) => {
       const allowedCategories = new Set(["Script", "Addon", "Cosmetic", "Texture", "World", "Behavior Pack", "Resource Pack", "UI", "Tool", "Map", "Skin", "Shader", "Sound", "Template", "Other"]);
       const requestedCategory = String(raw.category ?? "Addon").trim();
       const category = allowedCategories.has(requestedCategory) ? requestedCategory : "Other";
+      const hasModelPreview = raw.has_model_preview === true;
+      const previewPackageId = String(raw.preview_package_id ?? "").trim();
+      if (hasModelPreview) {
+        if (!/^[0-9a-f-]{36}$/i.test(previewPackageId)) throw new Error("Pilih ID paket Preview Tester yang valid.");
+        const { data: testedPackage, error: testedPackageError } = await supabase.from("npc_preview_packages").select("id,status,entity_count").eq("id", previewPackageId).maybeSingle();
+        if (testedPackageError || !testedPackage || !["DRAFT", "PUBLISHED"].includes(String(testedPackage.status)) || Number(testedPackage.entity_count) < 1) throw new Error("Paket preview belum berhasil diproses atau tidak memiliki model yang valid.");
+      }
       const payload = {
         id,
         slug: slugBase || id,
@@ -6564,6 +6573,8 @@ serve(async (req: Request) => {
         description_en: sanitizeRichHtml(raw.description_en ?? ""),
         description_id: sanitizeRichHtml(raw.description_id ?? raw.description ?? ""),
         category,
+        has_model_preview: hasModelPreview,
+        preview_package_id: hasModelPreview ? previewPackageId : null,
         addon_type: addonType,
         price_idr: addonType === "PAID" ? priceIdr : 0,
         discount_price_idr: addonType === "PAID" ? discountPriceIdr : 0,
