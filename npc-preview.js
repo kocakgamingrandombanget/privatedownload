@@ -221,8 +221,11 @@ function evaluateTransformMolang(source, context) {
         "math.cos": (x) => Math.cos(x * Math.PI / 180),
         "math.abs": (x) => Math.abs(x),
         "math.clamp": (x, lo, hi) => Math.min(Math.max(x, lo), hi),
+        "math.max": (...values) => Math.max(...values),
+        "math.min": (...values) => Math.min(...values),
+        "math.mod": (x, y) => { if (y === 0) throw new Error("Molang division by zero."); return x % y; },
       };
-      if (!functions[fn] || (fn === "math.clamp" ? args.length !== 3 : args.length !== 1)) throw new Error("Unsupported Molang function.");
+      if (!functions[fn] || (fn === "math.clamp" ? args.length !== 3 : (fn === "math.max" || fn === "math.min") ? args.length < 1 || args.length > 4 : fn === "math.mod" ? args.length !== 2 : args.length !== 1)) throw new Error("Unsupported Molang function.");
       return functions[fn](...args);
     }
     if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token || "")) throw new Error("Invalid Molang value.");
