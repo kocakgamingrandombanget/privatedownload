@@ -7737,7 +7737,7 @@ function switchTab(role, tabId, element) {
         }
 
         function npcPreviewObservePackage(packageRow, grid, entities, role) {
-            if (!packageRow.previewUrl || !grid || !window.NpcPreview) return;
+            if (!packageRow.previewAvailable || !grid || !window.NpcPreview) return;
             let started = false;
             const load = async () => {
                 if (started) return;
@@ -7876,7 +7876,7 @@ function switchTab(role, tabId, element) {
                 }).join("");
                 for (const item of packages) {
                     const grid = document.getElementById("member-npc-grid-" + item.packageId);
-                    npcPreviewObservePackage({ id: item.packageId, previewUrl: item.previewUrl }, grid, item.entities || [], "member");
+                    npcPreviewObservePackage({ id: item.packageId, previewAvailable: item.previewAvailable }, grid, item.entities || [], "member");
                 }
             } catch (error) {
                 container.innerHTML = '<div class="npc-preview-empty"></div>';
