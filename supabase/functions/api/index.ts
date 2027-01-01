@@ -1122,6 +1122,13 @@ async function handleNpcProcessingCallback(
       packageRow.source_release_tag !== sourceReleaseTag ||
       packageRow.source_asset_name !== sourceAssetName ||
       (sourceSha256 && sourceSha256 !== String(packageRow.source_sha256).toLowerCase())) {
+    await supabase.from("npc_preview_packages").update({
+      status: "FAILED",
+      validation_issues: [{ code: "NPC_SOURCE_CALLBACK_MISMATCH", message: "Processing callback source identity did not match the uploaded private asset.", archivePath: "" }],
+      validation_summary: { callbackIdentityMismatch: true },
+      processed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", packageId).eq("status", "PROCESSING");
     return jsonResponse({ status: "error", message: "NPC processing callback does not match the stored source package." }, origin, 409);
   }
 
