@@ -5924,6 +5924,34 @@ function switchTab(role, tabId, element) {
             packageInfo.fileSize !== file.size || !/^[a-f0-9]{64}$/.test(packageInfo.sha256)) {
             throw new Error(t("GitHub did not return complete verified package metadata.", "GitHub tidak mengembalikan metadata paket terverifikasi yang lengkap."));
         }
+        // Queue the same uploaded .mcaddon for automatic 3D model analysis.
+        // Preview failure never blocks the normal addon release.
+        if (extension === "mcaddon") {
+            try {
+                const previewUrl = new URL(apiBase);
+                previewUrl.searchParams.set("action", "admin_upload_npc_preview_source");
+                previewUrl.searchParams.set("addonId", addonId);
+                previewUrl.searchParams.set("fileName", fileName);
+                previewUrl.searchParams.set("fileSize", String(file.size));
+                const previewResponse = await fetch(previewUrl.toString(), {
+                    method: "POST",
+                    headers: {
+                        "Authorization": "Bearer " + session.adminToken,
+                        "Content-Type": "application/octet-stream"
+                    },
+                    body: file,
+                    credentials: "omit"
+                });
+                const previewResult = await previewResponse.json().catch(() => ({}));
+                packageInfo.modelPreviewQueued = previewResponse.ok && previewResult.status === "success";
+                if (!packageInfo.modelPreviewQueued) {
+                    console.warn("Addon model preview was not queued:", previewResult.message || previewResponse.status);
+                }
+            } catch (previewError) {
+                console.warn("Addon model preview upload failed; normal release will continue:", previewError);
+                packageInfo.modelPreviewQueued = false;
+            }
+        }
         return packageInfo;
     }
 
@@ -5978,6 +6006,9 @@ function switchTab(role, tabId, element) {
                 const releaseMessage = document.getElementById("addon-release-msg");
                 if (releaseMessage) { releaseMessage.textContent = ""; releaseMessage.style.display = "none"; }
                 if (typeof showToast === "function") showToast(t("Addon release published.", "Rilis addon berhasil diterbitkan."));
+                if (uploadedPackage?.modelPreviewQueued && typeof showToast === "function") {
+                    showToast(t("3D model preview analysis started. It will appear on the addon detail page when ready.", "Analisis preview model 3D dimulai. Preview akan muncul di halaman detail addon setelah siap."));
+                }
                 if (result.releaseAnnouncement && !result.releaseAnnouncement.ok && typeof showToast === "function") {
                     showToast(t("Release saved, but Discord Forum post failed: ", "Rilis tersimpan, tetapi post Discord Forum gagal: ") + (result.releaseAnnouncement.error || "Unknown error"));
                 }
