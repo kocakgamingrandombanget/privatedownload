@@ -535,8 +535,10 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
     const animation = JSON.parse(new TextDecoder().decode(readEntry(cache, path)));
     animations.set(identifier, animation);
   }
-  const defaultAnimation = animations.get(manifestEntity.defaultAnimation);
-  if (!defaultAnimation) throw new Error("NPC default animation is missing.");
+  const defaultAnimationIds = Array.isArray(manifestEntity.defaultAnimations) && manifestEntity.defaultAnimations.length
+    ? manifestEntity.defaultAnimations : [manifestEntity.defaultAnimation];
+  const defaultAnimations = defaultAnimationIds.map((id) => animations.get(id));
+  if (!defaultAnimations.length || defaultAnimations.some((animation) => !animation)) throw new Error("NPC default animation layer is missing.");
 
   const modal = document.createElement("div");
   modal.className = "npc-preview-modal";
@@ -560,6 +562,10 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   subtitle.textContent = String(entityMeta.category || "NPC");
   const stage = modal.querySelector(".npc-preview-stage");
   const select = modal.querySelector("select");
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "__default__";
+  defaultOption.textContent = translateLabel("Default");
+  select.append(defaultOption);
   let animationOptionIndex = 0;
   for (const identifier of animations.keys()) {
     const option = document.createElement("option");
@@ -567,7 +573,7 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
     option.textContent = translateLabel(manifestEntity.animationLabels?.[identifier] || "Animation " + (++animationOptionIndex));
     select.append(option);
   }
-  select.value = manifestEntity.defaultAnimation;
+  select.value = "__default__";
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x151a20);
@@ -612,7 +618,7 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   controls.maxDistance = Math.max(radius * 8, controls.minDistance + 0.1);
   controls.update();
 
-  let currentAnimation = defaultAnimation;
+  let currentAnimations = [...defaultAnimations];
   let animationTime = 0;
   let running = !document.hidden;
   let frameHandle = 0;
@@ -629,12 +635,18 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   resize();
 
   const apply = () => {
-    let time = animationTime % currentAnimation.length;
     const pose = new Map();
-    for (const track of currentAnimation.tracks) {
-      const bonePose = pose.get(track.boneName) || {};
-      bonePose[track.property] = sampleTrack(track, time);
-      pose.set(track.boneName, bonePose);
+    for (const currentAnimation of currentAnimations) {
+      const time = animationTime % currentAnimation.length;
+      for (const track of currentAnimation.tracks) {
+        const bonePose = pose.get(track.boneName) || {};
+        const value = sampleTrack(track, time, { animTime: time, targetXRotation: 0, targetYRotation: 0 });
+        const previous = bonePose[track.property];
+        if (!previous) bonePose[track.property] = [...value];
+        else if (track.property === "scale") bonePose[track.property] = previous.map((v, i) => v * value[i]);
+        else bonePose[track.property] = previous.map((v, i) => v + value[i]);
+        pose.set(track.boneName, bonePose);
+      }
     }
     model.traverse((object) => {
       const name = object.userData?.boneName;
@@ -687,9 +699,12 @@ export async function openViewer(cache, entityMeta, manifestEntity, translateLab
   document.addEventListener("visibilitychange", visibility);
 
   select.addEventListener("change", () => {
-    const next = animations.get(select.value);
-    if (!next) return;
-    currentAnimation = next;
+    if (select.value === "__default__") currentAnimations = [...defaultAnimations];
+    else {
+      const next = animations.get(select.value);
+      if (!next) return;
+      currentAnimations = [next];
+    }
     animationTime = 0;
     apply();
   });
