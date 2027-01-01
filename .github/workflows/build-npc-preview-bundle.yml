@@ -5,8 +5,10 @@ on:
     branches:
       - feature/npc-preview-showroom
       - feature/addon-detail-model-preview
+      - main
     paths:
       - "npc-preview.js"
+      - "npc-preview-molang.js"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/build-npc-preview-bundle.yml"
