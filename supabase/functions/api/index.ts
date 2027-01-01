@@ -578,6 +578,85 @@ function addonReleaseGitHubHeaders(accept = "application/vnd.github+json"): Reco
   };
 }
 
+function getNpcAssetsGitHubConfig(): { token: string; repository: string } {
+  if (!NPC_ASSETS_GITHUB_TOKEN) throw new Error("NPC private asset storage is not configured: NPC_ASSETS_GITHUB_TOKEN is missing.");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(NPC_ASSETS_REPOSITORY)) {
+    throw new Error("NPC private asset repository configuration is invalid.");
+  }
+  return { token: NPC_ASSETS_GITHUB_TOKEN, repository: NPC_ASSETS_REPOSITORY };
+}
+
+function npcAssetsGitHubHeaders(accept = "application/vnd.github+json"): Record<string, string> {
+  const { token } = getNpcAssetsGitHubConfig();
+  return {
+    Authorization: "Bearer " + token,
+    Accept: accept,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "Heradigital-NPCPreview-PrivateAssets",
+  };
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  if (!secret) throw new Error("HMAC secret is not configured.");
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
+  return Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function signNpcPreviewDownload(packageId: string, role: "admin" | "member", memberId: number, expires: number): Promise<string> {
+  const message = "NPC_PREVIEW|" + packageId + "|" + role + "|" + memberId + "|" + expires;
+  const signature = await hmacSha256Hex(NPC_PREVIEW_DOWNLOAD_SECRET, message);
+  return bytesToBase64Url(Uint8Array.from(signature.match(/.{2}/g) ?? [], (byte) => parseInt(byte, 16)));
+}
+
+async function createNpcPreviewDownloadLink(packageId: string, role: "admin" | "member", memberId: number): Promise<string> {
+  const expires = Math.floor(Date.now() / 1000) + 300;
+  const signature = await signNpcPreviewDownload(packageId, role, memberId, expires);
+  const link = new URL(SUPABASE_API_ENDPOINT);
+  link.searchParams.set("action", "download_npc_preview_asset");
+  link.searchParams.set("packageId", packageId);
+  link.searchParams.set("role", role);
+  link.searchParams.set("memberId", String(memberId));
+  link.searchParams.set("expires", String(expires));
+  link.searchParams.set("sig", signature);
+  return link.toString();
+}
+
+function normalizeNpcSourceAssetName(fileName: string): string {
+  const extension = fileName.toLowerCase().match(/\.(mcaddon|zip)$/)?.[1];
+  if (!extension) throw new Error("NPC package must be a .mcaddon or .zip file.");
+  const stem = fileName.slice(0, fileName.length - extension.length - 1)
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[.-]+|[.-]+$/g, "")
+    .slice(0, 150);
+  return (stem || "npc-source") + "." + extension;
+}
+
+async function cleanupNpcGitHubRelease(repository: string, releaseId: number): Promise<void> {
+  try {
+    const headers = npcAssetsGitHubHeaders();
+    const endpoint = "https://api.github.com/repos/" + repository + "/releases/" + releaseId;
+    const response = await fetch(endpoint, { headers, signal: AbortSignal.timeout(12000) });
+    if (response.ok) {
+      const release = await response.json() as Record<string, unknown>;
+      const assets = Array.isArray(release.assets) ? release.assets as Array<Record<string, unknown>> : [];
+      for (const asset of assets) {
+        const assetId = Number(asset.id);
+        if (Number.isSafeInteger(assetId) && assetId > 0) {
+          await fetch("https://api.github.com/repos/" + repository + "/releases/assets/" + assetId, {
+            method: "DELETE", headers, signal: AbortSignal.timeout(12000),
+          }).catch(() => null);
+        }
+      }
+    }
+    await fetch(endpoint, { method: "DELETE", headers, signal: AbortSignal.timeout(12000) }).catch(() => null);
+  } catch (error) {
+    console.error("Could not clean up incomplete private NPC source release:", String(error).slice(0, 300));
+  }
+}
+
 async function signAddonReleaseDownload(releaseId: string, memberId: number, expires: number): Promise<string> {
   if (!ADDON_RELEASE_DOWNLOAD_SECRET) throw new Error("Addon release download signing is not configured.");
   const message = "REGULAR_ADDON_RELEASE|" + releaseId + "|" + memberId + "|" + expires;
