@@ -37,7 +37,7 @@ test("download signatures bind the release, member, and short expiry", () => {
 });
 
 test("download endpoint validates signature, active account, and current exact entitlement", () => {
-  const endpoint = section(api, 'if (action === "download_addon_release_file")', "// Other GET actions");
+  const endpoint = section(api, 'if (action === "download_addon_release_file")', 'if (action === "download_admin_suite_v2_build")');
   assert.match(endpoint, /Number\.isSafeInteger\(memberId\)/);
   assert.match(endpoint, /expires\s*>\s*now\s*\+\s*360/);
   assert.match(endpoint, /signAddonReleaseDownload\(releaseId,\s*memberId,\s*expires\)/);
