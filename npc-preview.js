@@ -91,24 +91,31 @@ function assignFaceUvs(geometry, faceUvs, textureWidth, textureHeight, min, max,
   uv.needsUpdate = true;
 }
 
-function makeMaterial(identifier, texture) {
-  const supported = new Set([
-    "entity_alphatest", "entity_alphatest_one_sided", "entity_alphatest_two_sided",
-    "entity_alphablend", "entity_alphablend_one_sided", "entity_alphablend_two_sided",
-    "entity_translucent", "entity_emissive", "entity_emissive_alpha",
-  ]);
-  if (!supported.has(identifier)) throw new Error("Unsupported Bedrock material: " + identifier);
-  const transparent = ["entity_alphablend", "entity_alphablend_one_sided", "entity_alphablend_two_sided",
-    "entity_translucent", "entity_emissive_alpha"].includes(identifier);
-  const side = ["entity_alphatest_two_sided", "entity_alphablend_two_sided"].includes(identifier)
-    ? THREE.DoubleSide : THREE.FrontSide;
-  const options = {
-    map: texture, transparent, alphaTest: transparent ? 0 : 0.5,
-    depthWrite: !transparent, side,
-  };
-  if (identifier === "entity_emissive" || identifier === "entity_emissive_alpha") {
-    return new THREE.MeshBasicMaterial(options);
+const MATERIAL_MODES = [
+  { transparent: false, doubleSided: false, emissive: false },
+  { transparent: false, doubleSided: false, emissive: false },
+  { transparent: false, doubleSided: true, emissive: false },
+  { transparent: true, doubleSided: false, emissive: false },
+  { transparent: true, doubleSided: false, emissive: false },
+  { transparent: true, doubleSided: true, emissive: false },
+  { transparent: true, doubleSided: false, emissive: false },
+  { transparent: false, doubleSided: false, emissive: true },
+  { transparent: true, doubleSided: false, emissive: true },
+];
+
+function makeMaterial(mode, texture) {
+  if (!Number.isInteger(mode) || mode < 0 || mode >= MATERIAL_MODES.length) {
+    throw new Error("NPC preview material mode is invalid.");
   }
+  const config = MATERIAL_MODES[mode];
+  const options = {
+    map: texture,
+    transparent: config.transparent,
+    alphaTest: config.transparent ? 0 : 0.5,
+    depthWrite: !config.transparent,
+    side: config.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+  };
+  if (config.emissive) return new THREE.MeshBasicMaterial(options);
   return new THREE.MeshStandardMaterial({ ...options, roughness: 1, metalness: 0 });
 }
 
@@ -315,7 +322,7 @@ async function renderStaticThumbnail(cache, manifestEntity, canvas) {
     texture.minFilter = THREE.NearestFilter;
     texture.generateMipmaps = false;
     texture.flipY = true;
-    const material = makeMaterial(selection.materialIdentifier, texture);
+    const material = makeMaterial(selection.materialMode, texture);
     const model = buildModel(geometry, texture, material);
     const animationPath = manifestEntity.animations?.[manifestEntity.defaultAnimation];
     if (animationPath) {
@@ -378,18 +385,17 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
     return;
   }
   const manifestByKey = new Map(cache.manifest.entities.map((item) => [item.entityKey, item]));
-  const manifestById = new Map(cache.manifest.entities.map((item) => [item.entityId, item]));
   const pageSize = 36;
   let offset = 0;
 
   const appendCard = (entity) => {
-    const manifestEntity = manifestByKey.get(entity.entity_key) || manifestById.get(entity.entityId);
+    const manifestEntity = manifestByKey.get(entity.entity_key || entity.entityKey);
     const card = document.createElement("article");
     card.className = "npc-preview-card";
     const image = document.createElement("canvas");
     image.className = "npc-preview-thumb";
     image.setAttribute("role", "img");
-    image.setAttribute("aria-label", String(entity.displayName || entity.entityId || "NPC") + " 3D thumbnail");
+    image.setAttribute("aria-label", String(entity.displayName || "NPC") + " 3D thumbnail");
     image.width = 320;
     image.height = 220;
     if (manifestEntity) {
@@ -411,9 +417,9 @@ export function renderEntityGrid(container, cache, entities, onPreview) {
     const body = document.createElement("div");
     body.className = "npc-preview-card-body";
     const title = document.createElement("h3");
-    title.textContent = String(entity.displayName || entity.entityId || "NPC");
+    title.textContent = String(entity.displayName || "NPC");
     const meta = document.createElement("p");
-    meta.textContent = String(entity.category || "NPC") + " · " + String(entity.entityId || "");
+    meta.textContent = String(entity.category || "NPC") + " · " + String(manifestEntity?.animationLabels?.[manifestEntity.defaultAnimation] || "3D Preview");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "studio-btn primary npc-preview-open";
@@ -494,13 +500,14 @@ export async function openViewer(cache, entityMeta, manifestEntity) {
   const title = modal.querySelector("h2");
   const subtitle = modal.querySelector(".npc-preview-modal-head p");
   title.textContent = String(entityMeta.displayName || entityMeta.entityId || "NPC");
-  subtitle.textContent = String(entityMeta.entityId || "");
+  subtitle.textContent = String(entityMeta.category || "NPC");
   const stage = modal.querySelector(".npc-preview-stage");
   const select = modal.querySelector("select");
+  let animationOptionIndex = 0;
   for (const identifier of animations.keys()) {
     const option = document.createElement("option");
     option.value = identifier;
-    option.textContent = identifier.split(".").pop() || identifier;
+    option.textContent = manifestEntity.animationLabels?.[identifier] || "Animation " + (++animationOptionIndex);
     select.append(option);
   }
   select.value = manifestEntity.defaultAnimation;
