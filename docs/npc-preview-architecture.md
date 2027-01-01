@@ -15,7 +15,7 @@ The sanitized manifest uses opaque entity/geometry/texture/animation keys and do
 ## Admin and member lifecycle
 
 1. Admin uploads one `.mcaddon` or `.zip` through the admin NPC Preview tab.
-2. The API streams the source directly to the private NPC repository, creates a processing row, and dispatches `process-npc-addon.yml`.
+2. Before accepting bytes, the API verifies that `.github/workflows/process-npc-addon.yml` exists and is active on the private asset repository's default branch. This is required by GitHub's `workflow_dispatch` event. Only then does the API stream the source to a private Release Asset, create a processing row, and dispatch the workflow against `main`. Until PR #1 is merged (or the workflow is otherwise installed on the default branch), upload is deliberately blocked before creating a source release or database row.
 3. The worker validates the archive, discovers every client entity, resolves dependencies, validates geometry/textures/animations, and generates a sanitized preview ZIP only when the entire package passes.
 4. A signed HMAC callback is verified by the API. The API checks the source SHA-256 and the preview Release asset ID, size, and SHA-256 before storing draft metadata.
 5. Admin reviews every NPC in the package with 3D thumbnails and detail previews. Publishing is package-level: all NPCs are published together.
@@ -52,5 +52,7 @@ The worker uses its repository-scoped `GITHUB_TOKEN` to download source assets a
 - `download_npc_preview_asset` — signed, expiring, status-checked private asset delivery.
 
 ## Deployment gate
+
+The worker's `workflow_dispatch` file must exist on the private asset repository's default branch before the website upload endpoint can accept an addon. The API checks this prerequisite at runtime and fails closed while the worker PR remains unmerged.
 
 The feature branch is not production. Do not merge/deploy until all required secrets are configured, the private worker workflow is manually exercised with a representative real addon, the callback and signed download have passed end-to-end checks, and desktop/mobile browser QA is complete.
