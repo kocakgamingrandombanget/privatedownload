@@ -1150,6 +1150,10 @@ async function handleNpcProcessingCallback(
     updated_at: processedAt,
   };
 
+  if (data.previewReady === true && !/^[a-f0-9]{64}$/.test(sourceSha256)) {
+    throw new Error("Successful NPC processing callback is missing the source SHA-256.");
+  }
+
   if (data.previewReady !== true) {
     const { error: failError } = await supabase.from("npc_preview_packages").update({
       ...baseUpdate,
@@ -6103,7 +6107,6 @@ serve(async (req: Request) => {
           category: entity.category,
           sortOrder: entity.sort_order,
           defaultAnimation: entity.default_animation,
-          defaultSelection: entity.default_selection,
         })),
         previewUrl: await createNpcPreviewDownloadLink(String(row.id), "member", Number(member.id)),
       })));
