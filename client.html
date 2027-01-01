@@ -2013,7 +2013,6 @@ select,
 <span class="lang-en">Main Menu</span><span class="lang-id">Menu Utama</span>
 </p>
 <a class="nav-item" onclick="switchTab('user', 'overview', this)" style="display:none;"><i class="fa-solid fa-chart-pie"></i> <span class="lang-en">Overview</span><span class="lang-id">Ringkasan</span></a>
-<a class="nav-item" id="nav-user-npcshowroom" onclick="switchTab('user', 'npcshowroom', this); loadMemberNpcShowroom();"><i class="fa-solid fa-cubes-stacked"></i> <span class="lang-en">NPC Showroom</span><span class="lang-id">Showroom NPC</span></a>
 <a class="nav-item active" id="nav-user-library" onclick="switchTab('user', 'library', this); loadMemberStudioLibrary();"><i class="fa-solid fa-layer-group"></i> <span class="lang-en">Addon Library</span><span class="lang-id">Library Addon</span></a>
 <a class="nav-item" id="nav-user-orders" onclick="switchTab('user', 'orders', this); loadMemberStudioLibrary();"><i class="fa-solid fa-receipt"></i> <span class="lang-en">Order History</span><span class="lang-id">Riwayat Order</span></a>
 <a class="nav-item" onclick="switchTab('user', 'addons', this)" style="display:none;"><i class="fa-solid fa-box-open"></i>
@@ -2076,18 +2075,6 @@ select,
 </div>
 <div class="studio-lib-grid" id="memberFreeClaimGrid"></div>
 </div>
-</div>
-<div class="tab-content" id="tab-user-npcshowroom">
-  <div class="panel-card npc-preview-panel">
-    <div class="npc-preview-heading">
-      <div>
-        <h2><i class="fa-solid fa-cubes-stacked"></i> <span class="lang-en">NPC Showroom</span><span class="lang-id">Showroom NPC</span></h2>
-        <p><span class="lang-en">Explore every NPC from published addon packages. Open an NPC for its animated 3D preview.</span><span class="lang-id">Jelajahi semua NPC dari paket addon yang telah diterbitkan. Buka NPC untuk melihat preview 3D animasinya.</span></p>
-      </div>
-      <button class="studio-btn" type="button" onclick="loadMemberNpcShowroom()"><i class="fa-solid fa-rotate"></i> <span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button>
-    </div>
-    <div id="member-npc-showroom-list"><div class="npc-preview-empty"><span class="lang-en">Loading published NPCs...</span><span class="lang-id">Memuat NPC yang diterbitkan...</span></div></div>
-  </div>
 </div>
 <div class="tab-content" id="tab-user-orders">
 <div class="studio-tier-banner">
@@ -2461,7 +2448,6 @@ select,
 <div class="studio-group-label first accent"><i class="fa-solid fa-store"></i> <span class="lang-en">Addon Studio (New)</span><span class="lang-id">Addon Studio (Baru)</span></div>
 <a class="nav-item" id="nav-admin-catalog" onclick="switchTab('admin', 'catalog', this); loadAdminCatalog(); loadAdminVouchers();"><i class="fa-solid fa-boxes-stacked"></i> <span class="lang-en">Addon Catalog</span><span class="lang-id">Katalog Addon</span></a>
 <a class="nav-item" id="nav-admin-addon-releases" onclick="switchTab('admin', 'addonreleases', this); loadAdminAddonReleases();"><i class="fa-solid fa-code-branch"></i> <span class="lang-en">Addon Releases</span><span class="lang-id">Rilis Addon</span></a>
-<a class="nav-item" id="nav-admin-npcpreview" onclick="switchTab('admin', 'npcpreview', this); loadAdminNpcPreviewPackages();"><i class="fa-solid fa-cubes-stacked"></i> <span class="lang-en">NPC Preview</span><span class="lang-id">Preview NPC</span></a>
 <a class="nav-item" id="nav-admin-orders" onclick="switchTab('admin', 'orders', this); loadAdminOrders();"><i class="fa-solid fa-bag-shopping"></i> <span class="lang-en">Store Orders</span><span class="lang-id">Pesanan Store</span></a>
 <div class="studio-group-label amber"><i class="fa-solid fa-shield-halved"></i> <span class="lang-en">Admin Suite</span><span class="lang-id">Admin Suite</span></div>
 <a class="nav-item" id="nav-admin-suite-product" onclick="switchTab('admin', 'suiteproduct', this); loadAdminSuiteProductDetails();"><i class="fa-solid fa-rectangle-list"></i> <span class="lang-en">Product Details</span><span class="lang-id">Detail Produk</span></a>
@@ -2774,27 +2760,6 @@ select,
 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;"><h3 style="margin:0;"><span class="lang-en">Addon Release History</span><span class="lang-id">Riwayat Rilis Addon</span></h3><button class="studio-btn" onclick="loadAdminAddonReleases()" type="button"><i class="fa-solid fa-rotate"></i><span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button></div>
 <div id="adminAddonReleaseList"><div class="studio-section-intro"><span class="lang-en">Loading releases...</span><span class="lang-id">Memuat riwayat rilis...</span></div></div>
 </div></div>
-</div>
-<div class="tab-content" id="tab-admin-npcpreview">
-  <div class="panel-card npc-preview-panel">
-    <div class="npc-preview-heading">
-      <div>
-        <h2><i class="fa-solid fa-cubes-stacked"></i> <span class="lang-en">NPC Preview Studio</span><span class="lang-id">Studio Preview NPC</span></h2>
-        <p><span class="lang-en">Upload one .mcaddon or .zip. The processor discovers every NPC and validates all required models, textures, and animations. One missing required dependency fails the entire package.</span><span class="lang-id">Unggah satu file .mcaddon atau .zip. Sistem mendeteksi seluruh NPC dan memvalidasi semua model, tekstur, serta animasi wajib. Satu dependensi wajib yang hilang akan menggagalkan seluruh paket.</span></p>
-      </div>
-    </div>
-    <form id="npc-preview-upload-form" class="npc-preview-upload-form">
-      <div class="npc-preview-upload-field">
-        <label for="npc-preview-source-file"><span class="lang-en">NPC addon package</span><span class="lang-id">Paket addon NPC</span></label>
-        <input id="npc-preview-source-file" type="file" accept=".mcaddon,.zip,application/zip" required />
-        <small><span class="lang-en">ZIP-based .mcaddon or .zip · maximum 100 MB. Original files are stored only in the private GitHub asset repository.</span><span class="lang-id">.mcaddon atau .zip berbasis ZIP · maksimal 100 MB. File asli hanya disimpan di repository aset GitHub privat.</span></small>
-      </div>
-      <button class="studio-btn primary" id="npc-preview-upload-button" type="submit"><i class="fa-solid fa-cloud-arrow-up"></i> <span class="lang-en">Upload & Analyze All NPCs</span><span class="lang-id">Unggah & Analisis Semua NPC</span></button>
-    </form>
-    <div id="npc-preview-upload-feedback" class="npc-preview-feedback" aria-live="polite"></div>
-    <div class="npc-preview-list-heading"><h3><span class="lang-en">Packages & Review Queue</span><span class="lang-id">Paket & Antrean Review</span></h3><button class="studio-btn" type="button" onclick="loadAdminNpcPreviewPackages()"><i class="fa-solid fa-rotate"></i> <span class="lang-en">Refresh</span><span class="lang-id">Muat Ulang</span></button></div>
-    <div id="admin-npc-preview-list"><div class="npc-preview-empty"><span class="lang-en">Loading NPC packages...</span><span class="lang-id">Memuat paket NPC...</span></div></div>
-  </div>
 </div>
 <div class="tab-content" id="tab-admin-orders">
 <div class="panel-card">
@@ -5924,6 +5889,34 @@ function switchTab(role, tabId, element) {
             packageInfo.fileSize !== file.size || !/^[a-f0-9]{64}$/.test(packageInfo.sha256)) {
             throw new Error(t("GitHub did not return complete verified package metadata.", "GitHub tidak mengembalikan metadata paket terverifikasi yang lengkap."));
         }
+        // Queue the same uploaded .mcaddon for automatic 3D model analysis.
+        // Preview failure never blocks the normal addon release.
+        if (["mcaddon", "mcpack"].includes(extension)) {
+            try {
+                const previewUrl = new URL(apiBase);
+                previewUrl.searchParams.set("action", "admin_upload_npc_preview_source");
+                previewUrl.searchParams.set("addonId", addonId);
+                previewUrl.searchParams.set("fileName", fileName);
+                previewUrl.searchParams.set("fileSize", String(file.size));
+                const previewResponse = await fetch(previewUrl.toString(), {
+                    method: "POST",
+                    headers: {
+                        "Authorization": "Bearer " + session.adminToken,
+                        "Content-Type": "application/octet-stream"
+                    },
+                    body: file,
+                    credentials: "omit"
+                });
+                const previewResult = await previewResponse.json().catch(() => ({}));
+                packageInfo.modelPreviewQueued = previewResponse.ok && previewResult.status === "success";
+                if (!packageInfo.modelPreviewQueued) {
+                    console.warn("Addon model preview was not queued:", previewResult.message || previewResponse.status);
+                }
+            } catch (previewError) {
+                console.warn("Addon model preview upload failed; normal release will continue:", previewError);
+                packageInfo.modelPreviewQueued = false;
+            }
+        }
         return packageInfo;
     }
 
@@ -5978,6 +5971,9 @@ function switchTab(role, tabId, element) {
                 const releaseMessage = document.getElementById("addon-release-msg");
                 if (releaseMessage) { releaseMessage.textContent = ""; releaseMessage.style.display = "none"; }
                 if (typeof showToast === "function") showToast(t("Addon release published.", "Rilis addon berhasil diterbitkan."));
+                if (uploadedPackage?.modelPreviewQueued && typeof showToast === "function") {
+                    showToast(t("3D model preview analysis started. It will appear on the addon detail page when ready.", "Analisis preview model 3D dimulai. Preview akan muncul di halaman detail addon setelah siap."));
+                }
                 if (result.releaseAnnouncement && !result.releaseAnnouncement.ok && typeof showToast === "function") {
                     showToast(t("Release saved, but Discord Forum post failed: ", "Rilis tersimpan, tetapi post Discord Forum gagal: ") + (result.releaseAnnouncement.error || "Unknown error"));
                 }

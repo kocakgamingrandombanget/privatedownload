@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/npc-preview-showroom
+      - feature/addon-detail-model-preview
     paths:
       - "npc-preview.js"
       - "package.json"

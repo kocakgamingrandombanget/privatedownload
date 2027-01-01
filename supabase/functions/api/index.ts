@@ -616,13 +616,13 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
   return Array.from(signature, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function signNpcPreviewDownload(packageId: string, role: "admin" | "member", memberId: number, expires: number): Promise<string> {
+async function signNpcPreviewDownload(packageId: string, role: "admin" | "member" | "public", memberId: number, expires: number): Promise<string> {
   const message = "NPC_PREVIEW|" + packageId + "|" + role + "|" + memberId + "|" + expires;
   const signature = await hmacSha256Hex(NPC_PREVIEW_DOWNLOAD_SECRET, message);
   return bytesToBase64Url(Uint8Array.from(signature.match(/.{2}/g) ?? [], (byte) => parseInt(byte, 16)));
 }
 
-async function createNpcPreviewDownloadLink(packageId: string, role: "admin" | "member", memberId: number): Promise<string> {
+async function createNpcPreviewDownloadLink(packageId: string, role: "admin" | "member" | "public", memberId: number): Promise<string> {
   const expires = Math.floor(Date.now() / 1000) + 300;
   const signature = await signNpcPreviewDownload(packageId, role, memberId, expires);
   const link = new URL(SUPABASE_API_ENDPOINT);
@@ -636,8 +636,8 @@ async function createNpcPreviewDownloadLink(packageId: string, role: "admin" | "
 }
 
 function normalizeNpcSourceAssetName(fileName: string): string {
-  const extension = fileName.toLowerCase().match(/\.(mcaddon|zip)$/)?.[1];
-  if (!extension) throw new Error("NPC package must be a .mcaddon or .zip file.");
+  const extension = fileName.toLowerCase().match(/\.(mcaddon|mcpack|zip)$/)?.[1];
+  if (!extension) throw new Error("NPC package must be a .mcaddon, .mcpack, or .zip file.");
   const stem = fileName.slice(0, fileName.length - extension.length - 1)
     .replace(/[^A-Za-z0-9._-]+/g, "-")
     .replace(/^[.-]+|[.-]+$/g, "")
@@ -673,6 +673,7 @@ async function uploadNpcPreviewSourceAsset(
   originalFileName: string,
   expectedSize: number,
   origin: string | null,
+  addonId = "",
 ): Promise<Response> {
   const { repository } = getNpcAssetsGitHubConfig();
   if (!req.body) throw new Error("NPC package upload body is empty.");
@@ -800,7 +801,12 @@ async function uploadNpcPreviewSourceAsset(
     }
 
     const sourceSha256 = assetDigest.slice("sha256:".length);
+    if (addonId) {
+      const { data: linkedAddon, error: linkedAddonError } = await supabase.from("addons").select("id").eq("id", addonId).maybeSingle();
+      if (linkedAddonError || !linkedAddon) throw new Error("Addon produk untuk preview tidak ditemukan.");
+    }
     const { data: packageRow, error: insertError } = await supabase.from("npc_preview_packages").insert({
+      addon_id: addonId || null,
       source_file_name: assetName,
       source_file_size: expectedSize,
       source_sha256: sourceSha256,
@@ -1123,7 +1129,7 @@ async function handleNpcProcessingCallback(
   }
 
   const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
-    .select("id,status,source_sha256,source_repository,source_release_tag,source_asset_name")
+    .select("id,status,addon_id,source_sha256,source_repository,source_release_tag,source_asset_name")
     .eq("id", packageId).maybeSingle();
   if (packageError) throw new Error("Could not load NPC processing job: " + packageError.message);
   if (!packageRow) return jsonResponse({ status: "error", message: "NPC processing job was not found." }, origin, 404);
@@ -1313,7 +1319,8 @@ async function handleNpcProcessingCallback(
 
   const { error: completeError } = await supabase.from("npc_preview_packages").update({
     ...baseUpdate,
-    status: "DRAFT",
+    status: packageRow.addon_id ? "PUBLISHED" : "DRAFT",
+    ...(packageRow.addon_id ? { published_at: processedAt, published_by: "automatic_addon_pipeline" } : {}),
     entity_count: entityCount,
     preview_release_id: previewReleaseId,
     preview_release_tag: previewReleaseTag,
@@ -2980,6 +2987,32 @@ serve(async (req: Request) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") ?? "";
 
+      if (action === "get_addon_model_preview") {
+        const addonId = String(url.searchParams.get("addonId") ?? "").trim();
+        if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
+          return npcPreviewTextResponse("Invalid addon identifier.", 400, origin);
+        }
+        const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+          .select("id,entity_count,parser_version,renderer_compatibility_version,processed_at")
+          .eq("addon_id", addonId).eq("status", "PUBLISHED")
+          .order("processed_at", { ascending: false }).limit(1).maybeSingle();
+        if (error) throw new Error("Could not load addon model preview.");
+        if (!packageRow) return jsonResponse({ status: "success", available: false }, origin);
+        const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
+          .select("id,entity_id,entity_key,client_entity_path,display_name,category,sort_order,default_animation,default_selection")
+          .eq("package_id", packageRow.id).order("sort_order", { ascending: true });
+        if (entityError || !entities?.length || entities.length !== Number(packageRow.entity_count)) {
+          return jsonResponse({ status: "success", available: false }, origin);
+        }
+        return jsonResponse({
+          status: "success",
+          available: true,
+          packageId: packageRow.id,
+          previewUrl: await createNpcPreviewDownloadLink(String(packageRow.id), "public", 0),
+          entities,
+        }, origin);
+      }
+
       if (action === "download_npc_preview_asset") {
         const packageId = String(url.searchParams.get("packageId") ?? "");
         const role = String(url.searchParams.get("role") ?? "");
@@ -2988,23 +3021,25 @@ serve(async (req: Request) => {
         const signature = String(url.searchParams.get("sig") ?? "");
         const now = Math.floor(Date.now() / 1000);
         if (!/^[0-9a-f-]{36}$/i.test(packageId) ||
-            !["admin", "member"].includes(role) ||
+            !["admin", "member", "public"].includes(role) ||
             !Number.isSafeInteger(memberId) || (role === "member" ? memberId <= 0 : memberId !== 0) ||
             !Number.isSafeInteger(expires) || expires <= now || expires > now + 360 ||
             !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
           return npcPreviewTextResponse("Invalid or expired NPC preview link.", 403, origin);
         }
-        const expected = await signNpcPreviewDownload(packageId, role as "admin" | "member", memberId, expires);
+        const expected = await signNpcPreviewDownload(packageId, role as "admin" | "member" | "public", memberId, expires);
         if (!constantTimeSecretEqual(signature, expected)) return npcPreviewTextResponse("Invalid NPC preview signature.", 403, origin);
 
-        const authorization = req.headers.get("authorization") ?? "";
-        const bearer = /^Bearer\s+([a-f0-9]{64})$/i.exec(authorization)?.[1] ?? "";
-        if (!bearer) return npcPreviewTextResponse("An active portal session is required for NPC preview access.", 401, origin);
-        if (role === "member") {
-          const member = await requireMemberLogin({ memberToken: bearer });
-          if (Number(member.id) !== memberId) return npcPreviewTextResponse("NPC preview link belongs to another member session.", 403, origin);
-        } else {
-          await requireAdminLogin({ adminToken: bearer });
+        if (role !== "public") {
+          const authorization = req.headers.get("authorization") ?? "";
+          const bearer = /^Bearer\s+([a-f0-9]{64})$/i.exec(authorization)?.[1] ?? "";
+          if (!bearer) return npcPreviewTextResponse("An active portal session is required for NPC preview access.", 401, origin);
+          if (role === "member") {
+            const member = await requireMemberLogin({ memberToken: bearer });
+            if (Number(member.id) !== memberId) return npcPreviewTextResponse("NPC preview link belongs to another member session.", 403, origin);
+          } else {
+            await requireAdminLogin({ adminToken: bearer });
+          }
         }
 
         const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
@@ -3012,9 +3047,9 @@ serve(async (req: Request) => {
           .eq("id", packageId).maybeSingle();
         if (packageError) throw new Error("Could not load NPC preview metadata.");
         if (!packageRow) return npcPreviewTextResponse("NPC preview package not found.", 404, origin);
-        const allowedStatus = role === "member"
-          ? packageRow.status === "PUBLISHED"
-          : ["DRAFT", "PUBLISHED"].includes(String(packageRow.status));
+        const allowedStatus = role === "admin"
+          ? ["DRAFT", "PUBLISHED"].includes(String(packageRow.status))
+          : packageRow.status === "PUBLISHED";
         if (!allowedStatus || packageRow.source_repository !== NPC_ASSETS_REPOSITORY ||
             !Number.isSafeInteger(Number(packageRow.preview_release_id)) ||
             !Number.isSafeInteger(Number(packageRow.preview_asset_id)) ||
@@ -3418,7 +3453,11 @@ serve(async (req: Request) => {
         throw new Error("NPC package must be between 4 bytes and 100 MB.");
       }
       normalizeNpcSourceAssetName(fileName);
-      return await uploadNpcPreviewSourceAsset(req, fileName, fileSize, origin);
+      const addonId = String(url.searchParams.get("addonId") ?? "").trim();
+      if (addonId && (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite")) {
+        throw new Error("Addon ID untuk model preview tidak valid.");
+      }
+      return await uploadNpcPreviewSourceAsset(req, fileName, fileSize, origin, addonId);
     }
 
     // -------------------------------------------------------------------------
@@ -6034,6 +6073,32 @@ serve(async (req: Request) => {
         status: "error",
         message: "Upload paket addon melalui Supabase Storage sudah dinonaktifkan. Gunakan upload GitHub Release Assets.",
       }, origin, 410);
+    }
+
+    if (action === "get_addon_model_preview") {
+      const addonId = String(data.addonId ?? "").trim();
+      if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
+        throw new Error("Addon identifier is invalid.");
+      }
+      const { data: packageRow, error } = await supabase.from("npc_preview_packages")
+        .select("id,entity_count,parser_version,renderer_compatibility_version,processed_at")
+        .eq("addon_id", addonId).eq("status", "PUBLISHED")
+        .order("processed_at", { ascending: false }).limit(1).maybeSingle();
+      if (error) throw new Error("Could not load addon model preview.");
+      if (!packageRow) return jsonResponse({ status: "success", available: false }, origin);
+      const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
+        .select("id,entity_id,entity_key,client_entity_path,display_name,category,sort_order,default_animation,default_selection")
+        .eq("package_id", packageRow.id).order("sort_order", { ascending: true });
+      if (entityError || !entities?.length || entities.length !== Number(packageRow.entity_count)) {
+        return jsonResponse({ status: "success", available: false }, origin);
+      }
+      return jsonResponse({
+        status: "success",
+        available: true,
+        packageId: packageRow.id,
+        previewUrl: await createNpcPreviewDownloadLink(String(packageRow.id), "public", 0),
+        entities,
+      }, origin);
     }
 
     if (action === "admin_get_addon_releases") {
