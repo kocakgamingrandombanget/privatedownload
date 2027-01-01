@@ -3343,6 +3343,10 @@ serve(async (req: Request) => {
     const data: Record<string, unknown> = rawBody ? JSON.parse(rawBody) : {};
     const action = String(data.action ?? "");
 
+    if (action === "internal_npc_preview_processing_callback") {
+      return await handleNpcProcessingCallback(req, data, rawBody, origin);
+    }
+
     // ---------------- Admin Suite v2 private workflow callbacks ----------------
     if (action === "internal_admin_suite_v2_source_upload_sign") {
       if (!constantTimeSecretEqual(String(data.buildSecret ?? ""), ADMIN_SUITE_BUILD_CALLBACK_SECRET)) {
