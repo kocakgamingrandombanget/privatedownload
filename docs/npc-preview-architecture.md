@@ -10,7 +10,7 @@ The NPC Preview system is separate from regular addon releases.
 - Sanitized preview ZIPs also remain in private GitHub Release Assets. They are delivered through short-lived signed API URLs only to admins reviewing drafts or approved members viewing published NPCs.
 - Supabase stores package/entity metadata, checksums, status, and private GitHub release/asset IDs only. **No original or processed addon binary is stored in Supabase Storage.**
 
-The sanitized manifest uses opaque entity/geometry/texture/animation keys and does not expose original client-entity, geometry, texture, or animation identifiers. Bone names and transform data remain in the derivative because the browser needs them to render the model. Browser-delivered geometry and textures can still be copied by a member; this is inherent to interactive 3D previews. The original source archive remains private and is never exposed by the showroom.
+The sanitized manifest uses opaque entity/geometry/texture/animation keys and does not expose original client-entity, geometry, texture, or animation identifiers. Bone names and transform data remain in the derivative because the browser needs them to render the model. The browser viewer bundles pinned Three.js and fflate dependencies locally; it does not load JavaScript from an external CDN. Browser-delivered geometry and textures can still be copied by a member; this is inherent to interactive 3D previews. The original source archive remains private and is never exposed by the showroom.
 
 ## Admin and member lifecycle
 
