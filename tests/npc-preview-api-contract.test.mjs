@@ -123,7 +123,7 @@ test("product-card preview is opt-in, linked to a validated tester package, and 
   assert.match(api, /has_model_preview: hasModelPreview/);
   assert.match(api, /preview_package_id: hasModelPreview \? previewPackageId : null/);
   assert.match(api, /Pilih ID paket Preview Tester yang valid/);
-  assert.match(api, /url\.searchParams\.get\("memberToken"\)/);
+  assert.match(api, /req\.headers\.get\("authorization"\)/);
   assert.match(api, /createNpcPreviewDownloadLink\(String\(packageRow\.id\), "member", Number\(member\.id\)\)/);
   assert.match(client, /adm-addon-has-model-preview/);
   assert.match(client, /adm-addon-preview-package/);
