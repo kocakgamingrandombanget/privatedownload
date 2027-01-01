@@ -260,6 +260,17 @@ function corsHeaders(origin: string | null): Record<string, string> {
   };
 }
 
+function npcPreviewTextResponse(message: string, status: number, origin: string | null): Response {
+  return new Response(message, {
+    status,
+    headers: {
+      ...corsHeaders(origin),
+      "Cache-Control": "private, no-store, max-age=0",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
 function jsonResponse(payload: unknown, origin: string | null, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
@@ -2980,17 +2991,17 @@ serve(async (req: Request) => {
             !Number.isSafeInteger(memberId) || (role === "member" ? memberId <= 0 : memberId !== 0) ||
             !Number.isSafeInteger(expires) || expires <= now || expires > now + 360 ||
             !/^[A-Za-z0-9_-]{40,60}$/.test(signature)) {
-          return new Response("Invalid or expired NPC preview link.", { status: 403 });
+          return npcPreviewTextResponse("Invalid or expired NPC preview link.", 403, origin);
         }
         const expected = await signNpcPreviewDownload(packageId, role as "admin" | "member", memberId, expires);
-        if (!constantTimeSecretEqual(signature, expected)) return new Response("Invalid NPC preview signature.", { status: 403 });
+        if (!constantTimeSecretEqual(signature, expected)) return npcPreviewTextResponse("Invalid NPC preview signature.", 403, origin);
 
         const authorization = req.headers.get("authorization") ?? "";
         const bearer = /^Bearer\s+([a-f0-9]{64})$/i.exec(authorization)?.[1] ?? "";
-        if (!bearer) return new Response("An active portal session is required for NPC preview access.", { status: 401 });
+        if (!bearer) return npcPreviewTextResponse("An active portal session is required for NPC preview access.", 401, origin);
         if (role === "member") {
           const member = await requireMemberLogin({ memberToken: bearer });
-          if (Number(member.id) !== memberId) return new Response("NPC preview link belongs to another member session.", { status: 403 });
+          if (Number(member.id) !== memberId) return npcPreviewTextResponse("NPC preview link belongs to another member session.", 403, origin);
         } else {
           await requireAdminLogin({ adminToken: bearer });
         }
@@ -2999,7 +3010,7 @@ serve(async (req: Request) => {
           .select("id,status,source_repository,preview_release_id,preview_release_tag,preview_asset_id,preview_asset_name,preview_sha256,preview_size_bytes")
           .eq("id", packageId).maybeSingle();
         if (packageError) throw new Error("Could not load NPC preview metadata.");
-        if (!packageRow) return new Response("NPC preview package not found.", { status: 404 });
+        if (!packageRow) return npcPreviewTextResponse("NPC preview package not found.", 404, origin);
         const allowedStatus = role === "member"
           ? packageRow.status === "PUBLISHED"
           : ["DRAFT", "PUBLISHED"].includes(String(packageRow.status));
@@ -3010,11 +3021,11 @@ serve(async (req: Request) => {
             !/^[a-f0-9]{64}$/.test(String(packageRow.preview_sha256 ?? "")) ||
             !Number.isSafeInteger(Number(packageRow.preview_size_bytes)) ||
             Number(packageRow.preview_size_bytes) < 1 || Number(packageRow.preview_size_bytes) > 100 * 1024 * 1024) {
-          return new Response("NPC preview package is not available.", { status: 404 });
+          return npcPreviewTextResponse("NPC preview package is not available.", 404, origin);
         }
 
         const { repository } = getNpcAssetsGitHubConfig();
-        if (repository !== packageRow.source_repository) return new Response("NPC asset repository mismatch.", { status: 404 });
+        if (repository !== packageRow.source_repository) return npcPreviewTextResponse("NPC asset repository mismatch.", 404, origin);
         const assetResponse = await fetch(
           "https://api.github.com/repos/" + repository + "/releases/assets/" + Number(packageRow.preview_asset_id),
           {
@@ -3025,15 +3036,15 @@ serve(async (req: Request) => {
         );
         if ([301, 302, 303, 307, 308].includes(assetResponse.status)) {
           const location = assetResponse.headers.get("location");
-          if (!location) return new Response("GitHub did not provide an NPC preview download URL.", { status: 502 });
+          if (!location) return npcPreviewTextResponse("GitHub did not provide an NPC preview download URL.", 502, origin);
           let assetUrl: URL;
           try { assetUrl = new URL(location); }
-          catch { return new Response("GitHub returned an invalid NPC preview URL.", { status: 502 }); }
+          catch { return npcPreviewTextResponse("GitHub returned an invalid NPC preview URL.", 502, origin); }
           if (assetUrl.protocol !== "https:" ||
               !assetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
               assetUrl.username || assetUrl.password || (assetUrl.port && assetUrl.port !== "443")) {
             console.error("NPC preview returned an unexpected asset host:", assetUrl.hostname);
-            return new Response("GitHub returned an untrusted NPC preview host.", { status: 502 });
+            return npcPreviewTextResponse("GitHub returned an untrusted NPC preview host.", 502, origin);
           }
           const fileResponse = await fetch(assetUrl.toString(), {
             redirect: "follow",
@@ -3041,12 +3052,12 @@ serve(async (req: Request) => {
           });
           let finalAssetUrl: URL;
           try { finalAssetUrl = new URL(fileResponse.url || assetUrl.toString()); }
-          catch { return new Response("GitHub returned an invalid final NPC preview URL.", { status: 502 }); }
+          catch { return npcPreviewTextResponse("GitHub returned an invalid final NPC preview URL.", 502, origin); }
           if (finalAssetUrl.protocol !== "https:" ||
               !finalAssetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
               !fileResponse.ok || !fileResponse.body) {
             console.error("NPC preview CDN stream failed:", fileResponse.status, finalAssetUrl.hostname);
-            return new Response("Private NPC preview stream failed.", { status: 502 });
+            return npcPreviewTextResponse("Private NPC preview stream failed.", 502, origin);
           }
           return new Response(fileResponse.body, {
             status: 200,
@@ -3080,7 +3091,7 @@ serve(async (req: Request) => {
           });
         }
         console.error("Private NPC preview asset fetch failed:", assetResponse.status, (await assetResponse.text()).slice(0, 300));
-        return new Response("Private NPC preview download failed.", { status: 502 });
+        return npcPreviewTextResponse("Private NPC preview download failed.", 502, origin);
       }
 
       if (action === "download_addon_release_file") {
