@@ -2987,12 +2987,31 @@ serve(async (req: Request) => {
             console.error("NPC preview returned an unexpected asset host:", assetUrl.hostname);
             return new Response("GitHub returned an untrusted NPC preview host.", { status: 502 });
           }
-          return new Response(null, {
-            status: 302,
+          const fileResponse = await fetch(assetUrl.toString(), {
+            redirect: "follow",
+            signal: AbortSignal.timeout(120000),
+          });
+          let finalAssetUrl: URL;
+          try { finalAssetUrl = new URL(fileResponse.url || assetUrl.toString()); }
+          catch { return new Response("GitHub returned an invalid final NPC preview URL.", { status: 502 }); }
+          if (finalAssetUrl.protocol !== "https:" ||
+              !finalAssetUrl.hostname.toLowerCase().endsWith(".githubusercontent.com") ||
+              !fileResponse.ok || !fileResponse.body) {
+            console.error("NPC preview CDN stream failed:", fileResponse.status, finalAssetUrl.hostname);
+            return new Response("Private NPC preview stream failed.", { status: 502 });
+          }
+          return new Response(fileResponse.body, {
+            status: 200,
             headers: {
-              Location: assetUrl.toString(),
+              ...corsHeaders(origin),
+              "Content-Type": "application/zip",
+              "Content-Disposition": 'inline; filename="npc-preview.zip"',
               "Cache-Control": "private, no-store, max-age=0",
               "Referrer-Policy": "no-referrer",
+              "Access-Control-Expose-Headers": "Content-Length, Content-Disposition",
+              ...(fileResponse.headers.get("content-length")
+                ? { "Content-Length": fileResponse.headers.get("content-length")! }
+                : {}),
             },
           });
         }
