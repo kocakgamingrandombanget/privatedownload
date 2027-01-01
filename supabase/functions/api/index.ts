@@ -1150,8 +1150,21 @@ async function handleNpcProcessingCallback(
     updated_at: processedAt,
   };
 
+  const markFailed = async (code: string, message: string): Promise<void> => {
+    const failureIssues = [...issues, { code, message: message.slice(0, 600), archivePath: "" }].slice(0, 1000);
+    const { error } = await supabase.from("npc_preview_packages").update({
+      ...baseUpdate,
+      status: "FAILED",
+      entity_count: Number.isSafeInteger(entityCount) ? Math.max(0, Math.min(entityCount, 5000)) : 0,
+      validation_issues: failureIssues,
+      validation_summary: { ...baseUpdate.validation_summary, issueCount: failureIssues.length },
+    }).eq("id", packageId).eq("status", "PROCESSING");
+    if (error) console.error("Could not mark failed NPC processing job:", error.message);
+  };
+
   if (data.previewReady === true && !/^[a-f0-9]{64}$/.test(sourceSha256)) {
-    throw new Error("Successful NPC processing callback is missing the source SHA-256.");
+    await markFailed("NPC_SOURCE_SHA256_MISSING", "Successful processing callback did not include the source SHA-256.");
+    return jsonResponse({ status: "error", message: "Successful callback is missing the source SHA-256." }, origin, 400);
   }
 
   if (data.previewReady !== true) {
@@ -1166,10 +1179,13 @@ async function handleNpcProcessingCallback(
 
   if (issues.length !== 0 || !Number.isSafeInteger(entityCount) || entityCount < 1 || entityCount > 5000 ||
       !Array.isArray(data.entities) || data.entities.length !== entityCount) {
-    throw new Error("Successful NPC processing callback has inconsistent entity or validation counts.");
+    await markFailed("NPC_CALLBACK_COUNTS_INVALID", "Successful callback contains inconsistent entity or validation counts.");
+    return jsonResponse({ status: "error", message: "NPC callback entity or validation counts are inconsistent." }, origin, 400);
   }
 
-  const entities = data.entities.map((entry, index) => {
+  let entities: Array<Record<string, unknown>>;
+  try {
+    entities = data.entities.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("NPC entity callback record is invalid.");
     const row = entry as Record<string, unknown>;
     const entityId = String(row.entityId ?? "").trim();
@@ -1204,7 +1220,12 @@ async function handleNpcProcessingCallback(
       },
       updated_at: processedAt,
     };
-  });
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "NPC entity metadata is invalid.";
+    await markFailed("NPC_ENTITY_METADATA_INVALID", message);
+    return jsonResponse({ status: "error", message: "NPC entity metadata validation failed." }, origin, 400);
+  }
 
   const previewReleaseId = Number(data.previewReleaseId);
   const previewAssetId = Number(data.previewAssetId);
@@ -1220,8 +1241,9 @@ async function handleNpcProcessingCallback(
       !Number.isSafeInteger(previewAssetId) || previewAssetId <= 0 ||
       previewReleaseTag !== expectedPreviewTag || previewAssetName !== "preview.zip" ||
       !/^[a-f0-9]{64}$/.test(previewSha256) ||
-      !Number.isSafeInteger(previewSize) || previewSize < 1 || previewSize > 256 * 1024 * 1024) {
-    throw new Error("NPC preview artifact metadata is invalid.");
+      !Number.isSafeInteger(previewSize) || previewSize < 1 || previewSize > 100 * 1024 * 1024) {
+    await markFailed("NPC_PREVIEW_ARTIFACT_METADATA_INVALID", "Sanitized preview artifact metadata failed verification.");
+    return jsonResponse({ status: "error", message: "NPC preview artifact metadata is invalid." }, origin, 400);
   }
 
   const { repository } = getNpcAssetsGitHubConfig();
@@ -1234,7 +1256,8 @@ async function handleNpcProcessingCallback(
   try { releaseInfo = releaseRaw ? JSON.parse(releaseRaw) as Record<string, unknown> : {}; } catch { releaseInfo = {}; }
   if (!releaseResponse.ok || Number(releaseInfo.id) !== previewReleaseId ||
       String(releaseInfo.tag_name ?? "") !== previewReleaseTag || releaseInfo.draft === true) {
-    throw new Error("NPC preview Release could not be verified in the private asset repository.");
+    await markFailed("NPC_PREVIEW_RELEASE_UNVERIFIED", "Private GitHub preview release could not be verified.");
+    return jsonResponse({ status: "error", message: "NPC preview Release could not be verified." }, origin, 502);
   }
   const releaseAssets = Array.isArray(releaseInfo.assets) ? releaseInfo.assets as Array<Record<string, unknown>> : [];
   const verifiedAsset = releaseAssets.find((asset) => Number(asset.id) === previewAssetId);
@@ -1242,7 +1265,8 @@ async function handleNpcProcessingCallback(
       String(verifiedAsset.name ?? "") !== previewAssetName ||
       Number(verifiedAsset.size) !== previewSize ||
       String(verifiedAsset.digest ?? "").toLowerCase() !== "sha256:" + previewSha256) {
-    throw new Error("NPC preview Release asset size or SHA-256 digest did not match the processing report.");
+    await markFailed("NPC_PREVIEW_ASSET_DIGEST_MISMATCH", "Private preview asset size or SHA-256 digest did not match the worker report.");
+    return jsonResponse({ status: "error", message: "NPC preview asset integrity verification failed." }, origin, 502);
   }
 
   const { error: entityError } = await supabase.from("npc_preview_entities")
