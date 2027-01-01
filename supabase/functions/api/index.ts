@@ -2999,7 +2999,7 @@ serve(async (req: Request) => {
         if (error) throw new Error("Could not load addon model preview.");
         if (!packageRow) return jsonResponse({ status: "success", available: false }, origin);
         const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
-          .select("id,entity_id,entity_key,client_entity_path,display_name,category,sort_order,default_animation,default_selection")
+          .select("id,entity_key,display_name,category,sort_order")
           .eq("package_id", packageRow.id).order("sort_order", { ascending: true });
         if (entityError || !entities?.length || entities.length !== Number(packageRow.entity_count)) {
           return jsonResponse({ status: "success", available: false }, origin);
@@ -6087,7 +6087,7 @@ serve(async (req: Request) => {
       if (error) throw new Error("Could not load addon model preview.");
       if (!packageRow) return jsonResponse({ status: "success", available: false }, origin);
       const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
-        .select("id,entity_id,entity_key,client_entity_path,display_name,category,sort_order,default_animation,default_selection")
+        .select("id,entity_key,display_name,category,sort_order")
         .eq("package_id", packageRow.id).order("sort_order", { ascending: true });
       if (entityError || !entities?.length || entities.length !== Number(packageRow.entity_count)) {
         return jsonResponse({ status: "success", available: false }, origin);
