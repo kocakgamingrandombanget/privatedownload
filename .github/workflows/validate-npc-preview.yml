@@ -10,6 +10,9 @@ on:
       - "client.html"
       - "client/index.html"
       - "npc-preview.js"
+      - "npc-preview.bundle.js"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/validate-npc-preview.yml"
   pull_request:
     branches: [main]
@@ -48,8 +51,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check browser preview module syntax
-        run: node --input-type=module --check < npc-preview.js
+      - name: Check browser preview source and local bundle
+        run: |
+          node --input-type=module --check < npc-preview.js
+          test -s npc-preview.bundle.js
+          node --check npc-preview.bundle.js
+          if grep -q "https://esm.sh" npc-preview.bundle.js; then
+            echo "External esm.sh CDN reference found in local bundle."
+            exit 1
+          fi
       - name: Check inline scripts in both HTML mirrors
         run: |
           python - <<'PY'
