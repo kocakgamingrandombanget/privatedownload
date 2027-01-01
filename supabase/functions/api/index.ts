@@ -6041,9 +6041,7 @@ serve(async (req: Request) => {
       const packagesWithEntities = await Promise.all(packageRows.map(async (row) => ({
         ...row,
         entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)),
-        previewUrl: ["DRAFT", "PUBLISHED"].includes(String(row.status))
-          ? await createNpcPreviewDownloadLink(String(row.id), "admin", 0)
-          : null,
+        previewAvailable: ["DRAFT", "PUBLISHED"].includes(String(row.status)),
       })));
       return jsonResponse({ status: "success", packages: packagesWithEntities }, origin);
     }
@@ -6058,10 +6056,8 @@ serve(async (req: Request) => {
       const { data: entities, error: entityError } = await supabase.from("npc_preview_entities")
         .select("*").eq("package_id", packageId).order("sort_order", { ascending: true });
       if (entityError) throw new Error("Could not load NPC preview entities: " + entityError.message);
-      const previewUrl = ["DRAFT", "PUBLISHED"].includes(String(packageRow.status))
-        ? await createNpcPreviewDownloadLink(packageId, "admin", 0)
-        : null;
-      return jsonResponse({ status: "success", package: packageRow, entities: entities ?? [], previewUrl }, origin);
+      const previewAvailable = ["DRAFT", "PUBLISHED"].includes(String(packageRow.status));
+      return jsonResponse({ status: "success", package: packageRow, entities: entities ?? [], previewAvailable }, origin);
     }
 
     if (action === "admin_update_npc_preview_entity") {
@@ -6169,7 +6165,7 @@ serve(async (req: Request) => {
           sortOrder: entity.sort_order,
           defaultAnimation: entity.default_animation,
         })),
-        previewUrl: await createNpcPreviewDownloadLink(String(row.id), "member", Number(member.id)),
+        previewAvailable: true,
       })));
       return jsonResponse({ status: "success", showroom }, origin);
     }
