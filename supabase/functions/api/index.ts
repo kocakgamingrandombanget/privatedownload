@@ -1085,6 +1085,189 @@ async function uploadAddonReleaseAsset(
     try { reader.releaseLock(); } catch { /* already released */ }
   }
 }
+async function handleNpcProcessingCallback(
+  req: Request,
+  data: Record<string, unknown>,
+  rawBody: string,
+  origin: string | null,
+): Promise<Response> {
+  if (!NPC_PROCESSING_CALLBACK_SECRET) {
+    return jsonResponse({ status: "error", message: "NPC processing callback secret is not configured." }, origin, 503);
+  }
+  const providedSignature = String(req.headers.get("x-npc-signature") ?? "");
+  const expectedSignature = "sha256=" + await hmacSha256Hex(NPC_PROCESSING_CALLBACK_SECRET, rawBody);
+  if (!constantTimeSecretEqual(providedSignature, expectedSignature)) {
+    return jsonResponse({ status: "error", message: "Invalid NPC processing callback signature." }, origin, 401);
+  }
+
+  const packageId = String(data.processingJobId ?? "");
+  const sourceReleaseTag = String(data.sourceReleaseTag ?? "");
+  const sourceAssetName = String(data.sourceAssetName ?? "");
+  const sourceSha256 = String(data.sourceSha256 ?? "").toLowerCase();
+  if (!/^[0-9a-f-]{36}$/i.test(packageId) ||
+      !/^npc-source-[A-Fa-f0-9-]{16,64}$/.test(sourceReleaseTag) ||
+      !/^[A-Za-z0-9._-]{1,180}\.(mcaddon|zip)$/.test(sourceAssetName)) {
+    return jsonResponse({ status: "error", message: "Invalid NPC processing callback identifiers." }, origin, 400);
+  }
+
+  const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
+    .select("id,status,source_sha256,source_repository,source_release_tag,source_asset_name")
+    .eq("id", packageId).maybeSingle();
+  if (packageError) throw new Error("Could not load NPC processing job: " + packageError.message);
+  if (!packageRow) return jsonResponse({ status: "error", message: "NPC processing job was not found." }, origin, 404);
+  if (packageRow.status !== "PROCESSING") {
+    return jsonResponse({ status: "success", alreadyProcessed: true, packageId, statusCode: packageRow.status }, origin);
+  }
+  if (packageRow.source_repository !== NPC_ASSETS_REPOSITORY ||
+      packageRow.source_release_tag !== sourceReleaseTag ||
+      packageRow.source_asset_name !== sourceAssetName ||
+      (sourceSha256 && sourceSha256 !== String(packageRow.source_sha256).toLowerCase())) {
+    return jsonResponse({ status: "error", message: "NPC processing callback does not match the stored source package." }, origin, 409);
+  }
+
+  const rawIssues = Array.isArray(data.issues) ? data.issues.slice(0, 1000) : [];
+  const issues = rawIssues.map((entry) => {
+    const row = entry && typeof entry === "object" ? entry as Record<string, unknown> : {};
+    return {
+      code: String(row.code ?? "VALIDATION_ERROR").slice(0, 100),
+      message: String(row.message ?? "NPC package validation failed.").slice(0, 600),
+      archivePath: String(row.archivePath ?? "").slice(0, 512),
+      ...(row.reference ? { reference: String(row.reference).slice(0, 256) } : {}),
+    };
+  });
+  const entityCount = Number(data.entityCount ?? 0);
+  const processedAt = new Date().toISOString();
+  const baseUpdate = {
+    parser_version: String(data.parserVersion ?? "").slice(0, 40) || null,
+    renderer_compatibility_version: String(data.rendererCompatibilityVersion ?? "").slice(0, 40) || null,
+    validation_issues: issues,
+    validation_summary: {
+      entityCount: Number.isSafeInteger(entityCount) && entityCount >= 0 ? Math.min(entityCount, 5000) : 0,
+      issueCount: issues.length,
+      sourceSha256: String(packageRow.source_sha256),
+    },
+    processed_at: processedAt,
+    updated_at: processedAt,
+  };
+
+  if (data.previewReady !== true) {
+    const { error: failError } = await supabase.from("npc_preview_packages").update({
+      ...baseUpdate,
+      status: "FAILED",
+      entity_count: Number.isSafeInteger(entityCount) ? Math.max(0, Math.min(entityCount, 5000)) : 0,
+    }).eq("id", packageId).eq("status", "PROCESSING");
+    if (failError) throw new Error("Could not store NPC validation failure: " + failError.message);
+    return jsonResponse({ status: "success", packageId, statusCode: "FAILED", issueCount: issues.length }, origin);
+  }
+
+  if (issues.length !== 0 || !Number.isSafeInteger(entityCount) || entityCount < 1 || entityCount > 5000 ||
+      !Array.isArray(data.entities) || data.entities.length !== entityCount) {
+    throw new Error("Successful NPC processing callback has inconsistent entity or validation counts.");
+  }
+
+  const entities = data.entities.map((entry, index) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("NPC entity callback record is invalid.");
+    const row = entry as Record<string, unknown>;
+    const entityId = String(row.entityId ?? "").trim();
+    const clientEntityPath = String(row.clientEntityPath ?? "").trim();
+    const defaultAnimation = String(row.defaultAnimation ?? "").trim();
+    const selection = row.defaultSelection && typeof row.defaultSelection === "object" && !Array.isArray(row.defaultSelection)
+      ? row.defaultSelection as Record<string, unknown>
+      : {};
+    if (row.complete !== true ||
+        !entityId || entityId.length > 256 ||
+        !clientEntityPath || clientEntityPath.length > 512 ||
+        clientEntityPath.startsWith("/") || clientEntityPath.includes("\\") ||
+        clientEntityPath.split("/").some((part) => part === "." || part === ".." || !part) ||
+        !defaultAnimation || defaultAnimation.length > 256 ||
+        !["geometryIdentifier", "textureIdentifier", "materialIdentifier"].every((key) =>
+          typeof selection[key] === "string" && String(selection[key]).length > 0 && String(selection[key]).length <= 256)) {
+      throw new Error("NPC entity callback contains invalid identifiers or an incomplete dependency selection.");
+    }
+    const derivedName = entityId.split(":").pop()?.replace(/[._-]+/g, " ").trim() || "NPC";
+    return {
+      package_id: packageId,
+      entity_id: entityId,
+      client_entity_path: clientEntityPath,
+      display_name: derivedName.slice(0, 120),
+      category: "NPC",
+      sort_order: index,
+      default_animation: defaultAnimation,
+      default_selection: {
+        geometryIdentifier: String(selection.geometryIdentifier),
+        textureIdentifier: String(selection.textureIdentifier),
+        materialIdentifier: String(selection.materialIdentifier),
+      },
+      updated_at: processedAt,
+    };
+  });
+
+  const previewReleaseId = Number(data.previewReleaseId);
+  const previewAssetId = Number(data.previewAssetId);
+  const previewReleaseTag = String(data.previewReleaseTag ?? "");
+  const previewAssetName = String(data.previewAssetName ?? "");
+  const artifact = data.artifact && typeof data.artifact === "object"
+    ? data.artifact as Record<string, unknown>
+    : {};
+  const previewSha256 = String(artifact.sha256 ?? "").toLowerCase();
+  const previewSize = Number(artifact.byteLength);
+  const expectedPreviewTag = "npc-preview-" + packageId;
+  if (!Number.isSafeInteger(previewReleaseId) || previewReleaseId <= 0 ||
+      !Number.isSafeInteger(previewAssetId) || previewAssetId <= 0 ||
+      previewReleaseTag !== expectedPreviewTag || previewAssetName !== "preview.zip" ||
+      !/^[a-f0-9]{64}$/.test(previewSha256) ||
+      !Number.isSafeInteger(previewSize) || previewSize < 1 || previewSize > 256 * 1024 * 1024) {
+    throw new Error("NPC preview artifact metadata is invalid.");
+  }
+
+  const { repository } = getNpcAssetsGitHubConfig();
+  const releaseResponse = await fetch(
+    "https://api.github.com/repos/" + repository + "/releases/" + previewReleaseId,
+    { headers: npcAssetsGitHubHeaders(), signal: AbortSignal.timeout(15000) },
+  );
+  const releaseRaw = await releaseResponse.text();
+  let releaseInfo: Record<string, unknown> = {};
+  try { releaseInfo = releaseRaw ? JSON.parse(releaseRaw) as Record<string, unknown> : {}; } catch { releaseInfo = {}; }
+  if (!releaseResponse.ok || Number(releaseInfo.id) !== previewReleaseId ||
+      String(releaseInfo.tag_name ?? "") !== previewReleaseTag || releaseInfo.draft === true) {
+    throw new Error("NPC preview Release could not be verified in the private asset repository.");
+  }
+  const releaseAssets = Array.isArray(releaseInfo.assets) ? releaseInfo.assets as Array<Record<string, unknown>> : [];
+  const verifiedAsset = releaseAssets.find((asset) => Number(asset.id) === previewAssetId);
+  if (!verifiedAsset || String(verifiedAsset.state ?? "") !== "uploaded" ||
+      String(verifiedAsset.name ?? "") !== previewAssetName ||
+      Number(verifiedAsset.size) !== previewSize ||
+      String(verifiedAsset.digest ?? "").toLowerCase() !== "sha256:" + previewSha256) {
+    throw new Error("NPC preview Release asset size or SHA-256 digest did not match the processing report.");
+  }
+
+  const { error: entityError } = await supabase.from("npc_preview_entities")
+    .upsert(entities, { onConflict: "package_id,client_entity_path" });
+  if (entityError) {
+    await supabase.from("npc_preview_packages").update({
+      ...baseUpdate,
+      status: "FAILED",
+      entity_count: entityCount,
+      validation_issues: [...issues, { code: "NPC_ENTITY_METADATA_SAVE_FAILED", message: "NPC entity metadata could not be saved.", archivePath: "" }],
+    }).eq("id", packageId).eq("status", "PROCESSING");
+    throw new Error("Could not save NPC entity metadata: " + entityError.message);
+  }
+
+  const { error: completeError } = await supabase.from("npc_preview_packages").update({
+    ...baseUpdate,
+    status: "DRAFT",
+    entity_count: entityCount,
+    preview_release_id: previewReleaseId,
+    preview_release_tag: previewReleaseTag,
+    preview_asset_id: previewAssetId,
+    preview_asset_name: previewAssetName,
+    preview_sha256: previewSha256,
+    preview_size_bytes: previewSize,
+  }).eq("id", packageId).eq("status", "PROCESSING");
+  if (completeError) throw new Error("Could not finalize NPC preview processing: " + completeError.message);
+  return jsonResponse({ status: "success", packageId, statusCode: "DRAFT", entityCount }, origin);
+}
+
 
 function constantTimeSecretEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
