@@ -131,3 +131,12 @@ test("published previews are linked to the existing addon detail product", () =>
   assert.match(read("../index.html"), /addon-model-preview-section/);
   assert.doesNotMatch(client, /id="nav-admin-npcpreview"|id="nav-user-npcshowroom"/);
 });
+
+test("addon release admin UI can inspect processing and strict validation failures", () => {
+  assert.match(api, /action === "admin_get_addon_model_preview_status"/);
+  assert.match(api, /validation_issues/);
+  assert.match(client, /watchAddonModelPreviewStatus/);
+  assert.match(client, /3D preview rejected/);
+  assert.match(client, /admin_get_addon_model_preview_status/);
+  assert.match(client, /id="addon-model-preview-admin-status"/);
+});
