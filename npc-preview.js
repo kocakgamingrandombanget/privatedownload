@@ -470,7 +470,7 @@ export async function openViewer(cache, entityMeta, manifestEntity) {
   texture.generateMipmaps = false;
   texture.flipY = true;
   texture.needsUpdate = true;
-  const material = makeMaterial(selection.materialIdentifier, texture);
+  const material = makeMaterial(selection.materialMode, texture);
   const model = buildModel(geometry, texture, material);
 
   const animations = new Map();
@@ -499,7 +499,7 @@ export async function openViewer(cache, entityMeta, manifestEntity) {
     </div>`;
   const title = modal.querySelector("h2");
   const subtitle = modal.querySelector(".npc-preview-modal-head p");
-  title.textContent = String(entityMeta.displayName || entityMeta.entityId || "NPC");
+  title.textContent = String(entityMeta.displayName || "NPC");
   subtitle.textContent = String(entityMeta.category || "NPC");
   const stage = modal.querySelector(".npc-preview-stage");
   const select = modal.querySelector("select");
