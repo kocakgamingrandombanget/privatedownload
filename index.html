@@ -2088,6 +2088,13 @@
             margin: .8rem 0 1rem;
         }
 
+        .addon-model-preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+        .addon-model-preview-grid .npc-preview-card{min-width:0;overflow:hidden;border:1px solid var(--border-light);border-radius:12px;background:rgba(255,255,255,.025)}
+        .addon-model-preview-grid .npc-preview-thumb{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#111820}
+        .addon-model-preview-grid .npc-preview-card-body{padding:10px;display:flex;flex-direction:column;gap:6px}
+        .addon-model-preview-grid .npc-preview-card-body h3{margin:0;font-size:.86rem}
+        .addon-model-preview-grid .npc-preview-card-body p{margin:0;color:var(--text-secondary);font-size:.72rem}
+        .addon-model-preview-grid .npc-preview-open{width:100%;justify-content:center}
         .addon-detail-description:empty {
             display: none;
         }
@@ -3137,6 +3144,11 @@ select,
                             <h3 id="detailDescriptionTitle"><i class="fa-solid fa-book-open" aria-hidden="true"></i> ${indexT("Description", "Deskripsi")}</h3>
                             <div class="rich-content addon-detail-description">${description}</div>
                         </section>` : ""}
+                    <section id="addon-model-preview-section" class="addon-detail-section" hidden>
+                        <h3><i class="fa-solid fa-cube" aria-hidden="true"></i> ${indexT("3D Model Preview", "Preview Model 3D")}</h3>
+                        <p id="addon-model-preview-status" style="color:var(--text-secondary);font-size:.82rem;margin:0 0 10px;">${indexT("Loading model preview...", "Memuat preview model...")}</p>
+                        <div id="addon-model-preview-grid" class="addon-model-preview-grid"></div>
+                    </section>
                     <div class="tags-row">${tags.map(t => `<span class="tag">#${HeraStore.escapeHtml(t)}</span>`).join("")}</div>
                 </div>
                 </div>
@@ -3159,6 +3171,7 @@ select,
             $("backdrop").classList.add("open");
             $("detailModal").classList.add("open");
             $("detailModalCard").querySelector(".modal-close")?.focus();
+            if (window.loadAddonModelPreview) window.loadAddonModelPreview(a.id);
         }
 
         function openCart() {
@@ -3640,6 +3653,42 @@ select,
         applyIndexLang();
 
         init();
+    </script>
+    <script type="module" src="/npc-preview.bundle.js"></script>
+    <script>
+      window.loadAddonModelPreview = async function(addonId) {
+        const section = document.getElementById("addon-model-preview-section");
+        const status = document.getElementById("addon-model-preview-status");
+        const grid = document.getElementById("addon-model-preview-grid");
+        if (!section || !status || !grid) return;
+        section.hidden = true;
+        grid.replaceChildren();
+        try {
+          const result = await HeraStore.apiPost({ action: "get_addon_model_preview", addonId: String(addonId) });
+          if (result.status !== "success" || !result.available) return;
+          section.hidden = false;
+          status.textContent = indexT("Interactive 3D preview · drag horizontally to rotate · scroll to zoom.", "Preview 3D interaktif · geser horizontal untuk memutar · scroll untuk zoom.");
+          let attempts = 0;
+          while (!window.NpcPreview && attempts++ < 40) await new Promise(resolve => setTimeout(resolve, 150));
+          if (!window.NpcPreview) throw new Error("3D preview module could not be loaded.");
+          const cache = await window.NpcPreview.loadPackage(String(result.packageId), result.previewUrl, "0000000000000000000000000000000000000000000000000000000000000000");
+          const entities = (result.entities || []).map(entity => ({
+            ...entity,
+            entityId: entity.entity_id || "",
+            entity_key: entity.entity_key || "",
+            displayName: entity.display_name || entity.entity_id || "Model",
+            category: entity.category || "Model",
+            sortOrder: entity.sort_order || 0
+          }));
+          window.NpcPreview.renderEntityGrid(grid, cache, entities, (entity, manifestEntity) => {
+            window.NpcPreview.openViewer(cache, entity, manifestEntity, label => label);
+          }, label => label);
+        } catch (error) {
+          section.hidden = false;
+          status.textContent = indexT("The 3D preview is temporarily unavailable.", "Preview 3D sementara tidak tersedia.");
+          console.warn("Addon model preview:", error);
+        }
+      };
     </script>
     <script src="site-language.js?v=20261219-lang-ui-2"></script>
 </body>
