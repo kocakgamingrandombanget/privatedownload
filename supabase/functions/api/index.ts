@@ -2985,11 +2985,14 @@ serve(async (req: Request) => {
         const expected = await signNpcPreviewDownload(packageId, role as "admin" | "member", memberId, expires);
         if (!constantTimeSecretEqual(signature, expected)) return new Response("Invalid NPC preview signature.", { status: 403 });
 
+        const authorization = req.headers.get("authorization") ?? "";
+        const bearer = /^Bearer\\s+([a-f0-9]{64})$/i.exec(authorization)?.[1] ?? "";
+        if (!bearer) return new Response("An active portal session is required for NPC preview access.", { status: 401 });
         if (role === "member") {
-          const { data: member, error: memberError } = await supabase.from("members")
-            .select("id,status").eq("id", memberId).maybeSingle();
-          if (memberError) throw new Error("Could not verify NPC showroom account status.");
-          if (!member || member.status !== "APPROVED") return new Response("NPC showroom access is not active.", { status: 403 });
+          const member = await requireMemberLogin({ memberToken: bearer });
+          if (Number(member.id) !== memberId) return new Response("NPC preview link belongs to another member session.", { status: 403 });
+        } else {
+          await requireAdminLogin({ adminToken: bearer });
         }
 
         const { data: packageRow, error: packageError } = await supabase.from("npc_preview_packages")
