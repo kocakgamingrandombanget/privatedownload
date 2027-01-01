@@ -32,7 +32,7 @@ test("member showroom returns published entities without source identifiers", ()
 
 test("private asset downloads require a signed URL and matching active portal session", () => {
   assert.match(api, /signNpcPreviewDownload\(/);
-  assert.match(api, /Bearer\\s+\(\[a-f0-9\]\{64\}\)/);
+  assert.match(api, /Bearer\s+\(\[a-f0-9\]\{64\}\)/);
   assert.match(api, /requireMemberLogin\(\{ memberToken: bearer \}\)/);
   assert.match(api, /Number\(member\.id\) !== memberId/);
   assert.match(api, /requireAdminLogin\(\{ adminToken: bearer \}\)/);
