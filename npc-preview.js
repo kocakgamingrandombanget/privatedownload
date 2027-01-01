@@ -285,61 +285,90 @@ function objectUrl(cache, path) {
   return url;
 }
 
-async function renderStaticThumbnail(cache, manifestEntity, canvas) {
-  const selection = manifestEntity.defaultSelection;
-  const geometryPath = manifestEntity.geometries?.[selection.geometryIdentifier];
-  const texturePath = manifestEntity.textures?.[selection.textureIdentifier];
-  if (!geometryPath || !texturePath) throw new Error("NPC thumbnail assets are missing.");
-  const geometry = JSON.parse(new TextDecoder().decode(readEntry(cache, geometryPath)));
-  const texture = await new THREE.TextureLoader().loadAsync(objectUrl(cache, texturePath));
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  texture.flipY = true;
-  const material = makeMaterial(selection.materialIdentifier, texture);
-  const model = buildModel(geometry, texture, material);
-  const animationPath = manifestEntity.animations?.[manifestEntity.defaultAnimation];
-  if (animationPath) {
-    const animation = JSON.parse(new TextDecoder().decode(readEntry(cache, animationPath)));
-    applyAnimationPose(model, animation, 0);
+let thumbnailRenderer = null;
+let thumbnailQueue = Promise.resolve();
+
+function getThumbnailRenderer() {
+  if (!thumbnailRenderer) {
+    thumbnailRenderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "low-power",
+    });
+    thumbnailRenderer.setPixelRatio(1);
+    thumbnailRenderer.outputColorSpace = THREE.SRGBColorSpace;
   }
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x111820);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x59616b, 2));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
-  key.position.set(-3, 5, 6);
-  scene.add(key);
-  const bounds = new THREE.Box3().setFromObject(model);
-  const center = bounds.getCenter(new THREE.Vector3());
-  const size = bounds.getSize(new THREE.Vector3());
-  const radius = Math.max(size.length() * 0.5, 0.05);
-  model.position.sub(center);
-  scene.add(model);
-  const width = 320, height = 220;
-  canvas.width = width;
-  canvas.height = height;
-  const camera = new THREE.PerspectiveCamera(35, width / height, 0.01, Math.max(100, radius * 30));
-  const distance = Math.max(radius / Math.tan((camera.fov * Math.PI / 180) / 2) * 1.25, 0.2);
-  camera.position.set(0, 0, distance);
-  camera.lookAt(0, 0, 0);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(1);
-  renderer.setSize(width, height, false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.render(scene, camera);
-  const thumbnail = document.createElement("img");
-  thumbnail.className = "npc-preview-thumb";
-  thumbnail.alt = canvas.getAttribute("aria-label") || "NPC 3D thumbnail";
-  thumbnail.src = renderer.domElement.toDataURL("image/png");
-  canvas.replaceWith(thumbnail);
-  renderer.dispose();
-  renderer.forceContextLoss();
-  scene.traverse((object) => {
-    if (object.geometry) object.geometry.dispose();
-  });
-  material.dispose();
-  texture.dispose();
+  return thumbnailRenderer;
+}
+
+async function renderStaticThumbnail(cache, manifestEntity, canvas) {
+  const task = async () => {
+    if (!canvas.isConnected) return;
+    const selection = manifestEntity.defaultSelection;
+    const geometryPath = manifestEntity.geometries?.[selection.geometryIdentifier];
+    const texturePath = manifestEntity.textures?.[selection.textureIdentifier];
+    if (!geometryPath || !texturePath) throw new Error("NPC thumbnail assets are missing.");
+    const geometry = JSON.parse(new TextDecoder().decode(readEntry(cache, geometryPath)));
+    const texture = await new THREE.TextureLoader().loadAsync(objectUrl(cache, texturePath));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    texture.generateMipmaps = false;
+    texture.flipY = true;
+    const material = makeMaterial(selection.materialIdentifier, texture);
+    const model = buildModel(geometry, texture, material);
+    const animationPath = manifestEntity.animations?.[manifestEntity.defaultAnimation];
+    if (animationPath) {
+      const animation = JSON.parse(new TextDecoder().decode(readEntry(cache, animationPath)));
+      applyAnimationPose(model, animation, 0);
+    }
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111820);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x59616b, 2));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(-3, 5, 6);
+    scene.add(key);
+    const bounds = new THREE.Box3().setFromObject(model);
+    if (bounds.isEmpty()) throw new Error("NPC thumbnail model is empty.");
+    const center = bounds.getCenter(new THREE.Vector3());
+    const size = bounds.getSize(new THREE.Vector3());
+    const radius = Math.max(size.length() * 0.5, 0.05);
+    model.position.sub(center);
+    scene.add(model);
+    const width = 320, height = 220;
+    const camera = new THREE.PerspectiveCamera(35, width / height, 0.01, Math.max(100, radius * 30));
+    const distance = Math.max(radius / Math.tan((camera.fov * Math.PI / 180) / 2) * 1.25, 0.2);
+    camera.position.set(0, 0, distance);
+    camera.lookAt(0, 0, 0);
+    const renderer = getThumbnailRenderer();
+    renderer.setSize(width, height, false);
+    renderer.render(scene, camera);
+    if (canvas.isConnected) {
+      const thumbnail = document.createElement("img");
+      thumbnail.className = "npc-preview-thumb";
+      thumbnail.alt = canvas.getAttribute("aria-label") || "NPC 3D thumbnail";
+      thumbnail.src = renderer.domElement.toDataURL("image/png");
+      canvas.replaceWith(thumbnail);
+    }
+    scene.traverse((object) => {
+      if (object.geometry) object.geometry.dispose();
+    });
+    material.dispose();
+    texture.dispose();
+  };
+  const queued = thumbnailQueue.then(task, task);
+  thumbnailQueue = queued.catch(() => {});
+  return queued;
+}
+
+function disposeThumbnailRenderer() {
+  const dispose = () => {
+    if (!thumbnailRenderer) return;
+    thumbnailRenderer.dispose();
+    thumbnailRenderer.forceContextLoss();
+    thumbnailRenderer = null;
+  };
+  thumbnailQueue = thumbnailQueue.then(dispose, dispose);
 }
 
 export function renderEntityGrid(container, cache, entities, onPreview) {
