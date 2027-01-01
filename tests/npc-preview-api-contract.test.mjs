@@ -110,7 +110,8 @@ test("NPC callback rejects invalid success payloads and accepts explicit failed-
   assert.match(callback, /NPC_ENTITY_METADATA_INVALID/);
   assert.match(callback, /NPC_PREVIEW_ARTIFACT_METADATA_INVALID/);
   assert.match(callback, /NPC_PREVIEW_ASSET_DIGEST_MISMATCH/);
-  assert.match(callback, /status: "DRAFT"/);
+  assert.match(callback, /status: packageRow\.addon_id \? "PUBLISHED" : "DRAFT"/);
+  assert.match(callback, /published_by: "automatic_addon_pipeline"/);
   assert.match(callback, /status: "FAILED"/);
 });
 
@@ -119,4 +120,14 @@ test("NPC callback route verifies the exact raw request body before processing",
   assert.ok(route >= 0, "NPC callback route exists");
   assert.match(api.slice(route, route + 220), /handleNpcProcessingCallback\(req, data, rawBody, origin\)/);
   assert.match(api, /const rawBody = await req\.text\(\)/);
+});
+
+test("published previews are linked to the existing addon detail product", () => {
+  assert.match(api, /addon_id: addonId \|\| null/);
+  assert.match(api, /action === "get_addon_model_preview"/);
+  assert.match(api, /createNpcPreviewDownloadLink\(String\(packageRow\.id\), "public", 0\)/);
+  assert.match(client, /admin_upload_npc_preview_source/);
+  assert.match(client, /modelPreviewQueued/);
+  assert.match(read("../index.html"), /addon-model-preview-section/);
+  assert.doesNotMatch(client, /id="nav-admin-npcpreview"|id="nav-user-npcshowroom"/);
 });
