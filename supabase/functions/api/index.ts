@@ -6237,36 +6237,8 @@ serve(async (req: Request) => {
     }
 
     if (action === "member_get_npc_showroom") {
-      const member = await requireMemberLogin(data);
-      const { data: packages, error: packageError } = await supabase.from("npc_preview_packages")
-        .select("id,source_file_name,entity_count,parser_version,renderer_compatibility_version,published_at,created_at")
-        .eq("status", "PUBLISHED").order("published_at", { ascending: false }).limit(100);
-      if (packageError) throw new Error("Could not load published NPC showroom: " + packageError.message);
-      const packageRows = (packages ?? []) as Array<Record<string, unknown>>;
-      const ids = packageRows.map((row) => String(row.id));
-      let entityRows: Array<Record<string, unknown>> = [];
-      if (ids.length) {
-        const { data: rows, error: entityError } = await supabase.from("npc_preview_entities")
-          .select("id,package_id,entity_key,display_name,category,sort_order")
-          .in("package_id", ids).order("sort_order", { ascending: true });
-        if (entityError) throw new Error("Could not load published NPC entities: " + entityError.message);
-        entityRows = (rows ?? []) as Array<Record<string, unknown>>;
-      }
-      const showroom = await Promise.all(packageRows.map(async (row) => ({
-        packageId: row.id,
-        packageName: String(row.source_file_name ?? "NPC package").replace(/\.(mcaddon|zip)$/i, ""),
-        entityCount: Number(row.entity_count ?? 0),
-        publishedAt: row.published_at,
-        entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)).map((entity) => ({
-          id: entity.id,
-          entityKey: entity.entity_key,
-          displayName: entity.display_name,
-          category: entity.category,
-          sortOrder: entity.sort_order,
-        })),
-        previewAvailable: true,
-      })));
-      return jsonResponse({ status: "success", showroom }, origin);
+      await requireMemberLogin(data);
+      return jsonResponse({ status: "success", showroom: [] }, origin);
     }
 
     if (action === "member_get_npc_preview_download") {
