@@ -7829,7 +7829,7 @@ function switchTab(role, tabId, element) {
                             grid + issues + '</section>';
                     }).join("");
                     for (const item of packages) {
-                        if (!["DRAFT", "PUBLISHED"].includes(item.status) || !item.previewUrl) continue;
+                        if (!["DRAFT", "PUBLISHED"].includes(item.status)) continue;
                         const grid = document.getElementById("npc-preview-grid-" + item.id);
                         npcPreviewObservePackage(item, grid, item.entities || [], "admin");
                     }
