@@ -2573,6 +2573,7 @@ select,
 <label><span class="lang-en">Minecraft Compatibility</span><span class="lang-id">Kompatibilitas MC</span></label>
 <input id="adm-addon-mc" type="text" value="1.21+"/>
 </div>
+<div class="studio-field full" id="addon-model-preview-admin-status" role="status" aria-live="polite" style="display:none;padding:10px 12px;border:1px solid rgba(148,163,184,.2);border-radius:10px;background:rgba(255,255,255,.025);font-size:.78rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
 <div class="studio-field full thumbnail-field">
 <div>
 <label for="adm-addon-img"><span class="lang-en">Product Thumbnail (Optional)</span><span class="lang-id">Thumbnail Produk (Opsional)</span></label>
@@ -5909,6 +5910,7 @@ function switchTab(role, tabId, element) {
                 });
                 const previewResult = await previewResponse.json().catch(() => ({}));
                 packageInfo.modelPreviewQueued = previewResponse.ok && previewResult.status === "success";
+                packageInfo.modelPreviewPackageId = String(previewResult.packageId || "");
                 if (!packageInfo.modelPreviewQueued) {
                     console.warn("Addon model preview was not queued:", previewResult.message || previewResponse.status);
                 }
@@ -5918,6 +5920,52 @@ function switchTab(role, tabId, element) {
             }
         }
         return packageInfo;
+    }
+
+    async function watchAddonModelPreviewStatus(addonId, adminToken) {
+        const box = document.getElementById("addon-model-preview-admin-status");
+        if (!box || !addonId || !adminToken) return;
+        box.style.display = "block";
+        box.style.color = "#cbd5e1";
+        box.textContent = t("Model preview analysis is processing in the background...", "Analisis preview model sedang berjalan di latar belakang...");
+        for (let attempt = 0; attempt < 40; attempt++) {
+            try {
+                const result = await HeraStore.apiPost({
+                    action: "admin_get_addon_model_preview_status",
+                    adminToken,
+                    addonId
+                });
+                const preview = result.preview;
+                if (preview?.status === "PUBLISHED") {
+                    box.style.color = "#86efac";
+                    box.textContent = t(
+                        "3D preview ready · " + Number(preview.entity_count || 0) + " models · " + String(preview.parser_version || ""),
+                        "Preview 3D siap · " + Number(preview.entity_count || 0) + " model · " + String(preview.parser_version || "")
+                    );
+                    return;
+                }
+                if (preview?.status === "FAILED") {
+                    const issues = Array.isArray(preview.validation_issues) ? preview.validation_issues : [];
+                    box.style.color = "#fca5a5";
+                    box.textContent = t("3D preview rejected. The addon release remains published.\n", "Preview 3D ditolak. Rilis addon tetap diterbitkan.\n") +
+                        (issues.length ? issues.slice(0, 20).map(issue =>
+                            String(issue.code || "ERROR") + ": " + String(issue.message || "") +
+                            (issue.archivePath ? " (" + String(issue.archivePath) + ")" : "")
+                        ).join("\n") : t("No detailed validation message was returned.", "Tidak ada detail validasi yang dikembalikan."));
+                    return;
+                }
+                if (!preview || preview.status !== "PROCESSING") {
+                    box.textContent = t("Preview status is not available yet.", "Status preview belum tersedia.");
+                    return;
+                }
+            } catch (error) {
+                box.style.color = "#fca5a5";
+                box.textContent = error.message || t("Could not read preview status.", "Status preview tidak dapat dibaca.");
+                return;
+            }
+            await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+        box.textContent = t("Preview is still processing. Refresh the release page in a moment.", "Preview masih diproses. Muat ulang halaman rilis beberapa saat lagi.");
     }
 
     const addonReleaseForm = document.getElementById("admin-addon-release-form");
@@ -5971,8 +6019,11 @@ function switchTab(role, tabId, element) {
                 const releaseMessage = document.getElementById("addon-release-msg");
                 if (releaseMessage) { releaseMessage.textContent = ""; releaseMessage.style.display = "none"; }
                 if (typeof showToast === "function") showToast(t("Addon release published.", "Rilis addon berhasil diterbitkan."));
-                if (uploadedPackage?.modelPreviewQueued && typeof showToast === "function") {
-                    showToast(t("3D model preview analysis started. It will appear on the addon detail page when ready.", "Analisis preview model 3D dimulai. Preview akan muncul di halaman detail addon setelah siap."));
+                if (uploadedPackage?.modelPreviewQueued) {
+                    if (typeof showToast === "function") {
+                        showToast(t("3D model preview analysis started.", "Analisis preview model 3D dimulai."));
+                    }
+                    void watchAddonModelPreviewStatus(selectedAddonId, sess.adminToken);
                 }
                 if (result.releaseAnnouncement && !result.releaseAnnouncement.ok && typeof showToast === "function") {
                     showToast(t("Release saved, but Discord Forum post failed: ", "Rilis tersimpan, tetapi post Discord Forum gagal: ") + (result.releaseAnnouncement.error || "Unknown error"));

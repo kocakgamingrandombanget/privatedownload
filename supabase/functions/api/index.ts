@@ -6101,6 +6101,19 @@ serve(async (req: Request) => {
       }, origin);
     }
 
+    if (action === "admin_get_addon_model_preview_status") {
+      await requireAdminLogin(data);
+      const addonId = String(data.addonId ?? "").trim();
+      if (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(addonId) || addonId === "heraclaus-suite") {
+        throw new Error("Addon identifier is invalid.");
+      }
+      const { data: preview, error } = await supabase.from("npc_preview_packages")
+        .select("id,status,entity_count,validation_issues,processed_at,parser_version,renderer_compatibility_version,created_at")
+        .eq("addon_id", addonId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (error) throw new Error("Could not load addon model preview status.");
+      return jsonResponse({ status: "success", preview: preview ?? null }, origin);
+    }
+
     if (action === "admin_get_addon_releases") {
       await requireAdminLogin(data);
       const addonId = String(data.addonId ?? "").trim();
