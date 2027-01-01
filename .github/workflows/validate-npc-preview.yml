@@ -7,12 +7,18 @@ on:
     paths:
       - "supabase/functions/api/**"
       - "supabase/migrations/**"
+      - "client.html"
+      - "client/index.html"
+      - "npc-preview.js"
       - ".github/workflows/validate-npc-preview.yml"
   pull_request:
     branches: [main]
     paths:
       - "supabase/functions/api/**"
       - "supabase/migrations/**"
+      - "client.html"
+      - "client/index.html"
+      - "npc-preview.js"
       - ".github/workflows/validate-npc-preview.yml"
 
 permissions:
@@ -28,3 +34,13 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase API
         run: deno check supabase/functions/api/index.ts
+
+  browser-module-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser preview module syntax
+        run: node --input-type=module --check < npc-preview.js
