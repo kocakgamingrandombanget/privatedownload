@@ -12,4 +12,4 @@ ALTER TABLE public.npc_preview_packages
 
 ALTER TABLE public.npc_preview_packages
   ADD CONSTRAINT npc_preview_packages_source_asset_name_check
-  CHECK (source_asset_name ~ '^[A-Za-z0-9._-]{1,180}\\.(mcaddon|mcpack|zip)$');
+  CHECK (source_asset_name ~ '^[A-Za-z0-9._-]{1,180}\.(mcaddon|mcpack|zip)$');
