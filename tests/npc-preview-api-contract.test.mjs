@@ -32,11 +32,11 @@ test("member showroom returns published entities without source identifiers", ()
 
 test("private asset downloads require a signed URL and matching active portal session", () => {
   assert.match(api, /signNpcPreviewDownload\(/);
-  assert.match(api, /Bearer\\s\+\(\[a-f0-9\]\{64\}\)/);
+  assert.match(api, /Bearer\\s+\(\[a-f0-9\]\{64\}\)/);
   assert.match(api, /requireMemberLogin\(\{ memberToken: bearer \}\)/);
   assert.match(api, /Number\(member\.id\) !== memberId/);
   assert.match(api, /requireAdminLogin\(\{ adminToken: bearer \}\)/);
-  assert.match(api, /expiresAt: Math\.floor\(Date\.now\(\) \/ 1000\) \+ 300/);
+  assert.match(api, /const expires = Math\.floor\(Date\.now\(\) \/ 1000\) \+ 300/);
 });
 
 test("worker callback is authenticated and verifies preview asset integrity", () => {
