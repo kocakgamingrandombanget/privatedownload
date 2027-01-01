@@ -7709,7 +7709,8 @@ function switchTab(role, tabId, element) {
         function npcPreviewSession(role) {
             let session = null;
             try { session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null"); } catch (_) {}
-            if (!session || session.role !== role || (role === "admin" ? !session.adminToken : !session.memberToken)) {
+            const expectedRole = role === "member" ? "user" : "admin";
+            if (!session || session.role !== expectedRole || (role === "admin" ? !session.adminToken : !session.memberToken)) {
                 throw new Error(role === "admin"
                     ? t("Admin session expired. Sign in again.", "Sesi admin berakhir. Silakan login kembali.")
                     : t("Member session expired. Sign in again.", "Sesi member berakhir. Silakan login kembali."));
