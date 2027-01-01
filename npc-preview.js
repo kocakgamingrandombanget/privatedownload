@@ -263,10 +263,15 @@ function readEntry(cache, path) {
   return bytes;
 }
 
-export async function loadPackage(packageId, previewUrl) {
+export async function loadPackage(packageId, previewUrl, accessToken) {
+  if (typeof accessToken !== "string" || !/^[a-f0-9]{64}$/.test(accessToken)) throw new Error("NPC preview session is missing or invalid.");
   const existing = packageCache.get(packageId);
   if (existing) return existing;
-  const response = await fetch(previewUrl, { cache: "no-store", credentials: "same-origin" });
+  const response = await fetch(previewUrl, {
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: { Authorization: "Bearer " + accessToken },
+  });
   if (!response.ok) throw new Error("Could not load the private NPC preview package (" + response.status + ").");
   const archive = new Uint8Array(await response.arrayBuffer());
   if (archive.byteLength > 100 * 1024 * 1024) throw new Error("NPC preview archive exceeds the browser limit.");
