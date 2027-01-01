@@ -6103,6 +6103,7 @@ serve(async (req: Request) => {
         entities: entityRows.filter((entity) => String(entity.package_id) === String(row.id)).map((entity) => ({
           id: entity.id,
           entityId: entity.entity_id,
+          clientEntityPath: entity.client_entity_path,
           displayName: entity.display_name,
           category: entity.category,
           sortOrder: entity.sort_order,
