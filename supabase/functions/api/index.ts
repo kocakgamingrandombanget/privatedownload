@@ -4285,6 +4285,7 @@ serve(async (req: Request) => {
       await requireAdminLogin(data);
       const { data: rows, error } = await supabase.from("admin_suite_v2_sources")
         .select("id,version_name,revision_number,revision_kind,supersedes_source_id,is_current,release_date,target_minecraft_version,status,source_commit,error_message,created_at,updated_at,notes_en,notes_id,release_metadata")
+        .neq("status", "DISABLED")
         .order("release_date", { ascending: false }).order("revision_number", { ascending: false });
       if (error) throw new Error(error.message);
       let latestStableApi: AdminSuiteV2StableApiTarget | null = null;
@@ -4297,98 +4298,52 @@ serve(async (req: Request) => {
       return jsonResponse({ status: "success", sources: rows ?? [], latestStableApi, detectorError }, origin);
     }
 
-    if (action === "admin_suite_v2_patch_latest_target") {
+    if (action === "admin_suite_v2_delete_source") {
       await requireAdminLogin(data);
       const sourceId = String(data.sourceId ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
-      const latest = await getLatestBedrockStableBetaApiTarget();
       const { data: source, error: sourceError } = await supabase.from("admin_suite_v2_sources")
-        .select("id,release_id,version_name,revision_number,release_date,target_minecraft_version,status,is_current,release_metadata")
+        .select("id,status,version_name,revision_number,release_id,upload_path,source_commit,is_current")
         .eq("id", sourceId).maybeSingle();
-      if (sourceError || !source || source.status !== "READY" || source.is_current !== true) {
-        throw new Error("Patch hanya dapat diterapkan pada source READY yang aktif untuk versi addon tersebut.");
+      if (sourceError || !source) throw new Error("Rilis source tidak ditemukan.");
+      const status = String(source.status ?? "").toUpperCase();
+      if (!["READY", "FAILED", "SCAN_FAILED", "DISABLED"].includes(status)) {
+        throw new Error("Rilis yang masih diproses tidak dapat dihapus. Tunggu proses import selesai.");
       }
-      const oldTarget = String(source.target_minecraft_version ?? "").trim();
-      const oldMetadata = source.release_metadata && typeof source.release_metadata === "object"
-        ? source.release_metadata as Record<string, unknown> : {};
-      // A new personal artifact is allowed only when the Minecraft Stable
-      // target itself changes. Script API Beta versions are then refreshed as
-      // the matching dependency pair for that new Stable target.
-      if (oldTarget === latest.minecraftVersion) {
-        return jsonResponse({
-          status: "success", alreadyCurrent: true, versionName: source.version_name,
-          targetMinecraftVersion: latest.minecraftVersion, latestStableApi: latest,
-        }, origin);
+      const { count: activeBuildCount, error: buildCheckError } = await supabase.from("admin_suite_v2_builds")
+        .select("id", { count: "exact", head: true })
+        .eq("source_id", sourceId).in("status", ["QUEUED", "BUILDING"]);
+      if (buildCheckError) throw new Error("Tidak dapat memeriksa proses build aktif: " + buildCheckError.message);
+      if ((activeBuildCount ?? 0) > 0) {
+        throw new Error("Rilis ini masih memiliki build member yang berjalan. Coba hapus setelah build selesai.");
       }
-      const patchNumber = Math.max(0, Math.floor(Number(oldMetadata.bedrock_stable_patch_revision) || 0)) + 1;
-      const releaseMetadata = {
-        ...oldMetadata,
-        mc_version: latest.minecraftVersion,
-        script_api_beta: {
-          minecraftVersion: latest.minecraftVersion,
-          serverVersion: latest.serverVersion,
-          serverUiVersion: latest.serverUiVersion,
-          detectedAt: latest.detectedAt,
-          source: latest.source,
-        },
-        bedrock_stable_patch_revision: patchNumber,
-      };
-      const updatedAt = new Date().toISOString();
-      const sourceUpdateQuery = supabase.from("admin_suite_v2_sources")
-        .update({
-          target_minecraft_version: latest.minecraftVersion,
-          release_metadata: releaseMetadata,
-          updated_at: updatedAt,
-        })
-        .eq("id", sourceId).eq("status", "READY").eq("is_current", true);
-      // A source imported before Stable target tracking was added has NULL here.
-      // Use IS NULL for that first patch; retain optimistic concurrency checks
-      // for sources that already have a Minecraft target.
-      const guardedSourceUpdateQuery = source.target_minecraft_version == null
-        ? sourceUpdateQuery.is("target_minecraft_version", null)
-        : sourceUpdateQuery.eq("target_minecraft_version", oldTarget);
-      const { data: updatedSource, error: updateError } = await guardedSourceUpdateQuery
-        .select("id,version_name,target_minecraft_version,revision_number,release_id")
-        .maybeSingle();
-      if (updateError) throw new Error(updateError.message);
-      if (!updatedSource) throw new Error("Source berubah saat patch diproses. Muat ulang daftar versi lalu coba lagi.");
-      if (Number(updatedSource.release_id) > 0) {
-        const { error: releaseUpdateError } = await supabase.from("releases").update({
-          mc_version: latest.minecraftVersion,
-        }).eq("id", updatedSource.release_id).eq("addon_id", "heraclaus-suite");
-        if (releaseUpdateError) console.error("Admin Suite Library Minecraft target update failed:", releaseUpdateError.message);
+
+      // Failed imports with no committed source and no product release can be
+      // physically removed. Published revisions are archived so build/audit
+      // references and the public changelog remain intact.
+      const canHardDelete = !source.source_commit && !source.release_id;
+      if (canHardDelete) {
+        const { error: deleteError } = await supabase.from("admin_suite_v2_sources")
+          .delete().eq("id", sourceId).in("status", ["FAILED", "SCAN_FAILED", "DISABLED"]);
+        if (deleteError) throw new Error("Gagal menghapus riwayat import gagal: " + deleteError.message);
+      } else {
+        const { error: archiveError } = await supabase.from("admin_suite_v2_sources")
+          .update({ status: "DISABLED", is_current: false, updated_at: new Date().toISOString() })
+          .eq("id", sourceId).in("status", ["READY", "FAILED", "SCAN_FAILED", "DISABLED"]);
+        if (archiveError) throw new Error("Gagal mengarsipkan rilis: " + archiveError.message);
+        const { error: revokeError } = await supabase.from("admin_suite_v2_builds")
+          .update({ is_downloadable: false })
+          .eq("source_id", sourceId);
+        if (revokeError) throw new Error("Rilis sudah dinonaktifkan, tetapi pencabutan link build perlu diperiksa: " + revokeError.message);
       }
-      const { data: suiteProduct } = await supabase.from("addons")
-        .select("version").eq("id", "heraclaus-suite").maybeSingle();
-      if (suiteProduct && String(suiteProduct.version ?? "").replace(/^v/i, "") === String(source.version_name).replace(/^v/i, "")) {
-        const { error: productUpdateError } = await supabase.from("addons").update({
-          mc_version: latest.minecraftVersion, updated_at: updatedAt,
-        }).eq("id", "heraclaus-suite");
-        if (productUpdateError) console.error("Admin Suite product Minecraft target update failed:", productUpdateError.message);
-      }
-      let announcementDelivered = false;
-      try {
-        const announcement = await postReleaseAnnouncement({
-          productName: "Admin Suite Pro",
-          addonId: "heraclaus-suite",
-          version: String(source.version_name),
-          releaseDate: String(source.release_date),
-          minecraftVersion: latest.minecraftVersion,
-          maintenance: "Minecraft Bedrock Stable " + latest.minecraftVersion +
-            " · @minecraft/server Beta " + latest.serverVersion +
-            " · @minecraft/server-ui Beta " + latest.serverUiVersion,
-          revisionKind: "PATCH",
-          revisionNumber: patchNumber,
-        });
-        announcementDelivered = announcement.ok === true;
-        if (!announcementDelivered) console.error("Admin Suite Stable/Beta patch announcement was not delivered:", announcement.error);
-      } catch (announcementError) {
-        console.error("Admin Suite Stable/Beta patch announcement failed:", String(announcementError));
+      if (source.upload_path) {
+        const { error: cleanupError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([String(source.upload_path)]);
+        if (cleanupError) console.warn("Admin Suite staging cleanup failed:", cleanupError.message);
       }
       return jsonResponse({
-        status: "success", sourceId, versionName: source.version_name, patchNumber,
-        previousTargetMinecraftVersion: oldTarget, targetMinecraftVersion: latest.minecraftVersion,
-        latestStableApi: latest, announcementDelivered,
+        status: "success", sourceId, versionName: source.version_name,
+        revisionNumber: source.revision_number, archived: !canHardDelete,
+        changelogPreserved: Number(source.release_id) > 0,
       }, origin);
     }
 
