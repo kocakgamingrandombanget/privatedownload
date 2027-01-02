@@ -4275,7 +4275,7 @@ select,
                 const specialBadge = specialText ? `<div style="color: #f59e0b; font-size: 0.75rem; font-weight: 600; margin-bottom: 0.2rem;"><i class="fa-solid fa-star"></i> ${specialText}</div>` : '';
 
                 const maintText = parseLangDB(h.maintenance);
-                const maintBadge = maintText ? `<div style="color: #a855f7; font-size: 0.75rem; font-weight: 600; margin-bottom: 0.2rem;"><i class="fa-solid fa-person-digging"></i> ${maintText}</div>` : '';
+                const maintBadge = maintText ? `<div style="color: #a855f7; font-size: 0.75rem; font-weight: 600; margin-bottom: 0.2rem;"><i class="fa-solid fa-arrows-rotate"></i> ${maintText}</div>` : '';
 
                 const addedText = parseLangDB(h.added) || parseLangDB(h.fixed) || parseLangDB(h.removed) || maintText;
                 const noteStr = addedText ? addedText.split('\n')[0].substring(0, 50) + "..." : t("System patch.", "Patch Sistem.");
@@ -5751,7 +5751,7 @@ function switchTab(role, tabId, element) {
     const addonChangelogCategories = [
         { value: "added", en: "Added", id: "Fitur baru" },
         { value: "fixed", en: "Fixed", id: "Perbaikan" },
-        { value: "changed", field: "maintenance", en: "Changed", id: "Diubah" },
+        { value: "changed", field: "maintenance", en: "Changed", id: "Perubahan" },
         { value: "removed", en: "Removed", id: "Dihapus" },
         { value: "special", en: "Important note", id: "Catatan penting" }
     ];
