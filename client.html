@@ -2866,7 +2866,7 @@ select,
 </div>
 <div class="form-group" style="margin-bottom:1rem;">
 <label for="p-mc-version"><span class="lang-en">Target Minecraft Version *</span><span class="lang-id">Target Versi Minecraft *</span></label>
-<input id="p-mc-version" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){1,2}" placeholder="26.71" required aria-describedby="p-mc-version-help"/>
+<input id="p-mc-version" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){1,2}" placeholder="Detecting latest Stable..." required readonly aria-describedby="p-mc-version-help"/>
 <small class="thumbnail-helper" id="p-mc-version-help"><span class="lang-en">Uses the latest Minecraft Bedrock Stable version detected from the matching Script API Beta packages. Patching never changes min_engine_version.</span><span class="lang-id">Mengikuti versi Minecraft Bedrock Stable terbaru yang terdeteksi dari paket Script API Beta yang sesuai. Patch tidak pernah mengubah min_engine_version.</span></small>
 </div>
 <div class="form-group" style="margin-bottom:1rem;">
@@ -3974,7 +3974,7 @@ select,
                                 '<div style="font-size:.72rem;color:#94a3b8;margin-top:5px;">' +
                                 t("Detected from npm Beta tags ending in -stable. Preview/RC tags are ignored.", "Dideteksi dari tag npm Beta berakhiran -stable. Tag Preview/RC diabaikan.") +
                                 '</div>';
-                            if (targetInput && !targetInput.value) targetInput.value = String(latest.minecraftVersion);
+                            if (targetInput) targetInput.value = String(latest.minecraftVersion);
                         } else {
                             detector.innerHTML = '<span style="color:#fda4af;">' +
                                 HeraStore.escapeHtml(result.detectorError || t("Stable/Beta version detection is unavailable.", "Deteksi versi Stable/Beta tidak tersedia.")) +
