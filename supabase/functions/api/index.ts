@@ -1841,6 +1841,7 @@ async function postReleaseAnnouncement(input: {
   productName: string; addonId: string; version: string; releaseDate: string;
   minecraftVersion?: string; special?: string; added?: string; fixed?: string;
   removed?: string; changed?: string; maintenance?: string; revisionKind?: string; revisionNumber?: number;
+  retryOnlyFailed?: boolean; releaseChannelStatus?: string | null; globalChannelStatus?: string | null;
 }) {
   const fields = [
     { name: "✨ Added · Fitur Baru", value: formatDiscordNotes(input.added ?? "") },
@@ -1854,35 +1855,55 @@ async function postReleaseAnnouncement(input: {
   const revisionNumber = Math.max(1, Math.floor(Number(input.revisionNumber) || 1));
   const updateLabel = isPatch ? `PATCH · Revisi ${revisionNumber}` : "RILIS BARU";
   const postTitle = `🚀 ${input.productName} ${input.version}${isPatch ? ` · Patch r${revisionNumber}` : ""}`.slice(0, 100);
-  if (!DISCORD_WEBHOOK_RELEASE) {
-    return { ok: false, configured: false, status: 0, error: "Secret DISCORD_WEBHOOK_RELEASE belum dikonfigurasi." };
+  const embed = {
+    title: postTitle,
+    url: productUrl,
+    description: [
+      `**Jenis update:** ${updateLabel}`,
+      `**Tanggal rilis:** ${input.releaseDate || "-"}`,
+      `**Minecraft:** ${input.minecraftVersion || "Tidak ditentukan"}`,
+      "",
+      `[Lihat halaman produk](<${productUrl}>)`,
+    ].join("\n").slice(0, 4096),
+    color: 9133311,
+    fields: fields.slice(0, 25),
+    timestamp: new Date().toISOString(),
+  };
+
+  const shouldSendRelease = !input.retryOnlyFailed || input.releaseChannelStatus !== "sent";
+  const shouldSendGlobal = !input.retryOnlyFailed || input.globalChannelStatus !== "sent";
+  let releaseChannel: Awaited<ReturnType<typeof postDiscord>>;
+  if (!shouldSendRelease) {
+    releaseChannel = { ok: true, configured: true, status: 200, error: "", skipped: true };
+  } else if (!DISCORD_WEBHOOK_RELEASE) {
+    releaseChannel = { ok: false, configured: false, status: 0, error: "Secret DISCORD_WEBHOOK_RELEASE belum dikonfigurasi." };
+  } else {
+    try {
+      const endpoint = new URL(DISCORD_WEBHOOK_RELEASE);
+      endpoint.searchParams.set("wait", "true");
+      releaseChannel = await postDiscord(endpoint.toString(), { thread_name: postTitle, embeds: [embed] });
+    } catch {
+      releaseChannel = { ok: false, configured: true, status: 0, error: "URL webhook Discord Release tidak valid." };
+    }
   }
-  let forumWebhookUrl: string;
-  try {
-    const endpoint = new URL(DISCORD_WEBHOOK_RELEASE);
-    // Discord forum webhook requires thread_name in the JSON body, not the query string.
-    endpoint.searchParams.set("wait", "true");
-    forumWebhookUrl = endpoint.toString();
-  } catch {
-    return { ok: false, configured: true, status: 0, error: "URL webhook Discord tidak valid." };
-  }
-  return await postDiscord(forumWebhookUrl, {
-    thread_name: postTitle,
-    embeds: [{
-      title: postTitle,
-      url: productUrl,
-      description: [
-        `**Jenis update:** ${updateLabel}`,
-        `**Tanggal rilis:** ${input.releaseDate || "-"}`,
-        `**Minecraft:** ${input.minecraftVersion || "Tidak ditentukan"}`,
-        "",
-        `[Lihat halaman produk](<${productUrl}>)`,
-      ].join("\n").slice(0, 4096),
-      color: 9133311,
-      fields: fields.slice(0, 25),
-      timestamp: new Date().toISOString(),
-    }],
-  });
+
+  const globalChannel = !shouldSendGlobal
+    ? { ok: true, configured: true, status: 200, error: "", skipped: true }
+    : await postDiscord(DISCORD_WEBHOOK, { embeds: [embed] });
+
+  const ok = releaseChannel.ok && globalChannel.ok;
+  const errors = [
+    !releaseChannel.ok ? `Channel Rilis: ${releaseChannel.error}` : "",
+    !globalChannel.ok ? `Channel Global: ${globalChannel.error}` : "",
+  ].filter(Boolean);
+  return {
+    ok,
+    configured: releaseChannel.configured && globalChannel.configured,
+    status: !releaseChannel.ok ? releaseChannel.status : globalChannel.status,
+    error: errors.join(" | "),
+    releaseChannel,
+    globalChannel,
+  };
 }
 
 function formatDiscordNotes(rawNotes: string): string {
