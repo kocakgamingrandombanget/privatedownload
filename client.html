@@ -2769,9 +2769,9 @@ select,
   <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
     <div><label style="margin:0;"><span class="lang-en">Release notes</span><span class="lang-id">Catatan rilis</span></label>
     <small class="thumbnail-helper"><span class="lang-en">Add only the changes relevant to this version. Every item has separate English and Indonesian text.</span><span class="lang-id">Tambahkan hanya perubahan yang relevan dengan versi ini. Setiap poin memiliki teks Inggris dan Indonesia secara terpisah.</span></small></div>
-    <button class="studio-btn" id="ar-add-changelog-item" type="button"><i class="fa-solid fa-plus"></i><span class="lang-en">Add change</span><span class="lang-id">Tambah perubahan</span></button>
   </div>
   <div id="ar-changelog-items" style="display:grid;gap:12px;"></div>
+  <button class="studio-btn" id="ar-add-changelog-item" type="button" style="margin-top:10px;justify-self:start;"><i class="fa-solid fa-plus"></i><span class="lang-en">Add change</span><span class="lang-id">Tambah perubahan</span></button>
   <div style="font-size:.76rem;color:var(--text-muted);margin-top:9px;"><span class="lang-en">Tip: keep each item short and specific. Empty categories are automatically omitted from the published changelog.</span><span class="lang-id">Tips: tulis setiap poin secara singkat dan spesifik. Kategori kosong otomatis tidak ditampilkan pada changelog.</span></div>
 </div>
 <div style="display:none" aria-hidden="true">
@@ -2919,9 +2919,9 @@ select,
   <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
     <div><label style="margin:0;"><span class="lang-en">Release notes</span><span class="lang-id">Catatan rilis</span></label>
     <small class="thumbnail-helper"><span class="lang-en">Add only the changes relevant to this version. Each item has separate English and Indonesian text.</span><span class="lang-id">Tambahkan hanya perubahan yang relevan dengan versi ini. Setiap poin memiliki teks Inggris dan Indonesia secara terpisah.</span></small></div>
-    <button class="studio-btn" id="p-add-changelog-item" type="button"><i class="fa-solid fa-plus"></i><span class="lang-en">Add change</span><span class="lang-id">Tambah perubahan</span></button>
   </div>
   <div id="p-changelog-items" style="display:grid;gap:12px;"></div>
+  <button class="studio-btn" id="p-add-changelog-item" type="button" style="margin-top:10px;justify-self:start;"><i class="fa-solid fa-plus"></i><span class="lang-en">Add change</span><span class="lang-id">Tambah perubahan</span></button>
   <div style="font-size:.76rem;color:var(--text-muted);margin-top:9px;"><span class="lang-en">Tip: keep each item short and specific. Empty categories are automatically omitted from the published changelog.</span><span class="lang-id">Tips: tulis setiap poin secara singkat dan spesifik. Kategori kosong otomatis tidak ditampilkan pada changelog.</span></div>
 </div>
 <div style="display:none" aria-hidden="true">
@@ -4092,14 +4092,14 @@ select,
                         "Added: " + splitValue("p-added-en"),
                         "Fixed: " + splitValue("p-fixed-en"),
                         "Removed: " + splitValue("p-removed-en"),
-                        "Maintenance: " + splitValue("p-maintenance-en")
+                        "Changed: " + splitValue("p-maintenance-en")
                     ].filter(line => line.trim().length > 10).join("\n\n");
                     const notesId = [
                         "Khusus: " + splitValue("p-special-id"),
                         "Ditambahkan: " + splitValue("p-added-id"),
                         "Diperbaiki: " + splitValue("p-fixed-id"),
                         "Dihapus: " + splitValue("p-removed-id"),
-                        "Pemeliharaan: " + splitValue("p-maintenance-id")
+                        "Diubah: " + splitValue("p-maintenance-id")
                     ].filter(line => line.trim().length > 12).join("\n\n");
                     const result = await HeraStore.apiPost({
                         action: "admin_suite_v2_publish_source",
@@ -4116,7 +4116,7 @@ select,
                         added: bilingual("p-added-en", "p-added-id"),
                         fixed: bilingual("p-fixed-en", "p-fixed-id"),
                         removed: bilingual("p-removed-en", "p-removed-id"),
-                        maintenance: bilingual("p-maintenance-en", "p-maintenance-id"),
+                        changed: bilingual("p-maintenance-en", "p-maintenance-id"),
                         thumbnailUrl: document.getElementById("p-thumbnail-url")?.value.trim() || "",
                         thumbnailDataUrl
                     });
@@ -4159,10 +4159,10 @@ select,
                     })
                 })
                     .then(res => res.json()).then(data => {
-                        if (data.status === "success") {
+                        if (data.status === "success" && data.discord?.ok) {
                             window.resetAdminContentForm("admin-announcement-form");
                             showToast(t("Announcement sent successfully!", "Pengumuman berhasil dikirim!"));
-                        } else throw new Error(data.message);
+                        } else throw new Error(data.message || data.discord?.error || t("Discord announcement delivery failed.", "Pengiriman pengumuman Discord gagal."));
                     })
                     .catch(err => { msgBox.className = "msg-box msg-error"; msgBox.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + err.message; msgBox.style.display = "block"; })
                     .finally(() => { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> ' + t('Send Announcement', 'Kirim Pengumuman'); });
@@ -5751,7 +5751,7 @@ function switchTab(role, tabId, element) {
     const addonChangelogCategories = [
         { value: "added", en: "Added", id: "Fitur baru" },
         { value: "fixed", en: "Fixed", id: "Perbaikan" },
-        { value: "maintenance", en: "Changed / Maintenance", id: "Perubahan / Pemeliharaan" },
+        { value: "changed", field: "maintenance", en: "Changed", id: "Diubah" },
         { value: "removed", en: "Removed", id: "Dihapus" },
         { value: "special", en: "Important note", id: "Catatan penting" }
     ];
@@ -5797,7 +5797,7 @@ function switchTab(role, tabId, element) {
         });
         addonChangelogCategories.forEach(c => {
             ["en", "id"].forEach(language => {
-                const field = document.getElementById(`ar-${c.value}-${language}`);
+                const field = document.getElementById(`ar-${c.field || c.value}-${language}`);
                 if (!field) return;
                 const value = grouped[c.value][language].join("\\n");
                 field.value = value;
@@ -5852,7 +5852,7 @@ function switchTab(role, tabId, element) {
         const host = document.getElementById("p-changelog-items"); if (!host) return;
         const grouped = Object.fromEntries(addonChangelogCategories.map(c => [c.value, { en: [], id: [] }]));
         host.querySelectorAll(".ar-changelog-item").forEach(item => { const category=item.querySelector(".ar-change-category")?.value; if(!grouped[category]) return; const enField=item.querySelector(".ar-change-en"), idField=item.querySelector(".ar-change-id"); const en=(window.HeraRichText ? window.HeraRichText.sanitizeHtml(enField?.value||"") : (enField?.value||"")).replace(/\r?\n/g," ").trim(); const id=(window.HeraRichText ? window.HeraRichText.sanitizeHtml(idField?.value||"") : (idField?.value||"")).replace(/\r?\n/g," ").trim(); if(en)grouped[category].en.push(en); if(id)grouped[category].id.push(id); });
-        addonChangelogCategories.forEach(c => ["en","id"].forEach(language => { const field=document.getElementById("p-"+c.value+"-"+language); if(field)field.value=grouped[c.value][language].join("\n"); }));
+        addonChangelogCategories.forEach(c => ["en","id"].forEach(language => { const field=document.getElementById("p-"+(c.field || c.value)+"-"+language); if(field)field.value=grouped[c.value][language].join("\n"); }));
     }
 
     function initAdminSuiteChangelogBuilder() {
@@ -5865,7 +5865,7 @@ function switchTab(role, tabId, element) {
 
     function hydrateAdminSuiteChangelogBuilder() {
         const host=document.getElementById("p-changelog-items"); if(!host)return; host.innerHTML=""; let count=0;
-        addonChangelogCategories.forEach(c=>{const en=document.getElementById("p-"+c.value+"-en")?.value||"",id=document.getElementById("p-"+c.value+"-id")?.value||"";const enLines=en.split(/\r?\n/).map(v=>v.trim()).filter(Boolean),idLines=id.split(/\r?\n/).map(v=>v.trim()).filter(Boolean),total=Math.max(enLines.length,idLines.length);for(let i=0;i<total;i++){addAdminSuiteChangelogItem(c.value,enLines[i]||"",idLines[i]||"");count++;}});
+        addonChangelogCategories.forEach(c=>{const fieldKey=c.field||c.value;const en=document.getElementById("p-"+fieldKey+"-en")?.value||"",id=document.getElementById("p-"+fieldKey+"-id")?.value||"";const enLines=en.split(/\r?\n/).map(v=>v.trim()).filter(Boolean),idLines=id.split(/\r?\n/).map(v=>v.trim()).filter(Boolean),total=Math.max(enLines.length,idLines.length);for(let i=0;i<total;i++){addAdminSuiteChangelogItem(c.value,enLines[i]||"",idLines[i]||"");count++;}});
         if(!count)addAdminSuiteChangelogItem("added");
     }
     initAdminSuiteChangelogBuilder();
@@ -6056,7 +6056,7 @@ function switchTab(role, tabId, element) {
                     added: packAddonReleaseNotes("added"),
                     fixed: packAddonReleaseNotes("fixed"),
                     removed: packAddonReleaseNotes("removed"),
-                    maintenance: packAddonReleaseNotes("maintenance")
+                    changed: packAddonReleaseNotes("maintenance")
                 });
                 if (result.status !== "success") throw new Error(result.message || "Could not publish this release.");
                 resetAdminContentForm(addonReleaseForm, { dateIds: ["ar-date"], previewIds: ["ar-thumbnail-preview"] });
