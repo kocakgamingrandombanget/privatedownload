@@ -4079,7 +4079,7 @@ select,
                         document.getElementById("p-source-rp")?.files
                     );
                     const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
-                    syncAdminSuiteChangelogBuilder();
+                    window.syncAdminSuiteChangelogBuilder();
                     const splitValue = function (id) {
                         const node = document.getElementById(id);
                         return node ? node.value.trim() : "";
@@ -5848,7 +5848,7 @@ function switchTab(role, tabId, element) {
         if (window.HeraRichText) window.HeraRichText.initEditors(item);
     }
 
-    function syncAdminSuiteChangelogBuilder() {
+    window.syncAdminSuiteChangelogBuilder = function syncAdminSuiteChangelogBuilder() {
         const host = document.getElementById("p-changelog-items"); if (!host) return;
         const grouped = Object.fromEntries(addonChangelogCategories.map(c => [c.value, { en: [], id: [] }]));
         host.querySelectorAll(".ar-changelog-item").forEach(item => { const category=item.querySelector(".ar-change-category")?.value; if(!grouped[category]) return; const enField=item.querySelector(".ar-change-en"), idField=item.querySelector(".ar-change-id"); const en=(window.HeraRichText ? window.HeraRichText.sanitizeHtml(enField?.value||"") : (enField?.value||"")).replace(/\r?\n/g," ").trim(); const id=(window.HeraRichText ? window.HeraRichText.sanitizeHtml(idField?.value||"") : (idField?.value||"")).replace(/\r?\n/g," ").trim(); if(en)grouped[category].en.push(en); if(id)grouped[category].id.push(id); });
