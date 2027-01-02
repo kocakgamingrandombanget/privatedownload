@@ -4307,8 +4307,9 @@ serve(async (req: Request) => {
         .eq("id", sourceId).maybeSingle();
       if (sourceError || !source) throw new Error("Rilis source tidak ditemukan.");
       const status = String(source.status ?? "").toUpperCase();
-      if (!["READY", "FAILED", "SCAN_FAILED", "DISABLED"].includes(status)) {
-        throw new Error("Rilis yang masih diproses tidak dapat dihapus. Tunggu proses import selesai.");
+      const deletableStatuses = ["READY", "FAILED", "SCAN_FAILED", "DISABLED", "IMPORTING"];
+      if (!deletableStatuses.includes(status)) {
+        throw new Error("Status rilis tidak dikenal atau tidak dapat dihapus: " + status);
       }
       const { count: activeBuildCount, error: buildCheckError } = await supabase.from("admin_suite_v2_builds")
         .select("id", { count: "exact", head: true })
@@ -4325,18 +4326,25 @@ serve(async (req: Request) => {
       // build history can be physically removed. Everything else is archived.
       const canHardDelete = !source.source_commit && !source.release_id && (buildHistoryCount ?? 0) === 0;
       if (canHardDelete) {
+        // IMPORTING rows are removable too. Removing the row makes the workflow
+        // completion callback stale; its upload path is cleaned up below.
         const { error: deleteError } = await supabase.from("admin_suite_v2_sources")
-          .delete().eq("id", sourceId).in("status", ["FAILED", "SCAN_FAILED", "DISABLED"]);
-        if (deleteError) throw new Error("Gagal menghapus riwayat import gagal: " + deleteError.message);
+          .delete().eq("id", sourceId).in("status", ["IMPORTING", "FAILED", "SCAN_FAILED", "DISABLED"]);
+        if (deleteError) throw new Error("Gagal menghapus rilis/import: " + deleteError.message);
       } else {
         const { error: archiveError } = await supabase.from("admin_suite_v2_sources")
           .update({ status: "DISABLED", is_current: false, updated_at: new Date().toISOString() })
-          .eq("id", sourceId).in("status", ["READY", "FAILED", "SCAN_FAILED", "DISABLED"]);
+          .eq("id", sourceId).in("status", ["READY", "FAILED", "SCAN_FAILED", "DISABLED", "IMPORTING"]);
         if (archiveError) throw new Error("Gagal mengarsipkan rilis: " + archiveError.message);
         const { error: revokeError } = await supabase.from("admin_suite_v2_builds")
           .update({ is_downloadable: false })
           .eq("source_id", sourceId);
         if (revokeError) throw new Error("Rilis sudah dinonaktifkan, tetapi pencabutan link build perlu diperiksa: " + revokeError.message);
+      }
+      if (Number(source.release_id) > 0) {
+        const { error: changelogDeleteError } = await supabase.from("releases").delete()
+          .eq("id", Number(source.release_id)).eq("addon_id", "heraclaus-suite");
+        if (changelogDeleteError) throw new Error("Source ditangani, tetapi changelog rilis gagal dihapus: " + changelogDeleteError.message);
       }
       if (source.upload_path) {
         const { error: cleanupError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([String(source.upload_path)]);
@@ -4345,7 +4353,7 @@ serve(async (req: Request) => {
       return jsonResponse({
         status: "success", sourceId, versionName: source.version_name,
         revisionNumber: source.revision_number, archived: !canHardDelete,
-        changelogPreserved: Number(source.release_id) > 0,
+        changelogDeleted: Number(source.release_id) > 0,
       }, origin);
     }
 
@@ -6351,10 +6359,43 @@ serve(async (req: Request) => {
 
     if (action === "admin_delete_addon_release") {
       await requireAdminLogin(data);
-      return jsonResponse({
-        status: "error",
-        message: "Riwayat changelog bersifat permanen dan tidak dapat dihapus. Nonaktifkan tautan unduhan tanpa menghapus catatan rilis.",
-      }, origin, 409);
+      const addonId = String(data.addonId ?? "").trim();
+      const releaseId = Number(data.releaseId);
+      if (!addonId || addonId === "heraclaus-suite" || !Number.isSafeInteger(releaseId) || releaseId <= 0) {
+        throw new Error("Addon atau ID rilis tidak valid.");
+      }
+      const { data: release, error: releaseLookupError } = await supabase.from("releases")
+        .select("id,addon_id,download_storage_provider,download_file_path,version_name")
+        .eq("id", releaseId).eq("addon_id", addonId).maybeSingle();
+      if (releaseLookupError) throw new Error("Tidak dapat memeriksa rilis: " + releaseLookupError.message);
+      if (!release) throw new Error("Rilis tidak ditemukan atau bukan milik addon yang dipilih.");
+
+      const { error: deleteReleaseError } = await supabase.from("releases")
+        .delete().eq("id", releaseId).eq("addon_id", addonId);
+      if (deleteReleaseError) throw new Error("Gagal menghapus rilis dan changelog: " + deleteReleaseError.message);
+
+      if (release.download_storage_provider === "supabase_storage" && release.download_file_path) {
+        const { error: fileCleanupError } = await supabase.storage.from(ADDON_RELEASE_FILE_BUCKET)
+          .remove([String(release.download_file_path)]);
+        if (fileCleanupError) console.warn("Deleted release package cleanup failed:", fileCleanupError.message);
+      }
+
+      const { data: latestRelease, error: latestError } = await supabase.from("releases")
+        .select("version_name,mc_version,thumbnail_url")
+        .eq("addon_id", addonId).order("release_date", { ascending: false }).order("id", { ascending: false })
+        .limit(1).maybeSingle();
+      if (latestError) throw new Error("Rilis terhapus, tetapi versi produk terbaru gagal diperbarui: " + latestError.message);
+      if (latestRelease) {
+        const update: Record<string, unknown> = {
+          version: latestRelease.version_name,
+          mc_version: latestRelease.mc_version || "1.21+",
+          updated_at: new Date().toISOString(),
+        };
+        if (latestRelease.thumbnail_url) update.image_url = latestRelease.thumbnail_url;
+        const { error: productUpdateError } = await supabase.from("addons").update(update).eq("id", addonId);
+        if (productUpdateError) throw new Error("Rilis terhapus, tetapi metadata produk gagal diperbarui: " + productUpdateError.message);
+      }
+      return jsonResponse({ status: "success", releaseId, changelogDeleted: true }, origin);
     }
 
     if (action === "admin_get_addons") {
