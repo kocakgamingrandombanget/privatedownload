@@ -3983,7 +3983,7 @@ select,
                             const current = row.is_current === true;
                             const announcementStatus = String(row.discord_announcement_status || "").toLowerCase();
                             const announcementAction = announcementStatus === "failed" && Number(row.release_id) > 0
-                                ? '<button class="studio-btn" type="button" onclick="retryAdminReleaseAnnouncement(\'' + Number(row.release_id) + '\', this)"><i class="fa-brands fa-discord"></i> ' + t("Send to Global", "Kirim ke Global") + '</button>'
+                                ? '<button class="studio-btn" type="button" onclick="retryAdminReleaseAnnouncement(\'' + Number(row.release_id) + '\', this)"><i class="fa-brands fa-discord"></i> ' + t("Retry Failed Discord Channel", "Kirim Ulang Channel Gagal") + '</button>'
                                 : announcementStatus === "sent" ? '<span style="font-size:.72rem;color:#86efac;"><i class="fa-brands fa-discord"></i> ' + t("Sent to Discord Global", "Terkirim ke Discord Global") + '</span>' : '';
                             const color = status === "READY" ? "#86efac" : ["FAILED", "SCAN_FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
                             const patchNumber = Number(row.release_metadata?.bedrock_stable_patch_revision || 0);
