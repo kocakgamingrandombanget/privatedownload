@@ -4317,11 +4317,13 @@ serve(async (req: Request) => {
       if ((activeBuildCount ?? 0) > 0) {
         throw new Error("Rilis ini masih memiliki build member yang berjalan. Coba hapus setelah build selesai.");
       }
+      const { count: buildHistoryCount, error: buildHistoryError } = await supabase.from("admin_suite_v2_builds")
+        .select("id", { count: "exact", head: true }).eq("source_id", sourceId);
+      if (buildHistoryError) throw new Error("Tidak dapat memeriksa riwayat build: " + buildHistoryError.message);
 
-      // Failed imports with no committed source and no product release can be
-      // physically removed. Published revisions are archived so build/audit
-      // references and the public changelog remain intact.
-      const canHardDelete = !source.source_commit && !source.release_id;
+      // Failed imports with no committed source, product release, or member
+      // build history can be physically removed. Everything else is archived.
+      const canHardDelete = !source.source_commit && !source.release_id && (buildHistoryCount ?? 0) === 0;
       if (canHardDelete) {
         const { error: deleteError } = await supabase.from("admin_suite_v2_sources")
           .delete().eq("id", sourceId).in("status", ["FAILED", "SCAN_FAILED", "DISABLED"]);
