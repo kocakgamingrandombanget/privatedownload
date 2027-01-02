@@ -504,13 +504,22 @@ type AdminSuiteV2StableApiTarget = {
   source: string;
 };
 
+function normalizeExactBedrockVersion(value: unknown): string | null {
+  const match = String(value ?? "").trim().match(/^(\d+)\.(\d+)(?:\.(\d+))?$/);
+  if (!match) return null;
+  // Bedrock/npm stable metadata may omit the patch component (for example 26.71).
+  // The source publication contract stores every target as an exact X.Y.Z value.
+  return match[1] + "." + match[2] + "." + (match[3] ?? "0");
+}
+
 function isValidBedrockVersion(value: unknown): boolean {
-  return /^\d+\.\d+(?:\.\d+)?$/.test(String(value ?? "").trim());
+  return normalizeExactBedrockVersion(value) !== null;
 }
 
 function parseBedrockStableBetaPackageVersion(value: unknown): { apiVersion: string; minecraftVersion: string } | null {
   const match = String(value ?? "").trim().match(/^(\d+\.\d+\.\d+)-beta\.\d+\.(\d+\.\d+(?:\.\d+)?)-stable$/i);
-  return match ? { apiVersion: match[1], minecraftVersion: match[2] } : null;
+  const minecraftVersion = match ? normalizeExactBedrockVersion(match[2]) : null;
+  return match && minecraftVersion ? { apiVersion: match[1], minecraftVersion } : null;
 }
 
 async function getLatestBedrockStableBetaApiTarget(): Promise<AdminSuiteV2StableApiTarget> {
@@ -3520,9 +3529,17 @@ serve(async (req: Request) => {
       if (source.status !== "IMPORTING" || source.upload_path !== uploadPath) {
         return jsonResponse({ status: "success", staleImport: true, sourceId }, origin);
       }
-      const targetMinecraftVersion = String(source.target_minecraft_version ?? "").trim();
-      if (!/^\d+\.\d+\.\d+$/.test(targetMinecraftVersion)) {
-        throw new Error("Admin must assign an exact Minecraft version X.Y.Z before publishing this source.");
+      const targetMinecraftVersion = normalizeExactBedrockVersion(source.target_minecraft_version);
+      if (!targetMinecraftVersion) {
+        throw new Error("Admin must assign a valid Minecraft version before publishing this source.");
+      }
+      if (String(source.target_minecraft_version ?? "").trim() !== targetMinecraftVersion) {
+        const { data: normalizedSource, error: normalizeError } = await supabase.from("admin_suite_v2_sources")
+          .update({ target_minecraft_version: targetMinecraftVersion, updated_at: new Date().toISOString() })
+          .eq("id", sourceId).eq("status", "IMPORTING").eq("upload_path", uploadPath)
+          .select("id").maybeSingle();
+        if (normalizeError) throw new Error("Could not normalize source Minecraft target: " + normalizeError.message);
+        if (!normalizedSource) throw new Error("Source changed while normalizing its Minecraft target. Retry the source import.");
       }
       const publishedAt = new Date().toISOString();
       const metadata = source.release_metadata && typeof source.release_metadata === "object"
@@ -4381,7 +4398,8 @@ serve(async (req: Request) => {
       const releaseDate = String(data.releaseDate ?? "").trim();
       const revisionKind = String(data.revisionKind ?? "RELEASE").toUpperCase();
       const uploadPath = String(data.uploadPath ?? "");
-      const targetMinecraftVersion = String(data.targetMinecraftVersion ?? data.mcVersion ?? "").trim();
+      const requestedMinecraftVersion = String(data.targetMinecraftVersion ?? data.mcVersion ?? "").trim();
+      const targetMinecraftVersion = normalizeExactBedrockVersion(requestedMinecraftVersion) ?? "";
       if (!/^v?\d+\.\d+\.\d+$/i.test(versionName)) throw new Error("Versi Admin Suite harus memakai format X.Y.Z.");
       const parsedReleaseDate = new Date(releaseDate + "T00:00:00.000Z");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ||
@@ -4390,7 +4408,7 @@ serve(async (req: Request) => {
         throw new Error("Tanggal rilis tidak valid.");
       }
       if (!["RELEASE", "PATCH"].includes(revisionKind)) throw new Error("Jenis revisi tidak valid.");
-      if (!isValidBedrockVersion(targetMinecraftVersion)) throw new Error("Versi Minecraft Bedrock harus memakai format X.Y atau X.Y.Z, contoh 26.71.");
+      if (!targetMinecraftVersion) throw new Error("Versi Minecraft Bedrock harus memakai format X.Y.Z, contoh 26.71.0.");
       if (!/^uploads\/[0-9a-f-]{36}\.zip$/i.test(uploadPath)) throw new Error("Upload BP dan RP melalui pemilih folder sebelum menyimpan source.");
       const { data: staged, error: stagedError } = await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET)
         .list("uploads", { search: uploadPath.split("/").pop(), limit: 5 });
