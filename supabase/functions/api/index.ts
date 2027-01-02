@@ -4500,39 +4500,6 @@ serve(async (req: Request) => {
       }, origin);
     }
 
-    if (action === "admin_suite_v2_set_source_enabled") {
-      await requireAdminLogin(data);
-      const sourceId = String(data.sourceId ?? "");
-      const enabled = data.enabled === true;
-      if (!/^[0-9a-f-]{36}$/i.test(sourceId)) throw new Error("Source ID tidak valid.");
-      const { data: source, error } = await supabase.from("admin_suite_v2_sources")
-        .select("id,version_name,revision_number,status,is_current").eq("id", sourceId).maybeSingle();
-      if (error || !source) throw new Error("Source tidak ditemukan.");
-      if (enabled) {
-        if (source.status !== "READY") throw new Error("Hanya source READY yang dapat diaktifkan.");
-        const { data: readySources, error: readyError } = await supabase.from("admin_suite_v2_sources")
-          .select("id,version_name,revision_number").eq("status", "READY").eq("version_name", source.version_name);
-        if (readyError) throw new Error(readyError.message);
-        const latestRevision = (readySources ?? []).reduce((latest, row) =>
-          Math.max(latest, Number(row.revision_number) || 0), 0);
-        if (Number(source.revision_number) !== latestRevision) {
-          throw new Error("Hanya revisi READY terbaru dari versi addon yang sama yang dapat diaktifkan.");
-        }
-        const { error: disableOtherError } = await supabase.from("admin_suite_v2_sources")
-          .update({ is_current: false, updated_at: new Date().toISOString() })
-          .eq("version_name", source.version_name).eq("is_current", true).neq("id", sourceId);
-        if (disableOtherError) throw new Error(disableOtherError.message);
-        const { error: enableError } = await supabase.from("admin_suite_v2_sources")
-          .update({ is_current: true, updated_at: new Date().toISOString() }).eq("id", sourceId);
-        if (enableError) throw new Error(enableError.message);
-      } else {
-        const { error: disableError } = await supabase.from("admin_suite_v2_sources")
-          .update({ is_current: false, updated_at: new Date().toISOString() }).eq("id", sourceId);
-        if (disableError) throw new Error(disableError.message);
-      }
-      return jsonResponse({ status: "success", sourceId, isCurrent: enabled }, origin);
-    }
-
     if (action === "get_admin_suite_v2_member_catalog") {
       const member = await requireMemberLogin(data);
       if (String(member.account_tier || "FREE").toUpperCase() !== "SUITE") throw new Error("Akses Admin Suite pada akun ini belum aktif.");
