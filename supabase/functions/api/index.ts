@@ -1906,6 +1906,22 @@ async function postReleaseAnnouncement(input: {
   };
 }
 
+
+function discordAnnouncementDbUpdate(delivery: Awaited<ReturnType<typeof postReleaseAnnouncement>>) {
+  const now = new Date().toISOString();
+  return {
+    discord_announcement_status: delivery.ok ? "sent" : "failed",
+    discord_announcement_error: delivery.ok ? null : String(delivery.error || "Discord delivery failed.").slice(0, 1000),
+    discord_announcement_sent_at: delivery.ok ? now : null,
+    discord_release_channel_status: delivery.releaseChannel.ok ? "sent" : "failed",
+    discord_release_channel_error: delivery.releaseChannel.ok ? null : String(delivery.releaseChannel.error || "Discord delivery failed.").slice(0, 1000),
+    discord_release_channel_sent_at: delivery.releaseChannel.ok ? now : null,
+    discord_global_channel_status: delivery.globalChannel.ok ? "sent" : "failed",
+    discord_global_channel_error: delivery.globalChannel.ok ? null : String(delivery.globalChannel.error || "Discord delivery failed.").slice(0, 1000),
+    discord_global_channel_sent_at: delivery.globalChannel.ok ? now : null,
+  };
+}
+
 function formatDiscordNotes(rawNotes: string): string {
   if (!rawNotes || !rawNotes.trim()) return "";
   const parts = rawNotes.split("|||");
@@ -3676,11 +3692,9 @@ serve(async (req: Request) => {
         releaseAnnouncement = { ok: false, configured: true, status: 0, error: String(announcementError).slice(0, 1000) };
         console.error("Admin Suite v2 release/patch announcement failed:", String(announcementError));
       }
-      const suiteAnnouncementStatusUpdate = await supabase.from("releases").update({
-        discord_announcement_status: releaseAnnouncement?.ok ? "sent" : "failed",
-        discord_announcement_error: releaseAnnouncement?.ok ? null : String(releaseAnnouncement?.error ?? "Discord delivery failed.").slice(0, 1000),
-        discord_announcement_sent_at: releaseAnnouncement?.ok ? new Date().toISOString() : null,
-      }).eq("id", releaseId).eq("addon_id", "heraclaus-suite");
+      const suiteAnnouncementStatusUpdate = await supabase.from("releases").update(
+        discordAnnouncementDbUpdate(releaseAnnouncement!)
+      ).eq("id", releaseId).eq("addon_id", "heraclaus-suite");
       if (suiteAnnouncementStatusUpdate.error) console.error("Could not persist Admin Suite Discord announcement status:", suiteAnnouncementStatusUpdate.error.message);
       return jsonResponse({
         status: "success", sourceId, sourceCommit, sourceStatus: "READY",
@@ -6139,8 +6153,8 @@ serve(async (req: Request) => {
       const { data: release, error: releaseError } = await supabase.from("releases")
         .select("*").eq("id", releaseId).maybeSingle();
       if (releaseError || !release) throw new Error("Rilis tidak ditemukan.");
-      if (String(release.discord_announcement_status ?? "") === "sent") {
-        return jsonResponse({ status: "success", alreadySent: true, message: "Pengumuman rilis ini sudah berhasil dikirim." }, origin);
+      if (release.discord_release_channel_status === "sent" && release.discord_global_channel_status === "sent") {
+        return jsonResponse({ status: "success", alreadySent: true, message: "Pengumuman sudah terkirim ke kedua channel Discord." }, origin);
       }
       const addonId = String(release.addon_id ?? "heraclaus-suite");
       const { data: addon, error: addonError } = await supabase.from("addons")
@@ -6162,17 +6176,19 @@ serve(async (req: Request) => {
         changed: String(release.maintenance ?? ""),
         revisionKind: String(suiteSource?.revision_kind ?? "RELEASE"),
         revisionNumber: Number(suiteSource?.revision_number ?? 1),
+        retryOnlyFailed: true,
+        releaseChannelStatus: release.discord_release_channel_status ?? null,
+        globalChannelStatus: release.discord_global_channel_status ?? null,
       });
-      const { error: updateError } = await supabase.from("releases").update({
-        discord_announcement_status: delivery.ok ? "sent" : "failed",
-        discord_announcement_error: delivery.ok ? null : String(delivery.error ?? "Discord delivery failed.").slice(0, 1000),
-        discord_announcement_sent_at: delivery.ok ? new Date().toISOString() : null,
-      }).eq("id", releaseId);
-      if (updateError) throw new Error("Pesan dikirim, tetapi status pengiriman gagal disimpan: " + updateError.message);
+      const { error: updateError } = await supabase.from("releases")
+        .update(discordAnnouncementDbUpdate(delivery)).eq("id", releaseId);
+      if (updateError) throw new Error("Status pengiriman Discord gagal disimpan: " + updateError.message);
       return jsonResponse({
         status: delivery.ok ? "success" : "error",
         releaseAnnouncement: delivery,
-        message: delivery.ok ? "Pengumuman berhasil dikirim ke Discord Global." : String(delivery.error ?? "Pengiriman Discord gagal."),
+        message: delivery.ok
+          ? "Pengumuman berhasil terkirim ke kedua channel Discord."
+          : String(delivery.error ?? "Pengiriman Discord gagal."),
       }, origin);
     }
 
@@ -6464,11 +6480,9 @@ serve(async (req: Request) => {
         removed: String(data.removed ?? ""),
         changed: String(data.changed ?? data.maintenance ?? ""),
       });
-      const announcementStatusUpdate = await supabase.from("releases").update({
-        discord_announcement_status: releaseAnnouncement.ok ? "sent" : "failed",
-        discord_announcement_error: releaseAnnouncement.ok ? null : String(releaseAnnouncement.error ?? "Discord delivery failed.").slice(0, 1000),
-        discord_announcement_sent_at: releaseAnnouncement.ok ? new Date().toISOString() : null,
-      }).eq("id", id).eq("addon_id", addonId);
+      const announcementStatusUpdate = await supabase.from("releases").update(
+        discordAnnouncementDbUpdate(releaseAnnouncement)
+      ).eq("id", id).eq("addon_id", addonId);
       if (announcementStatusUpdate.error) console.error("Could not persist Discord release announcement status:", announcementStatusUpdate.error.message);
       return jsonResponse({ status: "success", history: await getAddonHistory(addonId), releaseAnnouncement }, origin);
     }
