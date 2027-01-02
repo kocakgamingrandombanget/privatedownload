@@ -4026,7 +4026,6 @@ select,
                 if (!session || session.role !== "admin" || !session.adminToken) return logout();
                 const source = (window.adminSuiteV2AdminSources || []).find(row => String(row.id) === String(sourceId));
                 if (!source) return;
-                const isReady = String(source.status || "").toUpperCase() === "READY";
                 const confirmed = window.confirm(t(
                     "Delete Admin Suite " + source.version_name + " revision r" + source.revision_number + "? Member access to builds from this revision will be revoked. The public changelog and audit records will be preserved.",
                     "Hapus rilis Admin Suite " + source.version_name + " revisi r" + source.revision_number + "? Akses member ke build dari revisi ini akan dicabut. Changelog publik dan catatan audit tetap dipertahankan."
