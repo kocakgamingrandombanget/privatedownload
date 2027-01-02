@@ -5821,7 +5821,7 @@ function switchTab(role, tabId, element) {
                         <div class="release-admin-downloads"><i class="fa-solid fa-download"></i>${dlCount.toLocaleString(locale)} ${t("downloads", "unduhan")}</div>
                         <div class="release-platform-links">
                             <a class="studio-btn" href="/changelog?addon=${encodeURIComponent(r.addonSlug || r.addonId)}" target="_blank" style="text-decoration:none;"><i class="fa-solid fa-list-ul"></i>${t("Changelog", "Riwayat")}</a>
-                            <span class="studio-badge owned">${t("History retained", "Riwayat dipertahankan")}</span>
+                            <button class="studio-btn danger" type="button" onclick="deleteAdminAddonRelease('\${HeraStore.escapeHtml(r.addonId)}', '\${Number(r.id)}')"><i class="fa-solid fa-trash"></i>\${t("Delete release", "Hapus rilis")}</button>
                         </div>
                     </div>
                 </article>`;
