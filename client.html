@@ -2866,7 +2866,7 @@ select,
 </div>
 <div class="form-group" style="margin-bottom:1rem;">
 <label for="p-mc-version"><span class="lang-en">Target Minecraft Version *</span><span class="lang-id">Target Versi Minecraft *</span></label>
-<input id="p-mc-version" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){1,2}" placeholder="26.71" required aria-describedby="p-mc-version-help"/>
+<input id="p-mc-version" type="text" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){1,2}" placeholder="Detecting latest Stable..." required readonly aria-describedby="p-mc-version-help"/>
 <small class="thumbnail-helper" id="p-mc-version-help"><span class="lang-en">Uses the latest Minecraft Bedrock Stable version detected from the matching Script API Beta packages. Patching never changes min_engine_version.</span><span class="lang-id">Mengikuti versi Minecraft Bedrock Stable terbaru yang terdeteksi dari paket Script API Beta yang sesuai. Patch tidak pernah mengubah min_engine_version.</span></small>
 </div>
 <div class="form-group" style="margin-bottom:1rem;">
@@ -3974,7 +3974,7 @@ select,
                                 '<div style="font-size:.72rem;color:#94a3b8;margin-top:5px;">' +
                                 t("Detected from npm Beta tags ending in -stable. Preview/RC tags are ignored.", "Dideteksi dari tag npm Beta berakhiran -stable. Tag Preview/RC diabaikan.") +
                                 '</div>';
-                            if (targetInput && !targetInput.value) targetInput.value = String(latest.minecraftVersion);
+                            if (targetInput) targetInput.value = String(latest.minecraftVersion);
                         } else {
                             detector.innerHTML = '<span style="color:#fda4af;">' +
                                 HeraStore.escapeHtml(result.detectorError || t("Stable/Beta version detection is unavailable.", "Deteksi versi Stable/Beta tidak tersedia.")) +
@@ -3989,21 +3989,16 @@ select,
                         ).join("");
                     }
                     if (history) {
-                        const rows = window.adminSuiteV2AdminSources;
+                        const rows = window.adminSuiteV2AdminSources.filter(row => String(row.status || "").toUpperCase() !== "DISABLED");
                         history.innerHTML = rows.length ? rows.map(row => {
                             const status = String(row.status || "UNKNOWN");
                             const current = row.is_current === true;
-                            const color = status === "READY" ? "#86efac" : status === "FAILED" ? "#fda4af" : "#fcd34d";
-                            const latest = window.adminSuiteV2LatestStableApi;
-                            const patchNeeded = current && status === "READY" && latest &&
-                                String(row.target_minecraft_version || "") !== String(latest.minecraftVersion || "");
-                            const targetPatchAction = patchNeeded
-                                ? '<button class="studio-btn primary" type="button" data-suite-v2-stable-patch="' + HeraStore.escapeHtml(String(row.id)) +
-                                  '" onclick="patchAdminSuiteV2ToLatest(\'' + HeraStore.escapeHtml(String(row.id)) + '\')">' +
-                                  '<i class="fa-solid fa-rotate"></i> Patch to Stable ' + HeraStore.escapeHtml(String(latest.minecraftVersion)) + '</button>'
-                                : (current && latest && status === "READY"
-                                    ? '<span class="studio-badge" style="color:#86efac;">STABLE UP TO DATE</span>' : '');
+                            const color = status === "READY" ? "#86efac" : ["FAILED", "SCAN_FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
                             const patchNumber = Number(row.release_metadata?.bedrock_stable_patch_revision || 0);
+                            const canRemove = ["READY", "FAILED", "SCAN_FAILED"].includes(status);
+                            const removeAction = canRemove
+                                ? '<button class="studio-btn danger" type="button" onclick="deleteAdminSuiteV2Source(\'' + HeraStore.escapeHtml(String(row.id)) + '\')"><i class="fa-solid fa-trash"></i> ' + t("Delete", "Hapus") + '</button>'
+                                : '<span class="suite-source-info">' + t("Import in progress", "Import sedang berjalan") + '</span>';
                             return '<article class="release-admin-card" style="display:block;padding:12px;">' +
                                 '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
                                 '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</strong>' +
@@ -4013,11 +4008,11 @@ select,
                                 '<span>' + HeraStore.escapeHtml(String(row.revision_kind || "RELEASE")) + '</span>' +
                                 '<span>MC ' + HeraStore.escapeHtml(String(row.target_minecraft_version || "—")) + '</span>' +
                                 '<span>' + HeraStore.escapeHtml(String(row.source_commit || "").slice(0,12) || "No commit") + '</span>' +
-                                (patchNumber ? '<span>Stable patch #' + patchNumber + '</span>' : '') + '</div>' +
+                                (patchNumber ? '<span>Source patch #' + patchNumber + '</span>' : '') + '</div>' +
                                 (row.error_message ? '<p style="font-size:.74rem;color:#fda4af;margin:7px 0 0;">' + HeraStore.escapeHtml(String(row.error_message)) + '</p>' : '') +
-                                (targetPatchAction ? '<div style="margin-top:10px;">' + targetPatchAction + '</div>' : '') +
+                                '<div style="display:flex;justify-content:flex-end;margin-top:10px;">' + removeAction + '</div>' +
                                 '</article>';
-                        }).join("") : '<div class="studio-section-intro">No source revisions yet.</div>';
+                        }).join("") : '<div class="studio-section-intro">' + t("No source revisions yet.", "Belum ada revisi source.") + '</div>';
                     }
                     window.toggleAdminSuiteV2RevisionMode();
                 } catch (error) {
@@ -4026,49 +4021,33 @@ select,
                 }
             };
 
-            window.patchAdminSuiteV2ToLatest = async function (sourceId) {
+            window.deleteAdminSuiteV2Source = async function (sourceId) {
                 const session = JSON.parse(localStorage.getItem("heraclaus_auth") || "null");
                 if (!session || session.role !== "admin" || !session.adminToken) return logout();
                 const source = (window.adminSuiteV2AdminSources || []).find(row => String(row.id) === String(sourceId));
-                const latest = window.adminSuiteV2LatestStableApi;
-                if (!source || !latest) {
-                    showToast(t("Stable/Beta detection is unavailable. Refresh the panel first.", "Deteksi Stable/Beta tidak tersedia. Muat ulang panel terlebih dahulu."), true);
-                    return;
-                }
+                if (!source) return;
                 const confirmed = window.confirm(t(
-                    "Patch Admin Suite " + source.version_name + " to Minecraft Bedrock Stable " + latest.minecraftVersion +
-                    " and matching Script API Beta dependencies? min_engine_version will remain unchanged.",
-                    "Patch Admin Suite " + source.version_name + " ke Minecraft Bedrock Stable " + latest.minecraftVersion +
-                    " dan dependency Script API Beta yang sesuai? min_engine_version tidak akan diubah."
+                    "Delete Admin Suite " + source.version_name + " revision r" + source.revision_number + "? Member access to builds from this revision will be revoked. The public changelog and audit records will be preserved.",
+                    "Hapus rilis Admin Suite " + source.version_name + " revisi r" + source.revision_number + "? Akses member ke build dari revisi ini akan dicabut. Changelog publik dan catatan audit tetap dipertahankan."
                 ));
                 if (!confirmed) return;
-                const button = document.querySelector('[data-suite-v2-stable-patch="' + sourceId + '"]');
-                if (button) {
-                    button.disabled = true;
-                    button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' + t("Patching...", "Mem-patch...");
-                }
                 try {
                     const result = await HeraStore.apiPost({
-                        action: "admin_suite_v2_patch_latest_target",
+                        action: "admin_suite_v2_delete_source",
                         adminToken: session.adminToken,
                         sourceId: String(sourceId)
                     });
-                    if (result.status !== "success") throw new Error(result.message || t("Stable/Beta patch failed.", "Patch Stable/Beta gagal."));
-                    showToast(result.alreadyCurrent
-                        ? t("This Admin Suite version is already up to date.", "Versi Admin Suite ini sudah terbaru.")
-                        : t("Admin Suite " + result.versionName + " now targets Minecraft Stable " + result.targetMinecraftVersion + ".", "Admin Suite " + result.versionName + " sekarang menargetkan Minecraft Stable " + result.targetMinecraftVersion + ".") +
-                          (result.announcementDelivered ? "" : t(" Discord announcement could not be confirmed.", " Pengumuman Discord belum dapat dikonfirmasi.")));
+                    if (result.status !== "success") throw new Error(result.message || t("Could not delete this release.", "Rilis ini tidak dapat dihapus."));
+                    showToast(result.archived
+                        ? t("Release removed from the admin list. Changelog and audit history were preserved.", "Rilis dihapus dari daftar admin. Changelog dan riwayat audit tetap disimpan.")
+                        : t("Failed import history deleted.", "Riwayat import gagal dihapus."));
                     await window.loadAdminSuiteSourceReleases();
                 } catch (error) {
                     showToast(error.message || String(error), true);
-                    if (button) {
-                        button.disabled = false;
-                        button.innerHTML = '<i class="fa-solid fa-rotate"></i> Patch to Stable ' + HeraStore.escapeHtml(String(latest.minecraftVersion));
-                    }
                 }
             };
 
-            window.toggleAdminSuiteV2RevisionMode = function () {
+                        window.toggleAdminSuiteV2RevisionMode = function () {
                 const kind = document.getElementById("p-revision-kind");
                 const wrap = document.getElementById("p-supersedes-wrap");
                 const version = document.getElementById("p-version");
