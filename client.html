@@ -3995,7 +3995,7 @@ select,
                             const current = row.is_current === true;
                             const color = status === "READY" ? "#86efac" : ["FAILED", "SCAN_FAILED"].includes(status) ? "#fda4af" : "#fcd34d";
                             const patchNumber = Number(row.release_metadata?.bedrock_stable_patch_revision || 0);
-                            const canRemove = ["READY", "FAILED", "SCAN_FAILED"].includes(status);
+                            const canRemove = ["READY", "FAILED", "SCAN_FAILED", "IMPORTING"].includes(status);
                             const removeAction = canRemove
                                 ? '<button class="studio-btn danger" type="button" onclick="deleteAdminSuiteV2Source(\'' + HeraStore.escapeHtml(String(row.id)) + '\')"><i class="fa-solid fa-trash"></i> ' + t("Delete", "Hapus") + '</button>'
                                 : '<span class="suite-source-info">' + t("Import in progress", "Import sedang berjalan") + '</span>';
@@ -4026,9 +4026,10 @@ select,
                 if (!session || session.role !== "admin" || !session.adminToken) return logout();
                 const source = (window.adminSuiteV2AdminSources || []).find(row => String(row.id) === String(sourceId));
                 if (!source) return;
+                const importing = String(source.status || "").toUpperCase() === "IMPORTING";
                 const confirmed = window.confirm(t(
-                    "Delete Admin Suite " + source.version_name + " revision r" + source.revision_number + "? Member access to builds from this revision will be revoked. The public changelog and audit records will be preserved.",
-                    "Hapus rilis Admin Suite " + source.version_name + " revisi r" + source.revision_number + "? Akses member ke build dari revisi ini akan dicabut. Changelog publik dan catatan audit tetap dipertahankan."
+                    (importing ? "Cancel the running import and delete " : "Delete ") + "Admin Suite " + source.version_name + " revision r" + source.revision_number + "? Its linked public changelog will also be deleted; member build access will be revoked when applicable.",
+                    (importing ? "Batalkan proses import dan hapus " : "Hapus ") + "rilis Admin Suite " + source.version_name + " revisi r" + source.revision_number + "? Changelog publik yang terhubung juga akan dihapus; akses build member akan dicabut jika ada."
                 ));
                 if (!confirmed) return;
                 try {
@@ -4039,8 +4040,8 @@ select,
                     });
                     if (result.status !== "success") throw new Error(result.message || t("Could not delete this release.", "Rilis ini tidak dapat dihapus."));
                     showToast(result.archived
-                        ? t("Release removed from the admin list. Changelog and audit history were preserved.", "Rilis dihapus dari daftar admin. Changelog dan riwayat audit tetap disimpan.")
-                        : t("Failed import history deleted.", "Riwayat import gagal dihapus."));
+                        ? t("Release removed and linked changelog deleted. Audit/build records were retained.", "Rilis dan changelog terkait dihapus. Catatan audit/build tetap dipertahankan.")
+                        : t("Import/release history deleted.", "Riwayat import/rilis berhasil dihapus."));
                     await window.loadAdminSuiteSourceReleases();
                 } catch (error) {
                     showToast(error.message || String(error), true);
