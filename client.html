@@ -5727,8 +5727,8 @@ function switchTab(role, tabId, element) {
                     docs_url: document.getElementById("adm-addon-docs").value.trim(),
                     subtitle_en: document.getElementById("adm-addon-subtitle-en").value.trim(),
                     subtitle_id: document.getElementById("adm-addon-subtitle-id").value.trim(),
-                    description_en: document.getElementById("adm-addon-desc-en").value.trim(),
-                    description_id: document.getElementById("adm-addon-desc-id").value.trim(),
+                    description_en: window.HeraRichText ? HeraRichText.getValue("adm-addon-desc-en") : document.getElementById("adm-addon-desc-en").value.trim(),
+                    description_id: window.HeraRichText ? HeraRichText.getValue("adm-addon-desc-id") : document.getElementById("adm-addon-desc-id").value.trim(),
                     tags: document.getElementById("adm-addon-tags").value,
                     is_featured: document.getElementById("adm-addon-featured").checked,
                     is_suite_legacy: document.getElementById("adm-addon-suite").checked,
@@ -5770,12 +5770,13 @@ function switchTab(role, tabId, element) {
             <button type="button" class="studio-btn ar-remove-change" style="margin-left:auto;" aria-label="Remove change"><i class="fa-solid fa-trash"></i><span class="lang-en">Remove</span><span class="lang-id">Hapus</span></button>
           </div>
           <div class="bilingual-input-grid">
-            <div><span class="language-input-label">English</span><textarea class="ar-change-en" rows="2" maxlength="1200" placeholder="Describe the change in English..."></textarea></div>
-            <div><span class="language-input-label">Bahasa Indonesia</span><textarea class="ar-change-id" rows="2" maxlength="1200" placeholder="Jelaskan perubahan dalam Bahasa Indonesia..."></textarea></div>
+            <div><span class="language-input-label">English</span><textarea class="ar-change-en" data-richtext="true" rows="3" maxlength="30000" placeholder="Describe the change in English..."></textarea></div>
+            <div><span class="language-input-label">Bahasa Indonesia</span><textarea class="ar-change-id" data-richtext="true" rows="3" maxlength="30000" placeholder="Jelaskan perubahan dalam Bahasa Indonesia..."></textarea></div>
           </div>`;
         item.querySelector(".ar-change-en").value = en;
         item.querySelector(".ar-change-id").value = id;
         host.appendChild(item);
+        if (window.HeraRichText) window.HeraRichText.initEditors(item);
     }
 
     function syncAddonChangelogBuilder() {
@@ -5785,8 +5786,10 @@ function switchTab(role, tabId, element) {
         host.querySelectorAll(".ar-changelog-item").forEach(item => {
             const category = item.querySelector(".ar-change-category")?.value;
             if (!grouped[category]) return;
-            const en = item.querySelector(".ar-change-en")?.value.trim() || "";
-            const id = item.querySelector(".ar-change-id")?.value.trim() || "";
+            const enField = item.querySelector(".ar-change-en");
+            const idField = item.querySelector(".ar-change-id");
+            const en = (window.HeraRichText ? window.HeraRichText.sanitizeHtml(enField?.value || "") : (enField?.value || "")).replace(/\r?\n/g, " ").trim();
+            const id = (window.HeraRichText ? window.HeraRichText.sanitizeHtml(idField?.value || "") : (idField?.value || "")).replace(/\r?\n/g, " ").trim();
             if (en || id) {
                 if (en) grouped[category].en.push(en);
                 if (id) grouped[category].id.push(id);
@@ -5836,13 +5839,19 @@ function switchTab(role, tabId, element) {
         const item = document.createElement("div"); item.className = "ar-changelog-item";
         item.style.cssText = "border:1px solid var(--border-light);border-radius:12px;padding:12px;background:rgba(15,23,42,.28);display:grid;gap:10px;";
         item.innerHTML = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><select class="hera-select ar-change-category" aria-label="Change category" style="max-width:230px;flex:1;">' + addonChangelogCategories.map(c => '<option value="' + c.value + '" ' + (c.value === category ? "selected" : "") + '>' + c.en + " · " + c.id + '</option>').join("") + '</select><button type="button" class="studio-btn ar-remove-change" style="margin-left:auto;" aria-label="Remove change"><i class="fa-solid fa-trash"></i><span class="lang-en">Remove</span><span class="lang-id">Hapus</span></button></div><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea class="ar-change-en" rows="2" maxlength="1200" placeholder="Describe the change in English..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea class="ar-change-id" rows="2" maxlength="1200" placeholder="Jelaskan perubahan dalam Bahasa Indonesia..."></textarea></div></div>';
-        item.querySelector(".ar-change-en").value = en; item.querySelector(".ar-change-id").value = id; host.appendChild(item);
+        const editorId = "suite-change-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+        item.querySelector(".ar-change-en").id = editorId + "-en";
+        item.querySelector(".ar-change-id").id = editorId + "-id";
+        item.querySelector(".ar-change-en").value = en;
+        item.querySelector(".ar-change-id").value = id;
+        host.appendChild(item);
+        if (window.HeraRichText) window.HeraRichText.initEditors(item);
     }
 
     function syncAdminSuiteChangelogBuilder() {
         const host = document.getElementById("p-changelog-items"); if (!host) return;
         const grouped = Object.fromEntries(addonChangelogCategories.map(c => [c.value, { en: [], id: [] }]));
-        host.querySelectorAll(".ar-changelog-item").forEach(item => { const category=item.querySelector(".ar-change-category")?.value; if(!grouped[category]) return; const en=item.querySelector(".ar-change-en")?.value.trim()||""; const id=item.querySelector(".ar-change-id")?.value.trim()||""; if(en)grouped[category].en.push(en); if(id)grouped[category].id.push(id); });
+        host.querySelectorAll(".ar-changelog-item").forEach(item => { const category=item.querySelector(".ar-change-category")?.value; if(!grouped[category]) return; const enField=item.querySelector(".ar-change-en"), idField=item.querySelector(".ar-change-id"); const en=(window.HeraRichText ? window.HeraRichText.sanitizeHtml(enField?.value||"") : (enField?.value||"")).replace(/\r?\n/g," ").trim(); const id=(window.HeraRichText ? window.HeraRichText.sanitizeHtml(idField?.value||"") : (idField?.value||"")).replace(/\r?\n/g," ").trim(); if(en)grouped[category].en.push(en); if(id)grouped[category].id.push(id); });
         addonChangelogCategories.forEach(c => ["en","id"].forEach(language => { const field=document.getElementById("p-"+c.value+"-"+language); if(field)field.value=grouped[c.value][language].join("\n"); }));
     }
 
