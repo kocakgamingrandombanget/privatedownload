@@ -3689,7 +3689,12 @@ serve(async (req: Request) => {
         releaseAnnouncement = announcement;
         if (!announcement.ok) console.error("Admin Suite v2 release/patch announcement was not delivered:", announcement.error);
       } catch (announcementError) {
-        releaseAnnouncement = { ok: false, configured: true, status: 0, error: String(announcementError).slice(0, 1000) };
+        const announcementFailure = String(announcementError).slice(0, 1000);
+        releaseAnnouncement = {
+          ok: false, configured: true, status: 0, error: announcementFailure,
+          releaseChannel: { ok: false, configured: true, status: 0, error: announcementFailure },
+          globalChannel: { ok: false, configured: true, status: 0, error: announcementFailure },
+        };
         console.error("Admin Suite v2 release/patch announcement failed:", String(announcementError));
       }
       const suiteAnnouncementStatusUpdate = await supabase.from("releases").update(
