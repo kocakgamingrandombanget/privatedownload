@@ -119,50 +119,13 @@
         else textarea.setAttribute("value", String(value ?? ""));
     }
 
-    function makeToolbarButton(icon, label, command, action) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "rich-editor-tool";
-        button.title = label;
-        button.setAttribute("aria-label", label);
-        if (command) button.dataset.command = command;
-        if (action) button.dataset.action = action;
-        if (icon === "HTML") button.textContent = "HTML";
-        else button.innerHTML = `<i class="fa-solid ${icon}" aria-hidden="true"></i>`;
-        button.addEventListener("mousedown", (event) => event.preventDefault());
-        return button;
-    }
-
     function buildEditor(textarea) {
         if (!textarea || textarea.dataset.richInitialized === "true") return;
         textarea.dataset.richInitialized = "true";
+
         const shell = document.createElement("div");
         shell.className = "rich-editor-shell";
         shell.dataset.editorFor = textarea.id;
-        const toolbar = document.createElement("div");
-        toolbar.className = "rich-editor-toolbar";
-        toolbar.setAttribute("role", "toolbar");
-        toolbar.setAttribute("aria-label", "Rich text formatting tools");
-
-        const groups = [
-            [makeToolbarButton("fa-bold", "Bold", "bold"), makeToolbarButton("fa-italic", "Italic", "italic"), makeToolbarButton("fa-underline", "Underline", "underline"), makeToolbarButton("fa-strikethrough", "Strikethrough", "strikeThrough")],
-            [makeToolbarButton("fa-heading", "Heading 2", null, "h2"), makeToolbarButton("H3", "Heading 3", null, "h3"), makeToolbarButton("fa-paragraph", "Paragraph", null, "paragraph"), makeToolbarButton("fa-palette", "Text color", null, "color")],
-            [makeToolbarButton("fa-list-ul", "Bulleted list", "insertUnorderedList"), makeToolbarButton("fa-list-ol", "Numbered list", "insertOrderedList"), makeToolbarButton("fa-quote-left", "Quote", null, "quote"), makeToolbarButton("fa-code", "Code block", null, "code"), makeToolbarButton("fa-align-left", "Align left", "justifyLeft"), makeToolbarButton("fa-align-center", "Align center", "justifyCenter"), makeToolbarButton("fa-align-right", "Align right", "justifyRight")],
-            [makeToolbarButton("fa-link", "Insert link", null, "link"), makeToolbarButton("fa-link-slash", "Remove link", "unlink"), makeToolbarButton("fa-image", "Insert image by URL", null, "image"), makeToolbarButton("fa-table", "Insert table", null, "table"), makeToolbarButton("fa-minus", "Horizontal line", "insertHorizontalRule")],
-            [makeToolbarButton("fa-rotate-left", "Undo", "undo"), makeToolbarButton("fa-rotate-right", "Redo", "redo"), makeToolbarButton("fa-eraser", "Clear formatting", "removeFormat"), makeToolbarButton("HTML", "HTML source", null, "source"), makeToolbarButton("fa-eye", "Preview", null, "preview")]
-        ];
-        groups.forEach((buttons, index) => {
-            const group = document.createElement("span");
-            group.className = "rich-editor-tool-group";
-            buttons.forEach((button) => group.appendChild(button));
-            toolbar.appendChild(group);
-            if (index < groups.length - 1) {
-                const separator = document.createElement("span");
-                separator.className = "rich-editor-separator";
-                separator.setAttribute("aria-hidden", "true");
-                toolbar.appendChild(separator);
-            }
-        });
 
         const canvas = document.createElement("div");
         canvas.className = "rich-editor-canvas";
@@ -170,122 +133,59 @@
         canvas.spellcheck = true;
         canvas.setAttribute("role", "textbox");
         canvas.setAttribute("aria-multiline", "true");
+        canvas.setAttribute("aria-label", textarea.getAttribute("aria-label") || textarea.getAttribute("placeholder") || "Formatted content");
         canvas.dataset.placeholder = textarea.getAttribute("placeholder") || "Start writing...";
-
-        const preview = document.createElement("div");
-        preview.className = "rich-editor-preview rich-content";
-        preview.hidden = true;
-
+        canvas.style.cssText = "width:100%;min-height:120px;padding:.7rem 1rem;background:rgba(0,0,0,.4);border:1px solid var(--border-light);border-radius:8px;color:var(--text-primary);font:inherit;line-height:1.6;outline:none;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;";
+        
         const parent = textarea.parentNode;
         parent.insertBefore(shell, textarea);
-        shell.append(toolbar, canvas, preview, textarea);
-        textarea.classList.add("rich-editor-source");
-        textarea.setAttribute("aria-label", `${textarea.id} HTML source`);
+        shell.append(canvas, textarea);
+        textarea.hidden = true;
+        textarea.setAttribute("aria-hidden", "true");
+        textarea.tabIndex = -1;
 
         const setEditorValue = (value) => {
             const html = textToHtml(value);
             canvas.innerHTML = html;
-            setNativeValue(textarea, html);
+            setNativeValue(textarea, sanitizeHtml(html));
         };
-        const getEditorValue = () => sanitizeHtml(textarea.value || canvas.innerHTML);
-        const syncCanvasToSource = () => setNativeValue(textarea, canvas.innerHTML);
-        const setMode = (mode) => {
-            shell.classList.toggle("source-mode", mode === "source");
-            shell.classList.toggle("preview-mode", mode === "preview");
-            if (mode === "preview") preview.innerHTML = sanitizeHtml(textarea.value || canvas.innerHTML);
-            if (mode === "editor") {
-                canvas.innerHTML = textToHtml(textarea.value);
-                canvas.focus();
+        const syncCanvasToSource = () => {
+            const clean = sanitizeHtml(canvas.innerHTML);
+            setNativeValue(textarea, clean);
+            if (canvas.innerHTML !== clean) {
+                const selection = window.getSelection();
+                const hadFocus = document.activeElement === canvas;
+                canvas.innerHTML = clean;
+                if (hadFocus && selection) {
+                    const range = document.createRange();
+                    range.selectNodeContents(canvas);
+                    range.collapse(false);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                }
             }
         };
 
-        const originalDescriptor = nativeValue;
         try {
             Object.defineProperty(textarea, "value", {
                 configurable: true,
                 enumerable: true,
-                get() { return originalDescriptor.get.call(this); },
+                get() { return nativeValue.get.call(this); },
                 set(value) {
-                    originalDescriptor.set.call(this, String(value ?? ""));
+                    nativeValue.set.call(this, String(value ?? ""));
                     if (this.__richEditor) this.__richEditor.setEditorValue(value);
                 }
             });
         } catch (_) {
-            // The explicit HeraRichText.setValue helper remains available if a browser blocks the override.
+            // HeraRichText.setValue remains available as a fallback.
         }
 
-        textarea.__richEditor = { shell, toolbar, canvas, preview, setEditorValue, getEditorValue, setMode };
+        textarea.__richEditor = { shell, canvas, setEditorValue, getEditorValue: () => sanitizeHtml(canvas.innerHTML) };
         setEditorValue(nativeValue.get.call(textarea));
 
         canvas.addEventListener("input", syncCanvasToSource);
         canvas.addEventListener("blur", syncCanvasToSource);
-        textarea.addEventListener("input", () => {
-            if (shell.classList.contains("source-mode")) {
-                preview.innerHTML = sanitizeHtml(textarea.value);
-            }
-        });
-
-        toolbar.addEventListener("click", (event) => {
-            const button = event.target.closest("button");
-            if (!button) return;
-            const command = button.dataset.command;
-            const action = button.dataset.action;
-            if (action === "source") {
-                setMode(shell.classList.contains("source-mode") ? "editor" : "source");
-                return;
-            }
-            if (action === "preview") {
-                setMode(shell.classList.contains("preview-mode") ? "editor" : "preview");
-                return;
-            }
-            canvas.focus();
-            if (command) {
-                document.execCommand(command, false, null);
-            } else if (action === "h2" || action === "h3") {
-                document.execCommand("formatBlock", false, action);
-            } else if (action === "paragraph") {
-                document.execCommand("formatBlock", false, "p");
-            } else if (action === "quote") {
-                document.execCommand("formatBlock", false, "blockquote");
-            } else if (action === "code") {
-                document.execCommand("formatBlock", false, "pre");
-            } else if (action === "link") {
-                const url = window.prompt("Enter link URL (https://...):", "https://");
-                if (url) {
-                    const safe = safeUrl(url, true);
-                    if (!safe) { window.alert("Only http, https, and mailto links are allowed."); return; }
-                    const selection = String(window.getSelection()?.toString() || "");
-                    if (selection) document.execCommand("createLink", false, safe);
-                    else document.execCommand("insertHTML", false, `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safe)}</a>`);
-                }
-            } else if (action === "image") {
-                const url = window.prompt("Enter direct image URL (https://...):", "https://");
-                if (url) {
-                    const safe = safeUrl(url, false);
-                    if (!safe) { window.alert("Images must use an http or https URL."); return; }
-                    const alt = window.prompt("Image description (alt text):", "Addon screenshot") || "";
-                    document.execCommand("insertHTML", false, `<img src="${escapeHtml(safe)}" alt="${escapeHtml(alt)}" loading="lazy">`);
-                }
-            } else if (action === "table") {
-                document.execCommand("insertHTML", false, "<table><tbody><tr><th>Header 1</th><th>Header 2</th></tr><tr><td>Content</td><td>Content</td></tr></tbody></table><p><br></p>");
-            } else if (action === "color") {
-                const color = window.prompt("Text color (hex, for example #a5b4fc):", "#a5b4fc");
-                if (color && /^#[0-9a-f]{3,8}$/i.test(color.trim())) {
-                    const selection = window.getSelection();
-                    if (selection && selection.rangeCount && !selection.isCollapsed) {
-                        const range = selection.getRangeAt(0);
-                        const span = document.createElement("span");
-                        span.style.color = color.trim();
-                        span.appendChild(range.extractContents());
-                        range.insertNode(span);
-                        selection.removeAllRanges();
-                    }
-                } else if (color) {
-                    window.alert("Use a hex color such as #a5b4fc.");
-                }
-            }
-            syncCanvasToSource();
-        });
+        canvas.addEventListener("paste", () => queueMicrotask(syncCanvasToSource));
 
         const form = textarea.closest("form");
         if (form && !form.dataset.richResetBound) {
