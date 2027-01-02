@@ -1874,7 +1874,7 @@ async function postReleaseAnnouncement(input: {
   const shouldSendGlobal = !input.retryOnlyFailed || input.globalChannelStatus !== "sent";
   let releaseChannel: Awaited<ReturnType<typeof postDiscord>>;
   if (!shouldSendRelease) {
-    releaseChannel = { ok: true, configured: true, status: 200, error: "", skipped: true };
+    releaseChannel = { ok: true, configured: true, status: 200, error: "" };
   } else if (!DISCORD_WEBHOOK_RELEASE) {
     releaseChannel = { ok: false, configured: false, status: 0, error: "Secret DISCORD_WEBHOOK_RELEASE belum dikonfigurasi." };
   } else {
@@ -1888,7 +1888,7 @@ async function postReleaseAnnouncement(input: {
   }
 
   const globalChannel = !shouldSendGlobal
-    ? { ok: true, configured: true, status: 200, error: "", skipped: true }
+    ? { ok: true, configured: true, status: 200, error: "" }
     : await postDiscord(DISCORD_WEBHOOK, { embeds: [embed] });
 
   const ok = releaseChannel.ok && globalChannel.ok;
