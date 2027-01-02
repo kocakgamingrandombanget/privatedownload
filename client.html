@@ -2765,11 +2765,22 @@ select,
 </div>
 <img alt="Addon release thumbnail preview" class="suite-thumb-preview" id="ar-thumbnail-preview"/>
 </div>
-<div class="studio-field full"><label><span class="lang-en">Special Note</span><span class="lang-id">Catatan Khusus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea data-richtext="true" id="ar-special-en" placeholder="English notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="ar-special-id" placeholder="Catatan Bahasa Indonesia..."></textarea></div></div></div>
-<div class="studio-field full"><label><span class="lang-en">New Features</span><span class="lang-id">Fitur Baru</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea data-richtext="true" id="ar-added-en" placeholder="New features..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="ar-added-id" placeholder="Fitur baru..."></textarea></div></div></div>
-<div class="studio-field full"><label><span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea data-richtext="true" id="ar-fixed-en" placeholder="Bug fixes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="ar-fixed-id" placeholder="Perbaikan bug..."></textarea></div></div></div>
-<div class="studio-field full"><label><span class="lang-en">Removed</span><span class="lang-id">Dihapus</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea data-richtext="true" id="ar-removed-en" placeholder="Removed items..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="ar-removed-id" placeholder="Item yang dihapus..."></textarea></div></div></div>
-<div class="studio-field full"><label><span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span></label><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea data-richtext="true" id="ar-maintenance-en" placeholder="Maintenance notes..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="ar-maintenance-id" placeholder="Catatan pemeliharaan..."></textarea></div></div></div>
+<div class="studio-field full" id="ar-changelog-builder">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+    <div><label style="margin:0;"><span class="lang-en">Release notes</span><span class="lang-id">Catatan rilis</span></label>
+    <small class="thumbnail-helper"><span class="lang-en">Add only the changes relevant to this version. Every item has separate English and Indonesian text.</span><span class="lang-id">Tambahkan hanya perubahan yang relevan dengan versi ini. Setiap poin memiliki teks Inggris dan Indonesia secara terpisah.</span></small></div>
+    <button class="studio-btn" id="ar-add-changelog-item" type="button"><i class="fa-solid fa-plus"></i><span class="lang-en">Add change</span><span class="lang-id">Tambah perubahan</span></button>
+  </div>
+  <div id="ar-changelog-items" style="display:grid;gap:12px;"></div>
+  <div style="font-size:.76rem;color:var(--text-muted);margin-top:9px;"><span class="lang-en">Tip: keep each item short and specific. Empty categories are automatically omitted from the published changelog.</span><span class="lang-id">Tips: tulis setiap poin secara singkat dan spesifik. Kategori kosong otomatis tidak ditampilkan pada changelog.</span></div>
+</div>
+<div style="display:none" aria-hidden="true">
+<div class="studio-field full"><textarea id="ar-special-en"></textarea><textarea id="ar-special-id"></textarea></div>
+<div class="studio-field full"><textarea id="ar-added-en"></textarea><textarea id="ar-added-id"></textarea></div>
+<div class="studio-field full"><textarea id="ar-fixed-en"></textarea><textarea id="ar-fixed-id"></textarea></div>
+<div class="studio-field full"><textarea id="ar-removed-en"></textarea><textarea id="ar-removed-id"></textarea></div>
+<div class="studio-field full"><textarea id="ar-maintenance-en"></textarea><textarea id="ar-maintenance-id"></textarea></div>
+</div>
 <div class="studio-field full" style="display:flex;gap:10px;flex-wrap:wrap;"><button class="studio-btn primary" id="btn-publish-addon-release" type="submit"><i class="fa-solid fa-cloud-arrow-up"></i><span class="lang-en">Publish Addon Release</span><span class="lang-id">Terbitkan Rilis Addon</span></button><button class="studio-btn" type="reset"><span class="lang-en">Reset Form</span><span class="lang-id">Reset Form</span></button></div>
 <div class="studio-field full"><div class="msg-box" id="addon-release-msg"></div></div>
 </form>
@@ -5758,8 +5769,92 @@ function switchTab(role, tabId, element) {
         });
     }
 
+    const addonChangelogCategories = [
+        { value: "added", en: "Added", id: "Fitur baru" },
+        { value: "fixed", en: "Fixed", id: "Perbaikan" },
+        { value: "maintenance", en: "Changed / Maintenance", id: "Perubahan / Pemeliharaan" },
+        { value: "removed", en: "Removed", id: "Dihapus" },
+        { value: "special", en: "Important note", id: "Catatan penting" }
+    ];
+
+    function addAddonChangelogItem(category = "added", en = "", id = "") {
+        const host = document.getElementById("ar-changelog-items");
+        if (!host) return;
+        const item = document.createElement("div");
+        item.className = "ar-changelog-item";
+        item.style.cssText = "border:1px solid var(--border-light);border-radius:12px;padding:12px;background:rgba(15,23,42,.28);display:grid;gap:10px;";
+        item.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <select class="hera-select ar-change-category" aria-label="Change category" style="max-width:230px;flex:1;">
+              ${addonChangelogCategories.map(c => `<option value="${c.value}" ${c.value === category ? "selected" : ""}>${c.en} · ${c.id}</option>`).join("")}
+            </select>
+            <button type="button" class="studio-btn ar-remove-change" style="margin-left:auto;" aria-label="Remove change"><i class="fa-solid fa-trash"></i><span class="lang-en">Remove</span><span class="lang-id">Hapus</span></button>
+          </div>
+          <div class="bilingual-input-grid">
+            <div><span class="language-input-label">English</span><textarea class="ar-change-en" rows="2" maxlength="1200" placeholder="Describe the change in English..."></textarea></div>
+            <div><span class="language-input-label">Bahasa Indonesia</span><textarea class="ar-change-id" rows="2" maxlength="1200" placeholder="Jelaskan perubahan dalam Bahasa Indonesia..."></textarea></div>
+          </div>`;
+        item.querySelector(".ar-change-en").value = en;
+        item.querySelector(".ar-change-id").value = id;
+        host.appendChild(item);
+    }
+
+    function syncAddonChangelogBuilder() {
+        const host = document.getElementById("ar-changelog-items");
+        if (!host) return;
+        const grouped = Object.fromEntries(addonChangelogCategories.map(c => [c.value, { en: [], id: [] }]));
+        host.querySelectorAll(".ar-changelog-item").forEach(item => {
+            const category = item.querySelector(".ar-change-category")?.value;
+            if (!grouped[category]) return;
+            const en = item.querySelector(".ar-change-en")?.value.trim() || "";
+            const id = item.querySelector(".ar-change-id")?.value.trim() || "";
+            if (en || id) {
+                if (en) grouped[category].en.push(en);
+                if (id) grouped[category].id.push(id);
+            }
+        });
+        addonChangelogCategories.forEach(c => {
+            ["en", "id"].forEach(language => {
+                const field = document.getElementById(`ar-${c.value}-${language}`);
+                if (!field) return;
+                const value = grouped[c.value][language].join("\\n");
+                field.value = value;
+            });
+        });
+    }
+
+    function initAddonChangelogBuilder() {
+        const host = document.getElementById("ar-changelog-items");
+        const add = document.getElementById("ar-add-changelog-item");
+        if (!host || !add || add.dataset.bound === "true") return;
+        add.dataset.bound = "true";
+        add.addEventListener("click", () => addAddonChangelogItem("added"));
+        host.addEventListener("click", event => {
+            const remove = event.target.closest(".ar-remove-change");
+            if (!remove) return;
+            const items = host.querySelectorAll(".ar-changelog-item");
+            if (items.length <= 1) {
+                const item = remove.closest(".ar-changelog-item");
+                item.querySelector(".ar-change-en").value = "";
+                item.querySelector(".ar-change-id").value = "";
+                item.querySelector(".ar-change-category").value = "added";
+            } else remove.closest(".ar-changelog-item").remove();
+        });
+        if (!host.children.length) addAddonChangelogItem("added");
+        const form = document.getElementById("admin-addon-release-form");
+        if (form && form.dataset.changelogResetBound !== "true") {
+            form.dataset.changelogResetBound = "true";
+            form.addEventListener("reset", () => queueMicrotask(() => {
+                host.innerHTML = "";
+                addAddonChangelogItem("added");
+            }));
+        }
+    }
+    initAddonChangelogBuilder();
+
     function packAddonReleaseNotes(prefix) {
-        const get = (id) => window.HeraRichText ? HeraRichText.getValue(id) : document.getElementById(id).value.trim();
+        syncAddonChangelogBuilder();
+        const get = (id) => (document.getElementById(id)?.value || "").trim();
         return get(`ar-${prefix}-en`) + "|||" + get(`ar-${prefix}-id`);
     }
 
