@@ -4353,7 +4353,7 @@ serve(async (req: Request) => {
       return jsonResponse({
         status: "success", sourceId, versionName: source.version_name,
         revisionNumber: source.revision_number, archived: !canHardDelete,
-        changelogPreserved: Number(source.release_id) > 0,
+        changelogDeleted: Number(source.release_id) > 0,
       }, origin);
     }
 
