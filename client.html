@@ -3997,8 +3997,8 @@ select,
                             const patchNumber = Number(row.release_metadata?.bedrock_stable_patch_revision || 0);
                             const canRemove = ["READY", "FAILED", "SCAN_FAILED", "IMPORTING"].includes(status);
                             const removeAction = canRemove
-                                ? '<button class="studio-btn danger" type="button" onclick="deleteAdminSuiteV2Source(\'' + HeraStore.escapeHtml(String(row.id)) + '\')"><i class="fa-solid fa-trash"></i> ' + t("Delete", "Hapus") + '</button>'
-                                : '<span class="suite-source-info">' + t("Import in progress", "Import sedang berjalan") + '</span>';
+                                ? '<button class="studio-btn danger" type="button" onclick="deleteAdminSuiteV2Source(\'' + HeraStore.escapeHtml(String(row.id)) + '\')"><i class="fa-solid fa-trash"></i> ' + t(status === "IMPORTING" ? "Cancel & delete" : "Delete", status === "IMPORTING" ? "Batalkan & hapus" : "Hapus") + '</button>'
+                                : '<span class="suite-source-info">' + t("Not removable in this state", "Tidak dapat dihapus pada status ini") + '</span>';
                             return '<article class="release-admin-card" style="display:block;padding:12px;">' +
                                 '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">' +
                                 '<strong style="color:#fff;">' + HeraStore.escapeHtml(String(row.version_name)) + ' · r' + Number(row.revision_number) + '</strong>' +
@@ -5821,7 +5821,7 @@ function switchTab(role, tabId, element) {
                         <div class="release-admin-downloads"><i class="fa-solid fa-download"></i>${dlCount.toLocaleString(locale)} ${t("downloads", "unduhan")}</div>
                         <div class="release-platform-links">
                             <a class="studio-btn" href="/changelog?addon=${encodeURIComponent(r.addonSlug || r.addonId)}" target="_blank" style="text-decoration:none;"><i class="fa-solid fa-list-ul"></i>${t("Changelog", "Riwayat")}</a>
-                            <button class="studio-btn danger" type="button" onclick="deleteAdminAddonRelease('\${HeraStore.escapeHtml(r.addonId)}', '\${Number(r.id)}')"><i class="fa-solid fa-trash"></i>\${t("Delete release", "Hapus rilis")}</button>
+                            <button class="studio-btn danger" type="button" onclick="deleteAdminAddonRelease('${HeraStore.escapeHtml(r.addonId)}', '${Number(r.id)}')"><i class="fa-solid fa-trash"></i>${t("Delete release", "Hapus rilis")}</button>
                         </div>
                     </div>
                 </article>`;
