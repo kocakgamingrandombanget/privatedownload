@@ -1837,14 +1837,14 @@ function releaseProductUrl(addonId: string): string {
 async function postReleaseAnnouncement(input: {
   productName: string; addonId: string; version: string; releaseDate: string;
   minecraftVersion?: string; special?: string; added?: string; fixed?: string;
-  removed?: string; maintenance?: string; revisionKind?: string; revisionNumber?: number;
+  removed?: string; changed?: string; maintenance?: string; revisionKind?: string; revisionNumber?: number;
 }) {
   const fields = [
     { name: "⭐ Special Note", value: formatDiscordNotes(input.special ?? "") },
     { name: "✨ New Features", value: formatDiscordNotes(input.added ?? "") },
     { name: "🐛 Bug Fixes", value: formatDiscordNotes(input.fixed ?? "") },
     { name: "🗑️ Removed", value: formatDiscordNotes(input.removed ?? "") },
-    { name: "🚧 Maintenance / Beta", value: formatDiscordNotes(input.maintenance ?? "") },
+    { name: "🔄 Changed", value: formatDiscordNotes(input.changed ?? input.maintenance ?? "") },
   ].filter((field) => field.value).map((field) => ({ ...field, value: field.value.slice(0, 1024) }));
   const productUrl = releaseProductUrl(input.addonId);
   const isPatch = String(input.revisionKind ?? "RELEASE").toUpperCase() === "PATCH";
@@ -3558,7 +3558,7 @@ serve(async (req: Request) => {
         added: metadata.added ?? "",
         fixed: metadata.fixed ?? "",
         removed: metadata.removed ?? "",
-        maintenance: metadata.maintenance ?? "",
+        maintenance: metadata.changed ?? metadata.maintenance ?? "",
         sort_order: publishedAt,
         ...(typeof metadata.thumbnail_url === "string" && metadata.thumbnail_url
           ? { thumbnail_url: metadata.thumbnail_url }
@@ -3630,6 +3630,7 @@ serve(async (req: Request) => {
       await supabase.storage.from(ADMIN_SUITE_V2_SOURCE_UPLOAD_BUCKET).remove([uploadPath]);
 
       // Every RELEASE and PATCH is announced after its source commit is published.
+      let releaseAnnouncement: Awaited<ReturnType<typeof postReleaseAnnouncement>> | null = null;
       try {
         const announcement = await postReleaseAnnouncement({
           productName: "Admin Suite Pro",
@@ -3641,10 +3642,11 @@ serve(async (req: Request) => {
           added: String(release.added ?? ""),
           fixed: String(release.fixed ?? ""),
           removed: String(release.removed ?? ""),
-          maintenance: String(release.maintenance ?? ""),
+          changed: String(release.maintenance ?? ""),
           revisionKind,
           revisionNumber: Number(source.revision_number ?? 1),
         });
+        releaseAnnouncement = announcement;
         if (!announcement.ok) console.error("Admin Suite v2 release/patch announcement was not delivered:", announcement.error);
       } catch (announcementError) {
         console.error("Admin Suite v2 release/patch announcement failed:", String(announcementError));
@@ -3652,6 +3654,7 @@ serve(async (req: Request) => {
       return jsonResponse({
         status: "success", sourceId, sourceCommit, sourceStatus: "READY",
         targetMinecraftVersion, revisionKind, revisionNumber: Number(source.revision_number ?? 1),
+        releaseAnnouncement,
       }, origin);
     }
 
@@ -4198,24 +4201,40 @@ serve(async (req: Request) => {
 
     // ---- Global Announcement ----
     if (action === "admin_send_announcement") {
-      const sendLang = String(data.lang ?? "id").toLowerCase() === "en" ? "en" : "id";
-      const subject = String((sendLang === "en" ? data.subjectEn : data.subjectId) ?? data.subject ?? "");
-      const body = String((sendLang === "en" ? data.bodyEn : data.bodyId) ?? data.body ?? "");
-      const imageUrl = String(data.imageUrl ?? "");
-      const embed: Record<string, unknown> = {
-        title: `📣 ${subject}`,
-        description: body,
-        color: 15105570,
-        timestamp: new Date().toISOString(),
+      await requireAdminLogin(data);
+      const subjectEn = String(data.subjectEn ?? data.subject ?? "").trim().slice(0, 240);
+      const subjectId = String(data.subjectId ?? data.subject ?? "").trim().slice(0, 240);
+      const bodyEn = String(data.bodyEn ?? data.body ?? "").trim().slice(0, 3800);
+      const bodyId = String(data.bodyId ?? data.body ?? "").trim().slice(0, 3800);
+      const imageUrl = String(data.imageUrl ?? "").trim();
+      if (!subjectEn || !subjectId || !bodyEn || !bodyId) throw new Error("Judul dan isi pengumuman dalam Bahasa Inggris serta Bahasa Indonesia wajib diisi.");
+      if (imageUrl && !/^https:\/\//i.test(imageUrl)) throw new Error("URL gambar pengumuman harus menggunakan HTTPS.");
+      const payload: Record<string, unknown> = {
+        content: "📣 @everyone **HERACLAUS DIGITAL · GLOBAL ANNOUNCEMENT**",
+        allowed_mentions: { parse: ["everyone"] },
+        embeds: [{
+          title: `📢 ${subjectEn}`.slice(0, 256),
+          description: `**${subjectId}**`,
+          color: 15105570,
+          fields: [
+            { name: "🇬🇧 English", value: bodyEn.slice(0, 1024), inline: false },
+            { name: "🇮🇩 Bahasa Indonesia", value: bodyId.slice(0, 1024), inline: false },
+          ],
+          footer: { text: "Heraclaus Digital · Official Announcement" },
+          timestamp: new Date().toISOString(),
+          ...(imageUrl ? { image: { url: imageUrl } } : {}),
+        }],
       };
-      if (imageUrl) embed.image = { url: imageUrl };
-      await postDiscord(DISCORD_WEBHOOK_UPDATE, {
-        content: "📢 @everyone **Global Announcement / Pengumuman**",
-        embeds: [embed],
-      });
+      const delivery = await postDiscord(DISCORD_WEBHOOK_UPDATE, payload);
+      if (!delivery.ok) return jsonResponse({
+        status: "error",
+        message: delivery.configured ? `Pengumuman gagal dikirim ke Discord (HTTP ${delivery.status || "network"}): ${delivery.error}` : "Secret DISCORD_WEBHOOK_UPDATE belum dikonfigurasi.",
+        discord: delivery,
+      }, origin);
       return jsonResponse({
         status: "success",
         message: "Announcement sent successfully to Discord only. Release and announcement emails are temporarily disabled.",
+        discord: delivery,
       }, origin);
     }
 
@@ -4455,7 +4474,7 @@ serve(async (req: Request) => {
           added: sanitizeBilingualRichText(data.added),
           fixed: sanitizeBilingualRichText(data.fixed),
           removed: sanitizeBilingualRichText(data.removed),
-          maintenance: sanitizeBilingualRichText(data.maintenance),
+          maintenance: sanitizeBilingualRichText(data.changed ?? data.maintenance),
           mc_version: targetMinecraftVersion,
           script_api_beta: {
             minecraftVersion: stableApiTarget.minecraftVersion,
@@ -6352,7 +6371,7 @@ serve(async (req: Request) => {
         added: String(data.added ?? ""),
         fixed: String(data.fixed ?? ""),
         removed: String(data.removed ?? ""),
-        maintenance: String(data.maintenance ?? ""),
+        changed: String(data.changed ?? data.maintenance ?? ""),
       });
       return jsonResponse({ status: "success", history: await getAddonHistory(addonId), releaseAnnouncement }, origin);
     }
