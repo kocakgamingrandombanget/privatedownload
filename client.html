@@ -5971,7 +5971,7 @@ function switchTab(role, tabId, element) {
     }
 
     window.deleteAdminAddonRelease = async function (addonId, releaseId) {
-        if (!confirm(t("Delete this addon release? This cannot be undone.", "Hapus riwayat rilis addon ini? Tindakan ini tidak dapat dibatalkan."))) return;
+        if (!confirm(t("Delete this release and its linked changelog entry? This cannot be undone.", "Hapus rilis ini beserta changelog yang terhubung? Tindakan ini tidak dapat dibatalkan."))) return;
         const sess = getLegacySess();
         const res = await HeraStore.apiPost({ action: "admin_delete_addon_release", adminToken: sess.adminToken, addonId, releaseId });
         if (res.status === "success") {
