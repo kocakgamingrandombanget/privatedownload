@@ -2915,44 +2915,21 @@ select,
 </div>
 <img alt="Admin Suite thumbnail preview" class="suite-thumb-preview" id="p-thumbnail-preview"/>
 </div>
-<div class="form-group">
-<label style="color: #f59e0b;"><i class="fa-solid fa-star" style="margin-right: 0.3rem;"></i> <span class="lang-en">Special
-                                        Note</span><span class="lang-id">Catatan Khusus</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea class="focus-amber" data-richtext="true" id="p-special-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea class="focus-amber" data-richtext="true" id="p-special-id" placeholder="Teks Indonesia..."></textarea></div>
+<div class="form-group full" id="p-changelog-builder">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+    <div><label style="margin:0;"><span class="lang-en">Release notes</span><span class="lang-id">Catatan rilis</span></label>
+    <small class="thumbnail-helper"><span class="lang-en">Add only the changes relevant to this version. Each item has separate English and Indonesian text.</span><span class="lang-id">Tambahkan hanya perubahan yang relevan dengan versi ini. Setiap poin memiliki teks Inggris dan Indonesia secara terpisah.</span></small></div>
+    <button class="studio-btn" id="p-add-changelog-item" type="button"><i class="fa-solid fa-plus"></i><span class="lang-en">Add change</span><span class="lang-id">Tambah perubahan</span></button>
+  </div>
+  <div id="p-changelog-items" style="display:grid;gap:12px;"></div>
+  <div style="font-size:.76rem;color:var(--text-muted);margin-top:9px;"><span class="lang-en">Tip: keep each item short and specific. Empty categories are automatically omitted from the published changelog.</span><span class="lang-id">Tips: tulis setiap poin secara singkat dan spesifik. Kategori kosong otomatis tidak ditampilkan pada changelog.</span></div>
 </div>
-</div>
-<div class="form-group">
-<label style="color: #10b981;"><i class="fa-solid fa-rocket" style="margin-right: 0.3rem;"></i> <span class="lang-en">New
-                                        Features</span><span class="lang-id">Fitur Baru</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea class="focus-emerald" data-richtext="true" id="p-added-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea class="focus-emerald" data-richtext="true" id="p-added-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #3b82f6;"><i class="fa-solid fa-bug" style="margin-right: 0.3rem;"></i> <span class="lang-en">Bug Fixes</span><span class="lang-id">Perbaikan Bug</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea class="focus-blue" data-richtext="true" id="p-fixed-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea class="focus-blue" data-richtext="true" id="p-fixed-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #f43f5e;"><i class="fa-solid fa-trash-can" style="margin-right: 0.3rem;"></i> <span class="lang-en">Removed</span><span class="lang-id">Dihapus</span></label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea class="focus-rose" data-richtext="true" id="p-removed-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea class="focus-rose" data-richtext="true" id="p-removed-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
-</div>
-<div class="form-group">
-<label style="color: #a855f7;"><i class="fa-solid fa-person-digging" style="margin-right: 0.3rem;"></i>
-<span class="lang-en">Maintenance / Beta</span><span class="lang-id">Pemeliharaan / Beta</span>
-</label>
-<div class="bilingual-input-grid">
-<div><span class="language-input-label">English</span><textarea data-richtext="true" id="p-maintenance-en" placeholder="English text..."></textarea></div>
-<div><span class="language-input-label">Bahasa Indonesia</span><textarea data-richtext="true" id="p-maintenance-id" placeholder="Teks Indonesia..."></textarea></div>
-</div>
+<div style="display:none" aria-hidden="true">
+  <textarea id="p-special-en"></textarea><textarea id="p-special-id"></textarea>
+  <textarea id="p-added-en"></textarea><textarea id="p-added-id"></textarea>
+  <textarea id="p-fixed-en"></textarea><textarea id="p-fixed-id"></textarea>
+  <textarea id="p-removed-en"></textarea><textarea id="p-removed-id"></textarea>
+  <textarea id="p-maintenance-en"></textarea><textarea id="p-maintenance-id"></textarea>
 </div>
 
 <button class="btn btn-master w-full" id="btn-publish-release" style="margin-top: 0.5rem;" type="submit">
@@ -4102,9 +4079,10 @@ select,
                         document.getElementById("p-source-rp")?.files
                     );
                     const thumbnailDataUrl = await readOptionalImageDataUrl("p-thumbnail-file");
+                    syncAdminSuiteChangelogBuilder();
                     const splitValue = function (id) {
                         const node = document.getElementById(id);
-                        return window.HeraRichText ? window.HeraRichText.getValue(id) : (node ? node.value.trim() : "");
+                        return node ? node.value.trim() : "";
                     };
                     const bilingual = function (enId, idId) {
                         return splitValue(enId) + "|||" + splitValue(idId);
@@ -4251,6 +4229,7 @@ select,
                 const pMaintId = document.getElementById("p-maintenance-id");
                 if (pMaintEn) pMaintEn.value = maintEn.trim();
                 if (pMaintId) pMaintId.value = maintId.trim();
+                hydrateAdminSuiteChangelogBuilder();
             }
         }
 
@@ -5851,6 +5830,36 @@ function switchTab(role, tabId, element) {
         }
     }
     initAddonChangelogBuilder();
+
+    function addAdminSuiteChangelogItem(category = "added", en = "", id = "") {
+        const host = document.getElementById("p-changelog-items"); if (!host) return;
+        const item = document.createElement("div"); item.className = "ar-changelog-item";
+        item.style.cssText = "border:1px solid var(--border-light);border-radius:12px;padding:12px;background:rgba(15,23,42,.28);display:grid;gap:10px;";
+        item.innerHTML = '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><select class="hera-select ar-change-category" aria-label="Change category" style="max-width:230px;flex:1;">' + addonChangelogCategories.map(c => '<option value="' + c.value + '" ' + (c.value === category ? "selected" : "") + '>' + c.en + " · " + c.id + '</option>').join("") + '</select><button type="button" class="studio-btn ar-remove-change" style="margin-left:auto;" aria-label="Remove change"><i class="fa-solid fa-trash"></i><span class="lang-en">Remove</span><span class="lang-id">Hapus</span></button></div><div class="bilingual-input-grid"><div><span class="language-input-label">English</span><textarea class="ar-change-en" rows="2" maxlength="1200" placeholder="Describe the change in English..."></textarea></div><div><span class="language-input-label">Bahasa Indonesia</span><textarea class="ar-change-id" rows="2" maxlength="1200" placeholder="Jelaskan perubahan dalam Bahasa Indonesia..."></textarea></div></div>';
+        item.querySelector(".ar-change-en").value = en; item.querySelector(".ar-change-id").value = id; host.appendChild(item);
+    }
+
+    function syncAdminSuiteChangelogBuilder() {
+        const host = document.getElementById("p-changelog-items"); if (!host) return;
+        const grouped = Object.fromEntries(addonChangelogCategories.map(c => [c.value, { en: [], id: [] }]));
+        host.querySelectorAll(".ar-changelog-item").forEach(item => { const category=item.querySelector(".ar-change-category")?.value; if(!grouped[category]) return; const en=item.querySelector(".ar-change-en")?.value.trim()||""; const id=item.querySelector(".ar-change-id")?.value.trim()||""; if(en)grouped[category].en.push(en); if(id)grouped[category].id.push(id); });
+        addonChangelogCategories.forEach(c => ["en","id"].forEach(language => { const field=document.getElementById("p-"+c.value+"-"+language); if(field)field.value=grouped[c.value][language].join("\n"); }));
+    }
+
+    function initAdminSuiteChangelogBuilder() {
+        const host=document.getElementById("p-changelog-items"), add=document.getElementById("p-add-changelog-item"); if(!host||!add||add.dataset.bound==="true")return; add.dataset.bound="true";
+        add.addEventListener("click",()=>addAdminSuiteChangelogItem("added"));
+        host.addEventListener("click",event=>{ const remove=event.target.closest(".ar-remove-change"); if(!remove)return; const items=host.querySelectorAll(".ar-changelog-item"); if(items.length<=1){const item=remove.closest(".ar-changelog-item");item.querySelector(".ar-change-en").value="";item.querySelector(".ar-change-id").value="";item.querySelector(".ar-change-category").value="added";}else remove.closest(".ar-changelog-item").remove(); });
+        if(!host.children.length)addAdminSuiteChangelogItem("added");
+        const form=document.getElementById("admin-publish-form"); if(form&&form.dataset.changelogResetBound!=="true"){form.dataset.changelogResetBound="true";form.addEventListener("reset",()=>queueMicrotask(()=>{host.innerHTML="";addAdminSuiteChangelogItem("added");}));}
+    }
+
+    function hydrateAdminSuiteChangelogBuilder() {
+        const host=document.getElementById("p-changelog-items"); if(!host)return; host.innerHTML=""; let count=0;
+        addonChangelogCategories.forEach(c=>{const en=document.getElementById("p-"+c.value+"-en")?.value||"",id=document.getElementById("p-"+c.value+"-id")?.value||"";const enLines=en.split(/\r?\n/).map(v=>v.trim()).filter(Boolean),idLines=id.split(/\r?\n/).map(v=>v.trim()).filter(Boolean),total=Math.max(enLines.length,idLines.length);for(let i=0;i<total;i++){addAdminSuiteChangelogItem(c.value,enLines[i]||"",idLines[i]||"");count++;}});
+        if(!count)addAdminSuiteChangelogItem("added");
+    }
+    initAdminSuiteChangelogBuilder();
 
     function packAddonReleaseNotes(prefix) {
         syncAddonChangelogBuilder();
