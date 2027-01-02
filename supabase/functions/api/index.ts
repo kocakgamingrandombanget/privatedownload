@@ -1840,11 +1840,11 @@ async function postReleaseAnnouncement(input: {
   removed?: string; changed?: string; maintenance?: string; revisionKind?: string; revisionNumber?: number;
 }) {
   const fields = [
-    { name: "⭐ Special Note", value: formatDiscordNotes(input.special ?? "") },
-    { name: "✨ New Features", value: formatDiscordNotes(input.added ?? "") },
-    { name: "🐛 Bug Fixes", value: formatDiscordNotes(input.fixed ?? "") },
-    { name: "🗑️ Removed", value: formatDiscordNotes(input.removed ?? "") },
-    { name: "🔄 Changed", value: formatDiscordNotes(input.changed ?? input.maintenance ?? "") },
+    { name: "✨ Added · Fitur Baru", value: formatDiscordNotes(input.added ?? "") },
+    { name: "🔄 Changed · Perubahan", value: formatDiscordNotes(input.changed ?? input.maintenance ?? "") },
+    { name: "🐛 Fixed · Perbaikan", value: formatDiscordNotes(input.fixed ?? "") },
+    { name: "🗑️ Removed · Dihapus", value: formatDiscordNotes(input.removed ?? "") },
+    { name: "⭐ Important Note · Catatan Penting", value: formatDiscordNotes(input.special ?? "") },
   ].filter((field) => field.value).map((field) => ({ ...field, value: field.value.slice(0, 1024) }));
   const productUrl = releaseProductUrl(input.addonId);
   const isPatch = String(input.revisionKind ?? "RELEASE").toUpperCase() === "PATCH";
@@ -4212,18 +4212,23 @@ serve(async (req: Request) => {
       const payload: Record<string, unknown> = {
         content: "📣 @everyone **HERACLAUS DIGITAL · GLOBAL ANNOUNCEMENT**",
         allowed_mentions: { parse: ["everyone"] },
-        embeds: [{
-          title: `📢 ${subjectEn}`.slice(0, 256),
-          description: `**${subjectId}**`,
-          color: 15105570,
-          fields: [
-            { name: "🇬🇧 English", value: bodyEn.slice(0, 1024), inline: false },
-            { name: "🇮🇩 Bahasa Indonesia", value: bodyId.slice(0, 1024), inline: false },
-          ],
-          footer: { text: "Heraclaus Digital · Official Announcement" },
-          timestamp: new Date().toISOString(),
-          ...(imageUrl ? { image: { url: imageUrl } } : {}),
-        }],
+        embeds: [
+          {
+            title: `🇬🇧 ${subjectEn}`.slice(0, 256),
+            description: bodyEn,
+            color: 15105570,
+            footer: { text: "HERACLAUS DIGITAL · OFFICIAL ANNOUNCEMENT" },
+            timestamp: new Date().toISOString(),
+            ...(imageUrl ? { image: { url: imageUrl } } : {}),
+          },
+          {
+            title: `🇮🇩 ${subjectId}`.slice(0, 256),
+            description: bodyId,
+            color: 15105570,
+            footer: { text: "HERACLAUS DIGITAL · PENGUMUMAN RESMI" },
+            timestamp: new Date().toISOString(),
+          },
+        ],
       };
       const delivery = await postDiscord(DISCORD_WEBHOOK_UPDATE, payload);
       if (!delivery.ok) return jsonResponse({
